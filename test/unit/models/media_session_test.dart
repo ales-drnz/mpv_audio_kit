@@ -72,5 +72,17 @@ void main() {
         expect(copied, b);
       },
     );
+
+    test('mixWithOthers participates in equality, copyWith and toString', () {
+      const a = MediaSession(); // default: false
+      const b = MediaSession(mixWithOthers: true);
+
+      expect(a.mixWithOthers, isFalse);
+      expect(a, isNot(b));
+      expect(a.hashCode, isNot(b.hashCode));
+      expect(a.copyWith(mixWithOthers: true), b);
+      expect(b.copyWith(), b);
+      expect(b.toString(), contains('mixWithOthers: true'));
+    });
   });
 }

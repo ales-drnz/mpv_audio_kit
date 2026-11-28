@@ -105,6 +105,22 @@ final class MediaSession {
   /// web, and a no-op on macOS, Linux and Windows. See [InterruptionPolicy].
   final InterruptionPolicy interruptionPolicy;
 
+  /// Whether the player plays along with the audio of other apps instead
+  /// of taking it over. Default `false`.
+  ///
+  /// - Android: the player requests no audio focus. Other apps keep
+  ///   playing, and no focus change reaches the player, so a call does
+  ///   not pause or mute it and [interruptionPolicy] has nothing to act
+  ///   on. A headphone unplug still pauses.
+  /// - iOS: the audio session category takes the `mixWithOthers` option.
+  ///   iOS shows a mixable session in neither Now Playing nor the lock
+  ///   screen, so the controls of the session go away there. A call still
+  ///   interrupts, under [interruptionPolicy].
+  /// - Every other platform ignores it.
+  ///
+  /// A change while the session runs applies at once.
+  final bool mixWithOthers;
+
   // ── Skip intervals ─────────────────────────────────────────────────
 
   /// Interval used by the system "skip forward N seconds" button when
@@ -170,6 +186,7 @@ final class MediaSession {
     },
     this.isFavorite = false,
     this.interruptionPolicy = InterruptionPolicy.pauseAndResume,
+    this.mixWithOthers = false,
     this.fastForwardInterval = const Duration(seconds: 15),
     this.rewindInterval = const Duration(seconds: 15),
     this.supportedPlaybackRates = const [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0],
@@ -194,6 +211,7 @@ final class MediaSession {
     Set<MediaAction>? actions,
     bool? isFavorite,
     InterruptionPolicy? interruptionPolicy,
+    bool? mixWithOthers,
     Duration? fastForwardInterval,
     Duration? rewindInterval,
     List<double>? supportedPlaybackRates,
@@ -211,6 +229,7 @@ final class MediaSession {
     actions: actions ?? this.actions,
     isFavorite: isFavorite ?? this.isFavorite,
     interruptionPolicy: interruptionPolicy ?? this.interruptionPolicy,
+    mixWithOthers: mixWithOthers ?? this.mixWithOthers,
     fastForwardInterval: fastForwardInterval ?? this.fastForwardInterval,
     rewindInterval: rewindInterval ?? this.rewindInterval,
     supportedPlaybackRates:
@@ -234,6 +253,7 @@ final class MediaSession {
         other.duration != duration ||
         other.isFavorite != isFavorite ||
         other.interruptionPolicy != interruptionPolicy ||
+        other.mixWithOthers != mixWithOthers ||
         other.fastForwardInterval != fastForwardInterval ||
         other.rewindInterval != rewindInterval ||
         other.autoApplyPlaylistNavigation != autoApplyPlaylistNavigation ||
@@ -256,6 +276,7 @@ final class MediaSession {
     Object.hashAll(actions),
     isFavorite,
     interruptionPolicy,
+    mixWithOthers,
     fastForwardInterval,
     rewindInterval,
     Object.hashAll(supportedPlaybackRates),
@@ -270,6 +291,7 @@ final class MediaSession {
       'album: $album, artwork: $artwork, duration: $duration, '
       'actions: $actions, isFavorite: $isFavorite, '
       'interruptionPolicy: $interruptionPolicy, '
+      'mixWithOthers: $mixWithOthers, '
       'fastForwardInterval: $fastForwardInterval, '
       'rewindInterval: $rewindInterval, '
       'supportedPlaybackRates: $supportedPlaybackRates, '

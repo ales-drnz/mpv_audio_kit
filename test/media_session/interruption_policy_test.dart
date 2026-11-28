@@ -59,6 +59,16 @@ void main() {
     });
   }
 
+  for (final mix in [false, true]) {
+    test('mixWithOthers $mix reaches the native config', () async {
+      await MediaSessionChannel().updateConfig(
+        MediaSession(mixWithOthers: mix),
+      );
+      final args = calls.single.arguments as Map<Object?, Object?>;
+      expect(args['mixWithOthers'], mix);
+    });
+  }
+
   test('the wire names are the ones the native plugins read', () {
     expect(InterruptionPolicy.values.map((p) => p.name), [
       'pauseAndResume',

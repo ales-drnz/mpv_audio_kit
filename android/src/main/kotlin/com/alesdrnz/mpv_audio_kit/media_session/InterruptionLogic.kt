@@ -5,6 +5,7 @@
  */
 package com.alesdrnz.mpv_audio_kit.media_session
 
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 
 /**
@@ -19,6 +20,8 @@ import android.media.AudioManager
  *   that interrupted playback.
  * - `pauseOnly`: pause on loss; never auto-resume.
  * - `keepPlaying`: never auto-pause on focus loss (the system still auto-ducks).
+ * - `mixWithOthers` (a flag of the session, not a policy): no focus at all,
+ *   so no focus change reaches the player (see [AudioFocusController]).
  * A headphone unplug ("becoming noisy") always pauses, even under
  * `keepPlaying` (Apple HIG: don't blast the speaker), and never arms
  * auto-resume — re-plugging must not restart.
@@ -57,7 +60,13 @@ internal object InterruptionLogic {
         when (focusChange) {
             AudioManager.AUDIOFOCUS_LOSS ->
                 if (policy == KEEP_PLAYING) {
-                    Reaction(command = null, resumeOnFocusGain = false, abandonFocus = false)
+                    // Keep playing, but the system has already taken the
+                    // request off its focus stack: forget it, so the next
+                    // play asks again. A play on a request the player
+                    // believes it still holds never reaches the system, and
+                    // Android 12.0 keeps a faded player muted until the app
+                    // asks for the focus again.
+                    Reaction(command = null, resumeOnFocusGain = false, abandonFocus = true)
                 } else {
                     // Permanent: another media app took over. Pause, drop focus,
                     // do not auto-resume.
@@ -170,4 +179,49 @@ internal object InterruptionLogic {
      *  during a call even with it (see [transientLossAfter]). */
     fun needsFocusRequest(hasFocus: Boolean, transientLoss: Boolean): Boolean =
         !hasFocus || transientLoss
+
+    /** How long after a pause for a headphone unplug a transient loss still
+     *  counts as the call that caused it. A Bluetooth stack can take the
+     *  headset off media when a call comes in: Android then sends
+     *  `ACTION_AUDIO_BECOMING_NOISY`, and during a call it does so even
+     *  when the headset was not playing music (`AudioDeviceInventory`).
+     *  The noisy pause lands before the loss of the call, which then sees
+     *  a paused player. */
+    const val NOISY_CALL_WINDOW_MS = 2_000L
+
+    /** Whether a transient loss at [nowMs] follows the noisy pause of a
+     *  playing player at [noisyPauseAtMs] closely enough to be the call
+     *  behind it (see [NOISY_CALL_WINDOW_MS]). */
+    fun isCallAfterNoisyPause(focusChange: Int, noisyPauseAtMs: Long?, nowMs: Long): Boolean =
+        focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT &&
+            noisyPauseAtMs != null &&
+            nowMs - noisyPauseAtMs in 0..NOISY_CALL_WINDOW_MS
+
+    /** The outputs whose removal makes Android send
+     *  `ACTION_AUDIO_BECOMING_NOISY` (`AudioDeviceInventory`): a headset,
+     *  a speaker or a line the user plugged in or paired. A resume after a
+     *  noisy pause needs one of them back, or the music would come out of
+     *  the phone. The constants are compile time ints, so a type newer
+     *  than the device only never matches. */
+    private val EXTERNAL_OUTPUTS = setOf(
+        AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+        AudioDeviceInfo.TYPE_WIRED_HEADSET,
+        AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+        AudioDeviceInfo.TYPE_USB_DEVICE,
+        AudioDeviceInfo.TYPE_USB_ACCESSORY,
+        AudioDeviceInfo.TYPE_USB_HEADSET,
+        AudioDeviceInfo.TYPE_LINE_ANALOG,
+        AudioDeviceInfo.TYPE_LINE_DIGITAL,
+        AudioDeviceInfo.TYPE_AUX_LINE,
+        AudioDeviceInfo.TYPE_HDMI,
+        AudioDeviceInfo.TYPE_HEARING_AID,
+        AudioDeviceInfo.TYPE_BLE_HEADSET,
+        AudioDeviceInfo.TYPE_BLE_SPEAKER,
+        AudioDeviceInfo.TYPE_BLE_BROADCAST,
+    )
+
+    /** Whether an output of `AudioDeviceInfo` type [type] is external (see
+     *  [EXTERNAL_OUTPUTS]). The built-in speaker, the earpiece and the
+     *  call only Bluetooth SCO are not. */
+    fun isExternalOutput(type: Int): Boolean = type in EXTERNAL_OUTPUTS
 }

@@ -61,6 +61,8 @@ internal object MediaSessionManager {
         val fastForwardIntervalMs: Long,
         val rewindIntervalMs: Long,
         val isFavorite: Boolean,
+        // No audio focus at all (MediaSession.mixWithOthers).
+        val mixWithOthers: Boolean = false,
     ) {
         companion object {
             val EMPTY =
@@ -141,6 +143,16 @@ internal object MediaSessionManager {
     private var session: MediaSession? = null
     private var audioFocus: AudioFocusController? = null
 
+    // The focus of a session the app turned off a moment ago, kept for the
+    // next enable of the same engine (see [disable]), and its release.
+    private var handover: AudioFocusController? = null
+    private var handoverEngine: Any? = null
+    // The config the focus controller reads: the session's, and through a
+    // handover the one of the session that went off, which [disable]
+    // clears from [config].
+    private var focusConfig: ConfigSnapshot = ConfigSnapshot.EMPTY
+    private val handoverRelease = Runnable { releaseHandover() }
+
     // The media controller of each activity in front points at the session,
     // so the window hands it the media keys on every Android version.
     private val activityKeys = ActivityMediaKeys<android.media.session.MediaSession.Token>()
@@ -218,6 +230,8 @@ internal object MediaSessionManager {
      *  them all. */
     fun detach(engine: Any) {
         if (engines.onDetach(engine) && enabled) disable()
+        // No player of a destroyed engine comes for the focus it kept.
+        if (handoverEngine === engine) runOnMain { releaseHandover() }
     }
 
     // ── Method channel (Dart → native), per engine ──────────────────────
@@ -243,7 +257,7 @@ internal object MediaSessionManager {
                         return
                     }
                     try {
-                        enable(config, metadata, playback)
+                        enable(engine, config, metadata, playback)
                     } catch (e: Exception) {
                         // Dart hears the error below and keeps its state
                         // off: an engine that took the session with this
@@ -271,7 +285,7 @@ internal object MediaSessionManager {
                 }
                 "disable" -> {
                     // Only the owner's: another engine's Player never had it.
-                    if (engines.mayDisable(engine)) disable()
+                    if (engines.mayDisable(engine)) disable(handoverFrom = engine)
                     result.success(null)
                 }
                 "debugMediaSessionState" -> result.success(debugState())
@@ -332,8 +346,14 @@ internal object MediaSessionManager {
 
     // ── Snapshot mutations ──────────────────────────────────────────────
 
-    private fun enable(config: Map<*, *>, metadata: Map<*, *>, playback: Map<*, *>) = runOnMain {
+    private fun enable(
+        engine: Any,
+        config: Map<*, *>,
+        metadata: Map<*, *>,
+        playback: Map<*, *>,
+    ) = runOnMain {
         this.config = parseConfig(config)
+        focusConfig = this.config
         this.metadata = parseMetadata(metadata)
         this.playback = parsePlayback(playback)
         scrub.clear()
@@ -345,17 +365,42 @@ internal object MediaSessionManager {
         // would start the new player on its own.
         audioFocus?.release()
         audioFocus = null
-        ensureAudioFocus()
+        // An enable of the engine that turned the session off a moment ago
+        // takes its focus over: the app hands the session to its next
+        // player (a crossfade), and the focus, a call in progress and its
+        // resume carry on.
+        val kept = if (handoverEngine === engine) handover else null
+        if (kept != null) {
+            mainHandler.removeCallbacks(handoverRelease)
+            handover = null
+            handoverEngine = null
+            audioFocus = kept
+        } else {
+            releaseHandover()
+            ensureAudioFocus()
+        }
         startService()
         publish()
         // Take audio focus + arm the headphone-unplug receiver if we're
         // already playing at enable time. The count of the app's pauses
         // starts here.
-        audioFocus?.onPlayback(this.playback.playing, this.playback.appPauses)
+        if (kept != null) {
+            kept.attach(this.playback.playing, this.playback.appPauses)
+        } else {
+            audioFocus?.onPlayback(this.playback.playing, this.playback.appPauses)
+        }
     }
 
     private fun updateConfig(config: Map<*, *>) = runOnMain {
+        val before = this.config
         this.config = parseConfig(config)
+        focusConfig = this.config
+        // A new policy applies now, not at the next play or pause.
+        if (before.interruptionPolicy != this.config.interruptionPolicy ||
+            before.mixWithOthers != this.config.mixWithOthers
+        ) {
+            audioFocus?.onConfigChanged()
+        }
         publish()
     }
 
@@ -380,11 +425,27 @@ internal object MediaSessionManager {
         audioFocus?.onPlayback(pb.playing, pb.appPauses)
     }
 
-    private fun disable() = runOnMain {
+    /** [handoverFrom] is the engine whose Dart turned the session off. Its
+     *  focus is then kept for [HANDOVER_MS], for the next player of the
+     *  app: an enable of that engine in time takes it over (see [enable]).
+     *  Released at once would let other apps take the audio in between,
+     *  and lose a call in progress and its resume. A detach, or an enable
+     *  that failed, releases it at once. */
+    private fun disable(handoverFrom: Any? = null) = runOnMain {
         enabled = false
         engines.onDisabled()
-        audioFocus?.release()
+        releaseHandover()
+        val focus = audioFocus
         audioFocus = null
+        if (focus != null && handoverFrom != null) {
+            focus.suspend()
+            handover = focus
+            handoverEngine = handoverFrom
+            mainHandler.postDelayed(handoverRelease, HANDOVER_MS)
+        } else {
+            focus?.release()
+            focusConfig = ConfigSnapshot.EMPTY
+        }
         config = ConfigSnapshot.EMPTY
         metadata = MetadataSnapshot.EMPTY
         playback = PlaybackSnapshot.EMPTY
@@ -447,15 +508,23 @@ internal object MediaSessionManager {
     /** Resolved by [MpvMediaSessionService.onGetSession]. */
     fun currentSession(): MediaSession? = session
 
+    private fun releaseHandover() {
+        mainHandler.removeCallbacks(handoverRelease)
+        handover?.release()
+        handover = null
+        handoverEngine = null
+    }
+
     private fun ensureAudioFocus() {
         val ctx = appContext ?: return
         if (audioFocus == null) {
             val port = AndroidFocusPort(ctx, mainHandler)
             audioFocus = AudioFocusController(
                 port = port,
-                policy = { config.interruptionPolicy },
+                policy = { focusConfig.interruptionPolicy },
                 emit = { cmd -> forwardCommand(cmd) },
                 onResumeArmedChanged = { if (enabled) player?.republish() },
+                mixWithOthers = { focusConfig.mixWithOthers },
             ).also { port.target = it }
         }
     }
@@ -549,6 +618,7 @@ internal object MediaSessionManager {
         fastForwardIntervalMs = (map["fastForwardIntervalMs"] as? Number)?.toLong() ?: 15_000,
         rewindIntervalMs = (map["rewindIntervalMs"] as? Number)?.toLong() ?: 15_000,
         isFavorite = map["isFavorite"] as? Boolean ?: false,
+        mixWithOthers = map["mixWithOthers"] as? Boolean ?: false,
     )
 
     private fun parseMetadata(map: Map<*, *>) = MetadataSnapshot(
@@ -577,6 +647,11 @@ internal object MediaSessionManager {
         hasPrevious = map["hasPrevious"] as? Boolean ?: true,
         appPauses = (map["appPauses"] as? Number)?.toLong() ?: 0,
     )
+
+    /** How long the focus of a session turned off waits for the next
+     *  enable of its engine (see [disable]). A crossfade hands the session
+     *  over in well under a second. */
+    private const val HANDOVER_MS = 2_000L
 
     private fun runOnMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {

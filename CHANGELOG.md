@@ -1,3 +1,16 @@
+## [0.8.1] - unreleased
+
+### Android, iOS
+**Added**
+- `MediaSession.mixWithOthers` plays along with the audio of other apps. On Android the player takes no audio focus, so calls neither pause nor mute it, and a headphone unplug still pauses. On iOS the session category mixes, and iOS then shows no Now Playing entry.
+
+### Android
+**Fixed**
+- Under `keepPlaying` a play after another app took the focus asks for it again. The player kept the old request and could play muted.
+- A call on a Bluetooth headset that the headset's unplug paused first resumes when the call ends, once an external output is connected again.
+- A session turned off and on again within 2 seconds by the same engine keeps the audio focus, the call in progress and its resume: a crossfade from one player to the next no longer lets other apps take the audio in between.
+- A change of `interruptionPolicy` or `mixWithOthers` while the session runs applies at once. It waited for the next play or pause.
+
 ## [0.8.0] - 24-11-2026
 
 ### libmpv-r27

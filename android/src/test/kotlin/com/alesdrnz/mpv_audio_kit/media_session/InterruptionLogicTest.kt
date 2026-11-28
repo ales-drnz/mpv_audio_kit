@@ -5,6 +5,7 @@
  */
 package com.alesdrnz.mpv_audio_kit.media_session
 
+import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import androidx.media3.common.Player
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -46,13 +47,43 @@ class InterruptionLogicTest {
     }
 
     @Test
-    fun `permanent loss is a no-op under keepPlaying`() {
+    fun `permanent loss under keepPlaying keeps playing and forgets the focus`() {
         val r = InterruptionLogic.onFocusChange(
             AudioManager.AUDIOFOCUS_LOSS, "keepPlaying",
             resumeArmed = false, wasPlaying = true,
         )
         assertNull(r.command, "keepPlaying never pauses")
-        assertFalse(r.abandonFocus)
+        // The system took the request off its stack: the next play must
+        // ask again (issue #32).
+        assertTrue(r.abandonFocus)
+    }
+
+    // ── A call after a noisy pause (issue #32) ──────────────────────────
+
+    @Test
+    fun `a transient loss soon after a noisy pause is the call behind it`() {
+        val loss = AudioManager.AUDIOFOCUS_LOSS_TRANSIENT
+        assertTrue(InterruptionLogic.isCallAfterNoisyPause(loss, 1_000, 1_000))
+        assertTrue(InterruptionLogic.isCallAfterNoisyPause(loss, 1_000, 3_000))
+        assertFalse(InterruptionLogic.isCallAfterNoisyPause(loss, 1_000, 3_001), "too late")
+        assertFalse(InterruptionLogic.isCallAfterNoisyPause(loss, null, 1_000), "no noisy pause")
+        assertFalse(InterruptionLogic.isCallAfterNoisyPause(loss, 2_000, 1_000), "before it")
+        assertFalse(
+            InterruptionLogic.isCallAfterNoisyPause(AudioManager.AUDIOFOCUS_LOSS, 1_000, 1_500),
+            "a permanent loss is no call",
+        )
+    }
+
+    @Test
+    fun `headsets and lines are external outputs, the phone itself is not`() {
+        for (t in listOf(
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES, AudioDeviceInfo.TYPE_USB_HEADSET,
+        )) assertTrue(InterruptionLogic.isExternalOutput(t), "type $t")
+        for (t in listOf(
+            AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE,
+            AudioDeviceInfo.TYPE_BLUETOOTH_SCO, AudioDeviceInfo.TYPE_TELEPHONY,
+        )) assertFalse(InterruptionLogic.isExternalOutput(t), "type $t")
     }
 
     // ── Transient focus loss (phone call, alarm) ────────────────────────

@@ -3204,7 +3204,7 @@ MediaAction: enum MediaAction
 MediaSession.@override String toString()
 MediaSession.@override bool operator ==(Object other)
 MediaSession.@override int get hashCode
-MediaSession.MediaSession copyWith({Object? title = unset, Object? artist = unset, Object? album = unset, MediaSessionArtwork? artwork, Object? duration = unset, Set<MediaAction>? actions, bool? isFavorite, InterruptionPolicy? interruptionPolicy, Duration? fastForwardInterval, Duration? rewindInterval, List<double>? supportedPlaybackRates, bool? autoApplyPlaylistNavigation, Object? appName = unset, Object? desktopEntry = unset})
+MediaSession.MediaSession copyWith({Object? title = unset, Object? artist = unset, Object? album = unset, MediaSessionArtwork? artwork, Object? duration = unset, Set<MediaAction>? actions, bool? isFavorite, InterruptionPolicy? interruptionPolicy, bool? mixWithOthers, Duration? fastForwardInterval, Duration? rewindInterval, List<double>? supportedPlaybackRates, bool? autoApplyPlaylistNavigation, Object? appName = unset, Object? desktopEntry = unset})
 MediaSession.final Duration fastForwardInterval
 MediaSession.final Duration rewindInterval
 MediaSession.final Duration? duration
@@ -3219,7 +3219,8 @@ MediaSession.final String? desktopEntry
 MediaSession.final String? title
 MediaSession.final bool autoApplyPlaylistNavigation
 MediaSession.final bool isFavorite
-MediaSession.new const ({this.title, this.artist, this.album, this.artwork = MediaSessionArtwork.embedded, this.duration, this.actions = const {MediaAction.play, MediaAction.pause, MediaAction.playPause, MediaAction.next, MediaAction.previous, MediaAction.seek}, this.isFavorite = false, this.interruptionPolicy = InterruptionPolicy.pauseAndResume, this.fastForwardInterval = const Duration(seconds: 15), this.rewindInterval = const Duration(seconds: 15), this.supportedPlaybackRates = const [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], this.autoApplyPlaylistNavigation = true, this.appName, this.desktopEntry})
+MediaSession.final bool mixWithOthers
+MediaSession.new const ({this.title, this.artist, this.album, this.artwork = MediaSessionArtwork.embedded, this.duration, this.actions = const {MediaAction.play, MediaAction.pause, MediaAction.playPause, MediaAction.next, MediaAction.previous, MediaAction.seek}, this.isFavorite = false, this.interruptionPolicy = InterruptionPolicy.pauseAndResume, this.mixWithOthers = false, this.fastForwardInterval = const Duration(seconds: 15), this.rewindInterval = const Duration(seconds: 15), this.supportedPlaybackRates = const [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0], this.autoApplyPlaylistNavigation = true, this.appName, this.desktopEntry})
 MediaSession: final class MediaSession
 MediaSessionArtwork.new custom const factory (CoverArt cover)
 MediaSessionArtwork.new uri const factory (Uri uri)
