@@ -199,8 +199,11 @@ void main() {
 
       test('A-B points set with no file loaded apply to every file', () async {
         await player.stop();
+        // Until the file is gone: idle-active turns on as the stop starts,
+        // and a point set while the file is still current belongs to it.
+        // mpv drops the current entry only once the file is unloaded.
         await waitUntil(
-          () async => await player.getRawProperty('idle-active') == 'yes',
+          () async => await player.getRawProperty('playlist-pos') == '-1',
         );
         await player.setAbLoopA(const Duration(milliseconds: 200));
         await player.setAbLoopB(const Duration(milliseconds: 400));
