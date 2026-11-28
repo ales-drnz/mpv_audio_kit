@@ -11,6 +11,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package_dart.dart' show withPackageDartLock;
+
 /// The `dart` executable of the Flutter SDK running the tests.
 String dartExecutable() {
   final root = Platform.environment['FLUTTER_ROOT'];
@@ -35,16 +37,19 @@ Future<ProcessResult> runDartProbe(
   Map<String, String> environment = const {},
 }) {
   final tmp = tempDir?.path;
-  return Process.run(
-    dartExecutable(),
-    [for (final d in defines) '-D$d', script, ...args],
-    workingDirectory: Directory.current.path,
-    environment: {
-      if (tmp != null) ...{'TMPDIR': tmp, 'TMP': tmp, 'TEMP': tmp},
-      ...environment,
-    },
-    stdoutEncoding: utf8,
-    stderrEncoding: utf8,
+  // In the package root, for the native assets: one at a time.
+  return withPackageDartLock(
+    () => Process.run(
+      dartExecutable(),
+      [for (final d in defines) '-D$d', script, ...args],
+      workingDirectory: Directory.current.path,
+      environment: {
+        if (tmp != null) ...{'TMPDIR': tmp, 'TMP': tmp, 'TEMP': tmp},
+        ...environment,
+      },
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    ),
   );
 }
 
