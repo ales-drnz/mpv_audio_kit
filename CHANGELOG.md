@@ -1,5 +1,9 @@
 ## [0.8.1] - unreleased
 
+### All platforms
+**Fixed**
+- `setAbLoopA` and `setAbLoopB` right after `open`, `next` or `stop` wait until mpv has changed file, 2 seconds at most. A point set while mpv still unloaded the old file was lost, and one set before the new file started stayed on every file after it.
+
 ### Android, iOS
 **Added**
 - `MediaSession.mixWithOthers` plays along with the audio of other apps. On Android the player takes no audio focus, so calls neither pause nor mute it, and a headphone unplug still pauses. On iOS the session category mixes, and iOS then shows no Now Playing entry.

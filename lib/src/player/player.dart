@@ -25,6 +25,7 @@ import '../internals/core_events.dart';
 import '../internals/debug_log.dart';
 import '../internals/duration_seconds.dart';
 import '../internals/entry_table.dart';
+import '../internals/file_boundary.dart';
 import '../internals/hook_table.dart';
 import '../internals/mpv_audio_kit.dart';
 import '../internals/mpv_float.dart';

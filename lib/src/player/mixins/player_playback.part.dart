@@ -436,10 +436,13 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   ///
   /// The points belong to the current file: when it ends, or another file
   /// loads, they go back to `null`. Points set with no file loaded apply to
-  /// every file instead. Keep both inside the file: past its end, the end
+  /// every file instead. A point set while mpv changes file, right after
+  /// [open], [next] or [stop], waits until the change is done, 2 seconds at
+  /// most: it then belongs to the new file, or to every file after a stop. Keep both inside the file: past its end, the end
   /// of the file seeks back to A again and again. A live [PcmSource] entry
   /// plays on past B.
   Future<void> setAbLoopA(Duration? position) async {
+    await _awaitFileBoundary();
     await _write(
       'ab-loop-a',
       position == null ? 'no' : durationToSeconds(position).toStringAsFixed(6),
@@ -452,6 +455,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// Sets the A-B loop end point. Pass `null` to disable. Like A, it
   /// belongs to the current file. See [setAbLoopA].
   Future<void> setAbLoopB(Duration? position) async {
+    await _awaitFileBoundary();
     await _write(
       'ab-loop-b',
       position == null ? 'no' : durationToSeconds(position).toStringAsFixed(6),
@@ -459,6 +463,31 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
       position,
       (s) => s.copyWith(abLoopB: position),
     );
+  }
+
+  /// Waits until mpv is past a change of file, [kFileBoundaryWait] at
+  /// most, for a write of the A-B points. mpv saves them when a file starts
+  /// and puts them back when it ends (`reset-on-next-file`), after the
+  /// command that changed the file has replied: a point written in between
+  /// went with the stop, or stayed on every file after a load. mpv is past
+  /// the change when a file plays (`playback-abort` off: its start saved
+  /// the points), or when it is idle with no file and none to load
+  /// (`idle-active` on and no `path`: the end put them back). One
+  /// `expand-text` reads the three at once.
+  Future<void> _awaitFileBoundary() async {
+    await _gate();
+    final deadline = DateTime.now().add(kFileBoundaryWait);
+    while (!_disposed) {
+      final (rc, text) = await _calls.commandResult([
+        'expand-text',
+        r'${playback-abort}|${idle-active}|${?path:file}',
+      ]);
+      // A core that cannot tell: write as before.
+      if (rc < 0 || text is! String) return;
+      if (isPastFileBoundary(text)) return;
+      if (DateTime.now().isAfter(deadline)) return;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
   }
 
   /// Sets how many times playback jumps back to A after the first pass:
