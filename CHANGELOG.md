@@ -1,4 +1,4 @@
-## [0.8.1] - unreleased
+## [0.8.1] - 29-11-2026
 
 ### Contributions
 - [@sthrnilshaaa](https://github.com/sthrnilshaaa): reported four audio focus problems on Android, with their fixes ([#32](https://github.com/ales-drnz/mpv_audio_kit/issues/32)).
