@@ -1,29 +1,30 @@
 ## [0.8.1] - unreleased
 
+### Contributions
+- [@sthrnilshaaa](https://github.com/sthrnilshaaa): reported four audio focus problems on Android, with their fixes ([#32](https://github.com/ales-drnz/mpv_audio_kit/issues/32)).
+
 ### All platforms
 **Changed**
-- mpv no longer loads the files next to a local file: `sub-auto` is off, as the documentation of `rescanExternalFiles` already said. mpv listed the whole folder of every local file it loaded, a wait on a network mount or a large folder, and took a `.lrc` or `.srt` there as a track. `setRawProperty('sub-auto', 'exact')` turns it on again.
+- `sub-auto` is off: mpv no longer lists the folder of each local file or loads a `.lrc` or `.srt` next to it as a track.
 
 **Fixed**
-- `setAbLoopA` and `setAbLoopB` right after `open`, `next` or `stop` wait until mpv has changed file, 2 seconds at most. A point set while mpv still unloaded the old file was lost, and one set before the new file started stayed on every file after it.
-- `next` and `previous` right after a `stop(keepPlaylist: true)` that the app did not await move the entry it keeps. They could send a playlist command over the stop and leave the entry where it was.
+- `setAbLoopA` and `setAbLoopB` right after `open`, `next` or `stop` apply to the right file.
+- `next` and `previous` right after a `stop(keepPlaylist: true)` that is not awaited move the entry it keeps.
 
 **Docs**
-- The network topic gives the real cost of a host that never answers: the network timeout on each of the five tries, about 5 minutes with the default of 60 s.
-- The errors topic says that a failed entry, or one cut short, does not stop the playlist: the player goes on to the next entry, as mpv does.
-- The platform table of the README gives HarmonyOS and the browsers a minimum version like the other rows, and its setup section is called Platform setup.
+- The README gives a minimum version for HarmonyOS and the browsers.
 
 ### Android, iOS
 **Added**
-- `MediaSession.mixWithOthers` plays along with the audio of other apps. On Android the player takes no audio focus, so calls neither pause nor mute it, and a headphone unplug still pauses. On iOS the session category mixes, and iOS then shows no Now Playing entry.
+- `MediaSession.mixWithOthers` plays along with the audio of other apps. On iOS the session then has no Now Playing entry.
 
 ### Android
 **Fixed**
-- Under `keepPlaying` a play after another app took the focus asks for it again. The player kept the old request and could play muted.
-- A call on a Bluetooth headset that the headset's unplug paused first resumes when the call ends, once an external output is connected again.
-- A session turned off and on again within 2 seconds by the same engine keeps the audio focus, the call in progress and its resume: a crossfade from one player to the next no longer lets other apps take the audio in between.
-- A change of `interruptionPolicy` or `mixWithOthers` while the session runs applies at once. It waited for the next play or pause.
-- After a focus loss the player no longer takes the focus back from the call or the app that took it. A playback update Dart sent before it took the pause still read as playing, and the player asked for the focus again.
+- `keepPlaying` asks for the audio focus again after another app took it, instead of playing muted.
+- A call that starts with the Bluetooth headset dropping resumes at its end, once a headset is back.
+- A session turned off and on again within 2 seconds, as in a crossfade, keeps the audio focus and the resume of a call.
+- A change of `interruptionPolicy` or `mixWithOthers` applies at once.
+- After a focus loss the player no longer takes the focus back from the call or the app that took it.
 
 ## [0.8.0] - 24-11-2026
 
