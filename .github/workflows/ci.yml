@@ -396,10 +396,17 @@ jobs:
           run-id: ${{ needs.changes.outputs.libmpv_run }}
           token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           pubspecs: pubspec.yaml
-      # In runs of 100 files: the whole list is past the 8191 characters
-      # a command line of cmd.exe holds, which flutter.bat goes through.
+      # In batches of 100 files (the whole list is past what a cmd.exe
+      # command line holds), each with its exit code and json report.
       - name: flutter test -x network (files that touch the host)
-        run: scripts/ci/platform_tests.sh | xargs -n 100 flutter test -x network
+        run: scripts/ci/platform_tests.sh | scripts/ci/test_batches.sh -x network
+      - name: Upload the batch reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-test-batches
+          path: test-batches
+          if-no-files-found: ignore
 
   # The whole suite on the oldest Flutter pubspec.yaml declares, where
   # Analyze alone ran, and then the hook on the oldest version of each
