@@ -376,6 +376,81 @@ if [ "$sdk" = 29 ]; then
 else
   run_keys dispatch
 fi
+# Real calls (issue #32): the test prints "[host] <command>" and waits;
+# this runs the commands in order. gsm call, accept and cancel go to the
+# emulator console, and Telecom takes and gives back the audio focus as
+# on a phone. noisy sends ACTION_AUDIO_BECOMING_NOISY as root: the image
+# has no headset port for AudioService to unplug. An image without
+# telephony (TV, Wear), or one that refuses root, skips the file.
+calls=android_call_test.dart
+run_calls() {
+  local try=0 spent=0 result=''
+  if ! a shell pm list features | grep -q 'feature:android.hardware.telephony$'; then
+    outcome $calls skip
+    return
+  fi
+  if [ "$(a shell id -un | tr -d '\r')" != root ]; then
+    outcome $calls skip
+    return
+  fi
+  while [ $spent -lt 2 ] && [ $try -lt 3 ]; do
+    try=$((try + 1))
+    echo "== $calls on API $api (try $try)"
+    if ! prepare "$calls"; then
+      echo "::warning::no adb link for $calls on API $api"
+      spent=$((spent + 1))
+      continue
+    fi
+    calls_try "$try"
+    case $? in
+      0) result=pass; break ;;
+      2) recover "$calls"; continue ;;
+      3) spent=$((spent + 1)); result=fail; break ;;
+    esac
+    spent=$((spent + 1))
+    dump "calls-$try"
+  done
+  [ -z "$result" ] && result=infra
+  # A call left ringing would hold the focus for every file after.
+  a emu gsm cancel 5551234 > /dev/null 2>&1 || true
+  outcome $calls "$result"
+}
+# One try, number $1: 0 pass, 1 timed out before the tests started, 2 a
+# link lost before they started, 3 fail.
+calls_try() { # try
+  local log pid sent=0 r cue cues
+  log="emu-logs/calls-$api-$1$tag.log"
+  flutter_try "$calls" "$log"
+  pid=$ftpid
+  while kill -0 $pid 2> /dev/null; do
+    start_deadline "$log"
+    mapfile -t cues < <(grep -oE '\[host\] (gsm (call|accept|cancel)|noisy)' "$log")
+    while [ $sent -lt ${#cues[@]} ]; do
+      cue=${cues[$sent]#\[host\] }
+      echo "host: $cue at $(date +%T)"
+      case $cue in
+        'gsm call') a emu gsm call 5551234 ;;
+        # Telecom answers a call once it rings.
+        'gsm accept') sleep 1; a emu gsm accept 5551234 ;;
+        'gsm cancel') a emu gsm cancel 5551234 ;;
+        noisy) a shell am broadcast -a android.media.AUDIO_BECOMING_NOISY \
+          -p com.alesdrnz.mpv_audio_kit_test_app > /dev/null ;;
+      esac
+      sent=$((sent + 1))
+      a shell dumpsys audio > "emu-logs/calls-audio-$api-$1-$sent.txt" 2>&1
+    done
+    sleep 0.2
+  done
+  wait $pid
+  r=$?
+  [ $nostart = 1 ] && r=124
+  cat "$log"
+  if [ $r = 0 ]; then return 0; fi
+  if link_lost "$log"; then return 2; fi
+  if { [ $r = 124 ] || [ $r = 137 ]; } && ! started "$log"; then return 1; fi
+  return 3
+}
+run_calls
 # F278: the test waits for the kill. One try: the kill is part of it.
 f278=android_audiotrack_dead_object_test.dart
 run_f278() {
@@ -447,6 +522,7 @@ if [ ${#infra_files[@]} -gt 0 ]; then
       case $item in
         "$f278") run_f278 repass ;;
         android_remote_keys_test.dart:*) run_keys "${item#*:}" ;;
+        "$calls") run_calls ;;
         *) run "$item" ;;
       esac
     done
