@@ -1,8 +1,15 @@
 ## [0.8.1] - unreleased
 
 ### All platforms
+**Changed**
+- mpv no longer loads the files next to a local file: `sub-auto` is off, as the documentation of `rescanExternalFiles` already said. mpv listed the whole folder of every local file it loaded, a wait on a network mount or a large folder, and took a `.lrc` or `.srt` there as a track. `setRawProperty('sub-auto', 'exact')` turns it on again.
+
 **Fixed**
 - `setAbLoopA` and `setAbLoopB` right after `open`, `next` or `stop` wait until mpv has changed file, 2 seconds at most. A point set while mpv still unloaded the old file was lost, and one set before the new file started stayed on every file after it.
+- `next` and `previous` right after a `stop(keepPlaylist: true)` that the app did not await move the entry it keeps. They could send a playlist command over the stop and leave the entry where it was.
+
+**Docs**
+- The network topic gives the real cost of a host that never answers: the network timeout on each of the five tries, about 5 minutes with the default of 60 s.
 
 ### Android, iOS
 **Added**

@@ -116,9 +116,11 @@ mixin _TracksModule on _PlayerBase {
   ///
   /// It loads only what mpv's auto-load options allow, and the player's
   /// defaults allow none of it: cover images need [setCoverArtAuto], and
-  /// companion audio files need mpv's `audio-file-auto`, set with
-  /// [Player.setRawProperty]. What it finds shows in [FileState.tracks]
-  /// only; a cover image does not reach [PlayerStream.coverArt].
+  /// subtitle files such as `.lrc` and companion audio files need mpv's
+  /// `sub-auto` and `audio-file-auto`, set with [Player.setRawProperty].
+  /// With one of them on, mpv lists the folder of every local file it
+  /// loads. What it finds shows in [FileState.tracks] only; a cover image
+  /// does not reach [PlayerStream.coverArt].
   Future<void> rescanExternalFiles({bool keepSelection = false}) async {
     await _gate();
     await _calls.commandChecked([
