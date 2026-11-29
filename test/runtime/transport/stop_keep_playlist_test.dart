@@ -45,8 +45,10 @@ void main() {
     test('keeps the entries and the index of the one stopped', () async {
       final player = await playingSecondOfThree();
       await player.stop(keepPlaylist: true);
+      // Until the file is gone: idle-active turns on as the stop starts,
+      // and mpv keeps the entry current until the unload.
       await waitUntil(
-        () async => await player.getRawProperty('idle-active') == 'yes',
+        () async => await player.getRawProperty('playlist-pos') == '-1',
       );
       final playlist = player.state.playback.playlist;
       expect(playlist.items, hasLength(3));
@@ -231,6 +233,50 @@ void main() {
       expect(await player.next(), isFalse);
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(await player.getRawProperty('idle-active'), 'yes');
+    }, timeout: t);
+
+    // The window between the stop and the unload: a next() of the app or
+    // of the media session that does not wait for the stop, and one that
+    // lands while mpv still unloads the file (held in on_unload).
+    test('a next() right after a stop not awaited moves the entry, and '
+        'nothing loads', () async {
+      final player = await playingSecondOfThree();
+      unawaited(player.stop(keepPlaylist: true));
+      expect(await player.next(), isTrue);
+      await idle(player);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(await player.getRawProperty('idle-active'), 'yes');
+      expect(player.state.playback.playlist.index, 2);
+      expect(player.state.playback.playWhenReady, isFalse);
+    }, timeout: t);
+
+    test('a next() while mpv still unloads the file moves the entry, and '
+        'nothing loads', () async {
+      final player = await playingSecondOfThree();
+      await player.registerHook(
+        Hook.unload,
+        timeout: const Duration(seconds: 5),
+      );
+      final held = Completer<int>();
+      final hooks = player.stream.hook.listen((e) {
+        if (e.hook == Hook.unload && !held.isCompleted) {
+          held.complete(e.id);
+        } else {
+          unawaited(player.continueHook(e.id));
+        }
+      });
+      addTearDown(hooks.cancel);
+      await player.stop(keepPlaylist: true);
+      final id = await held.future.timeout(const Duration(seconds: 5));
+      final moved = player.next();
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      await player.continueHook(id);
+      expect(await moved, isTrue);
+      await idle(player);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(await player.getRawProperty('idle-active'), 'yes');
+      expect(player.state.playback.playlist.index, 2);
+      expect(player.state.playback.playWhenReady, isFalse);
     }, timeout: t);
 
     test('an open() right after the stop plays, and nothing is kept', () async {

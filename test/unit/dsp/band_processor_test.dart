@@ -4,12 +4,13 @@
 // found in the LICENSE file.
 
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:test/test.dart';
+
+import '../../_helpers/package_dart.dart';
 
 const _rate = 48000;
 const _window = 4096;
@@ -31,23 +32,6 @@ PcmFrame _frame(int end) {
   );
 }
 
-String _dart() {
-  final root = Platform.environment['FLUTTER_ROOT'];
-  if (root != null) {
-    final exe = Platform.isWindows ? 'dart.exe' : 'dart';
-    final path = [
-      root,
-      'bin',
-      'cache',
-      'dart-sdk',
-      'bin',
-      exe,
-    ].join(Platform.pathSeparator);
-    if (File(path).existsSync()) return path;
-  }
-  return 'dart';
-}
-
 void main() {
   // BandProcessor is public and takes any SpectrumSettings: in a release
   // build the constructor asserts are skipped, and an overlapFactor of 0
@@ -57,9 +41,9 @@ void main() {
     'settings out of range are refused, in a build without asserts',
     testOn: 'mac-os || linux || windows',
     () async {
-      final result = await Process.run(_dart(), [
+      final result = await runOutsidePackage(
         'test/_helpers/probes/band_processor_probe.dart',
-      ], stdoutEncoding: utf8);
+      );
       expect(result.exitCode, 0, reason: '${result.stderr}');
       final report =
           jsonDecode((result.stdout as String).trim().split('\n').last)

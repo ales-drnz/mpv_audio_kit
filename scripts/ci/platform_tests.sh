@@ -6,8 +6,9 @@
 # Prints the test files whose result can depend on the host, one per line:
 # the ones under test/runtime, test/media_session and test/packaging, and
 # elsewhere the ones that import dart:io, dart:ffi or package:ffi, carry
-# @TestOn, or reach libmpv through the test helpers. The rest is Dart alone,
-# and gives on macOS what it gives on Linux, which runs the whole suite.
+# @TestOn, reach libmpv through the test helpers, or start a dart process.
+# The rest is Dart alone, and gives on macOS what it gives on Linux, which
+# runs the whole suite.
 # Test (macOS) in ci.yml runs only these.
 #
 #   scripts/ci/platform_tests.sh [repository root]
@@ -20,6 +21,7 @@ marks="^import 'dart:(io|ffi)'|^import 'package:ffi/|^@TestOn"
 marks+="|runtimeSuite|libmpvReleaseGroup|needsLibmpvRelease|skipMissing"
 marks+="|libmpvSkipReason|resolveLibmpv|slowCoreShimSuite|buildPlayer"
 marks+="|MpvAudioKit\.ensureInitialized|(^|[^A-Za-z0-9_])Player\("
+marks+="|runOutsidePackage|withPackageDartLock|runDartProbe"
 
 find test -name '*_test.dart' | LC_ALL=C sort | while read -r f; do
   case "$f" in

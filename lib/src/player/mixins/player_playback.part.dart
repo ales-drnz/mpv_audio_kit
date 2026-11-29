@@ -255,8 +255,27 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     return null;
   }
 
+  /// A `stop(keepPlaylist: true)` still on its way: [next] and [previous]
+  /// wait for it, so they move the entry it keeps instead of sending a
+  /// playlist command over the stop (a next of the app or of the media
+  /// session that does not wait for the stop).
+  Future<void>? _keptStopping;
+
   /// [stop] for a command of the media session (see [_pause]).
-  Future<void> _stop({bool keepPlaylist = false}) async {
+  Future<void> _stop({bool keepPlaylist = false}) {
+    if (!keepPlaylist) return _stopNow(keepPlaylist: false);
+    final done = _stopNow(keepPlaylist: true);
+    final settled = done.then<void>((_) {}, onError: (Object _) {});
+    _keptStopping = settled;
+    unawaited(
+      settled.whenComplete(() {
+        if (identical(_keptStopping, settled)) _keptStopping = null;
+      }),
+    );
+    return done;
+  }
+
+  Future<void> _stopNow({required bool keepPlaylist}) async {
     _checkNotDisposed();
     // Claim the load epoch synchronously so an in-flight open() that is
     // still resolving its URI aborts instead of resuming after this call
