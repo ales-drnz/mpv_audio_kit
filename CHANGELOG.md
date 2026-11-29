@@ -10,6 +10,7 @@
 
 **Docs**
 - The network topic gives the real cost of a host that never answers: the network timeout on each of the five tries, about 5 minutes with the default of 60 s.
+- The errors topic says that a failed entry, or one cut short, does not stop the playlist: the player goes on to the next entry, as mpv does.
 
 ### Android, iOS
 **Added**

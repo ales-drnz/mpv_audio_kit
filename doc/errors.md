@@ -59,6 +59,10 @@ Its `endFile` event comes later, with `reason: stop`, when the entry is stopped 
 - A seek after a cut reads again, and the entry plays on if the server answers. `completed` turns false and true again, with the new `readError`, also when the seek lands on the end.
 - `duration` can be an estimate, so comparing it with `position` does not detect a cut.
 
+### The next entry after an error
+
+An entry that fails to open, and one cut short by a read error, does not stop the playlist: the player goes on to the next entry, as mpv does, also when the network is down. The failed entry ends with an `EndFileError` on `stream.error` and with its `endFile` event, which name the entry.
+
 ## Silent output
 
 `stream.audioOutputState` follows the audio output.
