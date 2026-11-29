@@ -145,6 +145,11 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     'audio-fallback-to-null': 'yes',
     'audio-display': 'embedded-first',
     'cover-art-auto': 'no',
+    // No sidecar files: with sub-auto on (mpv's exact), every local file
+    // makes mpv list its whole folder, a wait on a network mount or a big
+    // folder, and a .lrc or .srt next to it becomes a track. With the
+    // three auto-load options off, mpv lists no folder (loadfile.c).
+    'sub-auto': 'no',
     'image-display-duration': 'inf',
     'keep-open': 'yes',
     'idle': 'yes',

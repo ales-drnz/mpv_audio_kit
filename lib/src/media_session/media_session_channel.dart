@@ -341,6 +341,7 @@ class MediaSessionChannel {
       'actions': [for (final a in s.actions) a.name],
       'isFavorite': s.isFavorite,
       'interruptionPolicy': s.interruptionPolicy.name,
+      'mixWithOthers': s.mixWithOthers,
       'fastForwardIntervalMs': s.fastForwardInterval.inMilliseconds,
       'rewindIntervalMs': s.rewindInterval.inMilliseconds,
       // A plain list: the codec writes a Float64List as typed data, which

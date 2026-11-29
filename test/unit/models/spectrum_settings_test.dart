@@ -3,28 +3,11 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:test/test.dart';
 
-/// The `dart` executable of the Flutter SDK running the tests.
-String _dart() {
-  final root = Platform.environment['FLUTTER_ROOT'];
-  if (root != null) {
-    final exe = Platform.isWindows ? 'dart.exe' : 'dart';
-    final path = [
-      root,
-      'bin',
-      'cache',
-      'dart-sdk',
-      'bin',
-      exe,
-    ].join(Platform.pathSeparator);
-    if (File(path).existsSync()) return path;
-  }
-  return 'dart';
-}
+import '../../_helpers/package_dart.dart';
 
 void main() {
   group('SpectrumSettings construction asserts', () {
@@ -155,9 +138,9 @@ void main() {
     testOn: 'mac-os || linux || windows',
     () {
       test('refuses what the asserts refuse and passes the rest', () async {
-        final result = await Process.run(_dart(), [
+        final result = await runOutsidePackage(
           'test/_helpers/probes/spectrum_settings_probe.dart',
-        ], stdoutEncoding: utf8);
+        );
         expect(result.exitCode, 0, reason: '${result.stderr}');
         final report =
             jsonDecode((result.stdout as String).trim().split('\n').last)

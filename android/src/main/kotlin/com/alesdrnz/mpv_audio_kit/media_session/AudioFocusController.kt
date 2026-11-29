@@ -34,6 +34,10 @@ internal class AudioFocusController(
     private val policy: () -> String,
     private val emit: (Map<String, Any?>) -> Unit,
     private val onResumeArmedChanged: () -> Unit = {},
+    // `MediaSession.mixWithOthers`: no focus at all, so other apps keep
+    // playing and no focus change reaches the player.
+    private val mixWithOthers: () -> Boolean = { false },
+    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private var hasFocus = false
     // The session publishes this latch (see [PublishedIntent]), so a change
@@ -54,6 +58,27 @@ internal class AudioFocusController(
     // The count of pauses and stops the app made, as the last playback
     // push gave it, or `null` before the first one (see [onPlayback]).
     private var appPauses: Long? = null
+    // When a headphone unplug paused a playing player, until the next
+    // focus change: a call right after it resumes as if it had paused the
+    // player itself (see [InterruptionLogic.isCallAfterNoisyPause]).
+    private var noisyPauseAtMs: Long? = null
+    // The armed resume follows a headphone unplug: at the gain it plays
+    // only with an external output back (see [FocusPort.hasExternalOutput]).
+    private var resumeNeedsExternalOutput = false
+    // Between [suspend] and [attach] or [release]: the session is off,
+    // the focus is kept for the next player of the app, and no command
+    // goes out, since no player would take it.
+    private var suspended = false
+    // The call ended while [suspended]: the next player resumes at [attach].
+    private var resumeAtAttach = false
+    // When this controller last sent a pause to a playing player, until
+    // Dart's push of the paused player: a push still playing before it is
+    // stale (see [onPlayback]). A pause to a paused player gets no push.
+    private var pauseSentAtMs: Long? = null
+    // keepPlaying went on playing through a permanent loss: the focus is
+    // the other app's until the player pauses, and a push while it still
+    // plays (a seek, a track) must not take it back.
+    private var lostWhilePlaying = false
 
     /** A transient loss paused the player, and the next gain resumes it. */
     val resumeArmed: Boolean get() = resumeOnFocusGain
@@ -68,21 +93,42 @@ internal class AudioFocusController(
         val seen = this.appPauses
         this.appPauses = appPauses
         if (seen != null && seen != appPauses) disarm()
-        if (playing) onPlaybackActive() else onPlaybackInactive()
+        if (!playing) {
+            pauseSentAtMs = null
+            onPlaybackInactive()
+            return
+        }
+        // A push Dart sent before it took the pause of a focus loss: taken
+        // for a play, it would ask for the focus again and take it back
+        // from the call or the app that has it.
+        val sent = pauseSentAtMs
+        if (sent != null && nowMs() - sent <= InterruptionLogic.STALE_PUSH_MS) return
+        pauseSentAtMs = null
+        onPlaybackActive()
     }
 
     /** Playback became active: take focus and listen for headphone unplug.
      *  Gate on the request result — a FAILED/DELAYED grant pauses instead of
-     *  barging over a non-duckable holder (active call / assistant). */
+     *  barging over a non-duckable holder (active call / assistant). Under
+     *  [mixWithOthers] the player holds no focus: it gives back any it has
+     *  and only listens for the unplug, as Media3 does with
+     *  `handleAudioFocus` off. */
     private fun onPlaybackActive() {
         playbackActive = true
+        noisyPauseAtMs = null
+        port.listenNoisy(true)
+        if (mixWithOthers()) {
+            dropFocus()
+            return
+        }
+        if (lostWhilePlaying) return
         val duringLoss = transientLoss
         val result = requestFocus()
         if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) transientLoss = false
-        port.listenNoisy(true)
         val r = InterruptionLogic.onFocusRequestResult(result, policy(), duringLoss)
         resumeOnFocusGain = r.resumeOnFocusGain
-        r.command?.let { emit(mapOf("type" to it)) }
+        resumeNeedsExternalOutput = false
+        r.command?.let(::send)
     }
 
     /** Playback paused (intent off): drop the headphone-unplug receiver — a
@@ -90,6 +136,7 @@ internal class AudioFocusController(
      *  a quick resume doesn't re-duck other apps. */
     private fun onPlaybackInactive() {
         playbackActive = false
+        lostWhilePlaying = false
         port.listenNoisy(false)
     }
 
@@ -97,6 +144,25 @@ internal class AudioFocusController(
      *  (see [InterruptionLogic.onExternalPause]). */
     fun disarm() {
         resumeOnFocusGain = InterruptionLogic.onExternalPause().resumeOnFocusGain
+        resumeNeedsExternalOutput = false
+        noisyPauseAtMs = null
+        resumeAtAttach = false
+    }
+
+    /** The interruption policy or [mixWithOthers] changed while the session
+     *  runs: apply it now, not at the next play or pause. A resume armed
+     *  under pauseAndResume goes with any other policy, as on the web, and
+     *  under [mixWithOthers] the focus goes too. A player that plays takes
+     *  the focus once [mixWithOthers] is off again. */
+    fun onConfigChanged() {
+        if (policy() != PAUSE_AND_RESUME) disarm()
+        // Only keepPlaying plays on without the focus.
+        if (policy() != KEEP_PLAYING) lostWhilePlaying = false
+        if (mixWithOthers()) {
+            dropFocus()
+        } else if (playbackActive && !hasFocus) {
+            onPlaybackActive()
+        }
     }
 
     /** Session disabled / engine detached: drop focus and the receiver. */
@@ -106,24 +172,101 @@ internal class AudioFocusController(
         resumeOnFocusGain = false
         playbackActive = false
         transientLoss = false
+        noisyPauseAtMs = null
+        resumeNeedsExternalOutput = false
+        suspended = false
+        resumeAtAttach = false
+        pauseSentAtMs = null
+        lostWhilePlaying = false
+    }
+
+    /** The session went off, and the app may enable it again on another
+     *  player in a moment (a crossfade hands it from one to the next):
+     *  keep the focus, the call in progress and its resume, so other apps
+     *  do not take the audio in between and the end of the call still
+     *  resumes. The session [release]s this controller if no [attach]
+     *  comes. */
+    fun suspend() {
+        port.listenNoisy(false)
+        playbackActive = false
+        noisyPauseAtMs = null
+        suspended = true
+    }
+
+    /** The session is on again, on a new player whose first playback push
+     *  is [playing] and [appPauses]. Its count of the app's pauses starts
+     *  here. A call that ended while [suspended] resumes it now, as the
+     *  gain would have. */
+    fun attach(playing: Boolean, appPauses: Long) {
+        suspended = false
+        this.appPauses = null
+        onPlayback(playing, appPauses)
+        if (resumeAtAttach) {
+            resumeAtAttach = false
+            if (resumeOnFocusGain) onFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        }
     }
 
     /** An `OnAudioFocusChangeListener` callback, from [port]. */
     fun onFocusChange(focusChange: Int) {
+        if (mixWithOthers()) return
+        // A headphone unplug just paused the player for this call: the
+        // call interrupted a playing player all the same.
+        val afterNoisy =
+            InterruptionLogic.isCallAfterNoisyPause(focusChange, noisyPauseAtMs, nowMs())
+        if (focusChange != AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK) noisyPauseAtMs = null
         val r = InterruptionLogic.onFocusChange(
-            focusChange, policy(), resumeOnFocusGain, wasPlaying = playbackActive,
+            focusChange, policy(), resumeOnFocusGain,
+            wasPlaying = playbackActive || afterNoisy,
         )
         transientLoss = InterruptionLogic.transientLossAfter(focusChange, policy(), transientLoss)
+        if (afterNoisy && r.resumeOnFocusGain) resumeNeedsExternalOutput = true
+        if (focusChange == AudioManager.AUDIOFOCUS_GAIN && suspended && resumeOnFocusGain) {
+            // No player takes the play now: the next one does, at attach.
+            resumeAtAttach = true
+            return
+        }
+        var command = r.command
+        if (command == InterruptionLogic.PLAY && resumeNeedsExternalOutput &&
+            !port.hasExternalOutput()
+        ) {
+            // The headset did not come back: the phone's own speaker must
+            // not start playing (the reason a noisy pause never resumes).
+            command = null
+        }
         resumeOnFocusGain = r.resumeOnFocusGain
-        if (r.abandonFocus) abandonFocus()
-        r.command?.let { emit(mapOf("type" to it)) }
+        if (!r.resumeOnFocusGain) resumeNeedsExternalOutput = false
+        if (r.abandonFocus) {
+            abandonFocus()
+            // keepPlaying plays on without the focus (InterruptionLogic).
+            if (r.command == null && playbackActive) lostWhilePlaying = true
+        }
+        command?.let(::send)
     }
 
-    /** `ACTION_AUDIO_BECOMING_NOISY`, from [port]. */
+    /** `ACTION_AUDIO_BECOMING_NOISY`, from [port]. During a call whose
+     *  resume is armed the unplug keeps it, bound to an external output
+     *  at the gain; otherwise it disarms, and a call right after it may
+     *  arm it again (see [onFocusChange]). */
     fun onBecomingNoisy() {
         val r = InterruptionLogic.onBecomingNoisy()
-        resumeOnFocusGain = r.resumeOnFocusGain
-        r.command?.let { emit(mapOf("type" to it)) }
+        if (transientLoss && resumeOnFocusGain) {
+            resumeNeedsExternalOutput = true
+        } else {
+            resumeOnFocusGain = r.resumeOnFocusGain
+            resumeNeedsExternalOutput = false
+            noisyPauseAtMs = if (playbackActive) nowMs() else null
+        }
+        r.command?.let(::send)
+    }
+
+    private fun send(command: String) {
+        if (suspended) return
+        when (command) {
+            InterruptionLogic.PAUSE -> if (playbackActive) pauseSentAtMs = nowMs()
+            InterruptionLogic.PLAY -> pauseSentAtMs = null
+        }
+        emit(mapOf("type" to command))
     }
 
     /** Requests focus and returns the raw `AUDIOFOCUS_REQUEST_*` result so the
@@ -137,9 +280,23 @@ internal class AudioFocusController(
         return result
     }
 
+    /** [mixWithOthers]: give back the focus and forget the call and its
+     *  resume, which only a focus holder hears the end of. */
+    private fun dropFocus() {
+        if (hasFocus) abandonFocus()
+        transientLoss = false
+        resumeOnFocusGain = false
+        resumeNeedsExternalOutput = false
+    }
+
     private fun abandonFocus() {
         port.abandonFocus()
         hasFocus = false
+    }
+
+    private companion object {
+        const val PAUSE_AND_RESUME = "pauseAndResume"
+        const val KEEP_PLAYING = "keepPlaying"
     }
 }
 
@@ -152,6 +309,10 @@ internal interface FocusPort {
 
     /** Registers the becoming noisy receiver, or unregisters it. */
     fun listenNoisy(on: Boolean)
+
+    /** Whether an external output is connected now (see
+     *  [InterruptionLogic.isExternalOutput]). */
+    fun hasExternalOutput(): Boolean
 }
 
 /** [FocusPort] on the [AudioManager] of [context]. Its callbacks go to
@@ -215,6 +376,14 @@ internal class AndroidFocusPort(
             audioManager.abandonAudioFocus(focusListener)
         }
     }
+
+    // The connected outputs, not the route of media: the route reads SCO
+    // or the speaker for a moment as a call ends, while a paired headset
+    // stays connected through the call (AudioDeviceBroker only suspends
+    // A2DP for SCO).
+    override fun hasExternalOutput(): Boolean =
+        audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+            .any { InterruptionLogic.isExternalOutput(it.type) }
 
     override fun listenNoisy(on: Boolean) {
         if (on == noisyRegistered) return

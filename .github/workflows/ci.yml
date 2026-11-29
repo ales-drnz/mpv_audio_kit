@@ -290,7 +290,7 @@ jobs:
       # audio library linked at load time; PipeWire and PulseAudio are
       # opened only if present.
       - name: Install libmpv runtime dependencies
-        run: sudo apt-get update && sudo apt-get install -y libasound2t64 pulseaudio pulseaudio-utils
+        run: scripts/ci/apt_install.sh libasound2t64 pulseaudio pulseaudio-utils
       # The runner has no audio device, so every output fell back to
       # ao=null and the tests that need a real one (the lowLatency start,
       # the system mixer) skipped. A PulseAudio server with a null sink is
@@ -329,7 +329,7 @@ jobs:
         if: failure()
         run: |
           ls /tmp/cores/core.* >/dev/null 2>&1 || { echo "no core dumps"; exit 0; }
-          sudo apt-get install -y gdb
+          scripts/ci/apt_install.sh gdb
           tester="$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
           for core in /tmp/cores/core.*; do
             echo "::group::$core"
@@ -396,10 +396,17 @@ jobs:
           run-id: ${{ needs.changes.outputs.libmpv_run }}
           token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           pubspecs: pubspec.yaml
-      # In runs of 100 files: the whole list is past the 8191 characters
-      # a command line of cmd.exe holds, which flutter.bat goes through.
+      # In batches of 100 files (the whole list is past what a cmd.exe
+      # command line holds), each with its exit code and json report.
       - name: flutter test -x network (files that touch the host)
-        run: scripts/ci/platform_tests.sh | xargs -n 100 flutter test -x network
+        run: scripts/ci/platform_tests.sh | scripts/ci/test_batches.sh -x network
+      - name: Upload the batch reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-test-batches
+          path: test-batches
+          if-no-files-found: ignore
 
   # The whole suite on the oldest Flutter pubspec.yaml declares, where
   # Analyze alone ran, and then the hook on the oldest version of each
@@ -424,7 +431,7 @@ jobs:
           pubspecs: pubspec.yaml
       # As in Test (Linux): ALSA for libmpv, and a null sink as an output.
       - name: Install libmpv runtime dependencies
-        run: sudo apt-get update && sudo apt-get install -y libasound2t64 pulseaudio pulseaudio-utils
+        run: scripts/ci/apt_install.sh libasound2t64 pulseaudio pulseaudio-utils
       - name: PulseAudio null sink
         run: |
           pulseaudio --start --exit-idle-time=-1
@@ -487,7 +494,7 @@ jobs:
       - name: Chrome and an audio output
         if: steps.module.outputs.ready == 'true'
         run: |
-          sudo apt-get update && sudo apt-get install -y pulseaudio pulseaudio-utils
+          scripts/ci/apt_install.sh pulseaudio pulseaudio-utils
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=ci_null
           pactl set-default-sink ci_null
@@ -688,7 +695,7 @@ jobs:
       - name: Install Linux build dependencies
         if: matrix.name == 'Linux'
         run: >-
-          sudo apt-get update && sudo apt-get install -y ninja-build libgtk-3-dev
+          scripts/ci/apt_install.sh ninja-build libgtk-3-dev
           xvfb dbus dbus-session-bus-common libglib2.0-bin libasound2t64
       - name: Disable Swift Package Manager
         if: matrix.swiftpm == 'off'

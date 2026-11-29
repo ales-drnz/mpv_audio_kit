@@ -48,10 +48,12 @@ Future<List<(List<String>, String)>> _entries(Directory package) async {
       ']));\n',
     );
   // The dart of the SDK on PATH, which update_libmpv.sh formats with too.
-  // UTF-8 both ways: the default systemEncoding is cp1252 on Windows.
+  // UTF-8 both ways: the default systemEncoding is cp1252 on Windows. Out
+  // of the package root, where a dart runs its build hooks (package_dart).
   final run = await Process.run(
     'dart',
     [script.path],
+    workingDirectory: Directory.systemTemp.path,
     runInShell: Platform.isWindows,
     stdoutEncoding: utf8,
     stderrEncoding: utf8,

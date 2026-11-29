@@ -1,3 +1,27 @@
+## [0.8.1] - 29-11-2026
+
+### Contributions
+- [@sthrnilshaaa](https://github.com/sthrnilshaaa): reported four audio focus problems on Android, with their fixes ([#32](https://github.com/ales-drnz/mpv_audio_kit/issues/32)).
+
+### All platforms
+**Changed**
+- `sub-auto` is off: mpv no longer lists the folder of each local file or loads a `.lrc` or `.srt` next to it as a track.
+
+**Fixed**
+- `setAbLoopA` and `setAbLoopB` right after `open`, `next` or `stop` apply to the right file.
+- `next` and `previous` right after a `stop(keepPlaylist: true)` that is not awaited move the entry it keeps.
+
+### Android
+**Added**
+- `MediaSession.mixWithOthers` plays along with the audio of other apps.
+
+**Fixed**
+- `keepPlaying` asks for the audio focus again after another app took it, instead of playing muted.
+- A call that starts with the Bluetooth headset dropping resumes at its end, if a headset is connected again by then.
+- A session turned off and on again within 2 seconds, as in a crossfade, keeps the audio focus and the resume of a call.
+- A change of `interruptionPolicy` or `mixWithOthers` applies at once.
+- After a focus loss the player no longer takes the focus back from the call or the app that took it.
+
 ## [0.8.0] - 24-11-2026
 
 ### libmpv-r27

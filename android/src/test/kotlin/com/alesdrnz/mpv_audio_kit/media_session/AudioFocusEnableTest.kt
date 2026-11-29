@@ -39,6 +39,7 @@ class AudioFocusEnableTest {
         override fun listenNoisy(on: Boolean) {
             noisy = on
         }
+        override fun hasExternalOutput() = true
     }
 
     private val port = FakePort()

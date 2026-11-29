@@ -196,7 +196,8 @@ jobs:
           xcrun simctl list devices booted
       # Each file gets 10 minutes and its full verbose output in logs/. The
       # simulator sometimes launches the app and flutter test never attaches
-      # (seen with several libmpv builds and an unchanged app): a timeout
+      # (seen with several libmpv builds and an unchanged app): such a try
+      # ends 2 minutes after the launch (attach_wait), and a timeout
       # before any test started is retried, twice at most. A test that
       # fails, or a timeout once tests are running, fails the job. A file
       # that never started in three tries is infrastructure, not a result:
@@ -208,6 +209,30 @@ jobs:
           mkdir -p ../logs
           failed=()
           infra=()
+          # The app launched and flutter test waits for its VM Service: in a
+          # try that works the URL is in the log 2 to 7 s later, after a
+          # build of up to 2 minutes. A try that never attached waited the
+          # whole 600 s (CI 46166201708, twice). It ends MAK_ATTACH_DEADLINE
+          # (120) s after the wait began, the build not counted: noattach.
+          attach_wait() { # file, log, pid of flutter test
+            local since=''
+            noattach=0
+            while kill -0 "$3" 2> /dev/null; do
+              if [ -z "$since" ] && grep -q 'Waiting for VM Service port' "$2"; then
+                since=$SECONDS
+              fi
+              if [ -n "$since" ] && ! grep -q 'VM Service URL on device' "$2" &&
+                [ $((SECONDS - since)) -ge "${MAK_ATTACH_DEADLINE:-120}" ]; then
+                echo "::warning::$1: no VM Service ${MAK_ATTACH_DEADLINE:-120} s after the launch: ending the try"
+                noattach=1
+                kill -INT "$3" 2> /dev/null
+                sleep 20
+                kill -KILL "$3" 2> /dev/null || true
+                return
+              fi
+              sleep 3
+            done
+          }
           # One file, three tries at most: sets result.
           run_file() { # file, tag of its logs
             local f=$1 tag=$2 name attempt log rc
@@ -218,8 +243,14 @@ jobs:
               echo "=== $f attempt $attempt$tag $(date -u +%T)"
               set +e
               perl -e 'alarm shift; exec @ARGV' 600 flutter test "$f" -d "$UDID" -r expanded -v \
-                --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" > "$log" 2>&1
+                --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" > "$log" 2>&1 &
+              pid=$!
+              attach_wait "$f" "$log" "$pid"
+              wait "$pid"
               rc=$?
+              # Ended for an app that never attached: the timeout of a try
+              # that started no test (below).
+              [ "$noattach" = 1 ] && rc=142
               set -e
               grep -E '[0-9]+:[0-9]+ \+|All tests passed|Some tests failed|No tests ran' "$log" | tail -40 || true
               if [ $rc -eq 0 ]; then result=pass; break; fi

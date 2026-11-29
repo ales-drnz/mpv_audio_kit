@@ -143,8 +143,9 @@ player.stream.pausedForCache.listen((waiting) {
 The player retries an HTTP connection that drops or fails to open:
 
 - A cut download resumes where it stopped, after 0, 1, 3 and 7 s, on a server that accepts range requests. Files and HLS segments both resume.
-- A connection that fails to open is retried on the same schedule. An unreachable server fails the entry after about 11 s.
-- An HLS segment that fails to open gets four more tries before the player skips it.
+- A connection that fails to open is retried on the same schedule, five tries in all. A server that refuses the connection fails the entry after about 11 s. A host that never answers costs the network timeout on every try: about 5 minutes with the default of 60 s, and about 1 minute with 10 s.
+- A cut download that resumes runs the same five tries on each of its reconnects.
+- An HLS segment that fails to open gets four more tries before the player skips it, each with the tries above.
 
 Protocols other than HTTP, such as `smb2://`, do not retry.
 

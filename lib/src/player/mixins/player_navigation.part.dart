@@ -14,6 +14,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// [Player.stop]).
   Future<bool> next({bool force = false}) async {
     await _gate();
+    await _keptStopping;
     if (_entries.stopped != null) {
       final moved = await _moveKeptStop(1);
       if (moved != null) return moved;
@@ -32,6 +33,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// that stopped, with no file loaded (see [Player.stop]).
   Future<bool> previous({bool force = false}) async {
     await _gate();
+    await _keptStopping;
     if (_entries.stopped != null) {
       final moved = await _moveKeptStop(-1);
       if (moved != null) return moved;

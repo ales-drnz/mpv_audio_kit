@@ -18,6 +18,8 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:test/test.dart';
 
+import '../_helpers/package_dart.dart';
+
 /// The C compiler Flutter-OH passes: `cCompilerConfigOhos` finds it at
 /// `<sdk>/<version>/openharmony/native/llvm/bin/clang`.
 const _ohosClang = '/opt/ohos-sdk/default/openharmony/native/llvm/bin/clang';
@@ -75,11 +77,10 @@ Future<(ProcessResult, BuildOutput?)> _runHook(
   }
   final input = File('${tmp.path}/input.json')
     ..writeAsStringSync(jsonEncode(json));
-  final run = await Process.run('dart', [
-    'run',
+  final run = await runOutsidePackage(
     'hook/build.dart',
-    '--config=${input.path}',
-  ]);
+    args: ['--config=${input.path}'],
+  );
   if (run.exitCode != 0 || !outputFile.existsSync()) return (run, null);
   return (
     run,

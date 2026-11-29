@@ -15,6 +15,8 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:test/test.dart';
 
+import '../_helpers/package_dart.dart';
+
 void main() {
   /// Runs the hook on an iOS input whose `ios` block is [ios], written by
   /// hand: IOSCodeConfig has no form that both the code_assets 1.x of
@@ -51,11 +53,10 @@ void main() {
       ..['ios'] = {'target_sdk': 'iphonesimulator', ...ios};
     final input = File('${tmp.path}/input.json')
       ..writeAsStringSync(jsonEncode(json));
-    return Process.run('dart', [
-      'run',
+    return runOutsidePackage(
       'hook/build.dart',
-      '--config=${input.path}',
-    ]);
+      args: ['--config=${input.path}'],
+    );
   }
 
   String said(ProcessResult run) => '${run.stdout}${run.stderr}';

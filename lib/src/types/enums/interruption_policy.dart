@@ -32,10 +32,14 @@ enum InterruptionPolicy {
   /// On iOS this also asks the system not to pre-empt playback for
   /// incidental alerts. A headphone unplug still pauses (Apple HIG).
   ///
+  /// The player still takes the audio of other apps when it plays. To play
+  /// along with them on Android, set [MediaSession.mixWithOthers].
+  ///
   /// Honest limits: an accepted phone or FaceTime call or Siri still
-  /// takes the audio route on iOS (that cannot be overridden) and on
-  /// Android 12+ the system may fade the app out when another app gains
-  /// focus.
+  /// takes the audio route on iOS (that cannot be overridden). On Android
+  /// 12 and later, when another app takes the audio focus, the system
+  /// fades the player out and lets it be heard again a few seconds later;
+  /// Android 12.0 keeps it muted until the next play.
   ///
   /// Observability: because this policy never pauses, an interruption
   /// emits NO command on [PlayerStream.mediaSessionCommands].

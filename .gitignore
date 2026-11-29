@@ -40,3 +40,4 @@ __pycache__/
 
 # Mutation testing (tool/mutation)
 /mutation-test-report/
+test-batches/

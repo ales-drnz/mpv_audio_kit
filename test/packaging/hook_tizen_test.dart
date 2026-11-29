@@ -18,6 +18,8 @@ import 'package:crypto/crypto.dart';
 import 'package:hooks/hooks.dart';
 import 'package:test/test.dart';
 
+import '../_helpers/package_dart.dart';
+
 /// Runs hook/build.dart for linux on [arch], with the libmpv user define
 /// at [libmpvDir] when given and the tizen one when [tizen] is not false,
 /// and returns its exit and its output.
@@ -58,11 +60,10 @@ Future<(ProcessResult, BuildOutput?)> _runHook(
   final json = builder.build().json..['out_dir'] = out.uri.toFilePath();
   final input = File('${tmp.path}/input.json')
     ..writeAsStringSync(jsonEncode(json));
-  final run = await Process.run('dart', [
-    'run',
+  final run = await runOutsidePackage(
     'hook/build.dart',
-    '--config=${input.path}',
-  ]);
+    args: ['--config=${input.path}'],
+  );
   if (run.exitCode != 0 || !outputFile.existsSync()) return (run, null);
   return (
     run,

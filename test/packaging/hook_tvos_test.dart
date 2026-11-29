@@ -14,6 +14,8 @@ import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:test/test.dart';
 
+import '../_helpers/package_dart.dart';
+
 void main() {
   test('the hook bundles nothing for a tvos target', () async {
     final tmp = await Directory.systemTemp.createTemp('mak_hook_tvos');
@@ -45,11 +47,10 @@ void main() {
       ..writeAsStringSync(jsonEncode(json));
 
     // In a process of its own: the hook's main returns before it writes.
-    final run = await Process.run('dart', [
-      'run',
+    final run = await runOutsidePackage(
       'hook/build.dart',
-      '--config=${input.path}',
-    ]);
+      args: ['--config=${input.path}'],
+    );
     expect(run.exitCode, 0, reason: '${run.stdout}${run.stderr}');
 
     final output = BuildOutput(

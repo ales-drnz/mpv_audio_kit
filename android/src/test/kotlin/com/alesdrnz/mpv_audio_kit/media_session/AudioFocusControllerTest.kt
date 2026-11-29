@@ -31,6 +31,7 @@ class AudioFocusControllerTest {
         }
         override fun abandonFocus() {}
         override fun listenNoisy(on: Boolean) {}
+        override fun hasExternalOutput() = true
     }
 
     private val emitted = mutableListOf<String?>()

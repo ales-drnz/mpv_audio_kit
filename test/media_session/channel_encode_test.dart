@@ -62,6 +62,7 @@ void main() {
       'actions',
       'isFavorite',
       'interruptionPolicy',
+      'mixWithOthers',
       'fastForwardIntervalMs',
       'rewindIntervalMs',
       'supportedPlaybackRates',
