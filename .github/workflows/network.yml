@@ -52,7 +52,7 @@ jobs:
           token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           pubspecs: pubspec.yaml
       - name: Install libmpv runtime dependencies
-        run: sudo apt-get update && sudo apt-get install -y libasound2t64 pulseaudio pulseaudio-utils
+        run: scripts/ci/apt_install.sh libasound2t64 pulseaudio pulseaudio-utils
       - name: PulseAudio null sink
         run: |
           pulseaudio --start --exit-idle-time=-1
