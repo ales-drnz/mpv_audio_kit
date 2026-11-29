@@ -71,6 +71,9 @@ internal class AudioFocusController(
     private var suspended = false
     // The call ended while [suspended]: the next player resumes at [attach].
     private var resumeAtAttach = false
+    // When this controller last sent a pause, until Dart's push of the
+    // paused player: a push still playing before it is stale (see [onPlayback]).
+    private var pauseSentAtMs: Long? = null
 
     /** A transient loss paused the player, and the next gain resumes it. */
     val resumeArmed: Boolean get() = resumeOnFocusGain
@@ -85,7 +88,18 @@ internal class AudioFocusController(
         val seen = this.appPauses
         this.appPauses = appPauses
         if (seen != null && seen != appPauses) disarm()
-        if (playing) onPlaybackActive() else onPlaybackInactive()
+        if (!playing) {
+            pauseSentAtMs = null
+            onPlaybackInactive()
+            return
+        }
+        // A push Dart sent before it took the pause of a focus loss: taken
+        // for a play, it would ask for the focus again and take it back
+        // from the call or the app that has it.
+        val sent = pauseSentAtMs
+        if (sent != null && nowMs() - sent <= InterruptionLogic.STALE_PUSH_MS) return
+        pauseSentAtMs = null
+        onPlaybackActive()
     }
 
     /** Playback became active: take focus and listen for headphone unplug.
@@ -153,6 +167,7 @@ internal class AudioFocusController(
         resumeNeedsExternalOutput = false
         suspended = false
         resumeAtAttach = false
+        pauseSentAtMs = null
     }
 
     /** The session went off, and the app may enable it again on another
@@ -232,7 +247,9 @@ internal class AudioFocusController(
     }
 
     private fun send(command: String) {
-        if (!suspended) emit(mapOf("type" to command))
+        if (suspended) return
+        if (command == InterruptionLogic.PAUSE) pauseSentAtMs = nowMs()
+        emit(mapOf("type" to command))
     }
 
     /** Requests focus and returns the raw `AUDIOFOCUS_REQUEST_*` result so the

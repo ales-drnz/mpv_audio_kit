@@ -180,6 +180,11 @@ internal object InterruptionLogic {
     fun needsFocusRequest(hasFocus: Boolean, transientLoss: Boolean): Boolean =
         !hasFocus || transientLoss
 
+    /** How long after a pause this controller sent a playing push of Dart
+     *  is one Dart sent before it took that pause. Dart answers in a few
+     *  milliseconds; a push still playing well past this is a play. */
+    const val STALE_PUSH_MS = 1_000L
+
     /** How long after a pause for a headphone unplug a transient loss still
      *  counts as the call that caused it. A Bluetooth stack can take the
      *  headset off media when a call comes in: Android then sends
