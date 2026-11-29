@@ -11,9 +11,6 @@
 - `setAbLoopA` and `setAbLoopB` right after `open`, `next` or `stop` apply to the right file.
 - `next` and `previous` right after a `stop(keepPlaylist: true)` that is not awaited move the entry it keeps.
 
-**Docs**
-- The README gives a minimum version for HarmonyOS and the browsers.
-
 ### Android, iOS
 **Added**
 - `MediaSession.mixWithOthers` plays along with the audio of other apps. On iOS the session then has no Now Playing entry.
