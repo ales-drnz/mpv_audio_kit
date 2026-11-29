@@ -393,6 +393,13 @@ run_calls() {
     outcome $calls skip
     return
   fi
+  # The Wear image declares telephony, but its calls take no audio focus
+  # (Devices 46261842866): a call must show in the focus stack first.
+  if ! call_takes_focus; then
+    echo "::notice::a call takes no audio focus on API $api: $calls skipped"
+    outcome $calls skip
+    return
+  fi
   while [ $spent -lt 2 ] && [ $try -lt 3 ]; do
     try=$((try + 1))
     echo "== $calls on API $api (try $try)"
@@ -414,6 +421,24 @@ run_calls() {
   # A call left ringing would hold the focus for every file after.
   a emu gsm cancel 5551234 > /dev/null 2>&1 || true
   outcome $calls "$result"
+}
+# Whether a call of the emulator console takes the audio focus, as
+# Telecom does for a ringing or answered call on a phone.
+call_takes_focus() {
+  local n found=1
+  a emu gsm call 5551234 > /dev/null 2>&1 || return 1
+  sleep 1
+  a emu gsm accept 5551234 > /dev/null 2>&1 || true
+  for n in 1 2 3 4 5; do
+    sleep 1
+    if a shell dumpsys audio | grep -q 'AudioFocus_For_Phone_Ring_And_Calls'; then
+      found=0
+      break
+    fi
+  done
+  a emu gsm cancel 5551234 > /dev/null 2>&1 || true
+  sleep 2
+  return $found
 }
 # One try, number $1: 0 pass, 1 timed out before the tests started, 2 a
 # link lost before they started, 3 fail.
