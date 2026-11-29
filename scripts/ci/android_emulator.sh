@@ -393,8 +393,8 @@ run_calls() {
     outcome $calls skip
     return
   fi
-  # The Wear image declares telephony, but its calls take no audio focus
-  # (Devices 46261842866): a call must show in the focus stack first.
+  # A call must show in the focus stack before the file runs: an image
+  # whose calls take none would only time out.
   if ! call_takes_focus; then
     echo "::notice::a call takes no audio focus on API $api: $calls skipped"
     outcome $calls skip
@@ -422,20 +422,26 @@ run_calls() {
   a emu gsm cancel 5551234 > /dev/null 2>&1 || true
   outcome $calls "$result"
 }
-# Whether a call of the emulator console takes the audio focus, as
-# Telecom does for a ringing or answered call on a phone.
-call_takes_focus() {
-  local n found=1
-  a emu gsm call 5551234 > /dev/null 2>&1 || return 1
-  sleep 1
-  a emu gsm accept 5551234 > /dev/null 2>&1 || true
-  for n in 1 2 3 4 5; do
+# Whether Telecom holds the audio focus for a call, as on a phone.
+call_focus() { a shell dumpsys audio | grep -q 'AudioFocus_For_Phone_Ring_And_Calls'; }
+# Answers the call once Telecom has it. The modem lists the call as
+# incoming at once, before Telecom sees it, and an accept sent then is
+# lost: on the Wear image (Devices 46261842866) the call never took the
+# focus. It is sent again each second until the focus shows, 10 s at most.
+answer_call() {
+  local n
+  for n in $(seq 1 10); do
     sleep 1
-    if a shell dumpsys audio | grep -q 'AudioFocus_For_Phone_Ring_And_Calls'; then
-      found=0
-      break
-    fi
+    a emu gsm accept 5551234 > /dev/null 2>&1 || true
+    call_focus && return 0
   done
+  return 1
+}
+# Whether a call of the emulator console takes the audio focus.
+call_takes_focus() {
+  local found=0
+  a emu gsm call 5551234 > /dev/null 2>&1 || return 1
+  answer_call || found=1
   a emu gsm cancel 5551234 > /dev/null 2>&1 || true
   sleep 2
   return $found
@@ -455,8 +461,7 @@ calls_try() { # try
       echo "host: $cue at $(date +%T)"
       case $cue in
         'gsm call') a emu gsm call 5551234 ;;
-        # Telecom answers a call once it rings.
-        'gsm accept') sleep 1; a emu gsm accept 5551234 ;;
+        'gsm accept') answer_call || echo "::warning::the call never took the audio focus" ;;
         'gsm cancel') a emu gsm cancel 5551234 ;;
         noisy) a shell am broadcast -a android.media.AUDIO_BECOMING_NOISY \
           -p com.alesdrnz.mpv_audio_kit_test_app > /dev/null ;;
