@@ -19,17 +19,21 @@ n=$(wc -l < "$FAKE_LOG")
 case "$FAKE_APT" in
   works) exit 0 ;;
   hangs-once) [ "$n" -eq 1 ] && sleep 30; exit 0 ;;
+  install-fails-once) case "$*" in *install*) [ ! -f "$FAKE_LOG.once" ] && touch "$FAKE_LOG.once" && exit 100 ;; esac; exit 0 ;;
   fails) exit 100 ;;
 esac
 FAKE
 chmod +x "$fake"
+printf '#!/usr/bin/env bash\necho "dpkg $*" >> "$FAKE_LOG.dpkg"\n' > "$scratch/dpkg"
+chmod +x "$scratch/dpkg"
 
 
 run() { # mode
   export FAKE_APT="$1" FAKE_LOG="$scratch/log"
   : > "$FAKE_LOG"
+  rm -f "$FAKE_LOG.once" "$FAKE_LOG.dpkg"
   status=0
-  out="$(MAK_APT_GET="$fake" MAK_APT_TRY_SECONDS=2 MAK_APT_PAUSE=0 bash "$script" pkg-a pkg-b 2>&1)" || status=$?
+  out="$(MAK_APT_GET="$fake" MAK_DPKG="$scratch/dpkg" MAK_APT_TRY_SECONDS=2 MAK_APT_PAUSE=0 bash "$script" pkg-a pkg-b 2>&1)" || status=$?
 }
 
 run works
@@ -41,6 +45,11 @@ expect_eq "works: the packages and the timeouts reach apt-get" 1 \
 run hangs-once
 expect_eq "a hung update: tried again, exit 0" 0 "$status"
 expect_eq "a hung update: said so" 1 "$(grep -c 'ran past 2 s (try 1 of 3)' <<<"$out")"
+
+run install-fails-once
+expect_eq "an install cut short: dpkg is put back in order before the next try" \
+  "dpkg --configure -a" "$(cat "$scratch/log.dpkg" 2>/dev/null)"
+expect_eq "an install cut short: exit 0" 0 "$status"
 
 run fails
 expect_eq "always failing: exit 1" 1 "$status"

@@ -71,9 +71,14 @@ internal class AudioFocusController(
     private var suspended = false
     // The call ended while [suspended]: the next player resumes at [attach].
     private var resumeAtAttach = false
-    // When this controller last sent a pause, until Dart's push of the
-    // paused player: a push still playing before it is stale (see [onPlayback]).
+    // When this controller last sent a pause to a playing player, until
+    // Dart's push of the paused player: a push still playing before it is
+    // stale (see [onPlayback]). A pause to a paused player gets no push.
     private var pauseSentAtMs: Long? = null
+    // keepPlaying went on playing through a permanent loss: the focus is
+    // the other app's until the player pauses, and a push while it still
+    // plays (a seek, a track) must not take it back.
+    private var lostWhilePlaying = false
 
     /** A transient loss paused the player, and the next gain resumes it. */
     val resumeArmed: Boolean get() = resumeOnFocusGain
@@ -116,6 +121,7 @@ internal class AudioFocusController(
             dropFocus()
             return
         }
+        if (lostWhilePlaying) return
         val duringLoss = transientLoss
         val result = requestFocus()
         if (result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) transientLoss = false
@@ -130,6 +136,7 @@ internal class AudioFocusController(
      *  a quick resume doesn't re-duck other apps. */
     private fun onPlaybackInactive() {
         playbackActive = false
+        lostWhilePlaying = false
         port.listenNoisy(false)
     }
 
@@ -149,6 +156,8 @@ internal class AudioFocusController(
      *  the focus once [mixWithOthers] is off again. */
     fun onConfigChanged() {
         if (policy() != PAUSE_AND_RESUME) disarm()
+        // Only keepPlaying plays on without the focus.
+        if (policy() != KEEP_PLAYING) lostWhilePlaying = false
         if (mixWithOthers()) {
             dropFocus()
         } else if (playbackActive && !hasFocus) {
@@ -168,6 +177,7 @@ internal class AudioFocusController(
         suspended = false
         resumeAtAttach = false
         pauseSentAtMs = null
+        lostWhilePlaying = false
     }
 
     /** The session went off, and the app may enable it again on another
@@ -226,7 +236,11 @@ internal class AudioFocusController(
         }
         resumeOnFocusGain = r.resumeOnFocusGain
         if (!r.resumeOnFocusGain) resumeNeedsExternalOutput = false
-        if (r.abandonFocus) abandonFocus()
+        if (r.abandonFocus) {
+            abandonFocus()
+            // keepPlaying plays on without the focus (InterruptionLogic).
+            if (r.command == null && playbackActive) lostWhilePlaying = true
+        }
         command?.let(::send)
     }
 
@@ -248,7 +262,10 @@ internal class AudioFocusController(
 
     private fun send(command: String) {
         if (suspended) return
-        if (command == InterruptionLogic.PAUSE) pauseSentAtMs = nowMs()
+        when (command) {
+            InterruptionLogic.PAUSE -> if (playbackActive) pauseSentAtMs = nowMs()
+            InterruptionLogic.PLAY -> pauseSentAtMs = null
+        }
         emit(mapOf("type" to command))
     }
 
@@ -279,6 +296,7 @@ internal class AudioFocusController(
 
     private companion object {
         const val PAUSE_AND_RESUME = "pauseAndResume"
+        const val KEEP_PLAYING = "keepPlaying"
     }
 }
 

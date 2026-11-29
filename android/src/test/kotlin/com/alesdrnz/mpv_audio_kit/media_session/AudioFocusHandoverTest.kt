@@ -95,4 +95,20 @@ class AudioFocusHandoverTest {
         r.focus(gain)
         assertEquals(listOf<String?>("pause"), r.takeEmitted(), "only the pause of the call")
     }
+
+    @Test
+    fun `a next player with pauseOnly gets no resume of the call`() {
+        val r = FocusRig()
+        r.push(playing = true)
+        r.focus(loss)
+        r.push(playing = false)
+        r.c.suspend()
+        // The session of B, as enable applies it before the attach.
+        r.policy = "pauseOnly"
+        r.c.onConfigChanged()
+        r.c.attach(playing = false, appPauses = 0)
+        r.takeEmitted()
+        r.focus(gain)
+        assertEquals(emptyList<String?>(), r.takeEmitted())
+    }
 }

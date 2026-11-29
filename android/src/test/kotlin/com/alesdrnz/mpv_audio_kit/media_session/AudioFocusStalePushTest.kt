@@ -64,4 +64,34 @@ class AudioFocusStalePushTest {
         r.push(playing = true)
         assertEquals(2, r.port.requests, "the pause never came: the play wins")
     }
+
+    @Test
+    fun `a pause to a paused player leaves the play of the resume alone`() {
+        // A call, then the headset drops during it: the pause goes to a
+        // paused player, and Dart pushes nothing for it.
+        val r = FocusRig()
+        r.push(playing = true)
+        r.focus(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        r.push(playing = false)
+        r.c.onBecomingNoisy()
+        r.clock += 10
+        r.focus(AudioManager.AUDIOFOCUS_GAIN)
+        assertEquals(listOf<String?>("pause", "pause", "play"), r.takeEmitted())
+        r.clock += 10
+        r.push(playing = true)
+        assertTrue(r.port.noisy, "the resumed player listens for the next unplug")
+    }
+
+    @Test
+    fun `keepPlaying through a permanent loss takes no focus on a push while it plays`() {
+        val r = FocusRig(policy = "keepPlaying")
+        r.push(playing = true)
+        r.focus(AudioManager.AUDIOFOCUS_LOSS)
+        r.clock += InterruptionLogic.STALE_PUSH_MS + 1
+        r.push(playing = true) // a seek or a track change
+        assertEquals(1, r.port.requests, "the other app keeps the focus")
+        r.push(playing = false)
+        r.push(playing = true)
+        assertEquals(2, r.port.requests, "the play after a pause asks again")
+    }
 }

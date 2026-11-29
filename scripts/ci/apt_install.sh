@@ -16,11 +16,14 @@ set -uo pipefail
 opts=(-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
 limit="${MAK_APT_TRY_SECONDS:-300}"
 apt="${MAK_APT_GET:-sudo apt-get}"
+apt_dpkg="${MAK_DPKG:-sudo dpkg}"
 
 try() { # what, command...
   local what=$1 n
   shift
   for n in 1 2 3; do
+    # An install that the timeout cut leaves dpkg half done.
+    [ "$n" -gt 1 ] && [ "$what" = install ] && timeout "$limit" $apt_dpkg --configure -a
     if timeout "$limit" "$@"; then return 0; fi
     echo "::warning::apt-get $what failed or ran past $limit s (try $n of 3)"
     sleep $((n * ${MAK_APT_PAUSE:-10}))

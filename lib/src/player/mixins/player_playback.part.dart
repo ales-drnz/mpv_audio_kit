@@ -461,7 +461,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// of the file seeks back to A again and again. A live [PcmSource] entry
   /// plays on past B.
   Future<void> setAbLoopA(Duration? position) async {
-    await _awaitFileBoundary();
+    if (!await _awaitFileBoundary()) return;
     await _write(
       'ab-loop-a',
       position == null ? 'no' : durationToSeconds(position).toStringAsFixed(6),
@@ -474,7 +474,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// Sets the A-B loop end point. Pass `null` to disable. Like A, it
   /// belongs to the current file. See [setAbLoopA].
   Future<void> setAbLoopB(Duration? position) async {
-    await _awaitFileBoundary();
+    if (!await _awaitFileBoundary()) return;
     await _write(
       'ab-loop-b',
       position == null ? 'no' : durationToSeconds(position).toStringAsFixed(6),
@@ -492,8 +492,10 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// the change when a file plays (`playback-abort` off: its start saved
   /// the points), or when it is idle with no file and none to load
   /// (`idle-active` on and no `path`: the end put them back). One
-  /// `expand-text` reads the three at once.
-  Future<void> _awaitFileBoundary() async {
+  /// `expand-text` reads the three at once. False when the player was
+  /// disposed meanwhile: the write is dropped, as a dispose drops the
+  /// others in flight.
+  Future<bool> _awaitFileBoundary() async {
     await _gate();
     final deadline = DateTime.now().add(kFileBoundaryWait);
     while (!_disposed) {
@@ -502,11 +504,12 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
         r'${playback-abort}|${idle-active}|${?path:file}',
       ]);
       // A core that cannot tell: write as before.
-      if (rc < 0 || text is! String) return;
-      if (isPastFileBoundary(text)) return;
-      if (DateTime.now().isAfter(deadline)) return;
+      if (rc < 0 || text is! String) return !_disposed;
+      if (isPastFileBoundary(text)) return !_disposed;
+      if (DateTime.now().isAfter(deadline)) return !_disposed;
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
+    return false;
   }
 
   /// Sets how many times playback jumps back to A after the first pass:

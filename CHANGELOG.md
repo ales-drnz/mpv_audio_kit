@@ -11,14 +11,13 @@
 - `setAbLoopA` and `setAbLoopB` right after `open`, `next` or `stop` apply to the right file.
 - `next` and `previous` right after a `stop(keepPlaylist: true)` that is not awaited move the entry it keeps.
 
-### Android, iOS
-**Added**
-- `MediaSession.mixWithOthers` plays along with the audio of other apps. On iOS the session then has no Now Playing entry.
-
 ### Android
+**Added**
+- `MediaSession.mixWithOthers` plays along with the audio of other apps.
+
 **Fixed**
 - `keepPlaying` asks for the audio focus again after another app took it, instead of playing muted.
-- A call that starts with the Bluetooth headset dropping resumes at its end, once a headset is back.
+- A call that starts with the Bluetooth headset dropping resumes at its end, if a headset is connected again by then.
 - A session turned off and on again within 2 seconds, as in a crossfade, keeps the audio focus and the resume of a call.
 - A change of `interruptionPolicy` or `mixWithOthers` applies at once.
 - After a focus loss the player no longer takes the focus back from the call or the app that took it.

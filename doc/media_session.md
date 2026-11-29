@@ -113,7 +113,7 @@ const MediaSession(interruptionPolicy: InterruptionPolicy.keepPlaying);
 ```
 
 - With `keepPlaying`, an accepted call or a voice assistant still takes the audio on iOS. On Android 12 and later another app that takes the audio focus fades the player out for a few seconds.
-- `MediaSession(mixWithOthers: true)` plays along with other apps instead of taking their audio. On Android the player then holds no audio focus: calls neither pause nor mute it. On iOS the session leaves Now Playing and the lock screen, since iOS shows no mixable session there.
+- On Android, `MediaSession(mixWithOthers: true)` plays along with other apps instead of taking their audio. The player then holds no audio focus: calls neither pause nor mute it.
 - On Android a session turned off and on again within 2 seconds by the same engine keeps the audio focus, so an app can hand it from one player to the next.
 - On the web the interruption is a pause of the session's `<audio>` element from outside the page (the browser, a call, another app). It ends when the browser plays the element again, or when the page's audio runs again after an interruption (iOS). Not every browser does either.
 - Unplugging headphones always pauses.

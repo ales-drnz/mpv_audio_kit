@@ -33,7 +33,7 @@ enum InterruptionPolicy {
   /// incidental alerts. A headphone unplug still pauses (Apple HIG).
   ///
   /// The player still takes the audio of other apps when it plays. To play
-  /// along with them, set [MediaSession.mixWithOthers].
+  /// along with them on Android, set [MediaSession.mixWithOthers].
   ///
   /// Honest limits: an accepted phone or FaceTime call or Siri still
   /// takes the audio route on iOS (that cannot be overridden). On Android

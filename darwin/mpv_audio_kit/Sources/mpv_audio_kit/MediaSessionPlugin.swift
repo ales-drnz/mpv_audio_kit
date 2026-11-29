@@ -184,19 +184,11 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
         result(invalidArgs("updateConfig")); return
       }
       onMain {
-        let mixBefore = (self.currentConfig["mixWithOthers"] as? Bool) ?? false
         self.currentConfig = cfg
         if self.enabled {
           self.configureCommands()
           #if os(iOS) || os(tvOS)
           self.applyAudioSessionConfig()
-          // A session takes over other apps, or stops doing so, when it
-          // activates: a playing session activates again now.
-          if mixBefore != ((cfg["mixWithOthers"] as? Bool) ?? false) {
-            self.sessionActive = false
-            self.activateSessionIfPlaying(
-              (self.currentPlayback["playing"] as? Bool) ?? false)
-          }
           #endif
         }
       }
@@ -376,12 +368,8 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       audioSessionWired = true
     }
     // Declare intent; the plugin activates on the first playing push, and
-    // mpv's output activates on its own when it opens. `mixWithOthers`
-    // plays along with other apps, and iOS then leaves the session out of
-    // Now Playing (a mixable session is not eligible).
-    let mix = (currentConfig["mixWithOthers"] as? Bool) ?? false
-    try? session.setCategory(
-      .playback, mode: .default, options: mix ? [.mixWithOthers] : [])
+    // mpv's output activates on its own when it opens.
+    try? session.setCategory(.playback, mode: .default, options: [])
     // `keepPlaying` asks the system not to pre-empt playback for
     // incidental alerts (timers, calendar). A real call / Siri still
     // interrupts — that's OS-enforced and cannot be overridden.

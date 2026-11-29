@@ -422,8 +422,12 @@ run_calls() {
   a emu gsm cancel 5551234 > /dev/null 2>&1 || true
   outcome $calls "$result"
 }
-# Whether Telecom holds the audio focus for a call, as on a phone.
-call_focus() { a shell dumpsys audio | grep -q 'AudioFocus_For_Phone_Ring_And_Calls'; }
+# Whether Telecom holds the audio focus for a call, as on a phone: in the
+# focus stack, not in the log of past focus commands that follows it.
+call_focus() {
+  a shell dumpsys audio | sed -n '/Audio Focus stack entries/,/^$/p' |
+    grep -q 'client: AudioFocus_For_Phone_Ring_And_Calls'
+}
 # Answers the call once Telecom has it. The modem lists the call as
 # incoming at once, before Telecom sees it, and an accept sent then is
 # lost: on the Wear image (Devices 46261842866) the call never took the

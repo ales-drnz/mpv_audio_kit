@@ -385,6 +385,9 @@ internal object MediaSessionManager {
         // already playing at enable time. The count of the app's pauses
         // starts here.
         if (kept != null) {
+            // The new session's policy and mixWithOthers, as updateConfig
+            // applies them: a pauseOnly session gets no resume of the call.
+            kept.onConfigChanged()
             kept.attach(this.playback.playing, this.playback.appPauses)
         } else {
             audioFocus?.onPlayback(this.playback.playing, this.playback.appPauses)

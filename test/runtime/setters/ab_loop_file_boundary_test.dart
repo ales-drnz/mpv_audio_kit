@@ -89,6 +89,21 @@ void main() {
       timeout: const Timeout(Duration(seconds: 30)),
     );
 
+    test('a point waiting for the boundary is dropped by a dispose', () async {
+      await player.registerHook(
+        Hook.unload,
+        timeout: const Duration(seconds: 5),
+      );
+      await load();
+      held[Hook.unload] = Completer<int>();
+      await player.stop();
+      await held[Hook.unload]!.future.timeout(const Duration(seconds: 5));
+      final set = player.setAbLoopA(const Duration(milliseconds: 200));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await player.dispose();
+      await expectLater(set, completes);
+    }, timeout: const Timeout(Duration(seconds: 30)));
+
     test('a point set before a file starts belongs to that file', () async {
       await player.registerHook(
         Hook.beforeStartFile,
