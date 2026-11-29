@@ -119,7 +119,7 @@ const MediaSession(interruptionPolicy: InterruptionPolicy.keepPlaying);
 - Unplugging headphones always pauses.
 - On iOS the audio does not mix with other apps. Loading a file stops another app's audio, even with `play: false`.
 
-Background playback needs the iOS and Android setup in [Permissions](https://pub.dev/packages/mpv_audio_kit#permissions).
+Background playback needs the iOS and Android setup in [Platform setup](https://pub.dev/packages/mpv_audio_kit#platform-setup).
 
 ## App name on the desktop
 

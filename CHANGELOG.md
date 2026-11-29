@@ -11,6 +11,7 @@
 **Docs**
 - The network topic gives the real cost of a host that never answers: the network timeout on each of the five tries, about 5 minutes with the default of 60 s.
 - The errors topic says that a failed entry, or one cut short, does not stop the playlist: the player goes on to the next entry, as mpv does.
+- The platform table of the README gives HarmonyOS and the browsers a minimum version like the other rows, and its setup section is called Platform setup.
 
 ### Android, iOS
 **Added**

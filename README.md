@@ -42,7 +42,7 @@ The package is an audio player for Flutter apps that play a media library, from 
 </tr>
 <tr>
 <td valign="middle"><img src="https://raw.githubusercontent.com/ales-drnz/svg-icons/main/png/wrench.png" width="32" alt=""></td>
-<td valign="middle"><b>Tuning and analysis</b><br>Tune the cache and the network, shape the sound with <a href="https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html">a chain of FFmpeg effects</a>, and watch it with a live spectrum, waveform and loudness meter.</td>
+<td valign="middle"><b>Tuning and analysis</b><br>Tune the cache and the network, shape the sound with <a href="https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html">a chain of FFmpeg effects</a>, and follow it with a live spectrum, a waveform and a loudness meter.</td>
 </tr>
 </table>
 
@@ -69,10 +69,10 @@ The build downloads the libmpv binary for each native target and checks its SHA-
 | tvOS | 15.0 | arm64, simulator arm64 and x86_64 | 7.6 MB |
 | Tizen | 6.0 | armv7l, emulator x86_64 | 6.4 MB, 9.0 MB on the emulator |
 | webOS | 26 | armv7l | 6.2 MB |
-| HarmonyOS | API 12 (HarmonyOS 5.0) for libmpv, Flutter-OH's for the app | arm64-v8a, emulator x86_64 | 8.6 MB, 9.0 MB on the emulator |
+| HarmonyOS | 5.0 (API 12) | arm64-v8a, emulator x86_64 | 8.6 MB, 9.0 MB on the emulator |
 | Windows | 10 | arm64, x86_64 | 7.8 to 8.1 MB |
 | Linux | glibc 2.31 | aarch64, x86_64 | 8.7 to 8.9 MB |
-| Web | a cross-origin isolated page | wasm32 | 4.4 MB, 2.1 MB zipped |
+| Web | Chrome 92, Firefox 114, Safari 15.2 | wasm32 | 4.4 MB, 2.1 MB zipped |
 
 The package needs Flutter 3.38.10 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
 
@@ -187,11 +187,11 @@ The player gives a live spectrum, the raw PCM, a waveform of the whole file and 
 
 ### The browser
 
-The page needs two headers and a user gesture before it plays. The players of a page share at most 512 MiB of memory, 256 MiB on an iPhone or an iPad. Test on a real iPhone: a desktop browser does not show the limits of iOS. See [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html) for the setup and the browser's limits.
+The page must be cross-origin isolated, with two headers, and the player waits for a user gesture before it plays. The players of a page share at most 512 MiB of memory, 256 MiB on an iPhone or an iPad. Test on a real iPhone: a desktop browser does not show the limits of iOS. See [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html) for the setup and the browser's limits.
 
 ---
 
-## Permissions
+## Platform setup
 
 ### Android
 
@@ -243,7 +243,7 @@ Build with [flutter-webos](https://github.com/lg-flutter-webos/flutter-webos), f
 
 ### HarmonyOS
 
-Build with [Flutter-OH](https://gitcode.com/CPF-Flutter/flutter_flutter), 3.41.9 or later, for OpenHarmony and HarmonyOS. The build hook bundles the OHOS libmpv, which plays through OHAudio, and the media session is an AVSession with the continuous task of audio playback, which keeps the app playing in the background. See [HarmonyOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/HarmonyOS-topic.html).
+Build with [Flutter-OH](https://gitcode.com/CPF-Flutter/flutter_flutter), 3.41.9 or later, for OpenHarmony and HarmonyOS. The build hook bundles the OHOS libmpv, which plays through OHAudio. The media session is an AVSession, and its continuous task of audio playback keeps the app playing in the background. See [HarmonyOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/HarmonyOS-topic.html).
 
 ### macOS
 
@@ -289,7 +289,7 @@ Inside a container the `alsa` driver cannot reach the sound card. Use `pipewire`
   - [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html): the source resolver, mpv hooks and raw properties
   - [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html): spectrum, PCM, waveform and loudness
   - [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html): lock screen, notification and system controls
-  - [Platforms](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Platforms-topic.html): what each platform has, output, media session and features
+  - [Platforms](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Platforms-topic.html): the output, the media session and the features of each platform
   - [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html): serving the page, autoplay and the browser's limits
   - [Android TV](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Android%20TV-topic.html), [Wear OS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Wear%20OS-topic.html), [Tizen](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Tizen-topic.html), [webOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/webOS-topic.html) and [HarmonyOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/HarmonyOS-topic.html): what each one needs on top
 - [Example app](example/) and [mpv_studio](https://github.com/ales-drnz/mpv_studio), a full player
