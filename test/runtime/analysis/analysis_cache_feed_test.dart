@@ -671,6 +671,43 @@ void main() {
         _expectSame(a, wavRef, log());
       }, timeout: const Timeout(Duration(seconds: 60)));
 
+      test('the re-open carries the headers of the entry (#19)', () async {
+        // As the seek past the cache above, with headers on the entry: the
+        // analysis opens the URL itself, and before 0.4.8 it did so without
+        // mpv's network options (headers, TLS, user agent).
+        server.bytesPerSecond = 600 * 1024;
+        await _openAndLoad(
+          player!,
+          () => player!.open(
+            Media(server.url(wavName), httpHeaders: {'X-Mak-Token': 'abc'}),
+            play: true,
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        final before = server.gets('/$wavName').length;
+        await player!.seek(const Duration(seconds: 15));
+        await waitFor(
+          () => server.gets('/$wavName').length > before,
+          'mpv did not request the seek target',
+        );
+        server.bytesPerSecond = null;
+        await watch!.settle(log);
+
+        final fromStart = _fromStart(server, '/$wavName');
+        expect(
+          fromStart.length,
+          greaterThanOrEqualTo(2),
+          reason: 'the analysis did not open the URL again\n${log()}',
+        );
+        for (final r in server.gets('/$wavName')) {
+          expect(
+            r.headers['x-mak-token'],
+            'abc',
+            reason: 'a request without the header of the entry: $r\n${log()}',
+          );
+        }
+      }, timeout: const Timeout(Duration(seconds: 60)));
+
       test('playback starting further in', () async {
         await player!.setRawProperty('start', '10');
         await _openAndLoad(
