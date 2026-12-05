@@ -106,13 +106,22 @@ final class MediaSession {
   final InterruptionPolicy interruptionPolicy;
 
   /// Whether the player plays along with the audio of other apps instead
-  /// of taking it over, on Android. Default `false`.
+  /// of taking it over, on Android, iOS and tvOS. Default `false`.
   ///
-  /// The player then requests no audio focus. Other apps keep playing,
-  /// and no focus change reaches the player, so a call does not pause or
-  /// mute it and [interruptionPolicy] has nothing to act on. A headphone
-  /// unplug still pauses. A change while the session runs applies at
-  /// once. Every other platform ignores it.
+  /// On Android the player then requests no audio focus. Other apps keep
+  /// playing, and no focus change reaches the player, so a call does not
+  /// pause or mute it and [interruptionPolicy] has nothing to act on.
+  ///
+  /// On iOS and tvOS the audio session takes the `mixWithOthers` option,
+  /// which mpv's output keeps when it opens. Other apps keep playing and a
+  /// call still interrupts the player as [interruptionPolicy] says. iOS
+  /// shows no lock screen or Control Center controls for an app that
+  /// mixes.
+  ///
+  /// A headphone unplug still pauses. A change while the session runs
+  /// applies at once; turned on, it lets other apps play along from their
+  /// next start, and does not resume those the player stopped. Every
+  /// other platform ignores it.
   final bool mixWithOthers;
 
   // ── Skip intervals ─────────────────────────────────────────────────
