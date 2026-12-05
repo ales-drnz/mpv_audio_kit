@@ -58,5 +58,12 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=ci_null norewinds=1
           pactl set-default-sink ci_null
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
       - name: flutter test -t network
-        run: flutter test -t network -r expanded
+        run: |
+          ulimit -c unlimited
+          flutter test -t network -r expanded
+      - name: Native backtraces of crashed test processes
+        if: failure()
+        run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"

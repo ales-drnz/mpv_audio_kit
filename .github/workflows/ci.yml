@@ -304,10 +304,8 @@ jobs:
           pactl set-default-sink ci_null
           pactl info | grep -E '^(Server Name|Default Sink)'
           pactl list sinks | grep -E '^\s*(Name|Latency):'
-      - name: Keep core dumps
-        run: |
-          mkdir -p /tmp/cores
-          sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%p
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
       - name: flutter test -x network
         run: |
           ulimit -c unlimited
@@ -327,15 +325,7 @@ jobs:
           if-no-files-found: ignore
       - name: Native backtraces of crashed test processes
         if: failure()
-        run: |
-          ls /tmp/cores/core.* >/dev/null 2>&1 || { echo "no core dumps"; exit 0; }
-          scripts/ci/apt_install.sh gdb
-          tester="$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
-          for core in /tmp/cores/core.*; do
-            echo "::group::$core"
-            gdb -batch -ex 'info sharedlibrary' -ex 'thread apply all bt 25' "$tester" "$core" 2>&1 | grep -v '^\[New LWP'
-            echo "::endgroup::"
-          done
+        run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
 
   test-macos:
     name: Test (macOS)
@@ -398,6 +388,10 @@ jobs:
           pubspecs: pubspec.yaml
       # In batches of 100 files (the whole list is past what a cmd.exe
       # command line holds), each with its exit code and json report.
+      # A full dump of a test process that crashes in native code, which
+      # the batch report shows only as a test without a message.
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
       - name: flutter test -x network (files that touch the host)
         run: scripts/ci/platform_tests.sh | scripts/ci/test_batches.sh -x network
       - name: Upload the batch reports
@@ -406,6 +400,15 @@ jobs:
         with:
           name: windows-test-batches
           path: test-batches
+          if-no-files-found: ignore
+      - name: Native crash dumps
+        if: failure()
+        run: scripts/ci/native_crash.sh collect flutter_tester.exe
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-crash-dumps
+          path: C:\cores
           if-no-files-found: ignore
 
   # The whole suite on the oldest Flutter pubspec.yaml declares, where
@@ -437,8 +440,15 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=ci_null norewinds=1
           pactl set-default-sink ci_null
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
       - name: flutter test -x network
-        run: flutter test -x network
+        run: |
+          ulimit -c unlimited
+          flutter test -x network
+      - name: Native backtraces of crashed test processes
+        if: failure()
+        run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
       - name: The hook on the oldest dependencies
         run: |
           flutter pub downgrade
