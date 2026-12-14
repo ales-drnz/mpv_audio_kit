@@ -21,5 +21,8 @@ no test reaches is listed as not covered and not run.
 
 The workflow Mutation runs it on Sundays and by hand, a job per file with
 `--only`; a mutant that holds a pass of the tests past five minutes is a
-timeout. It reads, never gates: it does not fail on mutants that live. A mutant that lives in code
-that matters is a test to write.
+timeout. mutation_test counts a timeout and a mutant not covered as
+undetected: the Score step of each job (`--score` on the run's output)
+counts a timeout as detected and the mutants not covered apart. It reads,
+never gates: it does not fail on mutants that live. A mutant that lives in
+code that matters is a test to write.

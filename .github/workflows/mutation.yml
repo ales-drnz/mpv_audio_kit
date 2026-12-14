@@ -73,7 +73,11 @@ jobs:
       - name: Mutation test
         run: |
           dart pub get -C tool/mutation
-          dart tool/mutation/bin/mutation.dart --coverage coverage/lcov.info --only ${{ matrix.file }}
+          dart tool/mutation/bin/mutation.dart --coverage coverage/lcov.info --only ${{ matrix.file }} | tee mutation.log
+      # mutation_test counts a timeout as undetected: the score counts it
+      # as detected, and the mutants no test reaches apart.
+      - name: Score
+        run: dart tool/mutation/bin/mutation.dart --score mutation.log
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

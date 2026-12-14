@@ -12,12 +12,35 @@
 // is read, not gated. MAK_MUTATION_CONFIG names another configuration.
 // --only keeps one file of the configuration: the workflow runs a job per
 // file. A file the configuration does not hold exits 2.
+//
+// --score <log> reads the output of a run and prints the mutants detected,
+// a timeout among them: a mutant that hangs the tests past the timeout of
+// hot_files.xml was caught, though mutation_test counts it as undetected.
+// With GITHUB_STEP_SUMMARY set, the line goes there too.
 
 import 'dart:io';
 
 import 'package:mutation_test/mutation_test.dart';
 
 Future<void> main(List<String> args) async {
+  final scoreAt = args.indexOf('--score');
+  if (scoreAt >= 0) {
+    final s = score(File(args[scoreAt + 1]).readAsStringSync());
+    if (s == null) {
+      stderr.writeln('mutation: no report in ${args[scoreAt + 1]}');
+      exit(2);
+    }
+    final line =
+        'Detected ${s.detected} of ${s.total} mutants, '
+        '${s.hung} by a timeout; ${s.lived} lived, '
+        '${s.notCovered} not reached by the tests.';
+    stdout.writeln(line);
+    final summary = Platform.environment['GITHUB_STEP_SUMMARY'];
+    if (summary != null) {
+      File(summary).writeAsStringSync('$line\n', mode: FileMode.append);
+    }
+    return;
+  }
   final at = args.indexOf('--coverage');
   var config =
       Platform.environment['MAK_MUTATION_CONFIG'] ??
@@ -60,5 +83,33 @@ String? onlyFile(String xml, String path) {
     block.start,
     block.end,
     '<files>\n    <file>$path</file>\n  </files>',
+  );
+}
+
+/// The mutants of a run, from its output [log]: every one, the detected
+/// (a timeout counted in), the timeouts, those that lived and those no
+/// test reaches, which mutation_test counts as undetected too. Null when
+/// [log] holds no report.
+({int total, int detected, int hung, int lived, int notCovered})? score(
+  String log,
+) {
+  int? read(String label) {
+    final m = RegExp('^$label: (\\d+)', multiLine: true).firstMatch(log);
+    return m == null ? null : int.parse(m[1]!);
+  }
+
+  final total = read('Total tests');
+  final undetected = read('Undetected Mutations');
+  final hung = read('Timeouts');
+  final notCovered = read('Not covered by tests');
+  if (total == null || undetected == null || hung == null) return null;
+  if (notCovered == null) return null;
+  final lived = undetected - hung - notCovered;
+  return (
+    total: total,
+    detected: total - lived - notCovered,
+    hung: hung,
+    lived: lived,
+    notCovered: notCovered,
   );
 }
