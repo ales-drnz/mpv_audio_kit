@@ -18,7 +18,7 @@ VERSION="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['ffmp
 SRC="$DIR/.ffmpeg-src/ffmpeg-$VERSION"
 
 case "$VERSION" in
-  9.0.2) SHA256=84960df915059e8754fef2cd7c9afeb614062b1b5458ec471eecee619ee04e98 ;;
+  9.0.3) SHA256=bc4cd8185468181af0179f1c036f1a0b2f4c66d9c17f7fd67fb2717160221134 ;;
   *) echo "no SHA-256 pinned for FFmpeg $VERSION in $0" >&2; exit 1 ;;
 esac
 

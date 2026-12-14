@@ -33,6 +33,21 @@ expect_eq "made-up tree" \
   "test/media_session/plain_test.dart test/runtime/setters/plain_test.dart test/unit/dsp/on_test.dart test/unit/dsp/runtime_test.dart test/unit/models/ffi_test.dart test/unit/models/io_test.dart test/x/player_test.dart test/x/released_test.dart " \
   "$listed"
 
+# --shard I/N: every N-th file from the I-th, so the shards share no file
+# and together give the whole list.
+shard0="$(bash "$script" --shard 0/2 "$tree" | tr '\n' ' ')"
+shard1="$(bash "$script" --shard 1/2 "$tree" | tr '\n' ' ')"
+expect_eq "shard 0 of 2" \
+  "test/media_session/plain_test.dart test/unit/dsp/on_test.dart test/unit/models/ffi_test.dart test/x/player_test.dart " \
+  "$shard0"
+expect_eq "shard 1 of 2" \
+  "test/runtime/setters/plain_test.dart test/unit/dsp/runtime_test.dart test/unit/models/io_test.dart test/x/released_test.dart " \
+  "$shard1"
+expect_eq "a shard past N is refused" 2 \
+  "$(bash "$script" --shard 2/2 "$tree" > /dev/null 2>&1; echo $?)"
+expect_eq "a malformed shard is refused" 2 \
+  "$(bash "$script" --shard 1 "$tree" > /dev/null 2>&1; echo $?)"
+
 # The repository: every runtime file in, a Dart-only model test out.
 mapfile -t repo < <(bash "$script")
 expect_eq "every runtime file is listed" \

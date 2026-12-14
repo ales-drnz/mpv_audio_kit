@@ -7,3 +7,7 @@ environment:
 
 dependencies:
   mutation_test: ^1.7.0
+
+dev_dependencies:
+  # The floor of the SDK above resolves it too (Analyze, Flutter floor).
+  test: '>=1.26.0 <1.31.2'

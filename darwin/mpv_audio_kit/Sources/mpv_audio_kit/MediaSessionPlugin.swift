@@ -336,8 +336,10 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   /// only governs how we react to an interruption. Enabling the media
   /// session alone never stops another app's audio. mpv's AudioUnit
   /// output activates the session on its own when it opens, as soon as a
-  /// file loads, even paused, and that does stop it. Idempotent;
-  /// re-applies the policy on every call.
+  /// file loads, even paused, and that does stop it. With `mixWithOthers`
+  /// the category takes `.mixWithOthers`: other apps keep playing, and iOS
+  /// gives an app that mixes no Now Playing slot. Idempotent; re-applies
+  /// the policy and the mixing on every call.
   private func applyAudioSessionConfig() {
     dispatchPrecondition(condition: .onQueue(.main))
     let session = AVAudioSession.sharedInstance()
@@ -368,8 +370,17 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       audioSessionWired = true
     }
     // Declare intent; the plugin activates on the first playing push, and
-    // mpv's output activates on its own when it opens.
-    try? session.setCategory(.playback, mode: .default, options: [])
+    // mpv's output activates on its own when it opens. mpv's outputs keep
+    // the mixing options set here when they open.
+    let mix = (currentConfig["mixWithOthers"] as? Bool) ?? false
+    let wasMixing = session.categoryOptions.contains(.mixWithOthers)
+    try? session.setCategory(
+      .playback, mode: .default, options: mix ? [.mixWithOthers] : [])
+    // Mixing turned off while the session is active: activating it again
+    // takes the audio over at once, as the first activation would have.
+    if wasMixing, !mix, sessionActive {
+      try? session.setActive(true, options: [])
+    }
     // `keepPlaying` asks the system not to pre-empt playback for
     // incidental alerts (timers, calendar). A real call / Siri still
     // interrupts — that's OS-enforced and cannot be overridden.
@@ -1116,6 +1127,7 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     let session = AVAudioSession.sharedInstance()
     out["sessionCategory"] = session.category.rawValue
     out["sessionMode"] = session.mode.rawValue
+    out["sessionMixesWithOthers"] = session.categoryOptions.contains(.mixWithOthers)
     #endif
     return out
   }

@@ -55,31 +55,31 @@ const _baseUrl =
 /// SHA-256 of every release asset, from the release's manifest.json.
 const _sha256 = <String, String>{
   'libmpv_android-arm64-v8a.so':
-      '70a9d58cf2a56dd0fd389385efcbf719278cae796a5ee250c51a22ce740ee7e6',
+      '942a7959bb6f764be60f0e56a0acf26e848a207be836b4151c09574f77727b61',
   'libmpv_android-armeabi-v7a.so':
-      'ba427db72afbfa4e7cc70e1cba84d58d23fa6871e4a71e4ecdface18f393f10b',
+      '4a41b890b6d4ccb276b355265154c6ec24707a33d0ba9ee542d7d1c190030378',
   'libmpv_android-x86_64.so':
-      'c1d64c62e58cd9451b5885a97b871b81166693cad0c7f98fa890f87b2fde09e6',
+      'd1802e6486fb278ebd02f3ac6b8db8f54085828d78ad407d07f24c81331ca688',
   'libmpv_ios.xcframework.zip':
-      'd12798c0f72661035bba7108e3b9d7b8a77107675fe76004c0dc7c24d368bdd8',
+      'cef7a0bc670f06765141ac1ffd0859686f56adf741ba2518383d8c91ce0bf8b0',
   'libmpv_linux-aarch64.so':
-      '0db8bd8c55f84cc641209f8523fac11547be5a8d099896430c019065ee3974e6',
+      '6a14cfea26176038e4fe4fe99ec37c262dbf884598b1b5086cad5bb83a3a224c',
   'libmpv_linux-x86_64.so':
-      '5b974ea687640a545f4c43e89be168bca49a3eda29e2dfd85baf551c34ee4b35',
+      'f04b5ea438c504bc334541b3c263fca220aa33dd8dd5ddea1bb98479cd7053bb',
   'libmpv_ohos-arm64-v8a.so':
-      '0b6e7a8aaedfdb57b28bff2b15a8f8a99ba8d4c974d2c90923e5d66594ca2d1e',
+      '089bc8d20f2f011420acbcf0c6e324a6f658b0aee7c360c5b700b47bd760088a',
   'libmpv_ohos-x86_64.so':
-      '2eff5d0ed6b96a6fd223e85fe7b188b2c921b9d62eb99e8c25d36c3e72eba0df',
+      '14bd1475f6ea89b07fdb711444b77f9bf1b68eefbd7733dfd0e3747ec5b018b8',
   'libmpv_macos.xcframework.zip':
-      '7709cc28b14b71ba0c80e9d00a561ae6279cf7e3590ba9b9dff8b3db8d3f95cc',
+      '16f2e567fb8fdc93417d9b4e8278e97dd60cd561912070fe9e12680cf6fc3070',
   'libmpv_tizen-armv7l.so':
-      '7ac807280291bef753ccc7f6c9776dbeb17f85a17d9db82a5fd3e0b0830ffd4f',
+      'ee70d3cc3f55788d0b9688f37af3cda7ce22bf456147201626d7dfa10c522906',
   'libmpv_tizen-x86_64.so':
-      '279dd4848557db92ca18ac9e2ccfae7abb5753de80932f11ae2451bb671f545f',
+      '5340493d77881f99b7bc31aa518fe243ef9ddc2c23feaa29af72bf17fe2acb3c',
   'libmpv_windows-arm64.dll':
-      '9db0dc8b80a5b7e40e7867399021cbbf613f712574912a0ca51c482d38c6d6f7',
+      'c4e69b29d42ffd687bbfeb0ebf43641c5349266d4403b20b032eaee55b6b654a',
   'libmpv_windows-x86_64.dll':
-      '1b3d4a9711d03bb1e02c4db784acd1b56caec0512282ef8ab50f9a33638c0f66',
+      '8caa6af47722acbacca697bf8d9cfa1d45fe273ba71ebbbdc9b3be63b4075bb6',
 };
 
 /// The tizen user define, true or false. Anything else fails the build: an
@@ -135,9 +135,10 @@ String? _targetArchitectureName(BuildInput input) {
 void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
-    // flutter-tvos (https://fluttertv.dev) runs the hook but installs no
-    // code asset, so tvos/Package.swift links libmpv into the app and
-    // @Native finds its symbols in the process. Read before
+    // flutter-tvos (https://fluttertv.dev) installs code assets, but its
+    // hook input does not tell a device from the simulator: the
+    // xcframework of tvos/Package.swift picks the slice, links libmpv into
+    // the app, and @Native finds its symbols in the process. Read before
     // input.config.code, which code_assets before 2.0.0 cannot parse for
     // an OS it does not know.
     if (_targetOSName(input) == 'tvos') return;

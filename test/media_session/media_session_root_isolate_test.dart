@@ -88,8 +88,7 @@ void main() {
         // No controller is left to push the next change.
         final mark = calls.length;
         await player.setRate(1.5);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        expect(calls.sublist(mark), isEmpty);
+        await expectStays(() => calls.sublist(mark), isEmpty);
 
         // And the session is free for another Player.
         other = await buildPlayer();

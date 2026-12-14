@@ -146,6 +146,11 @@ EFFECTIVE_RANGES = {
     # af_firequalizer.c config_input: the rate must not exceed
     # accuracy * 2^16; 3 holds up to 196 kHz (the default 5, to 327 kHz).
     "firequalizer": {"accuracy": {"min": "3"}},
+    # af_dynaudnorm.c config_input: the filter advances frame_len *
+    # (1 - overlap) samples per analysis, at least one; at 1.0 that is one
+    # sample, about seven times slower than real time at the default frame
+    # length. 0.99 bounds it to a hundred analyses per frame length.
+    "dynaudnorm": {"overlap": {"max": "0.99"}},
 }
 
 
@@ -164,10 +169,11 @@ def apply_effective_ranges(schema: dict) -> None:
 # the wrong thing or nothing until the graph is rebuilt, so the codegen
 # treats them as non-runtime: a change rebuilds the stage.
 NOT_LIVE = {
-    # af_alimiter.c init converts attack and release from ms to s and
-    # asc_level to a coefficient; config_input sizes the attack buffer and
-    # sets up the latency compensation.
-    "alimiter": ["attack", "release", "asc_level", "latency"],
+    # af_alimiter.c config_input sets up the latency compensation. From
+    # FFmpeg 9.0.3 filter_frame derives release and asc_level at every
+    # frame, so they update live, and attack, which sizes the attack
+    # buffer, is not a runtime option.
+    "alimiter": ["latency"],
     # af_agate.c agate_config_input derives the attack and release
     # coefficients and the threshold and knee bounds, squared for rms
     # detection.

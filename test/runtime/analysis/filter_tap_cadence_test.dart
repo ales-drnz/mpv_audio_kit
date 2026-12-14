@@ -50,8 +50,12 @@ void main() {
           await player.pause();
           await Future<void>.delayed(const Duration(milliseconds: 300));
           final paused = frames;
-          await Future<void>.delayed(const Duration(seconds: 1));
-          expect(frames, paused, reason: 'frames while paused');
+          await expectStays(
+            () => frames,
+            equals(paused),
+            window: const Duration(seconds: 1),
+            reason: 'frames while paused',
+          );
         } finally {
           await sub.cancel();
         }

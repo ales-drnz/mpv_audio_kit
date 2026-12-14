@@ -3,24 +3,38 @@
 # All rights reserved.
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
-# Checks the red of each fix commit of a range by machine: the unit tests
+# Checks the red of each fix commit of a range by machine: the tests
 # its "Red:" paragraph names, run on the parent commit with the test files
 # of the commit, must fail. A test that passes there was never red, and
-# fails this script. Only unit tests run (the folders in $unit_dirs): a
-# runtime test needs libmpv, and its red stays the one the commit reports.
-# A fix commit that names no unit test, or changes nothing in lib and hook
+# fails this script. Unit tests run (the folders in $unit_dirs) against a
+# stub libmpv. With --runtime the tests that need libmpv run too (the
+# folders in $runtime_dirs), against the libmpv the parent pins, or the one
+# in VERIFY_RED_LIBMPV (a build of a libmpv-scripts run before its
+# release); without it their red stays the one the commit reports. A Red
+# seen on another platform (Test (Windows), "on macOS") is skipped: on
+# Linux the test may pass on the parent too.
+# A fix commit that names no test it runs, or changes nothing in lib and hook
 # (a CI script), is skipped with a notice. Red means a test ran and failed:
 # a test that only fails to compile on the parent (it calls what the fix
 # adds) warns, and a run that never got to the tests (a timeout, pub or the
 # build hook) fails as a test that passes does.
 #
-#   scripts/ci/verify_red.sh [range]     (origin/main..HEAD by default)
+#   scripts/ci/verify_red.sh [--runtime] [range]   (origin/main..HEAD by default)
 #
-# Needs flutter and a C compiler: the tests run against a stub libmpv
-# (the build hook's libmpv user define), which no unit test calls.
+# Needs flutter and a C compiler: the unit tests run against a stub libmpv
+# (the build hook's libmpv user define), which no unit test calls. The
+# runtime tests need what Test (Linux) installs for libmpv.
 set -euo pipefail
+runtime=0
+if [[ "${1:-}" == --runtime ]]; then
+  runtime=1
+  shift
+fi
 range="${1:-origin/main..HEAD}"
 unit_dirs='^test/(unit|packaging)/'
+runtime_dirs='^test/(runtime|media_session)/'
+dirs="$unit_dirs"
+((runtime)) && dirs="($unit_dirs|$runtime_dirs)"
 root="$(git rev-parse --show-toplevel)"
 if ! git rev-list "$range" > /dev/null 2>&1; then
   echo "::error title=Red by machine::the range $range does not resolve"
@@ -55,17 +69,25 @@ while read -r sha; do
     echo "::notice title=Red by machine::${sha:0:7} \"$subject\": changes nothing the unit tests run, skipped"
     continue
   fi
+  # A red seen in the job of another platform, or said to be on one, is
+  # that platform's: on Linux the test may pass on the parent too. A Red
+  # that names Linux as well was seen here, and is checked.
+  if grep -qE 'Test \((Windows|macOS|Web)\)|[Oo]n (Windows|macOS|iOS|tvOS|Android|the web)\b' <<<"$red" &&
+    ! grep -qE 'Test \(Linux\)|[Oo]n Linux\b' <<<"$red"; then
+    echo "::notice title=Red by machine::${sha:0:7} \"$subject\": red on another platform, skipped"
+    continue
+  fi
   tree="$(git ls-tree -r --name-only "$sha")"
   tests=()
   while read -r name; do
     name="${name##*/}"
     name="${name%.dart}"
     while read -r path; do
-      [[ -n "$path" && "$path" =~ $unit_dirs ]] && tests+=("$path")
+      [[ -n "$path" && "$path" =~ $dirs ]] && tests+=("$path")
     done < <(grep -E "(^|/)$name\.dart$" <<<"$tree" || true)
   done < <(grep -Eo '[A-Za-z0-9_./-]*_test(\.dart)?' <<<"$red" | sort -u || true)
   if [[ ${#tests[@]} -eq 0 ]]; then
-    echo "::notice title=Red by machine::${sha:0:7} \"$subject\": names no unit test, skipped"
+    echo "::notice title=Red by machine::${sha:0:7} \"$subject\": names no test it runs, skipped"
     continue
   fi
   mapfile -t tests < <(printf '%s\n' "${tests[@]}" | sort -u)
@@ -78,8 +100,26 @@ while read -r sha; do
   if [[ ${#changed[@]} -gt 0 ]]; then
     git -C "$work/tree" checkout "$sha" -- "${changed[@]}"
   fi
-  printf '\nhooks:\n  user_defines:\n    mpv_audio_kit:\n      libmpv: %s\n' \
-    "$work/libmpv_stub.so" >> "$work/tree/pubspec.yaml"
+  # The stub for unit tests alone; a runtime test gets a real libmpv. The
+  # libmpv of the run (VERIFY_RED_LIBMPV, of release MAK_LIBMPV_RELEASE)
+  # only on a parent pinned to that release: the player refuses any other
+  # at bring-up, and every test would fail for that alone. A parent pinned
+  # to another release takes its own pin, as the hook downloads it.
+  libmpv="$work/libmpv_stub.so"
+  if printf '%s\n' "${tests[@]}" | grep -qE "$runtime_dirs"; then
+    libmpv="${VERIFY_RED_LIBMPV:-}"
+    pin="$(sed -n "s/^const String libmpvRelease = '\(.*\)';$/\1/p" \
+      "$work/tree/lib/src/internals/libmpv_release.dart" 2>/dev/null || true)"
+    if [[ -n "$libmpv" && -n "$pin" && -n "${MAK_LIBMPV_RELEASE:-}" &&
+      "$pin" != "$MAK_LIBMPV_RELEASE" ]]; then
+      echo "Red by machine: ${sha:0:7} parent pinned to $pin, not the run's $MAK_LIBMPV_RELEASE: its own pin"
+      libmpv=""
+    fi
+  fi
+  if [[ -n "$libmpv" ]]; then
+    printf '\nhooks:\n  user_defines:\n    mpv_audio_kit:\n      libmpv: %s\n' \
+      "$libmpv" >> "$work/tree/pubspec.yaml"
+  fi
 
   for t in "${tests[@]}"; do
     if [[ ! -f "$work/tree/$t" ]]; then
@@ -94,6 +134,18 @@ while read -r sha; do
     # that does not compile is marked on its "loading" line.
     ran="$(grep -E '\[E\]' "$work/log" | grep -v ': loading ' | head -1 || true)"
     loading="$(grep -E ': loading .*\[E\]' "$work/log" | head -1 || true)"
+    # A libmpv of another release than the parent's pin: no test of the
+    # fix ran. A pin not yet published: nothing to download.
+    if grep -qE 'runs on libmpv-r[0-9]+ only' "$work/log"; then
+      echo "::error title=Red by machine::${sha:0:7} \"$subject\": $t ran on a libmpv the parent refuses, so its red is not checked"
+      grep -m1 -E 'runs on libmpv-r[0-9]+ only' "$work/log"
+      failures=$((failures + 1))
+      continue
+    fi
+    if grep -qE 'HTTP 404 for .*/libmpv-r[0-9]+/' "$work/log"; then
+      echo "::notice title=Red by machine::${sha:0:7} \"$subject\": the parent's libmpv release is not published, $t skipped"
+      continue
+    fi
     if [[ $status -eq 0 ]]; then
       echo "::error title=Red by machine::${sha:0:7} \"$subject\": $t passes on the parent with the commit's tests, so it was never red"
       tail -5 "$work/log"
@@ -110,5 +162,5 @@ while read -r sha; do
   done
 done < <(git rev-list --no-merges --reverse "$range")
 
-echo "Red by machine: $checked fix commits with unit tests, $failures never red"
+echo "Red by machine: $checked fix commits checked, $failures never red"
 exit $(( failures > 0 ))

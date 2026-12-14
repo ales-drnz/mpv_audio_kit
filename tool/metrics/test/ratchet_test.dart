@@ -9,9 +9,14 @@ import 'package:test/test.dart';
 
 import '../bin/metrics.dart';
 
-Map<String, Object> metrics({int ratio = 2400, int loc = 16000}) => {
+Map<String, Object> metrics({
+  int ratio = 2400,
+  int loc = 16000,
+  int waits = 250,
+}) => {
   'loc': loc,
   'test_per_lib_permille': ratio,
+  'test_fixed_waits': waits,
   'complexity_over_15': 4,
   'complexity_over_10': 40,
   'player_base_fields': 54,
@@ -52,6 +57,16 @@ void main() {
           contains('--test-ratio-drop'),
         ),
       );
+    });
+    test('fixed waits in the tests may fall, not grow', () {
+      expect(compare(metrics(), metrics(waits: 240)), isEmpty);
+      expect(compare(metrics(), metrics(waits: 251)), [
+        'test_fixed_waits went from 250 to 251',
+      ]);
+    });
+    test('a baseline older than the count of fixed waits passes', () {
+      final old = metrics()..remove('test_fixed_waits');
+      expect(compare(old, metrics(waits: 300)), isEmpty);
     });
     test('a declared fall passes', () {
       expect(

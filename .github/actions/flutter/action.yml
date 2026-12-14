@@ -28,6 +28,15 @@ runs:
         version="$(bash scripts/ci/flutter_version.sh "$WANT")"
         echo "Flutter $WANT: $version"
         echo "version=$version" >> "$GITHUB_OUTPUT"
+    # flutter-action unpacks the Windows SDK with unzip, which the Git bash
+    # of windows-2025-vs2026 no longer carries (exit 127 from 14-12-2026).
+    - if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        if ! command -v unzip > /dev/null; then
+          choco install unzip --no-progress -y
+        fi
+        unzip -v | head -1
     - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
       with:
         channel: stable

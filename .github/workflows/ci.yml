@@ -209,8 +209,10 @@ jobs:
   # green of the fix commits (a warning only).
   quality:
     name: Quality
+    # The libmpv run, for the runtime tests of Red by machine.
+    needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,11 +221,23 @@ jobs:
       - uses: ./.github/actions/flutter
         with:
           cache: true
+      # No pubspec: the checkout keeps the pinned release, and Red by
+      # machine points the parents of the fix commits at this run.
+      - id: libmpv
+        uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ needs.changes.outputs.libmpv_run }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
       - name: Metrics
         run: |
           dart pub get -C tool/metrics
           (cd tool/metrics && dart test)
           dart tool/metrics/bin/metrics.dart
+      # The selection of one file of the mutation workflow.
+      - name: Mutation tool
+        run: |
+          dart pub get -C tool/mutation
+          (cd tool/mutation && dart test)
       # The copyWith, == and hashCode of the data classes must be what
       # tool/data_classes generates.
       - name: Data classes drift
@@ -255,10 +269,16 @@ jobs:
           fi
           scripts/ci/check_trailers.sh "$range"
           echo "range=$range" >> "$GITHUB_OUTPUT"
-      # The unit tests a fix commit names in its Red: must fail on its
-      # parent with its test files (scripts/ci/verify_red.sh).
+      # The tests a fix commit names in its Red: must fail on its parent
+      # with its test files (scripts/ci/verify_red.sh). The runtime ones
+      # run on the libmpv of the run if there is one, else on the pin of
+      # the parent, with ALSA, the one audio library libmpv links.
+      - name: Install libmpv runtime dependencies
+        run: scripts/ci/apt_install.sh libasound2t64
       - name: Red by machine
-        run: scripts/ci/verify_red.sh "${{ steps.trailers.outputs.range }}"
+        env:
+          VERIFY_RED_LIBMPV: ${{ steps.libmpv.outputs.dir }}
+        run: scripts/ci/verify_red.sh --runtime "${{ steps.trailers.outputs.range }}"
       # A break of the API against the latest version on pub.dev needs a
       # **Breaking** part in the CHANGELOG entry of this version.
       - name: API against pub.dev
@@ -304,10 +324,8 @@ jobs:
           pactl set-default-sink ci_null
           pactl info | grep -E '^(Server Name|Default Sink)'
           pactl list sinks | grep -E '^\s*(Name|Latency):'
-      - name: Keep core dumps
-        run: |
-          mkdir -p /tmp/cores
-          sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%p
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
       - name: flutter test -x network
         run: |
           ulimit -c unlimited
@@ -327,20 +345,18 @@ jobs:
           if-no-files-found: ignore
       - name: Native backtraces of crashed test processes
         if: failure()
-        run: |
-          ls /tmp/cores/core.* >/dev/null 2>&1 || { echo "no core dumps"; exit 0; }
-          scripts/ci/apt_install.sh gdb
-          tester="$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
-          for core in /tmp/cores/core.*; do
-            echo "::group::$core"
-            gdb -batch -ex 'info sharedlibrary' -ex 'thread apply all bt 25' "$tester" "$core" 2>&1 | grep -v '^\[New LWP'
-            echo "::endgroup::"
-          done
+        run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
 
   test-macos:
-    name: Test (macOS)
+    name: Test (macOS ${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    # The runner has 3 cores, where package:test runs one file at a time:
+    # the files go to two jobs, every other one to each.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     # The macOS and Windows images are pinned, so a new Xcode or Visual
     # Studio arrives with a commit that moves the label, not on its own.
     # The toolchain each job got is printed, since an image can still
@@ -369,7 +385,7 @@ jobs:
       # The files whose result can depend on the host: the Dart-only ones
       # give here what they give on Linux, which runs them all.
       - name: flutter test -x network (files that touch the host)
-        run: flutter test -x network $(scripts/ci/platform_tests.sh)
+        run: flutter test -x network $(scripts/ci/platform_tests.sh --shard ${{ matrix.shard }}/2)
 
   # The files of Test (macOS), on Windows: the ones that name it in their
   # @TestOn ran nowhere on it, and the Windows branch of the test resolver
@@ -398,6 +414,10 @@ jobs:
           pubspecs: pubspec.yaml
       # In batches of 100 files (the whole list is past what a cmd.exe
       # command line holds), each with its exit code and json report.
+      # A full dump of a test process that crashes in native code, which
+      # the batch report shows only as a test without a message.
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
       - name: flutter test -x network (files that touch the host)
         run: scripts/ci/platform_tests.sh | scripts/ci/test_batches.sh -x network
       - name: Upload the batch reports
@@ -406,6 +426,15 @@ jobs:
         with:
           name: windows-test-batches
           path: test-batches
+          if-no-files-found: ignore
+      - name: Native crash dumps
+        if: failure()
+        run: scripts/ci/native_crash.sh collect flutter_tester.exe
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-crash-dumps
+          path: C:\cores
           if-no-files-found: ignore
 
   # The whole suite on the oldest Flutter pubspec.yaml declares, where
@@ -437,8 +466,15 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=ci_null norewinds=1
           pactl set-default-sink ci_null
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
       - name: flutter test -x network
-        run: flutter test -x network
+        run: |
+          ulimit -c unlimited
+          flutter test -x network
+      - name: Native backtraces of crashed test processes
+        if: failure()
+        run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
       - name: The hook on the oldest dependencies
         run: |
           flutter pub downgrade

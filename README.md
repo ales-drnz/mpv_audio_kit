@@ -56,7 +56,7 @@ The package is an audio player for Flutter apps that play a media library, from 
 
 ```yaml
 dependencies:
-  mpv_audio_kit: ^0.8.1
+  mpv_audio_kit: ^0.8.2
 ```
 
 The build downloads the libmpv binary for each native target and checks its SHA-256, so the first build needs network access. On the web the module ships with the package.
@@ -71,7 +71,7 @@ The build downloads the libmpv binary for each native target and checks its SHA-
 | webOS | 26 | armv7l | 6.2 MB |
 | HarmonyOS | 5.0 (API 12) | arm64-v8a, emulator x86_64 | 8.6 MB, 9.0 MB on the emulator |
 | Windows | 10 | arm64, x86_64 | 7.8 to 8.1 MB |
-| Linux | glibc 2.31 | aarch64, x86_64 | 8.7 to 8.9 MB |
+| Linux | glibc 2.31 | aarch64, x86_64 | 8.7 to 9.0 MB |
 | Web | Chrome 92, Firefox 114, Safari 15.2 | wasm32 | 4.4 MB, 2.1 MB zipped |
 
 The package needs Flutter 3.38.10 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
@@ -231,7 +231,7 @@ Wear OS watches run the Android build. Google's rules for media apps want a Blue
 
 ### tvOS
 
-Build with [flutter-tvos](https://fluttertv.dev). It installs no code asset, so on tvOS the plugin's `tvos/Package.swift` links libmpv instead of the build hook: Swift Package Manager downloads `libmpv_tvos.xcframework.zip` of the release and checks its checksum.
+Build with [flutter-tvos](https://fluttertv.dev). On tvOS the plugin's `tvos/Package.swift` links libmpv instead of the build hook, since its xcframework picks the device or the simulator slice: Swift Package Manager downloads `libmpv_tvos.xcframework.zip` of the release and checks its checksum.
 
 ### Tizen
 

@@ -1,7 +1,7 @@
 {
-  "release": "r27",
+  "release": "r28",
   "mpv": "0.42.0",
-  "ffmpeg": "9.0.2",
+  "ffmpeg": "9.0.3",
   "license": "LGPL-3.0-or-later",
   "audioFilters": [
     "acompressor",
@@ -580,35 +580,35 @@
     ]
   },
   "source": {
-    "commit": "49d1845eb1e135ab0650b561d79b00c7d445e105",
-    "run": "45274829541"
+    "commit": "375e32e4a9323fc03132325fbf0fc80f2f26f992",
+    "run": "49262260405"
   },
   "assets": {
-    "libmpv_android-arm64-v8a.so": "70a9d58cf2a56dd0fd389385efcbf719278cae796a5ee250c51a22ce740ee7e6",
-    "libmpv_android-armeabi-v7a.so": "ba427db72afbfa4e7cc70e1cba84d58d23fa6871e4a71e4ecdface18f393f10b",
-    "libmpv_android-x86_64.so": "c1d64c62e58cd9451b5885a97b871b81166693cad0c7f98fa890f87b2fde09e6",
-    "libmpv_ios.xcframework.zip": "d12798c0f72661035bba7108e3b9d7b8a77107675fe76004c0dc7c24d368bdd8",
-    "libmpv_linux-aarch64.so": "0db8bd8c55f84cc641209f8523fac11547be5a8d099896430c019065ee3974e6",
-    "libmpv_linux-x86_64.so": "5b974ea687640a545f4c43e89be168bca49a3eda29e2dfd85baf551c34ee4b35",
-    "libmpv_macos.xcframework.zip": "7709cc28b14b71ba0c80e9d00a561ae6279cf7e3590ba9b9dff8b3db8d3f95cc",
-    "libmpv_ohos-arm64-v8a.so": "0b6e7a8aaedfdb57b28bff2b15a8f8a99ba8d4c974d2c90923e5d66594ca2d1e",
-    "libmpv_ohos-x86_64.so": "2eff5d0ed6b96a6fd223e85fe7b188b2c921b9d62eb99e8c25d36c3e72eba0df",
-    "libmpv_tizen-armv7l.so": "7ac807280291bef753ccc7f6c9776dbeb17f85a17d9db82a5fd3e0b0830ffd4f",
-    "libmpv_tizen-x86_64.so": "279dd4848557db92ca18ac9e2ccfae7abb5753de80932f11ae2451bb671f545f",
-    "libmpv_tvos.xcframework.zip": "14b1ce4754f3be5e80eb145998d5b79ba6baaa8b442c45b284a81df147656b89",
-    "libmpv_web.zip": "d3cdb798603104e9f571d7ade2142acd7cf9a8411d456d0a242dc84cb1e02d03",
-    "libmpv_webos-armv7l.so": "557d4597767075476a20d9f4a4e9f9b42ad604af2ea66f0876382cc2862f436c",
-    "libmpv_windows-arm64.dll": "9db0dc8b80a5b7e40e7867399021cbbf613f712574912a0ca51c482d38c6d6f7",
-    "libmpv_windows-x86_64.dll": "1b3d4a9711d03bb1e02c4db784acd1b56caec0512282ef8ab50f9a33638c0f66"
+    "libmpv_android-arm64-v8a.so": "942a7959bb6f764be60f0e56a0acf26e848a207be836b4151c09574f77727b61",
+    "libmpv_android-armeabi-v7a.so": "4a41b890b6d4ccb276b355265154c6ec24707a33d0ba9ee542d7d1c190030378",
+    "libmpv_android-x86_64.so": "d1802e6486fb278ebd02f3ac6b8db8f54085828d78ad407d07f24c81331ca688",
+    "libmpv_ios.xcframework.zip": "cef7a0bc670f06765141ac1ffd0859686f56adf741ba2518383d8c91ce0bf8b0",
+    "libmpv_linux-aarch64.so": "6a14cfea26176038e4fe4fe99ec37c262dbf884598b1b5086cad5bb83a3a224c",
+    "libmpv_linux-x86_64.so": "f04b5ea438c504bc334541b3c263fca220aa33dd8dd5ddea1bb98479cd7053bb",
+    "libmpv_macos.xcframework.zip": "16f2e567fb8fdc93417d9b4e8278e97dd60cd561912070fe9e12680cf6fc3070",
+    "libmpv_ohos-arm64-v8a.so": "089bc8d20f2f011420acbcf0c6e324a6f658b0aee7c360c5b700b47bd760088a",
+    "libmpv_ohos-x86_64.so": "14bd1475f6ea89b07fdb711444b77f9bf1b68eefbd7733dfd0e3747ec5b018b8",
+    "libmpv_tizen-armv7l.so": "ee70d3cc3f55788d0b9688f37af3cda7ce22bf456147201626d7dfa10c522906",
+    "libmpv_tizen-x86_64.so": "5340493d77881f99b7bc31aa518fe243ef9ddc2c23feaa29af72bf17fe2acb3c",
+    "libmpv_tvos.xcframework.zip": "a31420868a961dfc6bb225f084720c32a62a7411d601ac380fe8a246f008da61",
+    "libmpv_web.zip": "2f3023459dfe8f80748fd51739e851bed6f5546649bd1da0a4362125f58f8f1e",
+    "libmpv_webos-armv7l.so": "59d0e640cf4cd1be4d9d74a582ad5d7eeaa7d6760ebbc81a672f5c08b3c10c52",
+    "libmpv_windows-arm64.dll": "c4e69b29d42ffd687bbfeb0ebf43641c5349266d4403b20b032eaee55b6b654a",
+    "libmpv_windows-x86_64.dll": "8caa6af47722acbacca697bf8d9cfa1d45fe273ba71ebbbdc9b3be63b4075bb6"
   },
   "licenses": {
     "asset": "licenses.zip",
-    "sha256": "7e71b1cdcf6bd13245055352d8fff1820c4eb6117bac13286870623ead95cd9b"
+    "sha256": "eb53680d4b663c07eceff45e959b1c2aa0c4eb37cefb6b9c77c211371cfc1cd5"
   },
   "components": {
     "android-arm64-v8a": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -621,7 +621,7 @@
     },
     "android-armeabi-v7a": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -634,7 +634,7 @@
     },
     "android-x86_64": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -647,7 +647,7 @@
     },
     "ios": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -660,7 +660,7 @@
     },
     "linux-aarch64": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -675,7 +675,7 @@
     },
     "linux-x86_64": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -690,7 +690,7 @@
     },
     "macos": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -703,7 +703,7 @@
     },
     "ohos-arm64-v8a": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -716,7 +716,7 @@
     },
     "ohos-x86_64": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -729,7 +729,7 @@
     },
     "tizen-armv7l": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -742,7 +742,7 @@
     },
     "tizen-x86_64": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -755,7 +755,7 @@
     },
     "tvos": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -768,14 +768,14 @@
     },
     "web": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
       "zlib": "1.4"
     },
     "webos-armv7l": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -788,7 +788,7 @@
     },
     "windows-arm64": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -801,7 +801,7 @@
     },
     "windows-x86_64": {
       "mpv": "0.42.0",
-      "ffmpeg": "9.0.2",
+      "ffmpeg": "9.0.3",
       "openssl": "4.1.0",
       "libplacebo": "7.387.0",
       "libxml2": "2.15.4",
@@ -839,7 +839,7 @@
       "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
       "meson": "1.12.1",
       "ninja": "1.13.2",
-      "cmake": "4.5.0",
+      "cmake": "4.5.1",
       "xcode": "Xcode 26.6 Build version 17F113",
       "sdk-iphoneos": "26.5",
       "sdk-iphonesimulator": "26.5"
@@ -860,7 +860,7 @@
       "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
       "meson": "1.12.1",
       "ninja": "1.13.2",
-      "cmake": "4.5.0",
+      "cmake": "4.5.1",
       "xcode": "Xcode 26.6 Build version 17F113",
       "sdk-macosx": "26.5"
     },
@@ -892,7 +892,7 @@
       "compiler": "Apple clang version 21.0.0 (clang-2100.1.1.101)",
       "meson": "1.12.1",
       "ninja": "1.13.2",
-      "cmake": "4.5.0",
+      "cmake": "4.5.1",
       "xcode": "Xcode 26.6 Build version 17F113",
       "sdk-appletvos": "26.5",
       "sdk-appletvsimulator": "26.5"
@@ -929,7 +929,7 @@
     "emscripten": "7.0.0",
     "files": {
       "libmpv.mjs": "b71e00645fe180b9e0e97d2896746c48ebd93b9ae8ae76b3c1fbc6fbe70a087e",
-      "libmpv.wasm": "89c46cf6d36b865ba5421973aa4ab25d44cac83c19bedf962adddf7579ca092a",
+      "libmpv.wasm": "ab4e2c507f54bb10c0add416ba1cbe91238037455c19e0d99c18acafcd7913a0",
       "mak_webaudio_processor.js": "253e3882e772051e749292e518768c75e2d61a807355d45d00ad7215f7c7bee4"
     }
   },

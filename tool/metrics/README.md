@@ -25,6 +25,11 @@ What it reads:
   which writes the baseline with the reason in it (`test_per_lib_drop`).
   Without the flag `--write` refuses to lower the ratio, and the check
   fails on a fall; with the flag the check only warns.
+- **Fixed waits**: the `Future.delayed` calls of `test` (`test/generated`
+  left out), with type arguments or without, read from the syntax tree.
+  Their number must not grow. A wait for the core is `barrier()` of
+  `test/_helpers/wait_until.dart`, a wait for a state `waitUntil()`, a
+  window where nothing must change `expectStays()`.
 - **Complexity** of each function of the same files: 1, plus one for each
   `if`, `for`, `while`, `do`, `case`, `catch`, `?:`, `&&`, `||` and `??`.
   `?.` and `??=` count nothing. Also counted: the `if` and `for` of a

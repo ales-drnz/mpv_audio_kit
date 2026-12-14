@@ -32,6 +32,7 @@ import 'package:analyzer/source/line_info.dart';
 
 import 'package:mak_metrics/api_surface.dart';
 import 'package:mak_metrics/complexity.dart';
+import 'package:mak_metrics/fixed_waits.dart';
 import 'package:mak_metrics/struct_metrics.dart';
 
 const baselinePath = 'tool/metrics/baseline.json';
@@ -110,11 +111,14 @@ Future<void> main(List<String> args) async {
   // The tests against lib: their lines of code per line of lib, in
   // thousandths. Generated tests left out, as generated lib is.
   var testLoc = 0;
+  var testWaits = 0;
   for (final f in Directory('test').listSync(recursive: true)) {
     final path = f.path.replaceAll(r'\', '/');
     if (f is! File || !path.endsWith('.dart')) continue;
     if (path.startsWith('test/generated/')) continue;
-    testLoc += codeLines(parse(path));
+    final unit = parse(path);
+    testLoc += codeLines(unit);
+    testWaits += fixedWaits(unit);
   }
   final api = apiSurface('lib/mpv_audio_kit.dart', parse);
   final structs = structLayout(parse);
@@ -122,6 +126,7 @@ Future<void> main(List<String> args) async {
   final current = <String, Object>{
     'loc': loc,
     'test_per_lib_permille': (testLoc * 1000) ~/ loc,
+    'test_fixed_waits': testWaits,
     'complexity_over_15': over10.values.where((c) => c > 15).length,
     'complexity_over_10': over10.length,
     'player_base_fields': playerBase['fields']!,
@@ -185,6 +190,7 @@ void printSummary(Map<String, Object> m) {
   for (final k in [
     'loc',
     'test_per_lib_permille',
+    'test_fixed_waits',
     'complexity_over_15',
     'complexity_over_10',
     'player_base_fields',
@@ -272,6 +278,13 @@ List<String> compare(
     final was = baseline[k] as int;
     final now = current[k] as int;
     if (now > was) failures.add('$k went from $was to $now');
+  }
+  // The Future.delayed calls of test/: a baseline written before they
+  // were counted has none to hold.
+  final waitsWas = baseline['test_fixed_waits'] as int?;
+  final waitsNow = current['test_fixed_waits'] as int?;
+  if (waitsWas != null && waitsNow != null && waitsNow > waitsWas) {
+    failures.add('test_fixed_waits went from $waitsWas to $waitsNow');
   }
   final was = (baseline['functions_over_10'] as Map).cast<String, int>();
   final now = current['functions_over_10'] as Map<String, int>;

@@ -224,11 +224,29 @@ Future<void> putEffect<T extends AudioEffect>(Player player, T effect) =>
 /// no logs. Use when the test wants to drive `open()` itself (e.g.
 /// dispose-during-load races, multi-fixture suites). Pass a custom
 /// [configuration] to override the helper's defaults.
-Future<Player> buildPlayer({PlayerConfiguration? configuration}) async {
+///
+/// The dispatch catches what a branch throws and only logs it, so the
+/// test would not see it: the test, or the group of a setUpAll, fails at
+/// its end on any "Unhandled error while handling" the player logged.
+/// [allowUnhandled] is for a test that throws one on purpose.
+Future<Player> buildPlayer({
+  PlayerConfiguration? configuration,
+  bool allowUnhandled = false,
+}) async {
   final player = Player(
     configuration:
         configuration ?? const PlayerConfiguration(logLevel: LogLevel.off),
   );
+  if (!allowUnhandled) {
+    final unhandled = <String>[];
+    final sub = player.stream.internalLog
+        .where((e) => e.text.startsWith('Unhandled error while handling'))
+        .listen((e) => unhandled.add(e.text));
+    addTearDown(() async {
+      await sub.cancel();
+      expect(unhandled, isEmpty, reason: 'a dispatch branch threw');
+    });
+  }
   await player.setRawProperty('ao', 'null');
   return player;
 }

@@ -594,6 +594,12 @@ void main() {
                 ],
               ),
               (
+                label: 'ascLevel=0.75',
+                apply: (e) => [
+                  (e.single as AlimiterEffect).copyWith(ascLevel: 0.75),
+                ],
+              ),
+              (
                 label: 'level=false',
                 apply: (e) => [
                   (e.single as AlimiterEffect).copyWith(level: false),
@@ -615,6 +621,12 @@ void main() {
                 label: 'limit=0.53125',
                 apply: (e) => [
                   (e.single as AlimiterEffect).copyWith(limit: 0.53125),
+                ],
+              ),
+              (
+                label: 'release=51.0',
+                apply: (e) => [
+                  (e.single as AlimiterEffect).copyWith(release: 51.0),
                 ],
               ),
             ],
@@ -1298,9 +1310,9 @@ void main() {
                 ],
               ),
               (
-                label: 'overlap=0.5',
+                label: 'overlap=0.495',
                 apply: (e) => [
-                  (e.single as DynaudnormEffect).copyWith(overlap: 0.5),
+                  (e.single as DynaudnormEffect).copyWith(overlap: 0.495),
                 ],
               ),
               (
