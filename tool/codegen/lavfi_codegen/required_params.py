@@ -164,10 +164,11 @@ def apply_effective_ranges(schema: dict) -> None:
 # the wrong thing or nothing until the graph is rebuilt, so the codegen
 # treats them as non-runtime: a change rebuilds the stage.
 NOT_LIVE = {
-    # af_alimiter.c init converts attack and release from ms to s and
-    # asc_level to a coefficient; config_input sizes the attack buffer and
-    # sets up the latency compensation.
-    "alimiter": ["attack", "release", "asc_level", "latency"],
+    # af_alimiter.c init converts release from ms to s and asc_level to a
+    # coefficient; config_input sets up the latency compensation. attack,
+    # which sizes the attack buffer, is not a runtime option from FFmpeg
+    # 9.0.3.
+    "alimiter": ["release", "asc_level", "latency"],
     # af_agate.c agate_config_input derives the attack and release
     # coefficients and the threshold and knee bounds, squared for rms
     # detection.
