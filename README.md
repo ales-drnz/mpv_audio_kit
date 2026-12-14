@@ -71,7 +71,7 @@ The build downloads the libmpv binary for each native target and checks its SHA-
 | webOS | 26 | armv7l | 6.2 MB |
 | HarmonyOS | 5.0 (API 12) | arm64-v8a, emulator x86_64 | 8.6 MB, 9.0 MB on the emulator |
 | Windows | 10 | arm64, x86_64 | 7.8 to 8.1 MB |
-| Linux | glibc 2.31 | aarch64, x86_64 | 8.7 to 8.9 MB |
+| Linux | glibc 2.31 | aarch64, x86_64 | 8.7 to 9.0 MB |
 | Web | Chrome 92, Firefox 114, Safari 15.2 | wasm32 | 4.4 MB, 2.1 MB zipped |
 
 The package needs Flutter 3.38.10 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
