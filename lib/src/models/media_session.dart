@@ -118,10 +118,11 @@ final class MediaSession {
   /// shows no lock screen or Control Center controls for an app that
   /// mixes.
   ///
-  /// A headphone unplug still pauses. A change while the session runs
-  /// applies at once; turned on, it lets other apps play along from their
-  /// next start, and does not resume those the player stopped. Every
-  /// other platform ignores it.
+  /// A headphone unplug still pauses. Turned on while the session runs,
+  /// it lets other apps play along from their next start, and does not
+  /// resume those the player stopped. Turned off, it takes the audio back
+  /// at once on Android, and on iOS and tvOS once the player has played,
+  /// else at its first play. Every other platform ignores it.
   final bool mixWithOthers;
 
   // ── Skip intervals ─────────────────────────────────────────────────
