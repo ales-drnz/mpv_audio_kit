@@ -80,7 +80,7 @@ void main() {
 
     test('a branch that throws is logged, and the next event goes '
         'through', () async {
-      final player = await buildPlayer();
+      final player = await buildPlayer(allowUnhandled: true);
       addTearDown(player.dispose);
       final internal = <MpvLogEntry>[];
       final logs = <MpvLogEntry>[];
