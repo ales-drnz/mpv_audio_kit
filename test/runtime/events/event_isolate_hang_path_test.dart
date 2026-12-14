@@ -73,10 +73,9 @@ void main() {
       // Prove the loop actually stopped (not merely that a Future resolved):
       // the wakeup counter must be flat across a post-exit window.
       final after = counter.value;
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      expect(
-        counter.value,
-        after,
+      await expectStays(
+        () => counter.value,
+        equals(after),
         reason: 'event loop kept running after stop() returned',
       );
 
