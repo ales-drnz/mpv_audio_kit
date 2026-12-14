@@ -209,8 +209,10 @@ jobs:
   # green of the fix commits (a warning only).
   quality:
     name: Quality
+    # The libmpv run, for the runtime tests of Red by machine.
+    needs: changes
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,6 +221,13 @@ jobs:
       - uses: ./.github/actions/flutter
         with:
           cache: true
+      # No pubspec: the checkout keeps the pinned release, and Red by
+      # machine points the parents of the fix commits at this run.
+      - id: libmpv
+        uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ needs.changes.outputs.libmpv_run }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
       - name: Metrics
         run: |
           dart pub get -C tool/metrics
@@ -255,10 +264,16 @@ jobs:
           fi
           scripts/ci/check_trailers.sh "$range"
           echo "range=$range" >> "$GITHUB_OUTPUT"
-      # The unit tests a fix commit names in its Red: must fail on its
-      # parent with its test files (scripts/ci/verify_red.sh).
+      # The tests a fix commit names in its Red: must fail on its parent
+      # with its test files (scripts/ci/verify_red.sh). The runtime ones
+      # run on the libmpv of the run if there is one, else on the pin of
+      # the parent, with ALSA, the one audio library libmpv links.
+      - name: Install libmpv runtime dependencies
+        run: scripts/ci/apt_install.sh libasound2t64
       - name: Red by machine
-        run: scripts/ci/verify_red.sh "${{ steps.trailers.outputs.range }}"
+        env:
+          VERIFY_RED_LIBMPV: ${{ steps.libmpv.outputs.dir }}
+        run: scripts/ci/verify_red.sh --runtime "${{ steps.trailers.outputs.range }}"
       # A break of the API against the latest version on pub.dev needs a
       # **Breaking** part in the CHANGELOG entry of this version.
       - name: API against pub.dev
