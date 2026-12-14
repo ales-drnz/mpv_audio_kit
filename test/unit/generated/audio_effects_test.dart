@@ -251,14 +251,12 @@ void main() {
 
     // These filters take any runtime option through the generic command
     // handler, which only stores the raw value: what the filter derives
-    // from it at setup (alimiter's seconds and asc coefficient, agate's
+    // from it at setup (alimiter's latency compensation, agate's
     // coefficients and thresholds, the shifters' coefficients) stays as
     // it was, so a live command plays the wrong thing or nothing.
     test('an option the filter reads only at setup needs a rebuild', () {
       const cases = <(String, AudioEffect, AudioEffect)>[
         ('alimiter attack', AlimiterEffect(), AlimiterEffect(attack: 10)),
-        ('alimiter release', AlimiterEffect(), AlimiterEffect(release: 200)),
-        ('alimiter asc_level', AlimiterEffect(), AlimiterEffect(ascLevel: 1)),
         ('alimiter latency', AlimiterEffect(), AlimiterEffect(latency: true)),
         ('agate attack', AgateEffect(), AgateEffect(attack: 40)),
         ('agate release', AgateEffect(), AgateEffect(release: 500)),
@@ -277,13 +275,20 @@ void main() {
       }
     });
 
+    // From FFmpeg 9.0.3 alimiter derives its release seconds and asc
+    // coefficient in filter_frame, at every frame.
     test('the options those filters read per sample still update live', () {
       final cmds = audioEffectsDiff(
         const [AlimiterEffect(), AgateEffect()],
-        const [AlimiterEffect(limit: 0.5), AgateEffect(ratio: 4)],
+        const [
+          AlimiterEffect(limit: 0.5, release: 200, ascLevel: 1),
+          AgateEffect(ratio: 4),
+        ],
       );
       expect(cmds?.map((c) => '${c.label} ${c.option}'), [
+        'aek_alimiter_0 asc_level',
         'aek_alimiter_0 limit',
+        'aek_alimiter_0 release',
         'aek_agate_0 ratio',
       ]);
     });

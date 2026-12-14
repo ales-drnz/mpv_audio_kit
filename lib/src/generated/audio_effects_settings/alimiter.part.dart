@@ -26,14 +26,14 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [asc]: When gain reduction is always needed ASC takes care of releasing to an average reduction level rather than reaching a reduction of 0 in the release time. (range 0..1, default 0, runtime-tunable)
-/// - [ascLevel]: Select how much the release time is affected by ASC, 0 means nearly no changes in release time while 1 produces higher release times. (range 0..1, default 0.5)
+/// - [ascLevel]: Select how much the release time is affected by ASC, 0 means nearly no changes in release time while 1 produces higher release times. (range 0..1, default 0.5, runtime-tunable)
 /// - [attack]: The limiter will reach its attenuation level in this amount of time in milliseconds. Default is 5 milliseconds. (range 0.1..80, default 5)
 /// - [latency]: Compensate the delay introduced by using the lookahead buffer set with attack parameter. Also flush the valid audio data in the lookahead buffer when the stream hits EOF. (range 0..1, default 0)
 /// - [level]: Auto level output signal. Default is enabled. This normalizes audio back to 0dB if enabled. (range 0..1, default 1, runtime-tunable)
 /// - [levelIn]: Set input gain. Default is 1. (range .015625..64, default 1, runtime-tunable)
 /// - [levelOut]: Set output gain. Default is 1. (range .015625..64, default 1, runtime-tunable)
 /// - [limit]: Don't let signals above this level pass the limiter. Default is 1. (range 0.0625..1, default 1, runtime-tunable)
-/// - [release]: Come back from limiting to attenuation 1.0 in this amount of milliseconds. Default is 50 milliseconds. (range 1..8000, default 50)
+/// - [release]: Come back from limiting to attenuation 1.0 in this amount of milliseconds. Default is 50 milliseconds. (range 1..8000, default 50, runtime-tunable)
 final class AlimiterEffect extends AudioEffect {
   /// Default value for [ascLevel].
   static const double ascLevelDefault = 0.5;
@@ -241,7 +241,9 @@ final class AlimiterEffect extends AudioEffect {
     if (asc != prev.asc) {
       out.add(('asc', (asc ? '1' : '0')));
     }
-    if (ascLevel != prev.ascLevel) return null;
+    if (ascLevel != prev.ascLevel) {
+      out.add(('asc_level', _wireDouble(ascLevel)));
+    }
     if (attack != prev.attack) return null;
     if (latency != prev.latency) return null;
     if (level != prev.level) {
@@ -256,7 +258,9 @@ final class AlimiterEffect extends AudioEffect {
     if (limit != prev.limit) {
       out.add(('limit', _wireDouble(limit)));
     }
-    if (release != prev.release) return null;
+    if (release != prev.release) {
+      out.add(('release', _wireDouble(release)));
+    }
     return out;
   }
 }
