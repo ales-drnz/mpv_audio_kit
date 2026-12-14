@@ -135,9 +135,10 @@ String? _targetArchitectureName(BuildInput input) {
 void main(List<String> args) async {
   await build(args, (input, output) async {
     if (!input.config.buildCodeAssets) return;
-    // flutter-tvos (https://fluttertv.dev) runs the hook but installs no
-    // code asset, so tvos/Package.swift links libmpv into the app and
-    // @Native finds its symbols in the process. Read before
+    // flutter-tvos (https://fluttertv.dev) installs code assets, but its
+    // hook input does not tell a device from the simulator: the
+    // xcframework of tvos/Package.swift picks the slice, links libmpv into
+    // the app, and @Native finds its symbols in the process. Read before
     // input.config.code, which code_assets before 2.0.0 cannot parse for
     // an OS it does not know.
     if (_targetOSName(input) == 'tvos') return;
