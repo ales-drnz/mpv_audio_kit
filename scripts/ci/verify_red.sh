@@ -70,8 +70,10 @@ while read -r sha; do
     continue
   fi
   # A red seen in the job of another platform, or said to be on one, is
-  # that platform's: on Linux the test may pass on the parent too.
-  if grep -qE 'Test \((Windows|macOS|Web)\)|[Oo]n (Windows|macOS|iOS|tvOS|Android|the web)\b' <<<"$red"; then
+  # that platform's: on Linux the test may pass on the parent too. A Red
+  # that names Linux as well was seen here, and is checked.
+  if grep -qE 'Test \((Windows|macOS|Web)\)|[Oo]n (Windows|macOS|iOS|tvOS|Android|the web)\b' <<<"$red" &&
+    ! grep -qE 'Test \(Linux\)|[Oo]n Linux\b' <<<"$red"; then
     echo "::notice title=Red by machine::${sha:0:7} \"$subject\": red on another platform, skipped"
     continue
   fi
@@ -98,10 +100,21 @@ while read -r sha; do
   if [[ ${#changed[@]} -gt 0 ]]; then
     git -C "$work/tree" checkout "$sha" -- "${changed[@]}"
   fi
-  # The stub for unit tests alone; a runtime test gets a real libmpv.
+  # The stub for unit tests alone; a runtime test gets a real libmpv. The
+  # libmpv of the run (VERIFY_RED_LIBMPV, of release MAK_LIBMPV_RELEASE)
+  # only on a parent pinned to that release: the player refuses any other
+  # at bring-up, and every test would fail for that alone. A parent pinned
+  # to another release takes its own pin, as the hook downloads it.
   libmpv="$work/libmpv_stub.so"
   if printf '%s\n' "${tests[@]}" | grep -qE "$runtime_dirs"; then
     libmpv="${VERIFY_RED_LIBMPV:-}"
+    pin="$(sed -n "s/^const String libmpvRelease = '\(.*\)';$/\1/p" \
+      "$work/tree/lib/src/internals/libmpv_release.dart" 2>/dev/null || true)"
+    if [[ -n "$libmpv" && -n "$pin" && -n "${MAK_LIBMPV_RELEASE:-}" &&
+      "$pin" != "$MAK_LIBMPV_RELEASE" ]]; then
+      echo "Red by machine: ${sha:0:7} parent pinned to $pin, not the run's $MAK_LIBMPV_RELEASE: its own pin"
+      libmpv=""
+    fi
   fi
   if [[ -n "$libmpv" ]]; then
     printf '\nhooks:\n  user_defines:\n    mpv_audio_kit:\n      libmpv: %s\n' \
@@ -121,6 +134,18 @@ while read -r sha; do
     # that does not compile is marked on its "loading" line.
     ran="$(grep -E '\[E\]' "$work/log" | grep -v ': loading ' | head -1 || true)"
     loading="$(grep -E ': loading .*\[E\]' "$work/log" | head -1 || true)"
+    # A libmpv of another release than the parent's pin: no test of the
+    # fix ran. A pin not yet published: nothing to download.
+    if grep -qE 'runs on libmpv-r[0-9]+ only' "$work/log"; then
+      echo "::error title=Red by machine::${sha:0:7} \"$subject\": $t ran on a libmpv the parent refuses, so its red is not checked"
+      grep -m1 -E 'runs on libmpv-r[0-9]+ only' "$work/log"
+      failures=$((failures + 1))
+      continue
+    fi
+    if grep -qE 'HTTP 404 for .*/libmpv-r[0-9]+/' "$work/log"; then
+      echo "::notice title=Red by machine::${sha:0:7} \"$subject\": the parent's libmpv release is not published, $t skipped"
+      continue
+    fi
     if [[ $status -eq 0 ]]; then
       echo "::error title=Red by machine::${sha:0:7} \"$subject\": $t passes on the parent with the commit's tests, so it was never red"
       tail -5 "$work/log"
