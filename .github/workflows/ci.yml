@@ -328,9 +328,15 @@ jobs:
         run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
 
   test-macos:
-    name: Test (macOS)
+    name: Test (macOS ${{ matrix.shard }}/2)
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    # The runner has 3 cores, where package:test runs one file at a time:
+    # the files go to two jobs, every other one to each.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     # The macOS and Windows images are pinned, so a new Xcode or Visual
     # Studio arrives with a commit that moves the label, not on its own.
     # The toolchain each job got is printed, since an image can still
@@ -359,7 +365,7 @@ jobs:
       # The files whose result can depend on the host: the Dart-only ones
       # give here what they give on Linux, which runs them all.
       - name: flutter test -x network (files that touch the host)
-        run: flutter test -x network $(scripts/ci/platform_tests.sh)
+        run: flutter test -x network $(scripts/ci/platform_tests.sh --shard ${{ matrix.shard }}/2)
 
   # The files of Test (macOS), on Windows: the ones that name it in their
   # @TestOn ran nowhere on it, and the Windows branch of the test resolver
