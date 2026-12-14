@@ -1,3 +1,25 @@
+## [0.8.2] - 14-12-2026
+
+### libmpv-r28
+**All platforms**
+- The libraries say `mpv v0.42.0+r28`, on mpv 0.42.0 and FFmpeg 9.0.3.
+- `crossfeed` with a `blockSize` no longer reads past its input at the end of a stream.
+- `anlmdn` no longer writes past its frame at the end of a stream, which could crash the player.
+- In `aeval`, `val()` of a negative channel reads the last channel, where it read 0.
+- `chorus` refuses a `speed` of 0 or less, or above the sample rate.
+
+**iOS and tvOS**
+- The audio outputs keep the mixing options of the audio session when they open.
+
+### All platforms
+**Changed**
+- `AlimiterEffect.release` and `ascLevel` update live, without rebuilding the effect.
+- `DynaudnormEffect.overlap` stops at 0.99, where 1.0 played slower than real time.
+
+### iOS and tvOS
+**Added**
+- `MediaSession.mixWithOthers` plays along with the audio of other apps.
+
 ## [0.8.1] - 29-11-2026
 
 ### Contributions
