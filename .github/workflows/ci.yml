@@ -233,6 +233,11 @@ jobs:
           dart pub get -C tool/metrics
           (cd tool/metrics && dart test)
           dart tool/metrics/bin/metrics.dart
+      # The selection of one file of the mutation workflow.
+      - name: Mutation tool
+        run: |
+          dart pub get -C tool/mutation
+          (cd tool/mutation && dart test)
       # The copyWith, == and hashCode of the data classes must be what
       # tool/data_classes generates.
       - name: Data classes drift

@@ -3,8 +3,9 @@ name: Mutation
 # Mutation testing of the hot files of the player (tool/mutation): each
 # mutant of player.dart, player_dispatch, event_isolate,
 # event_end_of_content and event_decoder runs the unit and runtime tests
-# that cover it. Reads, never gates: the job does not fail on mutants that
-# live, and the html report is an artifact.
+# that cover it. A job per file: in one they took close to five hours.
+# Reads, never gates: the jobs do not fail on mutants that live, and the
+# html report of each file is an artifact.
 
 on:
   schedule:
@@ -27,10 +28,19 @@ concurrency:
 
 jobs:
   mutation:
-    name: Mutation (hot files)
+    name: Mutation (${{ matrix.name }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 240
     continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: player, file: lib/src/player/player.dart }
+          - { name: player_dispatch, file: lib/src/player/mixins/player_dispatch.part.dart }
+          - { name: event_isolate, file: lib/src/internals/event_isolate.dart }
+          - { name: event_end_of_content, file: lib/src/internals/event_end_of_content.dart }
+          - { name: event_decoder, file: lib/src/internals/event_decoder.dart }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/flutter
@@ -59,14 +69,14 @@ jobs:
           pactl set-default-sink ci_null
       # The lines the tests reach: mutants of the others are not run.
       - name: Coverage of the tests the mutants run
-        run: flutter test -x network --coverage test/unit/internals test/unit/player test/unit/reactive test/unit/generated test/unit/types test/runtime/lifecycle/locale_invariant_test.dart test/runtime/lifecycle/locale_numeric_macos_test.dart test/runtime/setters/player_runtime_test.dart
+        run: flutter test -x network --coverage test/unit/internals test/unit/player test/unit/reactive test/unit/generated test/unit/types test/runtime/lifecycle/locale_invariant_test.dart test/runtime/lifecycle/locale_numeric_macos_test.dart test/runtime/setters/player_runtime_test.dart test/runtime/events/dispatch_entry_test.dart
       - name: Mutation test
         run: |
           dart pub get -C tool/mutation
-          dart tool/mutation/bin/mutation.dart --coverage coverage/lcov.info
+          dart tool/mutation/bin/mutation.dart --coverage coverage/lcov.info --only ${{ matrix.file }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutation-test-report
+          name: mutation-test-report-${{ matrix.name }}
           path: mutation-test-report
           if-no-files-found: ignore

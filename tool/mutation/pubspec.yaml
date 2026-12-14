@@ -7,3 +7,6 @@ environment:
 
 dependencies:
   mutation_test: ^1.7.0
+
+dev_dependencies:
+  test: ^1.33.0

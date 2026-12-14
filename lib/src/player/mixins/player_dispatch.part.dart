@@ -139,6 +139,8 @@ mixin _DispatchModule
 
   /// Test-only: dispatches [event] as if the event isolate sent it, to
   /// replay an order of events a test cannot get from the core on time.
+  /// It enters where the event isolate does: replies, the dispose fence
+  /// and the catch of a throwing branch apply.
   @visibleForTesting
-  void debugDispatchEvent(MpvIsolateEvent event) => _dispatchEvent(event);
+  void debugDispatchEvent(MpvIsolateEvent event) => _handleEvent(event);
 }
