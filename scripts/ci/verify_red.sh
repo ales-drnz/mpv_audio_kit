@@ -3,7 +3,7 @@
 # All rights reserved.
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
-# Checks the red of each fix commit of a range by machine: the unit tests
+# Checks the red of each fix commit of a range by machine: the tests
 # its "Red:" paragraph names, run on the parent commit with the test files
 # of the commit, must fail. A test that passes there was never red, and
 # fails this script. Unit tests run (the folders in $unit_dirs) against a
