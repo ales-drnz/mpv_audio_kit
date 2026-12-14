@@ -82,15 +82,28 @@ void main() {
       await player.dispose();
     });
 
-    test(
-      'every typed numeric param accepts its codegen Min and Max in mpv',
-      () async {
-        final cases = <ChainCase>[
-          for (final corner in kFilterParamCorners)
-            if (!kFiltersNeedingParams.contains(corner.filter) &&
-                !skipCorners.contains('${corner.filter}.${corner.label}'))
-              (key: '${corner.filter}.${corner.label}', bundle: corner.bundle),
-        ];
+    // One test per filter, on the same player: a rejection is reported
+    // under its filter, and a native crash stops in the test of the filter
+    // that caused it, whose name the runner prints before it starts.
+    final byFilter = <String, List<ChainCase>>{};
+    for (final corner in kFilterParamCorners) {
+      if (kFiltersNeedingParams.contains(corner.filter) ||
+          skipCorners.contains('${corner.filter}.${corner.label}')) {
+        continue;
+      }
+      (byFilter[corner.filter] ??= []).add((
+        key: '${corner.filter}.${corner.label}',
+        bundle: corner.bundle,
+      ));
+    }
+
+    test('the manifest has corners to check', () {
+      expect(byFilter, isNotEmpty);
+    });
+
+    for (final MapEntry(key: filter, value: cases) in byFilter.entries) {
+      test('$filter accepts the codegen Min and Max of every numeric param '
+          'in mpv', () async {
         final failures = {
           for (final MapEntry(:key, :value) in (await captureChainErrorsEach(
             player,
@@ -98,25 +111,20 @@ void main() {
           )).entries)
             key: value.map((e) => e.text.trim()).toList(),
         };
-
-        if (failures.isNotEmpty) {
-          final buf = StringBuffer()
-            ..writeln(
-              '${failures.length} of ${kFilterParamCorners.length} typed '
-              'param-corner cases produced mpv errors:',
-            )
-            ..writeln();
-          final sortedKeys = failures.keys.toList()..sort();
-          for (final key in sortedKeys) {
-            buf.writeln('  - $key:');
-            for (final msg in failures[key]!) {
-              buf.writeln('      $msg');
-            }
+        if (failures.isEmpty) return;
+        final buf = StringBuffer()
+          ..writeln(
+            '${failures.length} of ${cases.length} corners of $filter '
+            'produced mpv errors:',
+          );
+        for (final key in failures.keys.toList()..sort()) {
+          buf.writeln('  - $key:');
+          for (final msg in failures[key]!) {
+            buf.writeln('      $msg');
           }
-          fail(buf.toString());
         }
-      },
-      timeout: const Timeout(Duration(minutes: 8)),
-    );
+        fail(buf.toString());
+      });
+    }
   });
 }
