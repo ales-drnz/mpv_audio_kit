@@ -1310,9 +1310,9 @@ void main() {
                 ],
               ),
               (
-                label: 'overlap=0.5',
+                label: 'overlap=0.495',
                 apply: (e) => [
-                  (e.single as DynaudnormEffect).copyWith(overlap: 0.5),
+                  (e.single as DynaudnormEffect).copyWith(overlap: 0.495),
                 ],
               ),
               (

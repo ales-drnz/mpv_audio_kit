@@ -293,6 +293,14 @@ void main() {
       ]);
     });
 
+    // af_dynaudnorm.c advances by frame_len * (1 - overlap) samples, at
+    // least one: at 1.0 it analyses a whole frame per sample, 14.5 s for
+    // 2 s of stereo at 48 kHz. 0.99 keeps it at a hundred frames per
+    // frame length, 117 ms for the same 2 s.
+    test('dynaudnorm overlap stops short of one sample per frame', () {
+      expect(DynaudnormEffect.overlapMax, 0.99);
+    });
+
     // adelay's command sets absolute delays on lines its setup already
     // shortened by the common padding, ignores `all`, does nothing on a
     // filter created without delays, and skips the size check.

@@ -146,6 +146,11 @@ EFFECTIVE_RANGES = {
     # af_firequalizer.c config_input: the rate must not exceed
     # accuracy * 2^16; 3 holds up to 196 kHz (the default 5, to 327 kHz).
     "firequalizer": {"accuracy": {"min": "3"}},
+    # af_dynaudnorm.c config_input: the filter advances frame_len *
+    # (1 - overlap) samples per analysis, at least one; at 1.0 that is one
+    # sample, about seven times slower than real time at the default frame
+    # length. 0.99 bounds it to a hundred analyses per frame length.
+    "dynaudnorm": {"overlap": {"max": "0.99"}},
 }
 
 
