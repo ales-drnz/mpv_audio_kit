@@ -386,6 +386,25 @@ void main() {
   // none. Its END_FILE carries what the libmpv-r21 event carries, else
   // what mpv notified of the entry.
   group('the duration and position of the entry that ended', () {
+    // An END_FILE without a position of its own ends where the park read
+    // the entry, not at the last time-pos mpv notified before it.
+    test(
+      'an END_FILE without a position ends where the park read it',
+      () async {
+        final ends = <MpvEventEndFile>[];
+        final logic = EventLogic(_Reader(_parkedFirstOfTwo()), (e) {
+          if (e is MpvEventEndFile) ends.add(e);
+        })..observe('duration', MpvFormat.mpvFormatDouble);
+        await logic.dispatch(MpvEventStartFile(7));
+        await logic.property('time-pos', MpvFormat.mpvFormatDouble, 0.4);
+        await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 1);
+        await logic.dispatch(
+          MpvEventEndFile(7, MpvEndFileReason.mpvEndFileReasonEof, 0),
+        );
+        expect(ends.single.position, 1.0);
+      },
+    );
+
     /// The core's answers while entry 8, the second of three, plays.
     Map<String, Object?> playingSecond() => {
       'path': '/b.flac',
