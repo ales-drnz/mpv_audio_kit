@@ -31,6 +31,14 @@
 library;
 
 export 'src/dsp/band_processor.dart' show BandProcessor;
+export 'src/effects/impulse_response.dart'
+    show
+        ImpulseResponse,
+        ImpulseResponseAnalysis,
+        ImpulseResponseError,
+        ImpulseResponseException,
+        ImpulseResponseFormat,
+        ImpulseResponsePhase;
 export 'src/events/mpv_hook_event.dart' show MpvHookEvent;
 export 'src/events/mpv_log_entry.dart' show MpvLogEntry;
 export 'src/events/player_error.dart'
@@ -52,6 +60,11 @@ export 'src/generated/audio_effects_settings.dart'
     show
         AudioEffect,
         RawAudioEffect,
+        ConvolutionEffect,
+        HeadphoneEffect,
+        HeadphoneHrirFormat,
+        HeadphoneProcessing,
+        HeadphoneSpeaker,
         AcompressorEffect,
         AcontrastEffect,
         AcrusherEffect,

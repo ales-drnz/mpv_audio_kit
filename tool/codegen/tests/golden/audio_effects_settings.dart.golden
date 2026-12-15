@@ -132,6 +132,14 @@ sealed class AudioEffect {
     final d = _runtimeDiff(prev);
     return d == null ? null : [for (final (o, v) in d) (filterName, o, v)];
   }
+
+  /// The steps of a ramp from [prev] to this: lists of `(filter, option,
+  /// wire value)` triples sent [audioEffectsRampStep] apart, before the
+  /// commands of [_runtimeCommands], which end the ramp. Empty for a
+  /// change applied at once, the default.
+  List<List<(String, String, String)>> _rampCommands(
+    covariant AudioEffect prev,
+  ) => const [];
 }
 
 /// A chain stage written as a raw lavfi entry, for filters or option
@@ -257,6 +265,40 @@ List<AfCommand>? audioEffectsDiff(List<AudioEffect> prev, List<AudioEffect> next
     }
   }
   return out;
+}
+
+/// The interval between two steps of a ramp of [audioEffectsRamp].
+@internal
+const Duration audioEffectsRampStep = Duration(milliseconds: 10);
+
+/// The ramps from [prev] to [next], for two lists [audioEffectsDiff] turns
+/// into live commands: step k holds the k-th step of every stage that
+/// ramps, and the commands of the diff come after the last step. Empty
+/// when no stage ramps.
+@internal
+List<List<AfCommand>> audioEffectsRamp(List<AudioEffect> prev, List<AudioEffect> next) {
+  if (prev.length != next.length) return const [];
+  final labels = audioEffectLabels(next);
+  final steps = <List<AfCommand>>[];
+  for (var i = 0; i < next.length; i++) {
+    final a = prev[i];
+    final b = next[i];
+    if (identical(a, b) || b is RawAudioEffect || !b.enabled) continue;
+    if (a.runtimeType != b.runtimeType) continue;
+    final ramp = b._rampCommands(a);
+    for (var k = 0; k < ramp.length; k++) {
+      if (steps.length == k) steps.add([]);
+      for (final (filter, option, value) in ramp[k]) {
+        steps[k].add((
+          label: labels[i]!,
+          option: option,
+          value: value,
+          filterName: filter,
+        ));
+      }
+    }
+  }
+  return steps;
 }
 
 

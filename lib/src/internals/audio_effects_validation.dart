@@ -38,26 +38,99 @@ void validateAudioEffects(List<AudioEffect> effects) {
         'not an option name',
       );
     }
-    switch (e) {
-      case AechoEffect():
-        _checkAecho(e, 'effects[$i]');
-      case AnequalizerEffect():
-        _checkAnequalizer(e, 'effects[$i]');
-      case ChorusEffect():
-        _checkChorus(e, 'effects[$i]');
-      case CompandEffect():
-        _checkCompand(e, 'effects[$i]');
-      case McompandEffect():
-        _checkMcompand(e, 'effects[$i]');
-      case PanEffect():
-        _checkPan(e, 'effects[$i]');
-      default:
-    }
+    _checkStage(e, 'effects[$i]');
+  }
+}
+
+/// The checks of the effects whose values the chain would refuse only
+/// once the state holds them.
+void _checkStage(AudioEffect e, String stage) {
+  switch (e) {
+    case AechoEffect():
+      _checkAecho(e, stage);
+    case AnequalizerEffect():
+      _checkAnequalizer(e, stage);
+    case ChorusEffect():
+      _checkChorus(e, stage);
+    case CompandEffect():
+      _checkCompand(e, stage);
+    case McompandEffect():
+      _checkMcompand(e, stage);
+    case PanEffect():
+      _checkPan(e, stage);
+    case ConvolutionEffect():
+      _checkConvolution(e, stage);
+    case HeadphoneEffect():
+      _checkHeadphone(e, stage);
+    default:
   }
 }
 
 /// aecho checks each delay and decay with comparisons that NaN passes,
 /// then indexes its delay line with the delay converted to an int.
+void _checkConvolution(ConvolutionEffect e, String stage) {
+  if (!(e.gainDb >= ConvolutionEffect.minGainDb &&
+      e.gainDb <= ConvolutionEffect.maxGainDb)) {
+    throw RangeError.value(
+      e.gainDb,
+      '$stage.gainDb',
+      'must be from ${ConvolutionEffect.minGainDb} to '
+          '${ConvolutionEffect.maxGainDb} dB',
+    );
+  }
+  if (!(e.mix >= 0 && e.mix <= 1)) {
+    throw RangeError.value(e.mix, '$stage.mix', 'must be from 0 to 1');
+  }
+}
+
+void _checkHeadphone(HeadphoneEffect e, String stage) {
+  for (final (name, v) in [('gainDb', e.gainDb), ('lfeGainDb', e.lfeGainDb)]) {
+    if (!(v >= HeadphoneEffect.minGainDb && v <= HeadphoneEffect.maxGainDb)) {
+      throw RangeError.value(
+        v,
+        '$stage.$name',
+        'must be from ${HeadphoneEffect.minGainDb} to '
+            '${HeadphoneEffect.maxGainDb} dB',
+      );
+    }
+  }
+  if (e.map.isEmpty || e.map.toSet().length != e.map.length) {
+    throw ArgumentError.value(e.map, '$stage.map', 'needs distinct speakers');
+  }
+  _checkHrirs(e, stage);
+}
+
+/// The HRIRs of [e]: as many as its format wants, each of the channels it
+/// wants, all at one rate.
+void _checkHrirs(HeadphoneEffect e, String stage) {
+  final stereo = e.format == HeadphoneHrirFormat.stereo;
+  final want = stereo ? e.map.length : 1;
+  if (e.hrirs.length != want) {
+    throw ArgumentError.value(
+      e.hrirs.length,
+      '$stage.hrirs',
+      'needs $want HRIRs for ${e.map.length} speakers',
+    );
+  }
+  final channels = stereo ? 2 : 2 * e.map.length;
+  for (final h in e.hrirs) {
+    if (h.channels != channels) {
+      throw ArgumentError.value(
+        h.channels,
+        '$stage.hrirs',
+        '${h.path} needs $channels channels',
+      );
+    }
+    if (h.sampleRate != e.hrirs.first.sampleRate) {
+      throw ArgumentError.value(
+        h.sampleRate,
+        '$stage.hrirs',
+        'all HRIRs need one rate',
+      );
+    }
+  }
+}
+
 void _checkAecho(AechoEffect e, String stage) {
   _checkRange(
     e.delays,

@@ -43,5 +43,11 @@ emit_tests = true
 emit_af_labels = true
 emit_diff_commands = true
 
+# Effect classes written by hand in static/, as parts of the settings
+# library: their stages run graphs of several filters.
+[hand_parts]
+sources = ["convolution_effect.part.dart", "headphone_effect.part.dart"]
+imports = ["dart:math as math", "../effects/impulse_response.dart"]
+
 [extensions]
 source = "audio_effects_extensions.dart"

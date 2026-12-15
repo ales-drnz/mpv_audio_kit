@@ -40,6 +40,11 @@ final class _EffectsChain {
   /// resume point that still holds a chain.
   String? _held;
 
+  /// The ramp in flight: the steps still to send and the commands that
+  /// end it, or `null`. Every other write of the chain ends it first
+  /// ([_endRamp]), so mpv still sees the writes in call order.
+  _Ramp? _ramp;
+
   /// Write + commit shared by [Player.setAudioEffects] and
   /// [Player.updateAudioEffects]. The diff computation, the wire enqueue and
   /// the state commit are all SUSPENSION-FREE: [Player.updateAudioEffects]
@@ -57,6 +62,7 @@ final class _EffectsChain {
     final effects = List<AudioEffect>.unmodifiable(requested);
     // Before the diff, so a refused list reaches neither mpv nor the state.
     validateAudioEffects(effects);
+    _endRamp();
     final previous = _player._state.settings.audioEffects;
     final written = _accepted != null;
     // No-op writes skip the serialization + FFI round-trip entirely.
@@ -66,20 +72,13 @@ final class _EffectsChain {
     final cmds = written ? audioEffectsDiff(previous, effects) : null;
     final Future<void> settled;
     if (cmds != null) {
-      // Enqueue the whole diff now (in order); validate the outcomes when
-      // the replies land.
-      final rcs = <Future<int>>[
-        for (final c in cmds)
-          _player._calls.command([
-            'af-command',
-            c.label,
-            c.option,
-            c.value,
-            c.filterName,
-          ]),
-      ];
+      // Enqueue the whole diff now (in order), or the first step of a
+      // ramp that the diff ends; validate the outcomes when the replies
+      // land.
+      final ramp = audioEffectsRamp(previous, effects);
+      final rcs = ramp.isEmpty ? _send(cmds) : _startRamp(ramp, cmds);
       // af_command_args moves `af` with each command that takes.
-      if (cmds.isNotEmpty) _readHeld();
+      if (cmds.isNotEmpty && ramp.isEmpty) _readHeld();
       settled = _settleCommands(_settled, rcs, effects, previous);
     } else {
       settled = _rewrite(_settled, effects);
@@ -99,9 +98,57 @@ final class _EffectsChain {
   /// property instead succeeds once the string parses and drops a failed
   /// rebuild silently. Resolves with mpv's rc.
   Future<int> _setChain(String chain) {
+    _endRamp();
     final reply = _player._calls.command(['af', 'set', chain]);
     _readHeld();
     return reply;
+  }
+
+  /// Enqueues [cmds] as `af-command`s, in order, and returns their rcs.
+  List<Future<int>> _send(List<AfCommand> cmds) => [
+    for (final c in cmds)
+      _player._calls.command([
+        'af-command',
+        c.label,
+        c.option,
+        c.value,
+        c.filterName,
+      ]),
+  ];
+
+  /// Sends the first of [steps] now and the others
+  /// [audioEffectsRampStep] apart, then [end], the diff to the target.
+  /// Returns the rcs of [end], which land once the ramp ends: a refused
+  /// step is healed by the refusal of the target, as for any diff.
+  List<Future<int>> _startRamp(
+    List<List<AfCommand>> steps,
+    List<AfCommand> end,
+  ) {
+    unawaited(Future.wait(_send(steps.first)));
+    final ramp = _Ramp(steps.skip(1).toList(), end);
+    ramp.timer = Timer.periodic(audioEffectsRampStep, (_) {
+      if (ramp.next < ramp.steps.length && !_player._disposed) {
+        unawaited(Future.wait(_send(ramp.steps[ramp.next++])));
+      } else {
+        _endRamp();
+      }
+    });
+    _ramp = ramp;
+    return [for (final c in ramp.done) c.future];
+  }
+
+  /// Ends the ramp in flight, if any: the steps not sent yet are dropped
+  /// and the commands of its target go out now, ahead of any later write.
+  void _endRamp() {
+    final ramp = _ramp;
+    if (ramp == null) return;
+    _ramp = null;
+    ramp.timer?.cancel();
+    final rcs = _send(ramp.end);
+    for (var i = 0; i < rcs.length; i++) {
+      ramp.done[i].complete(rcs[i]);
+    }
+    if (ramp.end.isNotEmpty) _readHeld();
   }
 
   /// Reads `af` into [_held]. Queued right behind a chain write or a
@@ -235,4 +282,16 @@ final class _EffectsChain {
     }
     _refuse(effects, rc);
   }
+}
+
+/// A ramp of [_EffectsChain]: the [steps] still to send, the next one
+/// at [next], and the commands that [end] it, whose rcs complete [done].
+final class _Ramp {
+  _Ramp(this.steps, this.end) : done = [for (final _ in end) Completer<int>()];
+
+  final List<List<AfCommand>> steps;
+  final List<AfCommand> end;
+  final List<Completer<int>> done;
+  int next = 0;
+  Timer? timer;
 }

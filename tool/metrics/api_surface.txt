@@ -2118,6 +2118,22 @@ CompensationdelayEffect.static const int tempDefault = 20
 CompensationdelayEffect.static const int tempMax = 50
 CompensationdelayEffect.static const int tempMin = -50
 CompensationdelayEffect: final class CompensationdelayEffect extends AudioEffect
+ConvolutionEffect.@override AudioFilter? get filter
+ConvolutionEffect.@override String get filterName
+ConvolutionEffect.@override String toFilterString()
+ConvolutionEffect.@override String toString()
+ConvolutionEffect.@override bool operator ==(Object other)
+ConvolutionEffect.@override int get hashCode
+ConvolutionEffect.ConvolutionEffect copyWith({ImpulseResponse? ir, double? gainDb, double? mix, bool? enabled})
+ConvolutionEffect.final ImpulseResponse ir
+ConvolutionEffect.final bool enabled
+ConvolutionEffect.final double gainDb
+ConvolutionEffect.final double mix
+ConvolutionEffect.new const (this.ir, {this.gainDb = 0, this.mix = 1, this.enabled = true})
+ConvolutionEffect.static const double maxGainDb = 20
+ConvolutionEffect.static const double minGainDb = -60
+ConvolutionEffect.static const int rampSteps = 5
+ConvolutionEffect: @immutable final class ConvolutionEffect extends AudioEffect
 Cover.all('all')
 Cover.exact('exact')
 Cover.final String mpvValue
@@ -2755,6 +2771,42 @@ HdcdEffect.static const int cdtMsDefault = 2000
 HdcdEffect.static const int cdtMsMax = 60000
 HdcdEffect.static const int cdtMsMin = 100
 HdcdEffect: final class HdcdEffect extends AudioEffect
+HeadphoneEffect.@override AudioFilter? get filter
+HeadphoneEffect.@override String get filterName
+HeadphoneEffect.@override String toFilterString()
+HeadphoneEffect.@override String toString()
+HeadphoneEffect.@override bool operator ==(Object other)
+HeadphoneEffect.@override int get hashCode
+HeadphoneEffect.HeadphoneEffect copyWith({List<HeadphoneSpeaker>? map, List<ImpulseResponse>? hrirs, HeadphoneHrirFormat? format, double? gainDb, double? lfeGainDb, HeadphoneProcessing? processing, bool? enabled})
+HeadphoneEffect.final HeadphoneHrirFormat format
+HeadphoneEffect.final HeadphoneProcessing processing
+HeadphoneEffect.final List<HeadphoneSpeaker> map
+HeadphoneEffect.final List<ImpulseResponse> hrirs
+HeadphoneEffect.final bool enabled
+HeadphoneEffect.final double gainDb
+HeadphoneEffect.final double lfeGainDb
+HeadphoneEffect.new const ({required this.map, required this.hrirs, this.format = HeadphoneHrirFormat.stereo, this.gainDb = 0, this.lfeGainDb = 0, this.processing = HeadphoneProcessing.frequency, this.enabled = true})
+HeadphoneEffect.static const double maxGainDb = 40
+HeadphoneEffect.static const double minGainDb = -20
+HeadphoneEffect: @immutable final class HeadphoneEffect extends AudioEffect
+HeadphoneHrirFormat.multichannel
+HeadphoneHrirFormat.stereo
+HeadphoneHrirFormat: enum HeadphoneHrirFormat
+HeadphoneProcessing.frequency
+HeadphoneProcessing.time
+HeadphoneProcessing: enum HeadphoneProcessing
+HeadphoneSpeaker.backCenter('BC')
+HeadphoneSpeaker.backLeft('BL')
+HeadphoneSpeaker.backRight('BR')
+HeadphoneSpeaker.final String ffmpegName
+HeadphoneSpeaker.frontCenter('FC')
+HeadphoneSpeaker.frontLeft('FL')
+HeadphoneSpeaker.frontRight('FR')
+HeadphoneSpeaker.lowFrequency('LFE')
+HeadphoneSpeaker.new const (this.ffmpegName)
+HeadphoneSpeaker.sideLeft('SL')
+HeadphoneSpeaker.sideRight('SR')
+HeadphoneSpeaker: enum HeadphoneSpeaker
 HighpassEffect.@override AudioFilter get filter
 HighpassEffect.@override String get filterName
 HighpassEffect.@override String toFilterString()
@@ -2899,6 +2951,53 @@ Hook.preloaded('on_preloaded')
 Hook.static Hook? fromMpv(String raw)
 Hook.unload('on_unload')
 Hook: enum Hook
+ImpulseResponse.@override String toString()
+ImpulseResponse.@override bool operator ==(Object other)
+ImpulseResponse.@override int get hashCode
+ImpulseResponse.Duration get duration
+ImpulseResponse.final ImpulseResponseAnalysis? analysis
+ImpulseResponse.final ImpulseResponseFormat format
+ImpulseResponse.final String path
+ImpulseResponse.final int channels
+ImpulseResponse.final int frames
+ImpulseResponse.final int sampleRate
+ImpulseResponse.final int? channelMask
+ImpulseResponse.new const ({required this.path, required this.format, required this.sampleRate, required this.channels, required this.frames, this.channelMask, this.analysis})
+ImpulseResponse.static Future<ImpulseResponse> load(String source)
+ImpulseResponse.static const Duration maxDuration = Duration(seconds: 60)
+ImpulseResponse.static const int maxChannels = 8
+ImpulseResponse: @immutable final class ImpulseResponse
+ImpulseResponseAnalysis.@override String toString()
+ImpulseResponseAnalysis.@override bool operator ==(Object other)
+ImpulseResponseAnalysis.@override int get hashCode
+ImpulseResponseAnalysis.double get suggestedPreampDb
+ImpulseResponseAnalysis.final ImpulseResponsePhase phase
+ImpulseResponseAnalysis.final double dcGainDb
+ImpulseResponseAnalysis.final double l1GainDb
+ImpulseResponseAnalysis.final double? peakGainDb
+ImpulseResponseAnalysis.final int latencySamples
+ImpulseResponseAnalysis.new const ({required this.latencySamples, required this.phase, required this.peakGainDb, required this.dcGainDb, required this.l1GainDb})
+ImpulseResponseAnalysis: @immutable final class ImpulseResponseAnalysis
+ImpulseResponseError.empty
+ImpulseResponseError.tooLong
+ImpulseResponseError.unreadable
+ImpulseResponseError.unsupportedChannels
+ImpulseResponseError.unsupportedFormat
+ImpulseResponseError.unsupportedSource
+ImpulseResponseError: enum ImpulseResponseError
+ImpulseResponseException.@override String toString()
+ImpulseResponseException.final ImpulseResponseError reason
+ImpulseResponseException.final String message
+ImpulseResponseException.final String source
+ImpulseResponseException.new const (this.source, this.reason, this.message)
+ImpulseResponseException: final class ImpulseResponseException implements Exception
+ImpulseResponseFormat.flac
+ImpulseResponseFormat.wav
+ImpulseResponseFormat: enum ImpulseResponseFormat
+ImpulseResponsePhase.linear
+ImpulseResponsePhase.minimum
+ImpulseResponsePhase.mixed
+ImpulseResponsePhase: enum ImpulseResponsePhase
 InterruptionPolicy.keepPlaying
 InterruptionPolicy.pauseAndResume
 InterruptionPolicy.pauseOnly

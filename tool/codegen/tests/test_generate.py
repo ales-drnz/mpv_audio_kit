@@ -131,7 +131,7 @@ class HandPartsTest(unittest.TestCase):
         return dataclasses.replace(
             _config(out / "gen"),
             hand_parts=(src,),
-            hand_imports=("../effects/impulse_response.dart",),
+            hand_imports=("dart:math as math", "../effects/impulse_response.dart"),
         )
 
     def test_a_hand_part_is_a_part_of_the_settings_library(self):
@@ -144,6 +144,11 @@ class HandPartsTest(unittest.TestCase):
                 settings,
             )
             self.assertIn("import '../effects/impulse_response.dart';", settings)
+            # A dart: import joins dart:convert, ahead of the packages.
+            self.assertLess(
+                settings.index("import 'dart:math' as math;"),
+                settings.index("import 'package:meta/meta.dart';"),
+            )
             part = (
                 config.output.settings.with_suffix("")
                 / "convolution_effect.part.dart"

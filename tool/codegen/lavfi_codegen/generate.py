@@ -423,6 +423,13 @@ def _emit_settings_part_header(library: str) -> str:
     return _COPYRIGHT_FFMPEG_TEXT + _SETTINGS_IGNORES + "\n" + f"part of '{library}';\n"
 
 
+def _import_line(entry: str) -> str:
+    """The import directive of an [hand_parts] import entry: a URI,
+    optionally followed by ` as <prefix>`."""
+    uri, _, prefix = entry.partition(" as ")
+    return f"import '{uri}'" + (f" as {prefix}" if prefix else "") + ";\n"
+
+
 def _emit_settings_header(
     *,
     needs_set: bool = True,
@@ -437,14 +444,18 @@ def _emit_settings_header(
     parts: list[str] = [
         _COPYRIGHT_FFMPEG_TEXT,
         _SETTINGS_IGNORES,
-        "\n"
-        "import 'dart:convert';\n"
+        "\n",
+        *sorted(
+            _import_line(u) for u in ("dart:convert", *imports)
+            if u.startswith("dart:")
+        ),
         "\n"
         "import 'package:meta/meta.dart';\n"
         "\n",
         *sorted(
-            f"import '{u}';\n"
+            _import_line(u)
             for u in (_NAMING.sentinel_import, _ENUMS_IMPORT, *imports)
+            if not u.startswith("dart:")
         ),
         "\n",
         # One part per effect class.
@@ -1378,6 +1389,14 @@ sealed class {base} {{
     final d = _runtimeDiff(prev);
     return d == null ? null : [for (final (o, v) in d) (filterName, o, v)];
   }}
+
+  /// The steps of a ramp from [prev] to this: lists of `(filter, option,
+  /// wire value)` triples sent [{n}EffectsRampStep] apart, before the
+  /// commands of [_runtimeCommands], which end the ramp. Empty for a
+  /// change applied at once, the default.
+  List<List<(String, String, String)>> _rampCommands(
+    covariant {base} prev,
+  ) => const [];
 }}
 
 /// A chain stage written as a raw lavfi entry, for filters or option
@@ -1503,6 +1522,40 @@ List<{cmd}>? {n}EffectsDiff(List<{base}> prev, List<{base}> next) {{
     }}
   }}
   return out;
+}}
+
+/// The interval between two steps of a ramp of [{n}EffectsRamp].
+@internal
+const Duration {n}EffectsRampStep = Duration(milliseconds: 10);
+
+/// The ramps from [prev] to [next], for two lists [{n}EffectsDiff] turns
+/// into live commands: step k holds the k-th step of every stage that
+/// ramps, and the commands of the diff come after the last step. Empty
+/// when no stage ramps.
+@internal
+List<List<{cmd}>> {n}EffectsRamp(List<{base}> prev, List<{base}> next) {{
+  if (prev.length != next.length) return const [];
+  final labels = {n}EffectLabels(next);
+  final steps = <List<{cmd}>>[];
+  for (var i = 0; i < next.length; i++) {{
+    final a = prev[i];
+    final b = next[i];
+    if (identical(a, b) || b is Raw{base} || !b.enabled) continue;
+    if (a.runtimeType != b.runtimeType) continue;
+    final ramp = b._rampCommands(a);
+    for (var k = 0; k < ramp.length; k++) {{
+      if (steps.length == k) steps.add([]);
+      for (final (filter, option, value) in ramp[k]) {{
+        steps[k].add((
+          label: labels[i]!,
+          option: option,
+          value: value,
+          filterName: filter,
+        ));
+      }}
+    }}
+  }}
+  return steps;
 }}
 """
 
