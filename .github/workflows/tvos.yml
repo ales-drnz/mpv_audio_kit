@@ -1,0 +1,157 @@
+name: tvOS
+
+# The plugin on the tvOS simulator through flutter-tvos
+# (https://fluttertv.dev): an app from its template, with the kit as a path
+# dependency and test_app's smoke test (libmpv loads, a file opens, plays,
+# is observed, and the player goes), run with `flutter-tvos drive`. ci.yml
+# only checks that tvos/ holds the darwin sources: this builds them, links
+# libmpv_tvos.xcframework and runs them.
+#
+# flutter-tvos brings its own Flutter, pinned by its tag (FLUTTER_TVOS_TAG):
+# the one job that does not take Flutter from .github/actions/flutter.
+#
+# libmpv is the one tvos/Package.swift names, the pinned release that
+# Swift Package Manager downloads and checks, unless a libmpv-scripts
+# Build is given: its libmpv_tvos.xcframework.zip then goes to
+# tvos/libmpv.xcframework, which Package.swift links instead.
+#
+# Runs on the release branches when what it runs changes, on a branch named
+# wip/<something>-tvos, and by hand.
+on:
+  push:
+    branches: ['release/**', 'wip/*-tvos']
+    paths:
+      - 'darwin/**'
+      - 'tvos/**'
+      - 'hook/**'
+      - 'lib/**'
+      - 'pubspec.yaml'
+      - 'test_app/integration_test/smoke_test.dart'
+      - 'test_app/integration_test/_helpers/**'
+      - 'scripts/ci/resolve_libmpv_run.sh'
+      - '.github/workflows/tvos.yml'
+  workflow_dispatch:
+    inputs:
+      libmpv_scripts_run:
+        description: 'libmpv-scripts Build run id to take libmpv from, instead of the pinned release'
+        type: string
+
+concurrency:
+  group: tvos-${{ github.ref }}-${{ inputs.libmpv_scripts_run }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+permissions:
+  contents: read
+
+env:
+  # A missing libmpv or fixture fails the tests instead of skipping them.
+  CI: 'true'
+  # The flutter-tvos release line: its tag pins the Flutter SDK and the
+  # tvOS engine built for it.
+  FLUTTER_TVOS_TAG: v3.50.2-tvos.1.13.2
+
+jobs:
+  tvos-simulator:
+    name: tvOS simulator smoke test
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: libmpv-scripts run
+        id: libmpv
+        env:
+          LIBMPV_SCRIPTS_RUN: ${{ inputs.libmpv_scripts_run }}
+          GH_TOKEN: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          RELEASE_TOKEN: ${{ github.token }}
+        run: |
+          run="$(scripts/ci/resolve_libmpv_run.sh)"
+          pin="$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" lib/src/internals/libmpv_release.dart)"
+          { echo "run=$run"; echo "pin=$pin"; } | tee -a "$GITHUB_OUTPUT"
+      - name: flutter-tvos
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_TVOS_TAG" \
+            https://github.com/fluttertv/flutter-tvos.git "$RUNNER_TEMP/flutter-tvos"
+          echo "$RUNNER_TEMP/flutter-tvos/bin" >> "$GITHUB_PATH"
+      - name: Engine and doctor
+        run: |
+          flutter-tvos precache
+          flutter-tvos doctor -v
+          xcodebuild -version
+      - name: App from the template with the smoke test
+        run: |
+          cd "$RUNNER_TEMP"
+          flutter-tvos create --org com.example freshapp
+          cd freshapp
+          flutter-tvos pub add "mpv_audio_kit:{\"path\":\"$GITHUB_WORKSPACE\"}" path_provider path_provider_tvos
+          flutter-tvos pub add 'dev:integration_test:{"sdk":"flutter"}'
+          mkdir -p integration_test test_driver assets/fixtures
+          cp "$GITHUB_WORKSPACE/test_app/integration_test/smoke_test.dart" integration_test/
+          cp -R "$GITHUB_WORKSPACE/test_app/integration_test/_helpers" integration_test/
+          cp "$GITHUB_WORKSPACE/test_app/test_driver/integration_test.dart" test_driver/
+          find "$GITHUB_WORKSPACE/test_app/assets/fixtures" -maxdepth 1 -type f -exec cp {} assets/fixtures/ \;
+          ls assets/fixtures
+          python3 - <<'PY'
+          p = 'pubspec.yaml'
+          s = open(p).read()
+          s = s.replace('  uses-material-design: true', '  uses-material-design: true\n  assets:\n    - assets/fixtures/', 1)
+          open(p, 'w').write(s)
+          PY
+      # The run's tvOS xcframework where tvos/Package.swift links a local
+      # one; without a run, Package.swift downloads the pinned release.
+      - name: libmpv of the run
+        if: steps.libmpv.outputs.run != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: libmpv-release
+          repository: ales-drnz/libmpv-scripts
+          run-id: ${{ steps.libmpv.outputs.run }}
+          github-token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          path: ${{ runner.temp }}/libmpv
+      - name: The release under test
+        env:
+          RUN: ${{ steps.libmpv.outputs.run }}
+          PIN: ${{ steps.libmpv.outputs.pin }}
+        run: |
+          if [[ -n "$RUN" ]]; then
+            unzip -q "$RUNNER_TEMP/libmpv/libmpv_tvos.xcframework.zip" -d "$RUNNER_TEMP/tvos-xcf"
+            xcf="$(find "$RUNNER_TEMP/tvos-xcf" -maxdepth 2 -name '*.xcframework' | head -1)"
+            mv "$xcf" "$GITHUB_WORKSPACE/tvos/libmpv.xcframework"
+            release="$(python3 -c "import json;print(json.load(open('$RUNNER_TEMP/libmpv/manifest.json'))['release'])")"
+          else
+            release="$PIN"
+          fi
+          echo "MAK_LIBMPV_RELEASE=$release" | tee -a "$GITHUB_ENV"
+      - name: Boot a tvOS simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'tvOS' in k for x in v if x['name'].startswith('Apple TV')))")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl list devices booted
+      - name: flutter-tvos drive the smoke test
+        working-directory: ${{ runner.temp }}/freshapp
+        timeout-minutes: 45
+        run: |
+          mkdir -p ../logs
+          set +e
+          perl -e 'alarm shift; exec @ARGV' 2400 flutter-tvos drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/smoke_test.dart \
+            -d "$UDID" -v \
+            --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" \
+            > ../logs/smoke_test.log 2>&1
+          rc=$?
+          set -e
+          grep -E 'All tests passed|Some tests failed|[0-9]+:[0-9]+ \+|integration_response_data' ../logs/smoke_test.log | tail -40 || true
+          {
+            echo "### tvOS simulator"
+            echo
+            echo "smoke_test.dart: $([ $rc -eq 0 ] && echo pass || echo "fail (exit $rc)")"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ $rc -ne 0 ]; then tail -80 ../logs/smoke_test.log; exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tvos-simulator-${{ steps.libmpv.outputs.run || steps.libmpv.outputs.pin }}
+          path: ${{ runner.temp }}/logs
+          if-no-files-found: ignore
