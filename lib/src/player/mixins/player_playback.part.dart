@@ -191,13 +191,12 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// Starts the entry a kept stop left, for the [play] that claimed
   /// [intent] on an idle core and has written the unpause. Whether it did.
   Future<bool> _resumeKeptStop(int intent) async {
-    if (_entries.stopped == null || _entries.hiddenAt != null) return false;
+    if (_kept.stopped == null || _kept.hiddenAt != null) return false;
     final node = await _readPlaylist() ?? const <Object?>[];
     // A pause() called since keeps the entry for the next play().
     if (!_transport.owns(intent)) return false;
     // Read after the await: a next() or previous() since moved it.
-    final id = _entries.stopped;
-    _entries.stopped = null;
+    final id = _kept.take();
     final index = node.indexWhere((e) => e is Map && e['id'] == id);
     if (id == null || index < 0) return false;
     await _calls.commandChecked(['playlist-play-index', '$index']);
@@ -209,12 +208,12 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// (-1 when it left the playlist), while the core is idle; `null`
   /// otherwise.
   Future<(List<Object?>, int)?> _keptStopEntry() async {
-    final id = _entries.stopped;
+    final id = _kept.stopped;
     if (id == null || _transport.loadsInFlight != 0) return null;
-    if (_entries.hiddenAt != null) return null;
+    if (_kept.hiddenAt != null) return null;
     if (await _readString('idle-active') != 'yes') return null;
     final node = await _readPlaylist();
-    if (node == null || _entries.stopped != id) return null;
+    if (node == null || _kept.stopped != id) return null;
     return (node, node.indexWhere((e) => e is Map && e['id'] == id));
   }
 
@@ -228,7 +227,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     if (at < 0) {
       // The entry left the playlist: nothing to move from, and mpv, with
       // no current entry, would load the last or the first.
-      _entries.stopped = null;
+      _kept.drop();
       return false;
     }
     var to = at + delta;
@@ -238,7 +237,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     }
     final entry = node[to];
     if (entry is! Map || entry['id'] is! int) return false;
-    _entries.stopped = entry['id'] as int;
+    _kept.keep(entry['id'] as int);
     // A fresh read: a remove or a move since may have changed the list.
     final fresh = await _readPlaylist();
     if (fresh != null) _updatePlaylistFromNode(fresh);
@@ -293,7 +292,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     // A load called meanwhile, or the file it started, has the last word:
     // no entry to start again, no stopped state over its playback.
     if (_entries.starts == starts && _transport.loadsInFlight == 0) {
-      _entries.stopped = stoppedId;
+      _kept.keep(stoppedId);
       // The app's stop and the session's own Stop: the OS shows it stopped
       // until the next load.
       _mediaSessionController?.stopped();
@@ -497,7 +496,9 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// others in flight.
   Future<bool> _awaitFileBoundary() async {
     await _gate();
-    final deadline = DateTime.now().add(kFileBoundaryWait);
+    // On the player's monotonic clock: a change of the wall clock moves
+    // no deadline.
+    final deadline = _clock() + kFileBoundaryWait;
     while (!_disposed) {
       final (rc, text) = await _calls.commandResult([
         'expand-text',
@@ -506,7 +507,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
       // A core that cannot tell: write as before.
       if (rc < 0 || text is! String) return !_disposed;
       if (isPastFileBoundary(text)) return !_disposed;
-      if (DateTime.now().isAfter(deadline)) return !_disposed;
+      if (_clock() >= deadline) return !_disposed;
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
     return false;

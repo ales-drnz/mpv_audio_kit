@@ -54,6 +54,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     // retry allowance; see [_SourceResolverDriver._retried].
     _resolver.onStartFile();
     _entries.onStartFile(entryId);
+    _kept.onStartFile();
     _updateLifecycle(buffering: true, completed: false);
   }
 
@@ -143,7 +144,13 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     ) = ended;
     final media = _entries.onEndFile(entryId);
     _releaseSettled();
-    final typedReason = MpvEndFileReason.fromValue(reason);
+    final outcome = reduceEndFile(
+      reason: reason,
+      error: error,
+      lastEntry: lastEntry,
+      loop: _state.playback.loop,
+    );
+    final typedReason = outcome.reason;
     _streams.endFile.add(
       MpvFileEndedEvent(
         reason: typedReason,
@@ -155,7 +162,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
         skippedSegments: skippedSegments,
       ),
     );
-    if (error < 0) {
+    if (outcome.error) {
       _streams.errors.add(
         EndFileError(
           reason: typedReason,
@@ -171,9 +178,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       // this discrete event instead, gated on the failed entry being
       // the last one so a mid-playlist failure that auto-advances
       // doesn't flicker the button.
-      if (lastEntry && _state.playback.loop == Loop.off) {
-        _transport.writeIntent(false);
-      }
+      if (outcome.intentOff) _transport.writeIntent(false);
     }
     // mpv emits END_FILE(EOF) for EVERY finished entry, including a
     // gapless mid-playlist advance. Under the shipped `keep-open` the
@@ -184,11 +189,10 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     // next entry, which raised `completed` between tracks. `playing`
     // comes back at the next file's restart, where the event isolate
     // reads `core-idle` again: mpv may report no change for it.
-    final isEof = reason == MpvEndFileReason.eof.value;
     _updateLifecycle(
       playing: false,
       buffering: false,
-      completed: isEof && lastEntry && _state.playback.loop == Loop.off,
+      completed: outcome.completed,
       readError: readError,
       skippedSegments: skippedSegments,
     );
@@ -201,16 +205,16 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     Playlist? playlist;
     if (playlistNode != null) {
       try {
-        final hidden = retainedEntryAt(playlistNode, _entries.retained);
+        final hidden = retainedEntryAt(playlistNode, _kept.retained);
         playlist = parsePlaylistNode(
           raw: playlistNode,
           mediaCache: _mediaCache.byUri,
           mediaByEntry: _entries.media,
           previous: _state.playback.playlist,
           skip: hidden,
-          heldId: _entries.stopped,
+          heldId: _kept.stopped,
         );
-        _entries.hiddenAt = hidden;
+        _kept.hide(hidden);
         // A loadfile reply that comes after this read parses it again.
         _entries.onLoadedNode(playlistNode);
       } catch (e) {

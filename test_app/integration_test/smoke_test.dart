@@ -171,5 +171,28 @@ void main() {
       await waitFor;
       expect(player.state.settings.volume, 73.0);
     });
+
+    testWidgets('an impulse response loads from an asset and plays', (_) async {
+      // The asset is copied to a temporary file, whose path amovie opens
+      // inside the graph: a path this system writes that the chain must
+      // reach (a sandbox, spaces).
+      final ir = await ImpulseResponse.load(
+        'asset://assets/fixtures/ir_dirac_48k.wav',
+      );
+      expect((ir.sampleRate, ir.channels, ir.frames), (48000, 1, 256));
+      expect(ir.analysis?.latencySamples, 0);
+      await player.open(Media(shortFixture), play: false);
+      await player.stream.duration
+          .firstWhere((d) => d.inMilliseconds > 0)
+          .timeout(const Duration(seconds: 10));
+      // A file the graph cannot open makes the write throw.
+      await player.setAudioEffects([ConvolutionEffect(ir, gainDb: -6)]);
+      final played = player.stream.position
+          .firstWhere((p) => p.inMilliseconds >= 300)
+          .timeout(const Duration(seconds: 10));
+      await player.play();
+      await played;
+      expect(player.state.settings.audioEffects, hasLength(1));
+    });
   });
 }

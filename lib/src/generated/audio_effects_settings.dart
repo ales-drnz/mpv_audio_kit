@@ -14,9 +14,11 @@
 // ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings
 
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 
+import '../effects/impulse_response.dart';
 import '../internals/unset_sentinel.dart';
 import 'audio_effects.dart';
 
@@ -106,6 +108,8 @@ part 'audio_effects_settings/treble.part.dart';
 part 'audio_effects_settings/tremolo.part.dart';
 part 'audio_effects_settings/vibrato.part.dart';
 part 'audio_effects_settings/virtualbass.part.dart';
+part 'audio_effects_settings/convolution_effect.part.dart';
+part 'audio_effects_settings/headphone_effect.part.dart';
 
 // Collection equality helpers used by the generated `==`. Kept
 // inline to avoid a transitive `package:collection` dependency.
@@ -203,6 +207,23 @@ sealed class AudioEffect {
   /// apply via `af-command`, or `null` when the change needs a rebuild.
   List<(String, String)>? _runtimeDiff(covariant AudioEffect prev) =>
       this == prev ? const [] : null;
+
+  /// The live commands for a change from [prev]: `(filter, option, wire
+  /// value)` triples, the filter being the one inside the stage that
+  /// takes the command (a stage written by hand runs a graph of several),
+  /// or `null` when the change needs a rebuild.
+  List<(String, String, String)>? _runtimeCommands(covariant AudioEffect prev) {
+    final d = _runtimeDiff(prev);
+    return d == null ? null : [for (final (o, v) in d) (filterName, o, v)];
+  }
+
+  /// The steps of a ramp from [prev] to this: lists of `(filter, option,
+  /// wire value)` triples sent [audioEffectsRampStep] apart, before the
+  /// commands of [_runtimeCommands], which end the ramp. Empty for a
+  /// change applied at once, the default.
+  List<List<(String, String, String)>> _rampCommands(
+    covariant AudioEffect prev,
+  ) => const [];
 }
 
 /// A chain stage written as a raw lavfi entry, for filters or option
@@ -325,18 +346,55 @@ List<AfCommand>? audioEffectsDiff(
       continue;
     }
     if (!b.enabled) continue;
-    final d = b._runtimeDiff(a);
+    final d = b._runtimeCommands(a);
     if (d == null) return null;
-    for (final (option, value) in d) {
+    for (final (filter, option, value) in d) {
       out.add((
         label: labels[i]!,
         option: option,
         value: value,
-        filterName: b.filterName,
+        filterName: filter,
       ));
     }
   }
   return out;
+}
+
+/// The interval between two steps of a ramp of [audioEffectsRamp].
+@internal
+const Duration audioEffectsRampStep = Duration(milliseconds: 10);
+
+/// The ramps from [prev] to [next], for two lists [audioEffectsDiff] turns
+/// into live commands: step k holds the k-th step of every stage that
+/// ramps, and the commands of the diff come after the last step. Empty
+/// when no stage ramps.
+@internal
+List<List<AfCommand>> audioEffectsRamp(
+  List<AudioEffect> prev,
+  List<AudioEffect> next,
+) {
+  if (prev.length != next.length) return const [];
+  final labels = audioEffectLabels(next);
+  final steps = <List<AfCommand>>[];
+  for (var i = 0; i < next.length; i++) {
+    final a = prev[i];
+    final b = next[i];
+    if (identical(a, b) || b is RawAudioEffect || !b.enabled) continue;
+    if (a.runtimeType != b.runtimeType) continue;
+    final ramp = b._rampCommands(a);
+    for (var k = 0; k < ramp.length; k++) {
+      if (steps.length == k) steps.add([]);
+      for (final (filter, option, value) in ramp[k]) {
+        steps[k].add((
+          label: labels[i]!,
+          option: option,
+          value: value,
+          filterName: filter,
+        ));
+      }
+    }
+  }
+  return steps;
 }
 
 /// The keys of the raw `params` of [effect] that are no option name,

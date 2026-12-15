@@ -7,6 +7,7 @@ import 'dart:ffi';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:meta/meta.dart';
 
 import '../events/player_exception.dart';
 import '../mpv_bindings.dart' as mpv;
@@ -221,6 +222,11 @@ class MpvEventIsolate {
     _freeStopFlag();
     return true;
   }
+
+  /// Whether the worker is gone and its stop flag freed: what a [stop] that
+  /// answered `true` promises.
+  @visibleForTesting
+  bool get stopped => _isolate == null && _stopFlag == null;
 
   /// The worker's exit, listened to by the first [stop] that waits for it.
   Future<Object?>? _exit;

@@ -1,3 +1,20 @@
+## [0.8.3] - 15-12-2026
+
+### libmpv-r29
+**All platforms**
+- The libraries say `mpv v0.42.0+r29`, on mpv 0.42.0 and FFmpeg 9.0.3.
+- The effects go on across a gapless change, so an equalizer, a limiter or a convolution no longer clicks at the join of two tracks.
+- A live change to a filter inside a `lavfi=graph` entry holds across a seek, a track switch and the next file.
+- `amovie`, `afir`, `headphone`, `asplit` and `amix` run inside a `lavfi=graph` entry.
+- WAV files in IMA ADPCM, as field recorders and voice memos write them, play.
+
+### All platforms
+**Added**
+- Outside the web, `ConvolutionEffect` convolves the audio with an impulse response, such as a room, a speaker cabinet or a correction filter.
+- The gain and the mix of `ConvolutionEffect` change live.
+- Outside the web, `HeadphoneEffect` places the speakers of the audio around the head through HRIRs.
+- `ImpulseResponse.load` reads a WAV or FLAC response, and reports the level and latency of a WAV.
+
 ## [0.8.2] - 14-12-2026
 
 ### libmpv-r28

@@ -15,7 +15,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   Future<bool> next({bool force = false}) async {
     await _gate();
     await _keptStopping;
-    if (_entries.stopped != null) {
+    if (_kept.stopped != null) {
       final moved = await _moveKeptStop(1);
       if (moved != null) return moved;
     }
@@ -34,7 +34,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   Future<bool> previous({bool force = false}) async {
     await _gate();
     await _keptStopping;
-    if (_entries.stopped != null) {
+    if (_kept.stopped != null) {
       final moved = await _moveKeptStop(-1);
       if (moved != null) return moved;
     }
@@ -115,7 +115,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     );
     await _calls.commandChecked([
       'playlist-play-index',
-      _entries.toCore(index).toString(),
+      _kept.toCore(index).toString(),
     ]);
     // The jump leaves the park, as the seek of [play] does: its START_FILE
     // is queued behind this reply. A read of the park that spent the

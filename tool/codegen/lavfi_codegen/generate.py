@@ -423,12 +423,20 @@ def _emit_settings_part_header(library: str) -> str:
     return _COPYRIGHT_FFMPEG_TEXT + _SETTINGS_IGNORES + "\n" + f"part of '{library}';\n"
 
 
+def _import_line(entry: str) -> str:
+    """The import directive of an [hand_parts] import entry: a URI,
+    optionally followed by ` as <prefix>`."""
+    uri, _, prefix = entry.partition(" as ")
+    return f"import '{uri}'" + (f" as {prefix}" if prefix else "") + ";\n"
+
+
 def _emit_settings_header(
     *,
     needs_set: bool = True,
     needs_map: bool = True,
     needs_duration: bool = True,
     parts: list[str] = (),
+    imports: tuple[str, ...] = (),
 ) -> str:
     # `_setEq` / `_mapEq` are emitted only when some field actually uses them
     # (Set / Map params). Audio has both, so its output is unchanged; a flavor
@@ -436,13 +444,19 @@ def _emit_settings_header(
     parts: list[str] = [
         _COPYRIGHT_FFMPEG_TEXT,
         _SETTINGS_IGNORES,
-        "\n"
-        "import 'dart:convert';\n"
+        "\n",
+        *sorted(
+            _import_line(u) for u in ("dart:convert", *imports)
+            if u.startswith("dart:")
+        ),
         "\n"
         "import 'package:meta/meta.dart';\n"
-        "\n"
-        f"import '{_NAMING.sentinel_import}';\n"
-        f"import '{_ENUMS_IMPORT}';\n"
+        "\n",
+        *sorted(
+            _import_line(u)
+            for u in (_NAMING.sentinel_import, _ENUMS_IMPORT, *imports)
+            if not u.startswith("dart:")
+        ),
         "\n",
         # One part per effect class.
         *(f"part '{uri}';\n" for uri in parts),
@@ -1366,6 +1380,23 @@ sealed class {base} {{
   /// apply via `{w}-command`, or `null` when the change needs a rebuild.
   List<(String, String)>? _runtimeDiff(covariant {base} prev) =>
       this == prev ? const [] : null;
+
+  /// The live commands for a change from [prev]: `(filter, option, wire
+  /// value)` triples, the filter being the one inside the stage that
+  /// takes the command (a stage written by hand runs a graph of several),
+  /// or `null` when the change needs a rebuild.
+  List<(String, String, String)>? _runtimeCommands(covariant {base} prev) {{
+    final d = _runtimeDiff(prev);
+    return d == null ? null : [for (final (o, v) in d) (filterName, o, v)];
+  }}
+
+  /// The steps of a ramp from [prev] to this: lists of `(filter, option,
+  /// wire value)` triples sent [{n}EffectsRampStep] apart, before the
+  /// commands of [_runtimeCommands], which end the ramp. Empty for a
+  /// change applied at once, the default.
+  List<List<(String, String, String)>> _rampCommands(
+    covariant {base} prev,
+  ) => const [];
 }}
 
 /// A chain stage written as a raw lavfi entry, for filters or option
@@ -1479,18 +1510,52 @@ List<{cmd}>? {n}EffectsDiff(List<{base}> prev, List<{base}> next) {{
       continue;
     }}
     if (!b.enabled) continue;
-    final d = b._runtimeDiff(a);
+    final d = b._runtimeCommands(a);
     if (d == null) return null;
-    for (final (option, value) in d) {{
+    for (final (filter, option, value) in d) {{
       out.add((
         label: labels[i]!,
         option: option,
         value: value,
-        filterName: b.filterName,
+        filterName: filter,
       ));
     }}
   }}
   return out;
+}}
+
+/// The interval between two steps of a ramp of [{n}EffectsRamp].
+@internal
+const Duration {n}EffectsRampStep = Duration(milliseconds: 10);
+
+/// The ramps from [prev] to [next], for two lists [{n}EffectsDiff] turns
+/// into live commands: step k holds the k-th step of every stage that
+/// ramps, and the commands of the diff come after the last step. Empty
+/// when no stage ramps.
+@internal
+List<List<{cmd}>> {n}EffectsRamp(List<{base}> prev, List<{base}> next) {{
+  if (prev.length != next.length) return const [];
+  final labels = {n}EffectLabels(next);
+  final steps = <List<{cmd}>>[];
+  for (var i = 0; i < next.length; i++) {{
+    final a = prev[i];
+    final b = next[i];
+    if (identical(a, b) || b is Raw{base} || !b.enabled) continue;
+    if (a.runtimeType != b.runtimeType) continue;
+    final ramp = b._rampCommands(a);
+    for (var k = 0; k < ramp.length; k++) {{
+      if (steps.length == k) steps.add([]);
+      for (final (filter, option, value) in ramp[k]) {{
+        steps[k].add((
+          label: labels[i]!,
+          option: option,
+          value: value,
+          filterName: filter,
+        ));
+      }}
+    }}
+  }}
+  return steps;
 }}
 """
 
@@ -1517,6 +1582,19 @@ def _emit_extensions(src_path: Path) -> str:
     ):
         i += 1
     return _COPYRIGHT + "\n" + "".join(lines[i:])
+
+
+def _emit_hand_part(src_path: Path) -> str:
+    """An effect class written by hand, with a banner that names the file
+    to edit: the copy under lib/src/generated is overwritten by the next
+    codegen run."""
+    banner = _COPYRIGHT.replace(
+        "// AUTO-GENERATED: do not edit by hand.\n",
+        "// AUTO-GENERATED copy. Written by hand in tool/codegen/"
+        f"{src_path.parent.name}/{src_path.name}:\n"
+        "// edit that file, then run tool/codegen/regen.sh.\n",
+    )
+    return banner + _emit_extensions(src_path)[len(_COPYRIGHT):]
 
 
 def run(config: Config) -> int:
@@ -1591,7 +1669,14 @@ def run(config: Config) -> int:
             needs_set="_setEq(" in _body,
             needs_map="_mapEq(" in _body,
             needs_duration="_wireDuration(" in _body,
-            parts=[f"{part_dir.name}/{p.name}" for p in parts.values()],
+            parts=[
+                f"{part_dir.name}/{p.name}"
+                for p in [
+                    *parts.values(),
+                    *(part_dir / h.name for h in config.hand_parts),
+                ]
+            ],
+            imports=config.hand_imports,
         ),
         chain,
         param_keys,
@@ -1600,14 +1685,24 @@ def run(config: Config) -> int:
     settings.write_text("\n".join(settings_pieces))
     part_dir.mkdir(parents=True, exist_ok=True)
     # A filter that left the build leaves no part behind.
+    hand = [part_dir / h.name for h in config.hand_parts]
+    clash = set(hand) & set(parts.values())
+    if clash:
+        sys.exit(f"hand parts named like generated ones: {sorted(clash)}")
     for stale in part_dir.glob("*.part.dart"):
-        if stale not in parts.values():
+        if stale not in parts.values() and stale not in hand:
             stale.unlink()
     part_header = _emit_settings_part_header(f"../{settings.name}")
     for fname, path in parts.items():
         path.write_text(part_header + class_bodies[fname] + "\n")
+    # The parts written by hand, with the generated banner: their own
+    # `part of` stays, after the leading comment block it replaces.
+    for src, path in zip(config.hand_parts, hand):
+        path.write_text(_emit_hand_part(src))
 
-    written: list[Path] = [config.output.enums, settings, *parts.values()]
+    written: list[Path] = [
+        config.output.enums, settings, *parts.values(), *hand,
+    ]
 
     # File 2b (optional): typed string-/map-DSL extension helpers,
     # re-emitted verbatim from the codegen's static source so the

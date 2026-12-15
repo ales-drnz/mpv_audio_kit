@@ -48,10 +48,10 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     RangeError.checkValueInInterval(
       index,
       0,
-      _entries.fromCoreCount(rc < 0 ? 0 : count as int),
+      _kept.fromCoreCount(rc < 0 ? 0 : count as int),
       'index',
     );
-    await _addEntry(media, opts, load, at: _entries.toCore(index));
+    await _addEntry(media, opts, load, at: _kept.toCore(index));
   }
 
   /// The load of [add] and [insert]: resolves [media] and appends it with
@@ -105,7 +105,7 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     );
     if (_disposed) return null;
     // The entry openAll holds in mpv after its jump is not in the state.
-    final count = _entries.fromCoreCount(rc < 0 ? 0 : value as int);
+    final count = _kept.fromCoreCount(rc < 0 ? 0 : value as int);
     RangeError.checkValidIndex(index, null, name, count);
     return count;
   }
@@ -119,7 +119,7 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     if (await _checkPlaylistIndex(index, 'index') == null) return;
     await _calls.commandChecked([
       'playlist-remove',
-      _entries.toCore(index).toString(),
+      _kept.toCore(index).toString(),
     ]);
   }
 
@@ -136,8 +136,8 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     RangeError.checkValueInInterval(to, 0, count, 'to');
     await _calls.commandChecked([
       'playlist-move',
-      _entries.toCore(from).toString(),
-      _entries.toCore(to).toString(),
+      _kept.toCore(from).toString(),
+      _kept.toCore(to).toString(),
     ]);
   }
 
@@ -184,7 +184,7 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
             ? -1
             : (int.tryParse(posValue as String? ?? '') ?? -1);
         // mpv's index, against mpv's position: see [EntryTable.toCore].
-        final at = _entries.toCore(index);
+        final at = _kept.toCore(index);
         Future<void> insertAt(int at) => _loadfile(
           loadfileArgs(source.uri, 'insert-at', opts, at: at),
           media,

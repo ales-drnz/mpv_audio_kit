@@ -18,7 +18,7 @@ Future<void> Function()? debugBeforeRetainedRemove;
 /// The loads that replace the content: [Player.open], [Player.openAll] and
 /// [Player.openPlaylistFile], with the entry bookkeeping of [Player.openAll]
 /// (the old entry it keeps in mpv until its jump, hidden from the state
-/// through [EntryTable.retained]). [Player] keeps the public methods and
+/// through [KeptStop.retained]). [Player] keeps the public methods and
 /// their contract; the bodies run here.
 mixin _OpenModule on _PlayerBase, _LoadfileModule {
   Future<void> _open(Media media, bool? play) async {

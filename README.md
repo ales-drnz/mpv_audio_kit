@@ -56,23 +56,23 @@ The package is an audio player for Flutter apps that play a media library, from 
 
 ```yaml
 dependencies:
-  mpv_audio_kit: ^0.8.2
+  mpv_audio_kit: ^0.8.3
 ```
 
 The build downloads the libmpv binary for each native target and checks its SHA-256, so the first build needs network access. On the web the module ships with the package.
 
 | Platform | Minimum | Architectures | Size |
 | :--- | :--- | :--- | :---: |
-| Android | 7.0 (SDK 24) | arm64-v8a, armeabi-v7a, x86_64 | 8.0 to 8.5 MB per ABI |
-| iOS | 15.0 | arm64, simulator arm64 and x86_64 | 7.6 MB |
-| macOS | 12.0 | arm64, x86_64 | 15.7 MB universal |
+| Android | 7.0 (SDK 24) | arm64-v8a, armeabi-v7a, x86_64 | 8.1 to 8.5 MB per ABI |
+| iOS | 15.0 | arm64, simulator arm64 and x86_64 | 7.7 MB |
+| macOS | 12.0 | arm64, x86_64 | 15.8 MB universal |
 | tvOS | 15.0 | arm64, simulator arm64 and x86_64 | 7.6 MB |
-| Tizen | 6.0 | armv7l, emulator x86_64 | 6.4 MB, 9.0 MB on the emulator |
+| Tizen | 6.0 | armv7l, emulator x86_64 | 6.4 MB, 9.1 MB on the emulator |
 | webOS | 26 | armv7l | 6.2 MB |
-| HarmonyOS | 5.0 (API 12) | arm64-v8a, emulator x86_64 | 8.6 MB, 9.0 MB on the emulator |
+| HarmonyOS | 5.0 (API 12) | arm64-v8a, emulator x86_64 | 8.7 MB, 9.1 MB on the emulator |
 | Windows | 10 | arm64, x86_64 | 7.8 to 8.1 MB |
-| Linux | glibc 2.31 | aarch64, x86_64 | 8.7 to 9.0 MB |
-| Web | Chrome 92, Firefox 114, Safari 15.2 | wasm32 | 4.4 MB, 2.1 MB zipped |
+| Linux | glibc 2.31 | aarch64, x86_64 | 8.8 to 9.0 MB |
+| Web | Chrome 92, Firefox 114, Safari 15.2 | wasm32 | 4.5 MB, 2.1 MB zipped |
 
 The package needs Flutter 3.38.10 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
 

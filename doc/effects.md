@@ -62,6 +62,48 @@ Every numeric parameter has bounds and a default for a slider, such as `Acompres
 
 There are 86 in all. The API reference lists every class with its options.
 
+## Convolution and headphones
+
+Two more stages take their sound from files. `ConvolutionEffect` convolves with an impulse response: a room, a speaker cabinet or a correction filter. `HeadphoneEffect` places the speakers of the audio around your head through head-related impulse responses (HRIRs).
+
+`ImpulseResponse.load` reads a WAV or FLAC from a path, a `file://` URL or an `asset://`. It refuses what a stage cannot use with an `ImpulseResponseException` that gives the reason. Loading is not available on the web.
+
+```dart
+final hall = await ImpulseResponse.load('asset://assets/irs/hall.wav');
+await player.setAudioEffects([
+  ConvolutionEffect(hall, gainDb: hall.analysis?.suggestedPreampDb ?? 0, mix: 0.3),
+]);
+```
+
+The response is used as it is, with no normalization. `gainDb` sets the level of the convolved signal. The analysis of a WAV suggests a gain that keeps the loudest frequency of the response at 0 dB, and gives the position of its peak in `latencySamples`. A response that peaks late, such as a linear-phase filter, delays the sound by that much.
+
+The audio is resampled to the rate of the response, so the level is the same at every rate. A mono response applies to every channel. A response with several channels sets the channel layout. A response of 4 channels is true stereo, in the order left to left, left to right, right to left, right to right.
+
+`gainDb` and `mix` change live, over 40 ms so the jump does not click. `mix: 0` silences the convolution without a rebuild, while it still runs. Below 1 the dry sound is not delayed to match the response, so a response that peaks late blends with a comb. Another response, or a mix that reaches 1 from below or leaves it, rebuilds the stage.
+
+The chain opens the file at every load and seek. A file that is gone when the chain is written makes `setAudioEffects` throw `ImpulseResponseException`, and the chain keeps its earlier stages. A file that goes later makes the next track play nothing. On a desktop CPU a stage takes about 1% of a core with a response of a few seconds, and a seek takes 10 to 25 ms more, because the response is read again.
+
+`HeadphoneEffect` takes the speakers of the audio in `map`, in the order of the HRIRs: one stereo file per speaker, or one file with a pair of channels per speaker, up to 9 speakers. Each HRIR has at most 65536 samples, 1.36 s at 48 kHz: a longer response with the room in it goes in `ConvolutionEffect`. The output is stereo.
+
+```dart
+const speakers = [
+  HeadphoneSpeaker.frontLeft,
+  HeadphoneSpeaker.frontRight,
+  HeadphoneSpeaker.frontCenter,
+  HeadphoneSpeaker.lowFrequency,
+  HeadphoneSpeaker.backLeft,
+  HeadphoneSpeaker.backRight,
+];
+await player.setAudioEffects([
+  HeadphoneEffect(
+    map: speakers,
+    hrirs: [for (final s in speakers) await ImpulseResponse.load('$dir/${s.ffmpegName}.wav')],
+  ),
+]);
+```
+
+FFmpeg lowers each speaker by 3 dB so the sum does not clip, and `gainDb` adds to that. The low frequency channel reaches both ears with `lfeGainDb`, and its HRIR is not used. Nothing changes live: a change rebuilds the stage.
+
 ## Any other filter
 
 A `RawAudioEffect` adds a filter the typed classes do not cover:

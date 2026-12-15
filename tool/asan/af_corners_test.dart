@@ -19,6 +19,7 @@ library;
 
 import 'dart:io';
 
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:test/test.dart';
 
 import '../../test/generated/_audio_effects_param_corners.dart';
@@ -53,6 +54,9 @@ void main() {
           lines.add('$name\t$filter\t$options');
         }
       }
+    }
+    for (final (name, effect) in _graphStages()) {
+      lines.add('$name\tgraph\t${_sweepGraph(effect)}');
     }
     File(out!).writeAsStringSync('${lines.join('\n')}\n');
     stdout.writeln('${lines.length} stages written to $out');
@@ -124,3 +128,126 @@ String _lavfiValue(String value) =>
     value.isNotEmpty && !RegExp(r"[:=\\',;\[\]\s]").hasMatch(value)
     ? value
     : "'${value.replaceAll("'", r"'\''")}'";
+
+/// A response of [channels] at [rate], [seconds] long, at a fake path:
+/// the sweep makes the samples itself.
+ImpulseResponse _ir(int channels, {int rate = 48000, double seconds = 0.05}) =>
+    ImpulseResponse(
+      path: '/ir/${channels}ch_$rate.wav',
+      format: ImpulseResponseFormat.wav,
+      sampleRate: rate,
+      channels: channels,
+      frames: (rate * seconds).round(),
+    );
+
+const _front = [HeadphoneSpeaker.frontLeft, HeadphoneSpeaker.frontRight];
+
+const _surround = [
+  HeadphoneSpeaker.frontLeft,
+  HeadphoneSpeaker.frontRight,
+  HeadphoneSpeaker.frontCenter,
+  HeadphoneSpeaker.lowFrequency,
+  HeadphoneSpeaker.backLeft,
+  HeadphoneSpeaker.backRight,
+];
+
+/// The stages written by hand, each a whole graph, at their corners: every
+/// shape of response the kit builds, the ends of the gains and of the mix.
+List<(String, AudioEffect)> _graphStages() => [
+  ('convolution.mono', ConvolutionEffect(_ir(1))),
+  ('convolution.mono mix=0.5', ConvolutionEffect(_ir(1), mix: 0.5)),
+  ('convolution.mono mix=0', ConvolutionEffect(_ir(1), mix: 0)),
+  ('convolution.stereo', ConvolutionEffect(_ir(2))),
+  ('convolution.true stereo', ConvolutionEffect(_ir(4))),
+  ('convolution.true stereo mix=0.5', ConvolutionEffect(_ir(4), mix: 0.5)),
+  ('convolution.5.1 ir', ConvolutionEffect(_ir(6))),
+  ('convolution.8 channel ir', ConvolutionEffect(_ir(8))),
+  ('convolution.gainDb=-60', ConvolutionEffect(_ir(1), gainDb: -60)),
+  ('convolution.gainDb=20', ConvolutionEffect(_ir(2), gainDb: 20)),
+  ('convolution.ir at 44100', ConvolutionEffect(_ir(2, rate: 44100))),
+  ('convolution.ir at 192000', ConvolutionEffect(_ir(1, rate: 192000))),
+  ('convolution.ir at 8000', ConvolutionEffect(_ir(1, rate: 8000))),
+  ('convolution.one sample ir', ConvolutionEffect(_ir(1, seconds: 1 / 48000))),
+  (
+    'convolution.ir past 30 s',
+    ConvolutionEffect(_ir(1, rate: 8000, seconds: 31), mix: 0.5),
+  ),
+  ('headphone.stereo', HeadphoneEffect(map: _front, hrirs: [_ir(2), _ir(2)])),
+  (
+    'headphone.stereo time',
+    HeadphoneEffect(
+      map: _front,
+      hrirs: [_ir(2), _ir(2)],
+      processing: HeadphoneProcessing.time,
+    ),
+  ),
+  (
+    'headphone.multichannel',
+    HeadphoneEffect(
+      map: _front,
+      hrirs: [_ir(4)],
+      format: HeadphoneHrirFormat.multichannel,
+    ),
+  ),
+  (
+    'headphone.5.1 gainDb=-20 lfeGainDb=40',
+    HeadphoneEffect(
+      map: _surround,
+      hrirs: [for (final _ in _surround) _ir(2)],
+      gainDb: -20,
+      lfeGainDb: 40,
+    ),
+  ),
+  (
+    'headphone.5.1 multichannel time gainDb=40',
+    HeadphoneEffect(
+      map: _surround,
+      hrirs: [_ir(12)],
+      format: HeadphoneHrirFormat.multichannel,
+      gainDb: 40,
+      processing: HeadphoneProcessing.time,
+    ),
+  ),
+  (
+    'headphone.hrir at 44100',
+    HeadphoneEffect(
+      map: _front,
+      hrirs: [_ir(2, rate: 44100), _ir(2, rate: 44100)],
+    ),
+  ),
+];
+
+/// The graph of [effect]'s lavfi entry, each amovie of a response swapped
+/// for an aevalsrc of its rate, channels and length: the sweep's build has
+/// no libavformat to read a file with.
+String _sweepGraph(AudioEffect effect) {
+  final irs = switch (effect) {
+    ConvolutionEffect(:final ir) => [ir],
+    HeadphoneEffect(:final hrirs) => hrirs,
+    _ => throw ArgumentError.value(effect, 'effect', 'not a graph stage'),
+  };
+  final entry = effect.toFilterString();
+  final m = RegExp(
+    r'^lavfi=graph=%(\d+)%(.*)$',
+    dotAll: true,
+  ).firstMatch(entry);
+  if (m == null || int.parse(m[1]!) != m[2]!.length) {
+    throw FormatException('not a lavfi graph entry', entry);
+  }
+  var i = 0;
+  final graph = m[2]!.replaceAllMapped(
+    RegExp(r'amovie=filename=[^\[]*\[(\w+)\]'),
+    (a) {
+      final ir = irs[i++];
+      final exprs = [
+        for (var c = 0; c < ir.channels; c++) 'exp(-n/400)*(random($c)-0.5)/40',
+      ].join('|');
+      final seconds = ir.frames / ir.sampleRate;
+      return 'aevalsrc=exprs=$exprs:s=${ir.sampleRate}:d=$seconds[${a[1]}]';
+    },
+  );
+  if (i != irs.length) {
+    throw FormatException('${irs.length} responses, $i amovie', graph);
+  }
+  return graph;
+}

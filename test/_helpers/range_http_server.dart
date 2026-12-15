@@ -44,7 +44,16 @@ enum ServeMode {
 
 /// One request [RangeHttpServer] received.
 final class ServedRequest {
-  ServedRequest._(this.method, this.path, this.range, this.at, this.headers);
+  ServedRequest._(
+    this.method,
+    this.path,
+    this.range,
+    this.at,
+    this.headers,
+    this._note,
+  );
+
+  final void Function(ServedRequest request, ServerEventKind kind) _note;
 
   /// `GET`, `HEAD`, ...
   final String method;
@@ -62,7 +71,13 @@ final class ServedRequest {
   final Map<String, String> headers;
 
   /// The status the server answered with.
-  int status = 0;
+  int get status => _status;
+  set status(int value) {
+    _status = value;
+    _note(this, ServerEventKind.answered);
+  }
+
+  int _status = 0;
 
   /// The first byte of the file the answer started from.
   int start = 0;
@@ -72,19 +87,103 @@ final class ServedRequest {
   int bytesSent = 0;
 
   /// The whole answer was written.
-  bool completed = false;
+  bool get completed => _completed;
+  set completed(bool value) {
+    _completed = value;
+    if (value) _note(this, ServerEventKind.completed);
+  }
+
+  bool _completed = false;
 
   /// The server cut the body on purpose ([RangeHttpServer.dropAfterBytes]).
-  bool dropped = false;
+  bool get dropped => _dropped;
+  set dropped(bool value) {
+    _dropped = value;
+    if (value) _note(this, ServerEventKind.cut);
+  }
+
+  bool _dropped = false;
 
   /// The client went away before the body was complete.
-  bool aborted = false;
+  bool get aborted => _aborted;
+  set aborted(bool value) {
+    _aborted = value;
+    if (value) _note(this, ServerEventKind.aborted);
+  }
+
+  bool _aborted = false;
 
   @override
   String toString() =>
       '$method $path range=${range ?? '-'} -> $status from $start, '
       '$bytesSent B${completed ? '' : ' (incomplete)'}'
       '${dropped ? ' dropped' : ''}${aborted ? ' aborted' : ''}';
+}
+
+/// What a [ServerEvent] tells.
+enum ServerEventKind {
+  /// A request arrived.
+  requested,
+
+  /// Its status was decided: [ServerEvent.status].
+  answered,
+
+  /// Its whole answer was written.
+  completed,
+
+  /// The server cut its body on purpose: [ServerEvent.bytes] went out.
+  cut,
+
+  /// The client went away before the body was complete.
+  aborted,
+
+  /// A connection was closed unanswered: the server was down.
+  refused,
+
+  /// The server went down, after a cut or by [RangeHttpServer.goDown].
+  down,
+
+  /// The server came back ([RangeHttpServer.comeBack]).
+  up,
+}
+
+/// One thing the server did, at [at] from its start on a monotonic clock.
+/// [request] is the index of the request in arrival order, `null` for the
+/// events of the server itself.
+final class ServerEvent {
+  ServerEvent._(
+    this.at,
+    this.kind,
+    this.request,
+    this.path,
+    this.status,
+    this.bytes,
+  );
+
+  /// When, from the start of the server.
+  final Duration at;
+
+  /// What happened.
+  final ServerEventKind kind;
+
+  /// The request it belongs to, by arrival order.
+  final int? request;
+
+  /// The path of that request.
+  final String? path;
+
+  /// Its status, once answered.
+  final int? status;
+
+  /// Its body bytes sent so far.
+  final int? bytes;
+
+  @override
+  String toString() =>
+      '${at.inMilliseconds} ms ${kind.name}'
+      '${request == null ? '' : ' #$request $path'}'
+      '${kind == ServerEventKind.answered ? ' $status' : ''}'
+      '${kind == ServerEventKind.cut || kind == ServerEventKind.aborted || kind == ServerEventKind.completed ? ' $bytes B' : ''}';
 }
 
 /// A loopback server for in-memory files. See the file comment.
@@ -150,6 +249,32 @@ final class RangeHttpServer {
   bool _outage = false;
 
   final List<ServedRequest> _requests = [];
+  final Stopwatch _clock = Stopwatch()..start();
+  final List<ServerEvent> _timeline = [];
+
+  /// Everything the server did, in order: the requests and what came of
+  /// each, the refused connections, the down times. A test reads the
+  /// order of a recovery from it (a cut, the server down, a refused
+  /// reconnect, the resume from the cut).
+  List<ServerEvent> get timeline => List.unmodifiable(_timeline);
+
+  /// The [timeline] as text, one event a line, for failure messages.
+  String describeTimeline() =>
+      _timeline.isEmpty ? '(nothing)' : _timeline.map((e) => '  $e').join('\n');
+
+  void _event(ServerEventKind kind, [ServedRequest? request]) {
+    _timeline.add(
+      ServerEvent._(
+        _clock.elapsed,
+        kind,
+        request == null ? null : _requests.indexOf(request),
+        request?.path,
+        request?.status,
+        request?.bytesSent,
+      ),
+    );
+  }
+
   final Set<Socket> _open = {};
 
   /// The GET requests for [path], in arrival order.
@@ -183,13 +308,17 @@ final class RangeHttpServer {
 
   /// Closes every connection unanswered for [time] from now, as
   /// [downAfterDrop] does after a cut.
-  void goDown(Duration time) => _downUntil = DateTime.now().add(time);
+  void goDown(Duration time) {
+    _downUntil = DateTime.now().add(time);
+    _event(ServerEventKind.down);
+  }
 
   /// Ends a down time ([goDown], [downAfterDrop], [outageAfterDrop]): the
   /// next connection is answered.
   void comeBack() {
     _outage = false;
     _downUntil = null;
+    _event(ServerEventKind.up);
   }
 
   /// The URL of the file served as [name].
@@ -209,6 +338,7 @@ final class RangeHttpServer {
     final down = _downUntil;
     if (_outage || (down != null && DateTime.now().isBefore(down))) {
       refused++;
+      _event(ServerEventKind.refused);
       client.destroy();
       return;
     }
@@ -285,8 +415,10 @@ final class RangeHttpServer {
       headers['range'],
       DateTime.now(),
       headers,
+      (request, kind) => _event(kind, request),
     );
     _requests.add(req);
+    _event(ServerEventKind.requested, req);
     final gate = hold;
     if (gate != null) await gate;
 
@@ -490,6 +622,7 @@ final class RangeHttpServer {
         final downFor = downAfterDrop;
         if (downFor != null) _downUntil = DateTime.now().add(downFor);
         if (outageAfterDrop) _outage = true;
+        if (downFor != null || outageAfterDrop) _event(ServerEventKind.down);
         return;
       }
       if (pos >= to) break;

@@ -85,4 +85,30 @@ void main() {
       calloc.free(counter);
     }
   }, timeout: const Timeout(Duration(seconds: 20)));
+
+  // A stop() with no requestStop() before it (a teardown before bring-up
+  // ended) waits for the worker to see the flag at its next wait expiry:
+  // its true means the worker is gone and the flag freed, so the caller
+  // may destroy the core.
+  test('stop() without requestStop() answers true only once the worker '
+      'is gone', () async {
+    final libPath = resolveLibmpv();
+    if (libPath == null) {
+      skipMissing('libmpv not bundled for this host');
+      return;
+    }
+    final iso = MpvEventIsolate();
+    final handleAddr = await iso.start(
+      libraryPath: libPath,
+      preInitOptions: const {'ao': 'null', 'vo': 'null', 'idle': 'yes'},
+      postInitOptions: const {},
+      observes: const <MpvObserveSpec>[],
+    );
+    expect(iso.stopped, isFalse);
+    expect(await iso.stop(), isTrue);
+    expect(iso.stopped, isTrue);
+    mpv.MpvLibrary.open(
+      libPath,
+    ).mpvTerminateDestroy(Pointer<mpv.MpvHandle>.fromAddress(handleAddr));
+  }, timeout: const Timeout(Duration(seconds: 20)));
 }

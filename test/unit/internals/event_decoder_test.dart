@@ -455,10 +455,16 @@ void main() {
       return _event(h, MpvEventId.mpvEventStartFile, data: d);
     }, {'start-file': 17});
 
-    int endFile(_Heap h, {double duration = 180.5, double position = 179.25}) {
+    int endFile(
+      _Heap h, {
+      double duration = 180.5,
+      double position = 179.25,
+      int reason = MpvEndFileReason.mpvEndFileReasonEof,
+      int error = 0,
+    }) {
       final d = h.alloc(56);
-      h.i32(d, MpvEndFileReason.mpvEndFileReasonEof);
-      h.i32(d + 4, 0);
+      h.i32(d, reason);
+      h.i32(d + 4, error);
       h.i64(d + 8, 8);
       h.i32(d + 28, 1);
       h.i64(d + 32, 2);
@@ -487,6 +493,39 @@ void main() {
         'skippedSegments': 2,
         'duration': null,
         'position': null,
+      },
+    );
+    // The error code sits past the reason: a read at the reason's offset
+    // gives the reason back.
+    _same(
+      'the error code of a failed file',
+      (h) => endFile(
+        h,
+        reason: MpvEndFileReason.mpvEndFileReasonError,
+        error: -13,
+      ),
+      {
+        'end-file': 8,
+        'reason': MpvEndFileReason.mpvEndFileReasonError,
+        'error': -13,
+        'readError': true,
+        'skippedSegments': 2,
+        'duration': 180.5,
+        'position': 179.25,
+      },
+    );
+    // 0 is a duration and a position mpv knows: an entry that ended at once.
+    _same(
+      'a duration or position of 0 is known',
+      (h) => endFile(h, duration: 0, position: 0),
+      {
+        'end-file': 8,
+        'reason': MpvEndFileReason.mpvEndFileReasonEof,
+        'error': 0,
+        'readError': true,
+        'skippedSegments': 2,
+        'duration': 0.0,
+        'position': 0.0,
       },
     );
     _same(
