@@ -62,6 +62,7 @@ final class _EffectsChain {
     final effects = List<AudioEffect>.unmodifiable(requested);
     // Before the diff, so a refused list reaches neither mpv nor the state.
     validateAudioEffects(effects);
+    checkIrFilesPresent(effects);
     _endRamp();
     final previous = _player._state.settings.audioEffects;
     final written = _accepted != null;

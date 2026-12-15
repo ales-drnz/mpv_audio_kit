@@ -210,7 +210,7 @@ void main() {
           player.setAudioEffects([
             HeadphoneEffect(map: front, hrirs: [fl, fr]),
           ]),
-          throwsA(isA<MpvCommandException>()),
+          throwsA(isA<ImpulseResponseException>()),
         );
         expect(player.state.settings.audioEffects, isEmpty);
       }, timeout: timeout);

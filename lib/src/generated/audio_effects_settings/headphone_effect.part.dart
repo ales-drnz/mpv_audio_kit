@@ -116,6 +116,11 @@ final class HeadphoneEffect extends AudioEffect {
   /// The highest [gainDb] and [lfeGainDb].
   static const double maxGainDb = 40;
 
+  /// The longest HRIR headphone takes, in samples of its rate: 1.36 s at
+  /// 48 kHz. A longer one (a room response measured with the head, say)
+  /// belongs in [ConvolutionEffect].
+  static const int maxHrirFrames = 65536;
+
   /// The speakers of the audio, in the order of the HRIRs.
   final List<HeadphoneSpeaker> map;
 

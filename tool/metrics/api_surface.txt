@@ -2132,6 +2132,7 @@ ConvolutionEffect.final double mix
 ConvolutionEffect.new const (this.ir, {this.gainDb = 0, this.mix = 1, this.enabled = true})
 ConvolutionEffect.static const double maxGainDb = 20
 ConvolutionEffect.static const double minGainDb = -60
+ConvolutionEffect.static const int maxChannels = 8
 ConvolutionEffect.static const int rampSteps = 5
 ConvolutionEffect: @immutable final class ConvolutionEffect extends AudioEffect
 Cover.all('all')
@@ -2788,6 +2789,7 @@ HeadphoneEffect.final double lfeGainDb
 HeadphoneEffect.new const ({required this.map, required this.hrirs, this.format = HeadphoneHrirFormat.stereo, this.gainDb = 0, this.lfeGainDb = 0, this.processing = HeadphoneProcessing.frequency, this.enabled = true})
 HeadphoneEffect.static const double maxGainDb = 40
 HeadphoneEffect.static const double minGainDb = -20
+HeadphoneEffect.static const int maxHrirFrames = 65536
 HeadphoneEffect: @immutable final class HeadphoneEffect extends AudioEffect
 HeadphoneHrirFormat.multichannel
 HeadphoneHrirFormat.stereo
@@ -2965,7 +2967,7 @@ ImpulseResponse.final int? channelMask
 ImpulseResponse.new const ({required this.path, required this.format, required this.sampleRate, required this.channels, required this.frames, this.channelMask, this.analysis})
 ImpulseResponse.static Future<ImpulseResponse> load(String source)
 ImpulseResponse.static const Duration maxDuration = Duration(seconds: 60)
-ImpulseResponse.static const int maxChannels = 8
+ImpulseResponse.static const int maxChannels = 18
 ImpulseResponse: @immutable final class ImpulseResponse
 ImpulseResponseAnalysis.@override String toString()
 ImpulseResponseAnalysis.@override bool operator ==(Object other)

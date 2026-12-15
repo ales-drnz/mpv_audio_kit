@@ -174,8 +174,10 @@ final class ImpulseResponse {
     this.analysis,
   });
 
-  /// The most channels a response may have.
-  static const int maxChannels = 8;
+  /// The most channels a file may have: a multichannel HRIR set of 9
+  /// speakers, a pair each. `ConvolutionEffect` takes up to
+  /// `ConvolutionEffect.maxChannels`.
+  static const int maxChannels = 18;
 
   /// The longest response afir takes (its `maxir`, at most 60 s).
   static const Duration maxDuration = Duration(seconds: 60);
@@ -218,6 +220,16 @@ final class ImpulseResponse {
   /// Throws an [ImpulseResponseException] for a source the chain cannot
   /// open or a file it cannot use.
   static Future<ImpulseResponse> load(String source) async {
+    if (source.length >= 8 &&
+        source.substring(0, 8).toLowerCase() == 'content:') {
+      // Refused before it resolves: Android opens a descriptor for it.
+      throw ImpulseResponseException(
+        source,
+        ImpulseResponseError.unsupportedSource,
+        'a content:// URI opens as a descriptor, which amovie cannot read: '
+        'copy the file to the app storage first',
+      );
+    }
     if (!irFilesSupported) {
       throw ImpulseResponseException(
         source,
@@ -225,9 +237,9 @@ final class ImpulseResponse {
         'impulse responses need a local file, which the web does not have',
       );
     }
-    final String path;
+    final ResolvedUri resolved;
     try {
-      path = (await resolveUri(source)).uri;
+      resolved = await resolveUri(source);
     } on Object catch (e) {
       throw ImpulseResponseException(
         source,
@@ -235,7 +247,9 @@ final class ImpulseResponse {
         '$e',
       );
     }
+    final path = resolved.uri;
     if (path.startsWith('fd://')) {
+      await resolved.dispose?.call();
       throw ImpulseResponseException(
         source,
         ImpulseResponseError.unsupportedSource,
@@ -370,16 +384,33 @@ typedef _WavFmt = ({
 
 _WavFmt _wavFmt(ByteData view, int body, int size) {
   final tag = view.getUint16(body, Endian.little);
-  final extensible = tag == _waveExtensible && size >= 40;
+  // An extensible chunk cut short keeps its tag, which no stage reads.
+  final extensible =
+      tag == _waveExtensible && size >= 40 && body + 40 <= view.lengthInBytes;
+  final channels = view.getUint16(body + 2, Endian.little);
+  final mask = extensible ? view.getUint32(body + 20, Endian.little) : null;
   return (
     // The sub-format GUID starts with the format tag.
     tag: extensible ? view.getUint16(body + 24, Endian.little) : tag,
-    channels: view.getUint16(body + 2, Endian.little),
+    channels: channels,
     rate: view.getUint32(body + 4, Endian.little),
     align: view.getUint16(body + 12, Endian.little),
     bits: view.getUint16(body + 14, Endian.little),
-    mask: extensible ? view.getUint32(body + 20, Endian.little) : null,
+    mask: mask != null && irMaskNamesChannels(mask, channels) ? mask : null,
   );
+}
+
+/// Whether [mask] names [channels] speakers, all of the 18 of the WAV
+/// spec: FFmpeg's WAV reader takes the default layout of the count for
+/// any other mask, and so does a stage.
+@internal
+bool irMaskNamesChannels(int mask, int channels) {
+  if (mask & ~0x3FFFF != 0) return false;
+  var bits = 0;
+  for (var m = mask; m != 0; m &= m - 1) {
+    bits++;
+  }
+  return bits == channels;
 }
 
 /// Whether a stage reads the samples of [fmt]: PCM of 8 to 32 bits, or
@@ -395,23 +426,28 @@ bool _wavReadable(_WavFmt fmt) => fmt.tag == _waveFloat
   String Function(int) tag,
 ) {
   _WavFmt? fmt;
+  var dataOffset = -1;
+  var dataSize = 0;
   var at = 12;
   while (at + 8 <= view.lengthInBytes) {
     final id = tag(at);
     final size = view.getUint32(at + 4, Endian.little);
     final body = at + 8;
-    if (id == 'data') {
+    if (id == 'data' && dataOffset < 0) {
       // A size past the end (a stream written without its length) holds
       // what is there.
-      final held = math.min(size, view.lengthInBytes - body);
-      return (fmt: fmt, dataOffset: body, dataSize: held);
+      dataOffset = body;
+      dataSize = math.min(size, view.lengthInBytes - body);
+      // The fmt chunk usually came first; else it follows the samples.
+      if (fmt != null) break;
     }
     if (id == 'fmt ' && body + 16 <= view.lengthInBytes) {
       fmt = _wavFmt(view, body, size);
+      if (dataOffset >= 0) break;
     }
     at = body + size + (size & 1);
   }
-  return (fmt: fmt, dataOffset: -1, dataSize: 0);
+  return (fmt: fmt, dataOffset: dataOffset, dataSize: dataSize);
 }
 
 IrHeader _wavHeader(
@@ -428,7 +464,16 @@ IrHeader _wavHeader(
       'WAV format ${fmt.tag} with ${fmt.bits} bits',
     );
   }
-  final align = fmt.align == 0 ? fmt.channels * (fmt.bits ~/ 8) : fmt.align;
+  // A frame is its channels' samples side by side: an align that says
+  // otherwise would read the samples out of step, or past the end.
+  final align = fmt.channels * (fmt.bits ~/ 8);
+  if (fmt.align != align) {
+    fail(
+      ImpulseResponseError.unsupportedFormat,
+      'block align ${fmt.align}, a frame of ${fmt.channels} channels of '
+      '${fmt.bits} bits is $align',
+    );
+  }
   return (
     format: ImpulseResponseFormat.wav,
     sampleRate: fmt.rate,

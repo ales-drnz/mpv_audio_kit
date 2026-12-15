@@ -18,6 +18,10 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
+import '../effects/impulse_response.dart';
+import '../effects/impulse_response_io.dart'
+    if (dart.library.js_interop) '../effects/impulse_response_web.dart'
+    show irFileExists;
 import '../generated/audio_effects_settings.dart';
 
 /// Throws [ArgumentError] when an enabled stage of [effects] holds a value
@@ -66,9 +70,8 @@ void _checkStage(AudioEffect e, String stage) {
   }
 }
 
-/// aecho checks each delay and decay with comparisons that NaN passes,
-/// then indexes its delay line with the delay converted to an int.
 void _checkConvolution(ConvolutionEffect e, String stage) {
+  _checkResponse(e.ir, '$stage.ir', ConvolutionEffect.maxChannels);
   if (!(e.gainDb >= ConvolutionEffect.minGainDb &&
       e.gainDb <= ConvolutionEffect.maxGainDb)) {
     throw RangeError.value(
@@ -114,6 +117,15 @@ void _checkHrirs(HeadphoneEffect e, String stage) {
   }
   final channels = stereo ? 2 : 2 * e.map.length;
   for (final h in e.hrirs) {
+    _checkResponse(h, '$stage.hrirs', ImpulseResponse.maxChannels);
+    if (h.frames > HeadphoneEffect.maxHrirFrames) {
+      throw ArgumentError.value(
+        h.path,
+        '$stage.hrirs',
+        '${h.frames} samples, headphone takes at most '
+            '${HeadphoneEffect.maxHrirFrames}',
+      );
+    }
     if (h.channels != channels) {
       throw ArgumentError.value(
         h.channels,
@@ -131,6 +143,52 @@ void _checkHrirs(HeadphoneEffect e, String stage) {
   }
 }
 
+/// Throws an [ImpulseResponseException] for the first response file of an
+/// enabled stage of [effects] that is gone. mpv stores a chain without
+/// building it while nothing plays, and the next load would then fail on
+/// it, so the write refuses it first.
+@internal
+void checkIrFilesPresent(List<AudioEffect> effects) {
+  for (final e in effects) {
+    final files = switch (e) {
+      ConvolutionEffect(enabled: true, :final ir) => [ir],
+      HeadphoneEffect(enabled: true, :final hrirs) => hrirs,
+      _ => const <ImpulseResponse>[],
+    };
+    for (final f in files) {
+      if (!irFileExists(f.path)) {
+        throw ImpulseResponseException(
+          f.path,
+          ImpulseResponseError.unreadable,
+          'the file is gone',
+        );
+      }
+    }
+  }
+}
+
+/// A response as [ImpulseResponse.load] would have read it: the public
+/// constructor describes one without reading it, and a value no file has
+/// breaks the graph.
+void _checkResponse(ImpulseResponse r, String name, int maxChannels) {
+  String? wrong;
+  if (r.channels < 1 || r.channels > maxChannels) {
+    wrong = '${r.channels} channels, at most $maxChannels';
+  } else if (r.sampleRate <= 0) {
+    wrong = 'a rate of ${r.sampleRate}';
+  } else if (r.frames < 1) {
+    wrong = 'no sample';
+  } else if (r.duration > ImpulseResponse.maxDuration) {
+    wrong = 'longer than ${ImpulseResponse.maxDuration.inSeconds} s';
+  } else if (r.channelMask case final mask?
+      when !irMaskNamesChannels(mask, r.channels)) {
+    wrong = 'a mask that does not name its ${r.channels} channels';
+  }
+  if (wrong != null) throw ArgumentError.value(r.path, name, wrong);
+}
+
+/// aecho checks each delay and decay with comparisons that NaN passes,
+/// then indexes its delay line with the delay converted to an int.
 void _checkAecho(AechoEffect e, String stage) {
   _checkRange(
     e.delays,

@@ -199,6 +199,70 @@ void main() {
       }
     });
 
+    test('an HRIR longer than headphone takes is refused', () {
+      ImpulseResponse long(String name, {int channels = 2}) => ImpulseResponse(
+        path: '/hrir/$name.wav',
+        format: ImpulseResponseFormat.wav,
+        sampleRate: 48000,
+        channels: channels,
+        frames: HeadphoneEffect.maxHrirFrames + 1,
+      );
+      expect(
+        () => validateAudioEffects([
+          HeadphoneEffect(map: front, hrirs: [hrir('fl'), long('fr')]),
+        ]),
+        throwsArgumentError,
+      );
+      expect(
+        () => validateAudioEffects([
+          HeadphoneEffect(
+            map: front,
+            hrirs: [long('both', channels: 4)],
+            format: HeadphoneHrirFormat.multichannel,
+          ),
+        ]),
+        throwsArgumentError,
+      );
+    });
+
+    test('a response described by hand is checked as a loaded one', () {
+      for (final bad in [
+        const ImpulseResponse(
+          path: '/hrir/a.wav',
+          format: ImpulseResponseFormat.wav,
+          sampleRate: 0,
+          channels: 2,
+          frames: 256,
+        ),
+        const ImpulseResponse(
+          path: '/hrir/a.wav',
+          format: ImpulseResponseFormat.wav,
+          sampleRate: 48000,
+          channels: 2,
+          frames: 0,
+        ),
+      ]) {
+        expect(
+          () => validateAudioEffects([
+            HeadphoneEffect(map: front, hrirs: [bad, bad]),
+          ]),
+          throwsArgumentError,
+          reason: '$bad',
+        );
+      }
+    });
+
+    test('a multichannel set of 9 speakers passes', () {
+      const all = HeadphoneSpeaker.values;
+      validateAudioEffects([
+        HeadphoneEffect(
+          map: all,
+          hrirs: [hrir('all', channels: 2 * all.length)],
+          format: HeadphoneHrirFormat.multichannel,
+        ),
+      ]);
+    });
+
     test('a disabled stage is not checked', () {
       validateAudioEffects([
         const HeadphoneEffect(map: [], hrirs: [], enabled: false),

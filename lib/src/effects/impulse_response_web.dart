@@ -7,6 +7,10 @@ import 'dart:typed_data';
 /// Whether this platform has local files for amovie to open: not the web.
 const bool irFilesSupported = false;
 
+/// No file is there to open on the web: a stage built from a response
+/// described by hand is refused.
+bool irFileExists(String path) => false;
+
 /// Never reached on the web: [irFilesSupported] refuses first.
 Future<Uint8List> readIrFile(String path) =>
     throw UnsupportedError('no local files on the web');

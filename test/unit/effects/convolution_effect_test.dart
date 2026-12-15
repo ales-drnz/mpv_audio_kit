@@ -133,14 +133,28 @@ void main() {
       );
     });
 
+    test('a backslash stays in the path, and a space at either end too', () {
+      // A backslash names a file on Linux, macOS and Android; Windows
+      // takes it as a separator, escaped all the same.
+      expect(
+        graph(ConvolutionEffect(ir(path: r'/irs/a\b.wav'))),
+        startsWith(r'amovie=filename=file\\:/irs/a\\\\b.wav[ir];'),
+      );
+      expect(
+        graph(ConvolutionEffect(ir(path: '/irs/ room.wav '))),
+        startsWith(r'amovie=filename=file\\:/irs/\\\ room.wav\\\ [ir];'),
+      );
+    });
+
     test('a hostile path is escaped twice, for the option and the graph', () {
       final g = graph(ConvolutionEffect(ir(path: r"/a b'c:d[e],f;g\h.wav")));
-      // Option level: \ ' : get a backslash; graph level: \ ' [ ] , ; get
-      // one more, the backslashes of the first level included.
+      // Option level: \ ' : and spaces get a backslash; graph level:
+      // \ ' [ ] , ; and spaces get one more, the backslashes of the
+      // first level included.
       expect(
         g,
         startsWith(
-          r"amovie=filename=file\\:/a b\\\'c\\:d\[e\]\,f\;g/h.wav[ir];",
+          r"amovie=filename=file\\:/a\\\ b\\\'c\\:d\[e\]\,f\;g\\\\h.wav[ir];",
         ),
       );
     });
@@ -268,6 +282,23 @@ void main() {
   });
 
   group('validation', () {
+    test('a response described by hand is checked as a loaded one', () {
+      for (final bad in [
+        ir(rate: 0),
+        ir(frames: 0),
+        ir(channels: 0),
+        ir(channels: 9),
+        ir(rate: 1000, frames: 61000),
+        ir(channels: 2, mask: 0x7),
+      ]) {
+        expect(
+          () => validateAudioEffects([ConvolutionEffect(bad)]),
+          throwsArgumentError,
+          reason: '$bad',
+        );
+      }
+    });
+
     test('a gain or a mix out of range is refused before the chain', () {
       for (final e in [
         ConvolutionEffect(ir(), gainDb: 20.5),

@@ -12,6 +12,7 @@
 @TestOn('mac-os || linux || windows')
 library;
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -204,6 +205,34 @@ void main() {
         expect((out[10 + 100] - x[100]).abs(), lessThan(1e-5));
       }, timeout: const Timeout(Duration(seconds: 60)));
 
+      test(
+        'a backslash and a space at the end stay in the name',
+        () async {
+          // Outside Windows both are characters of a file name: the graph
+          // opens this file, not a/b.wav nor ir.wav.
+          final x = noise(4800);
+          File('${dir.path}/a/b.wav')
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(wav([dirac(64, at: 40)]));
+          for (final name in [r'a\b.wav', 'ir.wav ']) {
+            final file = File('${dir.path}/$name')
+              ..writeAsBytesSync(wav([dirac(64, at: 10)]));
+            final ir = await ImpulseResponse.load(file.path);
+            final out = (await render(
+              [x],
+              [ConvolutionEffect(ir)],
+            )).channels.single;
+            expect(
+              (out[10 + 100] - x[100]).abs(),
+              lessThan(1e-5),
+              reason: name,
+            );
+          }
+        },
+        skip: Platform.isWindows ? 'a separator on Windows' : null,
+        timeout: const Timeout(Duration(seconds: 60)),
+      );
+
       // af-command on a graph is kept by af_command_args V2 and played
       // again when lavfi rebuilds the graph (at a seek).
       test('a live gain survives a seek', () async {
@@ -265,6 +294,48 @@ void main() {
         await player.play();
         return effect;
       }
+
+      test('a file that starts during a ramp keeps its target', () async {
+        // The ramp moves the graph step by step; the check of a new file
+        // must not take that for a chain someone else wrote and rebuild
+        // the graph (opening the response again), and the new file plays
+        // at the target.
+        final src = write('long.wav', wav([sine(48000 * 8, 48000, 997)]));
+        final next = write('next.wav', wav([sine(48000 * 8, 48000, 997)]));
+        await player.setRawProperty('ao-null-buffer', '0.05');
+        final effect = ConvolutionEffect(await irOf([dirac(64)]), mix: 0.999);
+        await player.setAudioEffects([effect]);
+        await openAndWaitForLoad(player, src.path);
+        await player.play();
+        final sets = <String>[];
+        player.setLogLevel(LogLevel.debug);
+        final sub = player.stream.log.listen((e) {
+          if (e.text.startsWith('Run command: af, ')) sets.add(e.text);
+        });
+        final levels = <double>[];
+        StreamSubscription<PcmFrame>? pcm;
+        try {
+          final change = player.setAudioEffects([effect.copyWith(gainDb: -12)]);
+          await player.open(Media(next.path), play: true);
+          await change;
+          await waitUntil(
+            () =>
+                player.state.playback.position >
+                const Duration(milliseconds: 500),
+          );
+          pcm = player.stream.pcm.listen((f) {
+            levels.add(rms(f.samples.map((s) => s.toDouble()).toList()));
+          });
+          await waitUntil(() => levels.length >= 10);
+        } finally {
+          await pcm?.cancel();
+          await sub.cancel();
+          player.setLogLevel(LogLevel.off);
+        }
+        expect(sets, isEmpty, reason: 'no rebuild');
+        final want = 0.5 / math.sqrt(2) * (0.001 + 0.999 * 0.251189);
+        expect(db(levels.reduce(math.max) / want), closeTo(0, 0.5));
+      }, timeout: const Timeout(Duration(seconds: 60)));
 
       test('a live change ramps, then lands on its target', () async {
         final effect = await playing();
@@ -345,9 +416,50 @@ void main() {
           await openAndWaitForLoad(player, src.path);
           await expectLater(
             player.setAudioEffects([ConvolutionEffect(ir)]),
-            throwsA(isA<MpvCommandException>()),
+            throwsA(
+              isA<ImpulseResponseException>().having(
+                (e) => e.reason,
+                'reason',
+                ImpulseResponseError.unreadable,
+              ),
+            ),
           );
           expect(player.state.settings.audioEffects, isEmpty);
+        },
+        timeout: const Timeout(Duration(seconds: 30)),
+      );
+
+      test(
+        'a response file gone is refused with nothing playing too',
+        () async {
+          // mpv only stores a chain while idle, and the next load would
+          // fail on it: the write refuses it first.
+          final f = write('gone_idle.wav', wav([dirac(64)]));
+          final ir = await ImpulseResponse.load(f.path);
+          final hrir = await ImpulseResponse.load(
+            write('h.wav', wav([dirac(64), dirac(64)])).path,
+          );
+          f.deleteSync();
+          await expectLater(
+            player.setAudioEffects([ConvolutionEffect(ir)]),
+            throwsA(isA<ImpulseResponseException>()),
+          );
+          File(hrir.path).deleteSync();
+          await expectLater(
+            player.setAudioEffects([
+              HeadphoneEffect(
+                map: const [
+                  HeadphoneSpeaker.frontLeft,
+                  HeadphoneSpeaker.frontRight,
+                ],
+                hrirs: [hrir, hrir],
+              ),
+            ]),
+            throwsA(isA<ImpulseResponseException>()),
+          );
+          // A disabled stage opens no file.
+          await player.setAudioEffects([ConvolutionEffect(ir, enabled: false)]);
+          expect(player.state.settings.audioEffects, hasLength(1));
         },
         timeout: const Timeout(Duration(seconds: 30)),
       );

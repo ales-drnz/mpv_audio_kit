@@ -9,6 +9,9 @@ import 'dart:typed_data';
 /// Whether this platform has local files for amovie to open.
 const bool irFilesSupported = true;
 
+/// Whether the response file at [path] is there to open.
+bool irFileExists(String path) => File(path).existsSync();
+
 /// The bytes of the response file at [path].
 Future<Uint8List> readIrFile(String path) => File(path).readAsBytes();
 

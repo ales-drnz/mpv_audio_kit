@@ -101,7 +101,7 @@ void main() {
         throwsIr(ImpulseResponseError.unsupportedFormat),
       );
       expect(
-        () => header(wav([for (var c = 0; c < 9; c++) dirac(8)])),
+        () => header(wav([for (var c = 0; c < 19; c++) dirac(8)])),
         throwsIr(ImpulseResponseError.unsupportedChannels),
       );
       expect(
@@ -163,6 +163,63 @@ void main() {
       );
       final noData = wav([dirac(8)])..setAll(36, 'junk'.codeUnits);
       expect(() => header(noData), throwsIr(ImpulseResponseError.empty));
+    });
+
+    test('an extensible fmt chunk cut short is refused, not read past', () {
+      // The fmt chunk says 40 bytes, the file ends 2 bytes into its
+      // extension.
+      final full = wav([dirac(8)], mask: 0x4);
+      final cut = full.sublist(0, 20 + 18);
+      // An ImpulseResponseException (no data chunk follows), not a
+      // RangeError from reading the extension.
+      expect(() => header(cut), throwsA(isA<ImpulseResponseException>()));
+    });
+
+    test('a block align that is not the size of a frame is refused', () {
+      for (final align in [1, 12]) {
+        final bytes = wav([dirac(8), dirac(8)], bits: 16, isFloat: false);
+        ByteData.sublistView(bytes).setUint16(32, align, Endian.little);
+        expect(
+          () => header(bytes),
+          throwsIr(ImpulseResponseError.unsupportedFormat),
+          reason: 'align $align',
+        );
+      }
+    });
+
+    test('a mask that does not name the channels is left out', () {
+      // As FFmpeg's WAV reader: the default layout of the count instead.
+      expect(header(wav([dirac(8), dirac(8)], mask: 0x7)).channelMask, null);
+      expect(header(wav([dirac(8), dirac(8)], mask: 0x3)).channelMask, 0x3);
+      // A speaker past the 18 of the WAV spec (SPEAKER_ALL among them).
+      expect(
+        header(wav([dirac(8), dirac(8)], mask: 0x80000001)).channelMask,
+        null,
+      );
+    });
+
+    test('a fmt chunk after the data is read', () {
+      final plain = wav([dirac(16, at: 2)]);
+      // RIFF header, then data, then fmt.
+      final fmt = plain.sublist(12, 12 + 24);
+      final data = plain.sublist(36);
+      final bytes = Uint8List.fromList([
+        ...plain.sublist(0, 12),
+        ...data,
+        ...fmt,
+      ]);
+      final h = header(bytes);
+      expect((h.sampleRate, h.channels, h.frames), (48000, 1, 16));
+      expect(analyse(bytes).latencySamples, 2);
+    });
+
+    test('a multichannel HRIR set of up to 9 speakers loads', () {
+      final h = header(wav([for (var c = 0; c < 18; c++) dirac(8)]));
+      expect(h.channels, 18);
+      expect(
+        () => header(wav([for (var c = 0; c < 19; c++) dirac(8)])),
+        throwsIr(ImpulseResponseError.unsupportedChannels),
+      );
     });
 
     test('a FLAC whose first block is not STREAMINFO is refused', () {
@@ -403,6 +460,13 @@ void main() {
       expect(
         ImpulseResponse.load('asset://assets/room.wav'),
         throwsIr(ImpulseResponseError.unreadable),
+      );
+    });
+
+    test('a content:// URI is refused before it opens a descriptor', () {
+      expect(
+        ImpulseResponse.load('content://media/external/audio/1'),
+        throwsIr(ImpulseResponseError.unsupportedSource),
       );
     });
 

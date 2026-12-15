@@ -26,9 +26,15 @@ part of '../audio_effects_settings.dart';
 ///   to that layout first.
 ///
 /// [gainDb] and [mix] change live, without a rebuild, while [mix] stays
-/// below 1 or stays at 1; a [mix] of 1 builds no dry path. The chain
-/// opens the response file itself: [ir]'s path must stay readable while
-/// the stage plays, and a missing file mutes the whole chain.
+/// below 1 or stays at 1; a [mix] of 1 builds no dry path. Below 1 the
+/// dry path is not delayed by the response's latency: a response that
+/// peaks late blends with a comb.
+///
+/// The chain opens the response file itself, at every load and seek:
+/// [ir]'s path must stay readable while the stage plays. A file gone when
+/// the chain is written makes the write throw an
+/// [ImpulseResponseException]; one that goes later makes the next load or
+/// seek play nothing.
 ///
 /// The response delays the audio by its [ImpulseResponseAnalysis.latencySamples]
 /// (half its length for a linear phase one), and a track ends that much
@@ -50,6 +56,10 @@ final class ConvolutionEffect extends AudioEffect {
 
   /// The highest [gainDb], afir's largest wet gain (10).
   static const double maxGainDb = 20;
+
+  /// The most channels [ir] may have: one response per speaker of a 7.1
+  /// layout.
+  static const int maxChannels = 8;
 
   /// The impulse response.
   final ImpulseResponse ir;
@@ -217,13 +227,16 @@ String _irLayout(ImpulseResponse ir) {
 }
 
 /// The response file as avformat opens it: the file protocol, so a colon
-/// in the path names no protocol, and forward slashes, which Windows takes.
-String _irSource(String path) => 'file:${path.replaceAll(r'\', '/')}';
+/// in the path names no protocol. The path stays as it is: a backslash is
+/// a separator on Windows and a character of the name elsewhere.
+String _irSource(String path) => 'file:$path';
 
-/// [v] escaped as the value of a filter option: `\`, `'` and `:`.
+/// [v] escaped as the value of a filter option: `\`, `'`, `:` and white
+/// space, which the option parser trims at either end.
 String _optionEscape(String v) =>
-    v.replaceAllMapped(RegExp(r"[\\':]"), (m) => '\\${m[0]}');
+    v.replaceAllMapped(RegExp(r"[\\':\s]"), (m) => '\\${m[0]}');
 
-/// [v] escaped for the filter graph: `\`, `'`, `[`, `]`, `,` and `;`.
+/// [v] escaped for the filter graph: `\`, `'`, `[`, `]`, `,`, `;` and white
+/// space, which the graph parser trims from the arguments of a filter.
 String _graphEscape(String v) =>
-    v.replaceAllMapped(RegExp(r"[\\'\[\],;]"), (m) => '\\${m[0]}');
+    v.replaceAllMapped(RegExp(r"[\\'\[\],;\s]"), (m) => '\\${m[0]}');
