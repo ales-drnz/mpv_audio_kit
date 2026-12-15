@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:test/test.dart';
 
 import '../../_helpers/range_http_server.dart';
+import '../../_helpers/wait_until.dart';
 
 void main() {
   final file = Uint8List.fromList(List.generate(100000, (i) => i & 0xff));
@@ -52,6 +53,7 @@ void main() {
   test('a whole answer and a range', () async {
     expect(await get(), file.length);
     expect(await get(from: 1000), file.length - 1000);
+    await waitUntil(() => kinds().contains('completed #1'));
     expect(kinds(), [
       'requested #0',
       'answered #0',
@@ -77,6 +79,12 @@ void main() {
       expect(await get(from: 40000), -1);
       server.comeBack();
       expect(await get(from: 40000), file.length - 40000);
+      // The server notes the completion once its socket has flushed, which
+      // can be after the client read the last byte (seen on Windows).
+      await waitUntil(
+        () => kinds().contains('completed #1'),
+        reason: server.describeTimeline(),
+      );
       expect(kinds(), [
         'requested #0',
         'answered #0',
