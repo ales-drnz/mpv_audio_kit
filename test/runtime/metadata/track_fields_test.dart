@@ -35,7 +35,15 @@ void main() {
 
       test(
         'track-list exposes a selected audio track with real demuxer fields',
-        () {
+        () async {
+          // mpv publishes track-list more than once while it loads, the
+          // selection of the audio track in a later one: wait for it.
+          await waitUntil(
+            () => player.state.file.tracks.any(
+              (t) => t.type == 'audio' && t.selected,
+            ),
+            reason: 'the audio track is selected',
+          );
           final tracks = player.state.file.tracks;
           expect(tracks, isNotEmpty, reason: 'track-list populated on load');
 
