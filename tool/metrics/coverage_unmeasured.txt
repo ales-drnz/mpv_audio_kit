@@ -15,6 +15,7 @@ web lib/src/backend/web/web_pcm.dart
 web lib/src/backend/web/web_registry.dart
 web lib/src/backend/web/web_session.dart
 web lib/src/backend/web_backend.dart
+web lib/src/effects/impulse_response_web.dart
 web lib/src/internals/debug_log_web.dart
 web lib/src/internals/uri_resolver_web.dart
 web lib/src/media_session/artwork_download_web.dart
