@@ -203,6 +203,15 @@ sealed class AudioEffect {
   /// apply via `af-command`, or `null` when the change needs a rebuild.
   List<(String, String)>? _runtimeDiff(covariant AudioEffect prev) =>
       this == prev ? const [] : null;
+
+  /// The live commands for a change from [prev]: `(filter, option, wire
+  /// value)` triples, the filter being the one inside the stage that
+  /// takes the command (a stage written by hand runs a graph of several),
+  /// or `null` when the change needs a rebuild.
+  List<(String, String, String)>? _runtimeCommands(covariant AudioEffect prev) {
+    final d = _runtimeDiff(prev);
+    return d == null ? null : [for (final (o, v) in d) (filterName, o, v)];
+  }
 }
 
 /// A chain stage written as a raw lavfi entry, for filters or option
@@ -325,14 +334,14 @@ List<AfCommand>? audioEffectsDiff(
       continue;
     }
     if (!b.enabled) continue;
-    final d = b._runtimeDiff(a);
+    final d = b._runtimeCommands(a);
     if (d == null) return null;
-    for (final (option, value) in d) {
+    for (final (filter, option, value) in d) {
       out.add((
         label: labels[i]!,
         option: option,
         value: value,
-        filterName: b.filterName,
+        filterName: filter,
       ));
     }
   }

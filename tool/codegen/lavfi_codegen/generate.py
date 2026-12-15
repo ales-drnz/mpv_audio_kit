@@ -429,6 +429,7 @@ def _emit_settings_header(
     needs_map: bool = True,
     needs_duration: bool = True,
     parts: list[str] = (),
+    imports: tuple[str, ...] = (),
 ) -> str:
     # `_setEq` / `_mapEq` are emitted only when some field actually uses them
     # (Set / Map params). Audio has both, so its output is unchanged; a flavor
@@ -440,9 +441,11 @@ def _emit_settings_header(
         "import 'dart:convert';\n"
         "\n"
         "import 'package:meta/meta.dart';\n"
-        "\n"
-        f"import '{_NAMING.sentinel_import}';\n"
-        f"import '{_ENUMS_IMPORT}';\n"
+        "\n",
+        *sorted(
+            f"import '{u}';\n"
+            for u in (_NAMING.sentinel_import, _ENUMS_IMPORT, *imports)
+        ),
         "\n",
         # One part per effect class.
         *(f"part '{uri}';\n" for uri in parts),
@@ -1366,6 +1369,15 @@ sealed class {base} {{
   /// apply via `{w}-command`, or `null` when the change needs a rebuild.
   List<(String, String)>? _runtimeDiff(covariant {base} prev) =>
       this == prev ? const [] : null;
+
+  /// The live commands for a change from [prev]: `(filter, option, wire
+  /// value)` triples, the filter being the one inside the stage that
+  /// takes the command (a stage written by hand runs a graph of several),
+  /// or `null` when the change needs a rebuild.
+  List<(String, String, String)>? _runtimeCommands(covariant {base} prev) {{
+    final d = _runtimeDiff(prev);
+    return d == null ? null : [for (final (o, v) in d) (filterName, o, v)];
+  }}
 }}
 
 /// A chain stage written as a raw lavfi entry, for filters or option
@@ -1479,14 +1491,14 @@ List<{cmd}>? {n}EffectsDiff(List<{base}> prev, List<{base}> next) {{
       continue;
     }}
     if (!b.enabled) continue;
-    final d = b._runtimeDiff(a);
+    final d = b._runtimeCommands(a);
     if (d == null) return null;
-    for (final (option, value) in d) {{
+    for (final (filter, option, value) in d) {{
       out.add((
         label: labels[i]!,
         option: option,
         value: value,
-        filterName: b.filterName,
+        filterName: filter,
       ));
     }}
   }}
@@ -1591,7 +1603,14 @@ def run(config: Config) -> int:
             needs_set="_setEq(" in _body,
             needs_map="_mapEq(" in _body,
             needs_duration="_wireDuration(" in _body,
-            parts=[f"{part_dir.name}/{p.name}" for p in parts.values()],
+            parts=[
+                f"{part_dir.name}/{p.name}"
+                for p in [
+                    *parts.values(),
+                    *(part_dir / h.name for h in config.hand_parts),
+                ]
+            ],
+            imports=config.hand_imports,
         ),
         chain,
         param_keys,
@@ -1600,14 +1619,24 @@ def run(config: Config) -> int:
     settings.write_text("\n".join(settings_pieces))
     part_dir.mkdir(parents=True, exist_ok=True)
     # A filter that left the build leaves no part behind.
+    hand = [part_dir / h.name for h in config.hand_parts]
+    clash = set(hand) & set(parts.values())
+    if clash:
+        sys.exit(f"hand parts named like generated ones: {sorted(clash)}")
     for stale in part_dir.glob("*.part.dart"):
-        if stale not in parts.values():
+        if stale not in parts.values() and stale not in hand:
             stale.unlink()
     part_header = _emit_settings_part_header(f"../{settings.name}")
     for fname, path in parts.items():
         path.write_text(part_header + class_bodies[fname] + "\n")
+    # The parts written by hand, with the generated banner: their own
+    # `part of` stays, after the leading comment block it replaces.
+    for src, path in zip(config.hand_parts, hand):
+        path.write_text(_emit_extensions(src))
 
-    written: list[Path] = [config.output.enums, settings, *parts.values()]
+    written: list[Path] = [
+        config.output.enums, settings, *parts.values(), *hand,
+    ]
 
     # File 2b (optional): typed string-/map-DSL extension helpers,
     # re-emitted verbatim from the codegen's static source so the

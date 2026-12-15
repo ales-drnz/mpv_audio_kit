@@ -52,7 +52,19 @@ def _config(out: Path):
         config,
         output=dataclasses.replace(config.output, **paths),
         features=dataclasses.replace(config.features, emit_extensions=False),
+        hand_parts=(),
+        hand_imports=(),
     )
+
+
+def _run_quietly(config) -> int:
+    with mock.patch("subprocess.run"), mock.patch(
+        "sys.stderr", new=open(os.devnull, "w")
+    ) as devnull:
+        try:
+            return generate.run(config)
+        finally:
+            devnull.close()
 
 
 class GeneratorOutputTest(unittest.TestCase):
@@ -100,6 +112,64 @@ class GeneratorOutputTest(unittest.TestCase):
                         f"{rel} differs from its golden"
                         " (UPDATE_GOLDEN=1 rewrites it)",
                     )
+
+
+class HandPartsTest(unittest.TestCase):
+    """The effect classes written by hand ([hand_parts]) join the settings
+    library, whose sealed base they extend, as parts of it."""
+
+    def _hand_config(self, out: Path, name: str = "convolution_effect.part.dart"):
+        src = out / "static" / name
+        src.parent.mkdir()
+        src.write_text(
+            "// The leading comment the banner replaces.\n"
+            "\n"
+            "part of '../audio_effects_settings.dart';\n"
+            "\n"
+            "final class ConvolutionEffect {}\n"
+        )
+        return dataclasses.replace(
+            _config(out / "gen"),
+            hand_parts=(src,),
+            hand_imports=("../effects/impulse_response.dart",),
+        )
+
+    def test_a_hand_part_is_a_part_of_the_settings_library(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = self._hand_config(Path(tmp))
+            self.assertEqual(_run_quietly(config), 0)
+            settings = config.output.settings.read_text()
+            self.assertIn(
+                "part 'audio_effects_settings/convolution_effect.part.dart';",
+                settings,
+            )
+            self.assertIn("import '../effects/impulse_response.dart';", settings)
+            part = (
+                config.output.settings.with_suffix("")
+                / "convolution_effect.part.dart"
+            ).read_text()
+            self.assertIn("AUTO-GENERATED", part)
+            self.assertNotIn("The leading comment", part)
+            self.assertIn("part of '../audio_effects_settings.dart';", part)
+            self.assertIn("final class ConvolutionEffect {}", part)
+
+    def test_a_second_run_keeps_the_hand_part(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = self._hand_config(Path(tmp))
+            self.assertEqual(_run_quietly(config), 0)
+            self.assertEqual(_run_quietly(config), 0)
+            self.assertTrue(
+                (
+                    config.output.settings.with_suffix("")
+                    / "convolution_effect.part.dart"
+                ).is_file()
+            )
+
+    def test_a_hand_part_named_like_a_generated_one_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            config = self._hand_config(Path(tmp), "afade.part.dart")
+            with self.assertRaises(SystemExit):
+                _run_quietly(config)
 
 
 class EnumMemberNameTest(unittest.TestCase):

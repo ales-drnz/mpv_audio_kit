@@ -146,6 +146,11 @@ class Config:
     naming: NamingConfig
     output: OutputPaths
     extensions_source: Optional[Path] = None
+    # Effect classes written by hand (`[hand_parts]`): files of static/
+    # emitted as parts of the settings library, which the sealed base
+    # needs, and the imports they bring to it.
+    hand_parts: tuple[Path, ...] = ()
+    hand_imports: tuple[str, ...] = ()
     catalog_categories: list[tuple[str, str, list[str]]] = field(default_factory=list)
     consumer_root: Path = field(default_factory=lambda: Path("."))
     scripts_root: Path = field(default_factory=lambda: Path("."))
@@ -274,6 +279,17 @@ def load_config(toml_path: Path) -> Config:
                 f"codegen.toml: extensions source not found at {ext_src}"
             )
 
+    hdata = data.get("hand_parts") or {}
+    hand_parts: list[Path] = []
+    for name in hdata.get("sources", []):
+        src = (SHARED_STATIC_DIR / Path(name).name).resolve()
+        if not src.is_file():
+            sys.exit(f"codegen.toml: hand part not found at {src}")
+        if not src.name.endswith(".part.dart"):
+            sys.exit(f"codegen.toml: hand part {src.name} is not a .part.dart")
+        hand_parts.append(src)
+    hand_imports = tuple(hdata.get("imports", []))
+
     catalog_categories: list[tuple[str, str, list[str]]] = []
     cat_data = (data.get("filter_catalog") or {}).get("category") or []
     for c in cat_data:
@@ -307,6 +323,8 @@ def load_config(toml_path: Path) -> Config:
         naming=naming,
         output=output,
         extensions_source=ext_src,
+        hand_parts=tuple(hand_parts),
+        hand_imports=hand_imports,
         catalog_categories=catalog_categories,
         consumer_root=consumer_root,
         scripts_root=scripts_root,
