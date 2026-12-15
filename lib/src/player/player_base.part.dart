@@ -179,7 +179,10 @@ abstract class _PlayerBase {
   _PlayerBase({
     this.configuration = const PlayerConfiguration(),
     int? wakeupCounterAddress,
-  }) : _session = createMpvSession(wakeupCounterAddress: wakeupCounterAddress) {
+    MpvSession? session,
+  }) : _session =
+           session ??
+           createMpvSession(wakeupCounterAddress: wakeupCounterAddress) {
     // Pure-Dart setup runs on the main isolate (microseconds).
     _reactives = DefaultPropertyReactives(tlsVerify: configuration.tlsVerify);
     // The state starts with the value mpv starts with, before it reports.

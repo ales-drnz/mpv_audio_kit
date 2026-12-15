@@ -158,6 +158,16 @@ interface class Player extends _PlayerBase
     _start();
   }
 
+  /// Test-only. A player on [session] instead of a libmpv core: the whole
+  /// player runs, bring-up, dispatch and teardown included, against a
+  /// session in memory (`FakeMpvSession` of the tests).
+  @internal
+  @visibleForTesting
+  Player.withSession(MpvSession session, {super.configuration})
+    : super(session: session) {
+    _start();
+  }
+
   // --- Public Specialized API ---
 
   /// Opens a [Media] and optionally starts playback immediately.

@@ -1,6 +1,6 @@
 {
-  "loc": 17692,
-  "test_per_lib_permille": 2582,
+  "loc": 17701,
+  "test_per_lib_permille": 2594,
   "test_fixed_waits": 249,
   "complexity_over_15": 4,
   "complexity_over_10": 37,

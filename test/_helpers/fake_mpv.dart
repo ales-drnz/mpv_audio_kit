@@ -4,6 +4,8 @@
 
 import 'dart:async';
 
+import 'package:mpv_audio_kit/src/backend/mpv_session.dart';
+import 'package:mpv_audio_kit/src/internals/core_events.dart';
 import 'package:mpv_audio_kit/src/internals/mpv_requests.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart' show MpvError;
 
@@ -11,7 +13,7 @@ import 'package:mpv_audio_kit/src/mpv_bindings.dart' show MpvError;
 /// [properties] and [nodes], the commands in [commands], and the reads
 /// answer from [reads]. Every request goes into [requests] in the order it
 /// was sent, so a test can check the order without a core.
-final class FakeMpv implements MpvRequests {
+base class FakeMpv implements MpvRequests {
   /// Property values: every accepted [setProperty] writes here.
   final Map<String, String> properties = {};
 
@@ -119,4 +121,84 @@ final class FakeMpv implements MpvRequests {
     requests.add('log $level');
     logLevels.add(level);
   }
+}
+
+/// [MpvSession] in memory, for `Player.withSession`: the requests are
+/// those of [FakeMpv], the core is a [recipe] and an event sink. [emit]
+/// hands an event to the player as the event pump would, in order.
+/// [startError] makes [start] throw, as a core that cannot start does.
+final class FakeMpvSession extends FakeMpv implements MpvSession {
+  /// The recipe [start] got; `null` before.
+  CoreRecipe? recipe;
+
+  /// Thrown by [start] when set.
+  Object? startError;
+
+  /// What [stop] returns: whether the event pump confirmed its exit.
+  bool stopConfirms = true;
+
+  /// The lifecycle calls, in order: start, track, untrack, requestStop,
+  /// stop, close, terminateDestroy, hookAdd `<name> <priority>`.
+  final List<String> lifecycle = [];
+
+  void Function(MpvIsolateEvent event)? _onEvent;
+  final Completer<void> _started = Completer<void>();
+
+  /// Completes once [start] ran.
+  Future<void> get started => _started.future;
+
+  /// Hands [event] to the player.
+  void emit(MpvIsolateEvent event) {
+    final onEvent = _onEvent;
+    if (onEvent == null) throw StateError('emit before start');
+    onEvent(event);
+  }
+
+  @override
+  Future<void> start(
+    CoreRecipe recipe,
+    void Function(MpvIsolateEvent event) onEvent,
+  ) async {
+    lifecycle.add('start');
+    this.recipe = recipe;
+    final error = startError;
+    if (error != null) throw error;
+    _onEvent = onEvent;
+    _started.complete();
+  }
+
+  @override
+  void onReply(int id, int error, Object? result) {}
+
+  @override
+  void onGetReply(int id, int error, Object? value) {}
+
+  @override
+  Future<void> hookAdd(String name, int priority) async {
+    lifecycle.add('hookAdd $name $priority');
+  }
+
+  @override
+  Future<bool> settleHookAdds(Duration bound) async => true;
+
+  @override
+  void track() => lifecycle.add('track');
+
+  @override
+  void untrack() => lifecycle.add('untrack');
+
+  @override
+  void requestStop() => lifecycle.add('requestStop');
+
+  @override
+  Future<bool> stop() async {
+    lifecycle.add('stop');
+    return stopConfirms;
+  }
+
+  @override
+  void close() => lifecycle.add('close');
+
+  @override
+  Future<void> terminateDestroy() async => lifecycle.add('terminateDestroy');
 }
