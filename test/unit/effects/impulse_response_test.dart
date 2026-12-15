@@ -378,7 +378,8 @@ void main() {
     test('a file:// URL loads the file', () async {
       final f = File('${dir.path}/a b.wav')..writeAsBytesSync(wav([dirac(8)]));
       final ir = await ImpulseResponse.load(Uri.file(f.path).toString());
-      expect(ir.path, f.path);
+      // The path mpv stores for the URL: forward slashes on Windows too.
+      expect(ir.path, f.path.replaceAll(r'\', '/'));
     });
 
     test('a FLAC loads without an analysis', () async {

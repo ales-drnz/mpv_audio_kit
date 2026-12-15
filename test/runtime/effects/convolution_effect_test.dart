@@ -190,7 +190,10 @@ void main() {
 
       test('a path with spaces, quotes, colons and brackets plays', () async {
         final x = noise(4800);
-        final odd = Directory("${dir.path}/a b'c:d[e],f;g")..createSync();
+        // Windows forbids a colon in a name: there the drive (C:) is the
+        // colon of the path.
+        final name = Platform.isWindows ? "a b'cd[e],f;g" : "a b'c:d[e],f;g";
+        final odd = Directory('${dir.path}/$name')..createSync();
         final file = File('${odd.path}/ir.wav')
           ..writeAsBytesSync(wav([dirac(64, at: 10)]));
         final ir = await ImpulseResponse.load(file.path);
