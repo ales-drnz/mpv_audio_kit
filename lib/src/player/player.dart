@@ -167,11 +167,8 @@ interface class Player extends _PlayerBase
   /// given, is the clock of its deadlines.
   @internal
   @visibleForTesting
-  Player.withSession(
-    MpvSession session, {
-    super.configuration,
-    super.clock,
-  }) : super(session: session) {
+  Player.withSession(MpvSession session, {super.configuration, super.clock})
+    : super(session: session) {
     _start();
   }
 
