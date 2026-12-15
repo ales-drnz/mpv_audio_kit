@@ -24,9 +24,12 @@ import '../internals/core_calls.dart';
 import '../internals/core_events.dart';
 import '../internals/debug_log.dart';
 import '../internals/duration_seconds.dart';
+import '../internals/end_file_reducer.dart';
 import '../internals/entry_table.dart';
 import '../internals/file_boundary.dart';
 import '../internals/hook_table.dart';
+import '../internals/kept_stop.dart';
+import '../internals/mono_clock.dart';
 import '../internals/mpv_audio_kit.dart';
 import '../internals/mpv_float.dart';
 import '../internals/owned_source.dart';
@@ -160,11 +163,15 @@ interface class Player extends _PlayerBase
 
   /// Test-only. A player on [session] instead of a libmpv core: the whole
   /// player runs, bring-up, dispatch and teardown included, against a
-  /// session in memory (`FakeMpvSession` of the tests).
+  /// session in memory (`FakeMpvSession` of the tests). [clock], when
+  /// given, is the clock of its deadlines.
   @internal
   @visibleForTesting
-  Player.withSession(MpvSession session, {super.configuration})
-    : super(session: session) {
+  Player.withSession(
+    MpvSession session, {
+    super.configuration,
+    super.clock,
+  }) : super(session: session) {
     _start();
   }
 

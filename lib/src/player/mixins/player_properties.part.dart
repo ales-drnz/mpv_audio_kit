@@ -146,16 +146,16 @@ mixin _PropertiesModule on _PlayerBase {
         busy: _transport.loadsInFlight > 0,
       );
       // The entry openAll still holds in mpv after its jump is left out.
-      final hidden = retainedEntryAt(raw, _entries.retained);
+      final hidden = retainedEntryAt(raw, _kept.retained);
       final playlist = parsePlaylistNode(
         raw: raw,
         mediaCache: _mediaCache.byUri,
         mediaByEntry: _entries.media,
         previous: _state.playback.playlist,
         skip: hidden,
-        heldId: _entries.stopped,
+        heldId: _kept.stopped,
       );
-      _entries.hiddenAt = hidden;
+      _kept.hide(hidden);
       _updateField(
         (s) => s.copyWith(playlist: playlist),
         _streams.playlist,

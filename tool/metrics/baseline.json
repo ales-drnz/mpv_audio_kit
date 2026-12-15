@@ -1,10 +1,10 @@
 {
-  "loc": 17701,
-  "test_per_lib_permille": 2594,
+  "loc": 17785,
+  "test_per_lib_permille": 2604,
   "test_fixed_waits": 249,
   "complexity_over_15": 4,
   "complexity_over_10": 37,
-  "player_base_fields": 28,
+  "player_base_fields": 30,
   "player_base_non_final": 7,
   "player_base_abstract": 3,
   "functions_over_10": {

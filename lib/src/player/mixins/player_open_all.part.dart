@@ -173,24 +173,21 @@ final class _OpenAllRun {
   }
 
   /// Hides from the state the old entry an [Player.openAll] [kept] in
-  /// mpv, once its jump moved past it ([EntryTable.retained]). Returns its
+  /// mpv, once its jump moved past it ([KeptStop.retained]). Returns its
   /// id, `null` when none was kept. A later load that took over meanwhile ends the
   /// call before its jump, and the call's `finally` ends the hiding.
   Future<int?> _hold(bool kept) async {
-    _player._entries.retained = null;
+    _player._kept.retain(null);
     if (!kept) return null;
-    return _player._entries.retained = int.tryParse(
-      await _player._readString('playlist/0/id') ?? '',
+    return _player._kept.retain(
+      int.tryParse(await _player._readString('playlist/0/id') ?? ''),
     );
   }
 
   /// Ends the hiding of the old entry [id] of an [Player.openAll]: removed,
   /// or left to a later load. Another openAll's entry stays hidden.
   void _forget(int? id) {
-    if (id == null || _player._entries.retained != id) return;
-    _player._entries
-      ..retained = null
-      ..hiddenAt = null;
+    _player._kept.release(id);
   }
 
   /// Phase 1 of [Player.openAll]: clears the outgoing playlist. Returns

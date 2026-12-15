@@ -3631,9 +3631,9 @@ Player.PlayerState get state
 Player.final PlayerConfiguration configuration
 Player.late final PlayerStream stream
 Player.new  ({super.configuration})
-Player.new  ({this.configuration = const PlayerConfiguration(), int? wakeupCounterAddress, MpvSession? session})
+Player.new  ({this.configuration = const PlayerConfiguration(), int? wakeupCounterAddress, MpvSession? session, MonoClock? clock})
 Player.new testInstrumented  ({super.configuration, required int super.wakeupCounterAddress})
-Player.new withSession  (MpvSession session, {super.configuration})
+Player.new withSession  (MpvSession session, {super.configuration, super.clock})
 Player.void setLogLevel(LogLevel level)
 Player.void setSpectrum(SpectrumSettings settings)
 Player.void updateSpectrum(SpectrumSettings Function(SpectrumSettings) mapper)

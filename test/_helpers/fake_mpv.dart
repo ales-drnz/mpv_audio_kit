@@ -154,6 +154,35 @@ final class FakeMpvSession extends FakeMpv implements MpvSession {
     onEvent(event);
   }
 
+  /// Emits the START_FILE of entry [entryId].
+  void startFile(int entryId) => emit(MpvEventStartFile(entryId));
+
+  /// Emits the END_FILE of entry [entryId] with mpv's [reason] code
+  /// (`MPV_END_FILE_REASON_*`: 0 eof, 2 stop, 3 quit, 4 error, 5 redirect)
+  /// and [error] code, for the last entry or not, with the position,
+  /// duration and read error fields of patch read_error.
+  void endFile(
+    int entryId, {
+    required int reason,
+    int error = 0,
+    bool lastEntry = false,
+    double? position,
+    double? duration,
+    bool readError = false,
+    int skippedSegments = 0,
+  }) => emit(
+    MpvEventEndFile(
+      entryId,
+      reason,
+      error,
+      lastEntry: lastEntry,
+      position: position,
+      duration: duration,
+      readError: readError,
+      skippedSegments: skippedSegments,
+    ),
+  );
+
   @override
   Future<void> start(
     CoreRecipe recipe,

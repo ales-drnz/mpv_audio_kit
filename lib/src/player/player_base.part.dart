@@ -82,6 +82,13 @@ abstract class _PlayerBase {
   /// a reference.
   late final EntryTable _entries = EntryTable(readPlaylist: _readPlaylist);
 
+  /// The clock of the player's deadlines.
+  final MonoClock _clock;
+
+  /// The entries kept apart from mpv's playlist state: a kept stop and the
+  /// entry an openAll keeps playing.
+  final KeptStop _kept = KeptStop();
+
   /// mpv's playlist, read now; `null` when the read failed or the player
   /// was disposed meanwhile.
   Future<List<Object?>?> _readPlaylist() async {
@@ -180,9 +187,11 @@ abstract class _PlayerBase {
     this.configuration = const PlayerConfiguration(),
     int? wakeupCounterAddress,
     MpvSession? session,
+    MonoClock? clock,
   }) : _session =
            session ??
-           createMpvSession(wakeupCounterAddress: wakeupCounterAddress) {
+           createMpvSession(wakeupCounterAddress: wakeupCounterAddress),
+       _clock = clock ?? stopwatchClock() {
     // Pure-Dart setup runs on the main isolate (microseconds).
     _reactives = DefaultPropertyReactives(tlsVerify: configuration.tlsVerify);
     // The state starts with the value mpv starts with, before it reports.
