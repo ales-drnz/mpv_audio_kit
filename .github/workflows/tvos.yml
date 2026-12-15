@@ -15,8 +15,11 @@ name: tvOS
 # Build is given: its libmpv_tvos.xcframework.zip then goes to
 # tvos/libmpv.xcframework, which Package.swift links instead.
 #
-# Runs on the release branches when what it runs changes, on a branch named
-# wip/<something>-tvos, and by hand.
+# Runs on the release branches when what it runs changes, and by hand. A
+# branch named wip/<something>-tvos runs it too, at a push that changes one
+# of the paths below: GitHub starts a workflow by hand only once it is on
+# the default branch, and a push that only creates a branch at a commit it
+# already has changes no path.
 on:
   push:
     branches: ['release/**', 'wip/*-tvos']
