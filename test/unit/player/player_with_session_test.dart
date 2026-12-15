@@ -208,4 +208,16 @@ void main() {
       await player.dispose();
     });
   });
+
+  test('a shutdown of the core closes the session to every request', () async {
+    final session = FakeMpvSession();
+    final player = Player.withSession(session);
+    await player.initialized;
+    session.lifecycle.clear();
+    session.emit(MpvEventShutdown());
+    await pumpEventQueue();
+    expect(session.lifecycle, contains('close'));
+    expect(player.state.playback.playing, isFalse);
+    await player.dispose();
+  });
 }
