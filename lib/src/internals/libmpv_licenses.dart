@@ -10,7 +10,7 @@
 
 /// The libmpv release whose license texts [libmpvLicenses] holds, or `''`
 /// when it holds none.
-const String libmpvLicensesRelease = 'r28';
+const String libmpvLicensesRelease = 'r29';
 
 /// The license texts of the libmpv the package ships, from the
 /// `licenses.zip` of [libmpvLicensesRelease], each text once across the
@@ -19,7 +19,7 @@ const String libmpvLicensesRelease = 'r28';
 const List<(List<String>, String)> libmpvLicenses = [
   (
     ["libmpv"],
-    "libmpv r28 for android-arm64-v8a: LGPL-3.0-or-later\n"
+    "libmpv r29 for android-arm64-v8a: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -46,7 +46,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -63,7 +63,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for android-armeabi-v7a: LGPL-3.0-or-later\n"
+    "libmpv r29 for android-armeabi-v7a: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -90,7 +90,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -107,7 +107,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for android-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r29 for android-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -134,7 +134,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -151,7 +151,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for ios: LGPL-3.0-or-later\n"
+    "libmpv r29 for ios: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -177,7 +177,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -194,7 +194,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for linux-aarch64: LGPL-3.0-or-later\n"
+    "libmpv r29 for linux-aarch64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -222,7 +222,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -240,7 +240,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for linux-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r29 for linux-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -268,7 +268,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -286,7 +286,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for macos: LGPL-3.0-or-later\n"
+    "libmpv r29 for macos: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -312,7 +312,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -329,7 +329,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for ohos-arm64-v8a: LGPL-3.0-or-later\n"
+    "libmpv r29 for ohos-arm64-v8a: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -355,7 +355,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -372,7 +372,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for ohos-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r29 for ohos-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -398,7 +398,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -415,7 +415,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for tizen-armv7l: LGPL-3.0-or-later\n"
+    "libmpv r29 for tizen-armv7l: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -441,7 +441,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -458,7 +458,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for tizen-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r29 for tizen-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -484,7 +484,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -501,7 +501,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for tvos: LGPL-3.0-or-later\n"
+    "libmpv r29 for tvos: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -527,7 +527,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -544,7 +544,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for web: LGPL-3.0-or-later\n"
+    "libmpv r29 for web: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -567,7 +567,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  musl           musl libc of Emscripten of the toolchain: COPYRIGHT\n"
         "  llvm-runtimes  LLVM libc++, libc++abi, libunwind and compiler-rt of the toolchain: libcxx/LICENSE.TXT, libcxxabi/LICENSE.TXT, libunwind/LICENSE.TXT, compiler-rt/LICENSE.TXT\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -579,7 +579,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for webos-armv7l: LGPL-3.0-or-later\n"
+    "libmpv r29 for webos-armv7l: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -605,7 +605,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -622,7 +622,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for windows-arm64: LGPL-3.0-or-later\n"
+    "libmpv r29 for windows-arm64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -651,7 +651,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -668,7 +668,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r28 for windows-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r29 for windows-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -696,7 +696,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 375e32e4a9323fc03132325fbf0fc80f2f26f992\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 3fbfc862975b740732bf57ede0199f110708f88d\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"

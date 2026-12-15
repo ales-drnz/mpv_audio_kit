@@ -11,7 +11,10 @@ manifest = "libmpv_manifest.json"
 # Rubber Band (GPL) is not in the LGPL libmpv of libmpv-r20 on, so the API
 # has no rubberband effect, even while the pin is the GPL libmpv-r19, whose
 # manifest still lists it.
-exclude_filters = ["rubberband"]
+# amovie, afir, headphone, asplit and amix (libmpv-r29) only make sense in
+# a graph of several pads: ConvolutionEffect and HeadphoneEffect are
+# written by hand on them, and no typed effect of one pad is generated.
+exclude_filters = ["rubberband", "amovie", "afir", "headphone", "asplit", "amix"]
 
 [naming]
 # The sealed chain-stage base is the bundle name minus its "s": AudioEffect.
