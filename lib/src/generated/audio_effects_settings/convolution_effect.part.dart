@@ -39,7 +39,7 @@ part of '../audio_effects_settings.dart';
 ///
 /// The response delays the audio by its [ImpulseResponseAnalysis.latencySamples]
 /// (half its length for a linear phase one), and a track ends that much
-/// early with gapless playback off.
+/// early unless the next one follows it gapless.
 ///
 /// {@category Effects}
 @immutable

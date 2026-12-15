@@ -8,7 +8,9 @@ which has its own guide for the native patches (`doc/developing.md` there).
 
 - `lib/`: the package. `lib/mpv_audio_kit.dart` exports the public API;
   everything else is under `lib/src/`. `lib/src/generated/` comes from
-  `tool/codegen` and is never edited by hand.
+  `tool/codegen` and is never edited by hand. The effect classes written
+  by hand, such as `ConvolutionEffect`, are in `tool/codegen/static/`:
+  edit them there and run `tool/codegen/regen.sh`.
 - `hook/build.dart`: the build hook. It downloads the libmpv of the pinned
   release for the target and checks its SHA-256 against the `_sha256`
   table. pub.dev takes nothing else in `hook/` but `build.dart` and

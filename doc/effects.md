@@ -81,7 +81,7 @@ The audio is resampled to the rate of the response, so the level is the same at 
 
 `gainDb` and `mix` change live, over 40 ms so the jump does not click. `mix: 0` silences the convolution without a rebuild, while it still runs. Below 1 the dry sound is not delayed to match the response, so a response that peaks late blends with a comb. Another response, or a mix that reaches 1 from below or leaves it, rebuilds the stage.
 
-The chain opens the file at every load and seek. A file that is gone when the chain is written makes `setAudioEffects` throw `ImpulseResponseException`, and the chain keeps its earlier stages. A file that goes later makes the next track play nothing. On a desktop CPU a stage takes about 1% of a core with a response of a few seconds, and a seek takes some 10 ms more, because the response is read again.
+The chain opens the file at every load and seek. A file that is gone when the chain is written makes `setAudioEffects` throw `ImpulseResponseException`, and the chain keeps its earlier stages. A file that goes later makes the next track play nothing. On a desktop CPU a stage takes about 1% of a core with a response of a few seconds, and a seek takes 10 to 25 ms more, because the response is read again.
 
 `HeadphoneEffect` takes the speakers of the audio in `map`, in the order of the HRIRs: one stereo file per speaker, or one file with a pair of channels per speaker, up to 9 speakers. Each HRIR has at most 65536 samples, 1.36 s at 48 kHz: a longer response with the room in it goes in `ConvolutionEffect`. The output is stereo.
 
