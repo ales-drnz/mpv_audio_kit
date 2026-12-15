@@ -1584,6 +1584,19 @@ def _emit_extensions(src_path: Path) -> str:
     return _COPYRIGHT + "\n" + "".join(lines[i:])
 
 
+def _emit_hand_part(src_path: Path) -> str:
+    """An effect class written by hand, with a banner that names the file
+    to edit: the copy under lib/src/generated is overwritten by the next
+    codegen run."""
+    banner = _COPYRIGHT.replace(
+        "// AUTO-GENERATED: do not edit by hand.\n",
+        "// AUTO-GENERATED copy. Written by hand in tool/codegen/"
+        f"{src_path.parent.name}/{src_path.name}:\n"
+        "// edit that file, then run tool/codegen/regen.sh.\n",
+    )
+    return banner + _emit_extensions(src_path)[len(_COPYRIGHT):]
+
+
 def run(config: Config) -> int:
     """Read the schema produced by parse.run() and emit every Dart
     output configured in [config]. Returns 0 on success."""
@@ -1685,7 +1698,7 @@ def run(config: Config) -> int:
     # The parts written by hand, with the generated banner: their own
     # `part of` stays, after the leading comment block it replaces.
     for src, path in zip(config.hand_parts, hand):
-        path.write_text(_emit_extensions(src))
+        path.write_text(_emit_hand_part(src))
 
     written: list[Path] = [
         config.output.enums, settings, *parts.values(), *hand,

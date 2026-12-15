@@ -154,6 +154,13 @@ class HandPartsTest(unittest.TestCase):
                 / "convolution_effect.part.dart"
             ).read_text()
             self.assertIn("AUTO-GENERATED", part)
+            # The banner names the file to edit, not "do not edit".
+            self.assertIn(
+                "Written by hand in tool/codegen/static/"
+                "convolution_effect.part.dart",
+                part,
+            )
+            self.assertNotIn("do not edit by hand", part)
             self.assertNotIn("The leading comment", part)
             self.assertIn("part of '../audio_effects_settings.dart';", part)
             self.assertIn("final class ConvolutionEffect {}", part)

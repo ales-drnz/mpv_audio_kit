@@ -3,7 +3,8 @@
 // Use of this source code is governed by BSD 3-Clause license
 // that can be found in the LICENSE file.
 //
-// AUTO-GENERATED: do not edit by hand.
+// AUTO-GENERATED copy. Written by hand in tool/codegen/static/convolution_effect.part.dart:
+// edit that file, then run tool/codegen/regen.sh.
 
 part of '../audio_effects_settings.dart';
 
