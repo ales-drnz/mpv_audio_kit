@@ -3,7 +3,7 @@ name: tvOS
 # The plugin on the tvOS simulator through flutter-tvos
 # (https://fluttertv.dev): an app from its template, with the kit as a path
 # dependency and test_app's smoke test (libmpv loads, a file opens, plays,
-# is observed, and the player goes), run with `flutter-tvos drive`. ci.yml
+# is observed, and the player goes), run as the app on the simulator. ci.yml
 # only checks that tvos/ holds the darwin sources: this builds them, links
 # libmpv_tvos.xcframework and runs them.
 #
@@ -87,10 +87,9 @@ jobs:
           cd freshapp
           flutter-tvos pub add "mpv_audio_kit:{\"path\":\"$GITHUB_WORKSPACE\"}" path_provider path_provider_tvos
           flutter-tvos pub add 'dev:integration_test:{"sdk":"flutter"}'
-          mkdir -p integration_test test_driver assets/fixtures
+          mkdir -p integration_test assets/fixtures
           cp "$GITHUB_WORKSPACE/test_app/integration_test/smoke_test.dart" integration_test/
           cp -R "$GITHUB_WORKSPACE/test_app/integration_test/_helpers" integration_test/
-          cp "$GITHUB_WORKSPACE/test_app/test_driver/integration_test.dart" test_driver/
           find "$GITHUB_WORKSPACE/test_app/assets/fixtures" -maxdepth 1 -type f -exec cp {} assets/fixtures/ \;
           ls assets/fixtures
           python3 - <<'PY'
@@ -131,27 +130,50 @@ jobs:
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           xcrun simctl list devices booted
-      - name: flutter-tvos drive the smoke test
+      # flutter-tvos drive builds, installs and launches the app, but never
+      # gets its VM Service URL (a null check in drive_service.dart with
+      # v3.50.2-tvos.1.13.2, run 49544442511). The test runs as the app
+      # instead: built with the test as its entry point, launched by simctl,
+      # and read from its console and the simulator log, where the test
+      # framework writes its progress and verdict.
+      - name: The smoke test as the app
         working-directory: ${{ runner.temp }}/freshapp
         timeout-minutes: 45
         run: |
           mkdir -p ../logs
-          set +e
-          perl -e 'alarm shift; exec @ARGV' 2400 flutter-tvos drive \
-            --driver=test_driver/integration_test.dart \
-            --target=integration_test/smoke_test.dart \
-            -d "$UDID" -v \
+          flutter-tvos build tvos --simulator --debug \
+            -t integration_test/smoke_test.dart \
             --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" \
-            > ../logs/smoke_test.log 2>&1
-          rc=$?
-          set -e
-          grep -E 'All tests passed|Some tests failed|[0-9]+:[0-9]+ \+|integration_response_data' ../logs/smoke_test.log | tail -40 || true
+            2>&1 | tee ../logs/build.log | tail -20
+          app="$(find build/tvos -maxdepth 3 -name Runner.app -path '*appletvsimulator*' | head -1)"
+          [ -n "$app" ] || { echo "::error::no Runner.app for the simulator"; exit 1; }
+          bundle="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl install "$UDID" "$app"
+          xcrun simctl spawn "$UDID" log stream --style compact \
+            --predicate 'process == "Runner"' > ../logs/sim.log 2>&1 &
+          logger=$!
+          xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$bundle" \
+            > ../logs/console.log 2>&1 &
+          app_pid=$!
+          verdict=''
+          for _ in $(seq 1 360); do
+            if grep -qh 'All tests passed' ../logs/console.log ../logs/sim.log; then verdict=pass; break; fi
+            if grep -qh 'Some tests failed' ../logs/console.log ../logs/sim.log; then verdict=fail; break; fi
+            sleep 5
+          done
+          kill "$app_pid" "$logger" 2> /dev/null || true
+          xcrun simctl terminate "$UDID" "$bundle" > /dev/null 2>&1 || true
+          grep -hE '[0-9]+:[0-9]+ \+|All tests passed|Some tests failed' ../logs/console.log ../logs/sim.log | tail -40 || true
           {
             echo "### tvOS simulator"
             echo
-            echo "smoke_test.dart: $([ $rc -eq 0 ] && echo pass || echo "fail (exit $rc)")"
+            echo "smoke_test.dart: ${verdict:-no verdict in 30 minutes}"
           } >> "$GITHUB_STEP_SUMMARY"
-          if [ $rc -ne 0 ]; then tail -80 ../logs/smoke_test.log; exit 1; fi
+          if [ "$verdict" != pass ]; then
+            tail -60 ../logs/console.log
+            tail -60 ../logs/sim.log
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
