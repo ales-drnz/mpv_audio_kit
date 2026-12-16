@@ -205,7 +205,7 @@ final class _RecoveryDriver {
           _cancelTimer?.call();
           _cancelTimer = null;
         case TryRead():
-          unawaited(_player._calls.prop('demuxer-read-retry', 'yes'));
+          unawaited(_tryRead());
         case TryHeld():
           unawaited(_tryHeld(_epoch));
         case TryOpen(:final entryId):
@@ -268,6 +268,18 @@ final class _RecoveryDriver {
       durationToSeconds(position).toStringAsFixed(6),
       'absolute',
     ]);
+  }
+
+  /// Tries the read again from the end of the cache. The core refuses it
+  /// once it holds the entry, or once the decoder reached its end: the hold
+  /// then reads it again by a seek, and the end of the entry ends the wait.
+  /// Neither in time, the deadline of the attempt reports it failed.
+  Future<void> _tryRead() async {
+    try {
+      await _player._calls.prop('demuxer-read-retry', 'yes');
+    } on MpvCommandException {
+      // Refused: see above.
+    }
   }
 
   /// Opens entry [entryId] again, found by its id: the playlist may have

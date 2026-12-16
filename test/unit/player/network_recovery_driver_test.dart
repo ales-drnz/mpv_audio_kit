@@ -501,6 +501,26 @@ void main() {
     expect(player.state.playback.playWhenReady, isTrue);
   });
 
+  test('a read again the core refuses, as it does once the decoder '
+      'reached its end, waits for the hold or the end of the entry', () async {
+    session.writeRc = (name, _) => name == 'demuxer-read-retry'
+        ? MpvError.mpvErrorPropertyError
+        : MpvError.mpvErrorSuccess;
+    await playsWithCache();
+    session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+    await settle();
+    timers.fire();
+    await settle();
+    expect(session.requests, contains('set demuxer-read-retry'));
+    expect(player.state.network.wait.phase, NetworkWaitPhase.reading);
+    // The core holds the entry: a seek reads it again.
+    session.emit(MpvEventPropertyDouble('time-pos', 40));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    session.reads['seekable'] = (0, 'yes');
+    await settle();
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+  });
+
   test('the cache runs dry during a read error: the hold takes over and '
       'a seek reads again', () async {
     await playsWithCache();
