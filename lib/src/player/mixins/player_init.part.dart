@@ -165,6 +165,10 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     'load-scripts': 'no',
     'input-builtin-bindings': 'no',
     'audio-client-name': 'mpv_audio_kit',
+    // On Android the output tags its content type as music, as mpv-android
+    // sets it: the system then treats the stream as music (its volume
+    // stream, its audio focus, its effects).
+    if (hostIsAndroid) 'audio-set-media-role': 'yes',
     // On by default, as in mpv 0.42 and FFmpeg 9 (0.7 kept it off).
     'tls-verify': configuration.tlsVerify ? 'yes' : 'no',
     'stream-lavf-o': _kStreamLavfDefaults,

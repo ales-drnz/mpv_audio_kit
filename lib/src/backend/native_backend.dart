@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:ffi';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
@@ -62,6 +63,16 @@ Future<void>? setOutputSampleRate(int rate) => null;
 /// No autoplay policy holds the sound.
 @internal
 bool get outputNeedsGesture => false;
+
+/// Whether the host runs Android. From dart:io, not from
+/// defaultTargetPlatform, which a Flutter test sets to Android on every
+/// host; [debugHostIsAndroidOverride] stands in for it in a test.
+@internal
+bool get hostIsAndroid => debugHostIsAndroidOverride ?? Platform.isAndroid;
+
+/// Stands in for [hostIsAndroid] when set.
+@visibleForTesting
+bool? debugHostIsAndroidOverride;
 
 /// A native platform has what libmpv needs; a missing library fails the
 /// player itself.

@@ -11,6 +11,7 @@
 library;
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+import 'package:mpv_audio_kit/src/backend/backend.dart';
 import 'package:test/test.dart';
 
 import '../../_helpers/setter_test_helpers.dart';
@@ -36,6 +37,27 @@ void main() {
         expect(await player.getRawProperty('vid'), 'no');
         expect(await player.getRawProperty('keep-open'), 'yes');
         expect(await player.getRawProperty('idle'), 'yes');
+      }, timeout: const Timeout(Duration(seconds: 15)));
+    });
+
+    // The "music" media role is on by default on Android, as mpv-android
+    // and mpv_studio set it: the output tags its content type as music.
+    // The host is Android by dart:io, which the test stands in for.
+    group('the media role', () {
+      test('on at init on Android', () async {
+        debugHostIsAndroidOverride = true;
+        addTearDown(() => debugHostIsAndroidOverride = null);
+        final player = await buildPlayer();
+        addTearDown(player.dispose);
+        expect(await player.getRawProperty('audio-set-media-role'), 'yes');
+        await waitUntil(() => player.state.settings.audioMediaRole);
+      }, timeout: const Timeout(Duration(seconds: 15)));
+
+      test('off at init elsewhere', () async {
+        final player = await buildPlayer();
+        addTearDown(player.dispose);
+        expect(await player.getRawProperty('audio-set-media-role'), 'no');
+        expect(player.state.settings.audioMediaRole, isFalse);
       }, timeout: const Timeout(Duration(seconds: 15)));
     });
   });

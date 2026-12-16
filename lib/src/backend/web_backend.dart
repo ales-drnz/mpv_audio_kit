@@ -214,6 +214,14 @@ Future<void>? setOutputSampleRate(int rate) async =>
 @internal
 bool get outputNeedsGesture => _loaded?.output.needsGesture ?? false;
 
+/// A browser is never the Android host, whatever it runs on.
+@internal
+bool get hostIsAndroid => false;
+
+/// The web build has nothing for it to stand in for.
+@visibleForTesting
+bool? debugHostIsAndroidOverride;
+
 /// [outputNeedsGesture] at each change.
 @internal
 Stream<bool> get outputNeedsGestureChanges => _gestureChanges.stream;

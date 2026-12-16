@@ -149,7 +149,8 @@ final class PlayerSettings with _$PlayerSettings {
 
   /// Whether mpv tags the stream's media role as "music" on the OS audio
   /// server (`audio-set-media-role`): a role on PulseAudio and PipeWire, a
-  /// content type on Android. Set via [Player.setAudioMediaRole].
+  /// content type on Android. On by default on Android, off elsewhere. Set
+  /// via [Player.setAudioMediaRole].
   final bool audioMediaRole;
 
   /// Audio buffer size.
