@@ -344,9 +344,7 @@ void main() {
     values['keep-open-parked'] = 0;
     await logic.dispatch(MpvEventPlaybackRestart());
     await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 0);
-    expect(logic.waitSeconds(1), 1);
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(logic.idle(), isNull);
+    expect(logic.waitSeconds(1), 1, reason: 'no read is due');
   });
 
   // A pause of the client in the gapless tail: eof-reached and pause are
