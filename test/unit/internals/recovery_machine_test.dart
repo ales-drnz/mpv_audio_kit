@@ -453,6 +453,32 @@ void main() {
     });
   });
 
+  group('the playback of what was decoded before the hold', () {
+    // The output plays out what the decoder had when the core held the
+    // entry: the position passes the point of the hold, and the entry still
+    // waits.
+    test('does not end the wait while the core holds', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.run(r.m.progress(7, _s * 21)), isEmpty);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.delay, _s);
+      // The read error the core reports with the hold keeps it a hold.
+      r.run(r.m.readError(7, resumeAt: _s * 21));
+      expect(r.m.mode, RecoveryMode.held);
+      expect(r.fire(), [TryHeld.effect]);
+    });
+
+    test('ends it once the core released the entry', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.fire();
+      r.run(r.m.released(7));
+      r.run(r.m.progress(7, _s * 21));
+      expect(r.m.wait, NetworkWait.none);
+    });
+  });
+
   group('an answer while paused', () {
     // Paused, no playback can pass the point the entry stopped at: the
     // answer of the core is all there is, and the wait ends with it.

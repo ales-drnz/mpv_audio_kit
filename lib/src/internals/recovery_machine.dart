@@ -291,12 +291,15 @@ final class RecoveryMachine {
       _answered(entryId, RecoveryMode.open);
 
   /// The playback of entry [entryId] is at [position]: past the point the
-  /// episode stopped at, the episode ends.
+  /// episode stopped at, the episode ends. A held entry only once the core
+  /// released it: until then the output plays out what the decoder had
+  /// when the core held it, past the point of the hold.
   List<RecoveryEffect> progress(int entryId, Duration position) {
     final e = _e;
     if (e == null || e.entryId != entryId || position <= e.resumeAt) {
       return const [];
     }
+    if (e.mode == RecoveryMode.held && !e.confirming) return const [];
     return reset();
   }
 
