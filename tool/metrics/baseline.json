@@ -1,10 +1,10 @@
 {
-  "loc": 18474,
+  "loc": 19235,
   "test_per_lib_permille": 2605,
-  "test_fixed_waits": 249,
+  "test_fixed_waits": 254,
   "complexity_over_15": 4,
-  "complexity_over_10": 37,
-  "player_base_fields": 30,
+  "complexity_over_10": 36,
+  "player_base_fields": 31,
   "player_base_non_final": 7,
   "player_base_abstract": 3,
   "functions_over_10": {
@@ -35,7 +35,6 @@
     "lib/src/player/mixins/player_open_all.part.dart|_OpenAllRun._clear": 11,
     "lib/src/player/mixins/player_open_all.part.dart|_OpenAllRun.run": 12,
     "lib/src/player/mixins/player_pcm_cut.part.dart|_PcmCutModule._cutPcm#1": 12,
-    "lib/src/player/mixins/player_playback.part.dart|_PlaybackModule.play": 14,
     "lib/src/player/mixins/player_queue.part.dart|_QueueModule.replace": 12,
     "lib/src/player/mixins/player_raw.part.dart|_RawModule.sendRawCommand": 13,
     "lib/src/player/source_resolver_driver.part.dart|_SourceResolverDriver._targetUrl": 11,
