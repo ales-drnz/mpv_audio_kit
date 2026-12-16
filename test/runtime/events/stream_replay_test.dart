@@ -29,10 +29,12 @@ void main() {
       test('a state stream starts from the current value', () async {
         await player.setVolume(42);
         expect(await player.stream.volume.first, 42);
-        expect(
-          await player.stream.playlist.first,
-          player.state.playback.playlist,
-        );
+        // The playlist of the fixture, once it arrived: read before, the
+        // stream could give the empty one and the state, read after the
+        // await, the loaded one (Test (Linux) of run 49870567770).
+        await waitUntil(() => player.state.playback.playlist.items.isNotEmpty);
+        final playlist = player.state.playback.playlist;
+        expect(await player.stream.playlist.first, playlist);
       });
 
       test('skip(1) waits for the next change', () async {
