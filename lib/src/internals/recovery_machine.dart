@@ -1,0 +1,472 @@
+// Copyright © 2026 & onwards, Alessandro Di Ronza <ales.drnz@gmail.com>.
+// All rights reserved.
+// Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
+
+// The recovery of an entry from a network error as a pure state machine.
+// The core does not move on from such an error (patch network_hold of
+// libmpv-scripts): it holds the entry where the reading stopped, or keeps
+// the playlist where it is when the entry fails to open. This machine
+// decides when to try again and what the state shows; each input returns
+// the effects the player then carries out, so the rules run without a core
+// (recovery_machine_test).
+
+import 'package:meta/meta.dart';
+
+import '../types/state/network_wait.dart';
+
+/// What [RecoveryMachine] asks of the player.
+@internal
+sealed class RecoveryEffect {
+  const RecoveryEffect();
+}
+
+/// Call [RecoveryMachine.timer] with [token] after [delay]. A newer
+/// schedule replaces the older one.
+@internal
+final class ScheduleAttempt extends RecoveryEffect {
+  const ScheduleAttempt(this.delay, this.token);
+
+  /// How long to wait.
+  final Duration delay;
+
+  /// The token to hand back.
+  final int token;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ScheduleAttempt && other.delay == delay && other.token == token;
+
+  @override
+  int get hashCode => Object.hash(delay, token);
+
+  @override
+  String toString() => 'ScheduleAttempt($delay, $token)';
+}
+
+/// Cancel the scheduled call, if any.
+@internal
+final class CancelAttempt extends RecoveryEffect {
+  const CancelAttempt._();
+
+  /// The effect.
+  static const effect = CancelAttempt._();
+
+  @override
+  String toString() => 'CancelAttempt';
+}
+
+/// Try the read again from the end of the cache, while the cache plays
+/// (`demuxer-read-retry`).
+@internal
+final class TryRead extends RecoveryEffect {
+  const TryRead._();
+
+  /// The effect.
+  static const effect = TryRead._();
+
+  @override
+  String toString() => 'TryRead';
+}
+
+/// Seek the held entry to where it waits, which reads it again
+/// (`network-held`).
+@internal
+final class TryHeld extends RecoveryEffect {
+  const TryHeld._();
+
+  /// The effect.
+  static const effect = TryHeld._();
+
+  @override
+  String toString() => 'TryHeld';
+}
+
+/// Open the entry [entryId] again, which failed to open.
+@internal
+final class TryOpen extends RecoveryEffect {
+  const TryOpen(this.entryId);
+
+  /// The `playlist_entry_id` of the entry.
+  final int entryId;
+
+  @override
+  bool operator ==(Object other) => other is TryOpen && other.entryId == entryId;
+
+  @override
+  int get hashCode => entryId.hashCode;
+
+  @override
+  String toString() => 'TryOpen($entryId)';
+}
+
+/// An attempt failed, or the machine gave up ([givenUp]): the player emits
+/// a network error.
+@internal
+final class ReportFailure extends RecoveryEffect {
+  const ReportFailure(this.cause, this.attempt, {this.givenUp = false});
+
+  /// Why the entry waits.
+  final NetworkCause cause;
+
+  /// The attempts made so far.
+  final int attempt;
+
+  /// Whether the machine gave up.
+  final bool givenUp;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReportFailure &&
+      other.cause == cause &&
+      other.attempt == attempt &&
+      other.givenUp == givenUp;
+
+  @override
+  int get hashCode => Object.hash(cause, attempt, givenUp);
+
+  @override
+  String toString() => 'ReportFailure($cause, $attempt, givenUp: $givenUp)';
+}
+
+/// The machine gave up: the player writes the play intent off, and the
+/// entry stays the current one.
+@internal
+final class GiveUp extends RecoveryEffect {
+  const GiveUp._();
+
+  /// The effect.
+  static const effect = GiveUp._();
+
+  @override
+  String toString() => 'GiveUp';
+}
+
+/// Write [wait] into the state.
+@internal
+final class PublishWait extends RecoveryEffect {
+  const PublishWait(this.wait);
+
+  /// The recovery state.
+  final NetworkWait wait;
+
+  @override
+  bool operator ==(Object other) => other is PublishWait && other.wait == wait;
+
+  @override
+  int get hashCode => wait.hashCode;
+
+  @override
+  String toString() => 'PublishWait($wait)';
+}
+
+/// How an entry waits: [read] while the cache still plays, [held] where
+/// the reading stopped, [open] when it failed to open.
+@internal
+enum RecoveryMode { read, held, open }
+
+final class _Episode {
+  _Episode(this.entryId, this.mode, this.cause, this.since, this.resumeAt);
+
+  final int entryId;
+  RecoveryMode mode;
+  NetworkCause cause;
+
+  /// When the budget started: the error, or the last play() or retry().
+  DateTime since;
+
+  /// Playback past this position is the way out: the entry plays again.
+  Duration resumeAt;
+
+  int attempt = 0;
+  bool paused = false;
+  bool givenUp = false;
+
+  /// An attempt went out and its answer has not come.
+  bool inFlight = false;
+
+  /// The core answered that it reads again: the machine waits for the
+  /// playback to pass [resumeAt], and tries nothing meanwhile.
+  bool confirming = false;
+
+  int? token;
+  DateTime? nextAt;
+}
+
+/// The recovery of an entry from a network error: see the inputs.
+///
+/// An error starts an episode for its entry. The first attempt comes
+/// after [backoff] first delay, each next one after the next delay, the
+/// last delay repeating. An attempt that fails reports a failure (the
+/// error itself does not, so a blip that the first attempt mends stays
+/// silent). The episode ends when the playback of its entry passes the
+/// point it stopped at, which also gives back the budget; it is given up
+/// once [giveUpAfter] passed since it started, or since the last play()
+/// or retry(). A pause stops the attempts; play() and retry() try at once
+/// with a new budget. A call that moves away from the entry (a stop, an
+/// open, a jump) ends it with [reset].
+///
+/// The time of the budget comes from a clock of the wall ([now]), which
+/// goes on while the device sleeps; the timers belong to the player.
+@internal
+final class RecoveryMachine {
+  /// A machine whose budget reads the time from [now].
+  RecoveryMachine({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  final DateTime Function() _now;
+
+  /// The delays before each attempt; the last one repeats.
+  static const backoff = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 16),
+    Duration(seconds: 30),
+  ];
+
+  /// How long an episode lasts before the machine gives up; `null` never.
+  Duration? giveUpAfter = const Duration(minutes: 5);
+
+  _Episode? _e;
+  int _tokens = 0;
+  NetworkWait _published = NetworkWait.none;
+
+  /// The recovery state the machine last published.
+  NetworkWait get wait => _published;
+
+  /// The entry an episode is about, `null` without one.
+  int? get entryId => _e?.entryId;
+
+  static Duration _delay(int attempt) =>
+      backoff[attempt < backoff.length ? attempt : backoff.length - 1];
+
+  /// The reading of entry [entryId] stopped on an error while its cache
+  /// plays (`demuxer-read-error`). [resumeAt] is the end of the cache.
+  List<RecoveryEffect> readError(int entryId, {required Duration resumeAt}) =>
+      _failure(entryId, RecoveryMode.read, NetworkCause.network, resumeAt);
+
+  /// The reading of entry [entryId] goes on again (`demuxer-read-error`
+  /// false).
+  List<RecoveryEffect> readResumed(int entryId) => _answered(entryId);
+
+  /// The core holds entry [entryId] at [at], where its reading stopped
+  /// (`network-held`).
+  List<RecoveryEffect> held(int entryId, {required Duration at}) =>
+      _failure(entryId, RecoveryMode.held, NetworkCause.network, at);
+
+  /// The hold of entry [entryId] ended: a seek reads it again.
+  List<RecoveryEffect> released(int entryId) => _answered(entryId);
+
+  /// Entry [entryId] failed to open for [cause], and the core kept the
+  /// playlist where it is.
+  List<RecoveryEffect> openFailed(int entryId, NetworkCause cause) =>
+      _failure(entryId, RecoveryMode.open, cause, Duration.zero);
+
+  /// Entry [entryId] opened (MPV_EVENT_FILE_LOADED).
+  List<RecoveryEffect> opened(int entryId) => _answered(entryId);
+
+  /// The playback of entry [entryId] is at [position]: past the point the
+  /// episode stopped at, the episode ends.
+  List<RecoveryEffect> progress(int entryId, Duration position) {
+    final e = _e;
+    if (e == null || e.entryId != entryId || position <= e.resumeAt) {
+      return const [];
+    }
+    return reset();
+  }
+
+  /// The timer [token] fired.
+  List<RecoveryEffect> timer(int token) {
+    final e = _e;
+    if (e == null || e.token != token) return const [];
+    e.token = null;
+    e.nextAt = null;
+    if (e.paused || e.givenUp || e.confirming) return _publish(const []);
+    // No answer to a read again in time: it failed.
+    if (e.inFlight) return _fail(e);
+    return _attempt(e);
+  }
+
+  /// The player paused: the attempts stop until play() or retry().
+  List<RecoveryEffect> pause() {
+    final e = _e;
+    if (e == null || e.paused) return const [];
+    e.paused = true;
+    return _publish(_cancel(e));
+  }
+
+  /// The player plays: an attempt at once, with a new budget.
+  List<RecoveryEffect> play() {
+    final e = _e;
+    if (e == null) return const [];
+    e.paused = false;
+    return _again(e);
+  }
+
+  /// `Player.retry()`: an attempt at once, with a new budget, paused or
+  /// not.
+  List<RecoveryEffect> retry() {
+    final e = _e;
+    if (e == null) return const [];
+    return _again(e);
+  }
+
+  /// The user seeks the entry to [to]: the seek is an attempt (it reads
+  /// again from there), and the playback has to pass [to].
+  List<RecoveryEffect> seek(Duration to) {
+    final e = _e;
+    if (e == null || e.mode == RecoveryMode.open) return const [];
+    e.resumeAt = to;
+    e.givenUp = false;
+    e.since = _now();
+    e.attempt++;
+    e.confirming = false;
+    e.inFlight = true;
+    final effects = _cancel(e);
+    if (e.mode == RecoveryMode.read && !e.paused) {
+      effects.addAll(_schedule(e, _delay(e.attempt)));
+    }
+    return _publish(effects);
+  }
+
+  /// The player moved away from the entry, or the recovery was turned
+  /// off: no episode.
+  List<RecoveryEffect> reset() {
+    final e = _e;
+    _e = null;
+    return _publish(e == null ? [] : _cancel(e));
+  }
+
+  // An error of entryId: a new episode, or for the one in course, the
+  // failure of its attempt.
+  List<RecoveryEffect> _failure(
+    int entryId,
+    RecoveryMode mode,
+    NetworkCause cause,
+    Duration resumeAt,
+  ) {
+    final e = _e;
+    if (e == null || e.entryId != entryId) {
+      final effects = e == null ? <RecoveryEffect>[] : _cancel(e);
+      final next = _e = _Episode(entryId, mode, cause, _now(), resumeAt);
+      effects.addAll(_schedule(next, _delay(0)));
+      return _publish(effects);
+    }
+    final upgrade = mode != e.mode;
+    if (upgrade) {
+      // The cache ran dry while the read was tried again: the core holds
+      // the entry now.
+      e.mode = mode;
+      e.resumeAt = resumeAt;
+    }
+    e.cause = cause;
+    if (e.givenUp) return _publish(const []);
+    if (e.inFlight || e.confirming) return _fail(e);
+    return _publish(const []);
+  }
+
+  // The core answered the attempt: it reads again, or opened.
+  List<RecoveryEffect> _answered(int entryId) {
+    final e = _e;
+    if (e == null || e.entryId != entryId || e.confirming) return const [];
+    e.inFlight = false;
+    e.confirming = true;
+    return _publish(_cancel(e));
+  }
+
+  List<RecoveryEffect> _again(_Episode e) {
+    e.givenUp = false;
+    e.since = _now();
+    if (e.inFlight || e.confirming) return _publish(const []);
+    return _attempt(e);
+  }
+
+  List<RecoveryEffect> _attempt(_Episode e) {
+    final budget = giveUpAfter;
+    if (budget != null && !_now().isBefore(e.since.add(budget))) {
+      return _giveUp(e);
+    }
+    e.attempt++;
+    e.inFlight = true;
+    final effects = _cancel(e);
+    switch (e.mode) {
+      case RecoveryMode.read:
+        effects.add(TryRead.effect);
+        // A read again that fails may not show: the error can come back
+        // before its end is seen. Without an answer by the next delay, it
+        // failed.
+        effects.addAll(_schedule(e, _delay(e.attempt)));
+      case RecoveryMode.held:
+        effects.add(TryHeld.effect);
+      case RecoveryMode.open:
+        effects.add(TryOpen(e.entryId));
+    }
+    return _publish(effects);
+  }
+
+  List<RecoveryEffect> _fail(_Episode e) {
+    e.inFlight = false;
+    e.confirming = false;
+    final effects = <RecoveryEffect>[
+      ..._cancel(e),
+      ReportFailure(e.cause, e.attempt),
+    ];
+    final budget = giveUpAfter;
+    if (budget != null && !_now().isBefore(e.since.add(budget))) {
+      return [...effects, ..._giveUp(e)];
+    }
+    if (!e.paused) effects.addAll(_schedule(e, _delay(e.attempt)));
+    return _publish(effects);
+  }
+
+  List<RecoveryEffect> _giveUp(_Episode e) {
+    e.givenUp = true;
+    e.inFlight = false;
+    e.confirming = false;
+    return _publish([
+      ..._cancel(e),
+      ReportFailure(e.cause, e.attempt, givenUp: true),
+      GiveUp.effect,
+    ]);
+  }
+
+  List<RecoveryEffect> _schedule(_Episode e, Duration delay) {
+    final token = e.token = ++_tokens;
+    e.nextAt = _now().add(delay);
+    return [ScheduleAttempt(delay, token)];
+  }
+
+  List<RecoveryEffect> _cancel(_Episode e) {
+    if (e.token == null) return [];
+    e.token = null;
+    e.nextAt = null;
+    return [CancelAttempt.effect];
+  }
+
+  List<RecoveryEffect> _publish(List<RecoveryEffect> effects) {
+    final wait = _current();
+    if (wait == _published) return effects;
+    _published = wait;
+    return [...effects, PublishWait(wait)];
+  }
+
+  NetworkWait _current() {
+    final e = _e;
+    if (e == null) return NetworkWait.none;
+    if (e.givenUp) {
+      return NetworkWait(
+        phase: NetworkWaitPhase.givenUp,
+        attempt: e.attempt,
+        cause: e.cause,
+      );
+    }
+    return NetworkWait(
+      phase: e.mode == RecoveryMode.read
+          ? NetworkWaitPhase.reading
+          : NetworkWaitPhase.waiting,
+      attempt: e.attempt,
+      nextRetryAt: e.nextAt,
+      cause: e.cause,
+    );
+  }
+}
