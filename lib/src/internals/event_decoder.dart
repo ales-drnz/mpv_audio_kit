@@ -191,6 +191,8 @@ MpvEventEndFile _endFile(CoreMemory m, StructLayout l, int data) {
     skippedSegments: m.i64(data + l.endFileSkippedSegments),
     duration: known(m.f64(data + l.endFileDuration)),
     position: known(m.f64(data + l.endFilePosition)),
+    openCause: m.i32(data + l.endFileOpenCause),
+    openError: m.i32(data + l.endFileOpenError),
   );
 }
 

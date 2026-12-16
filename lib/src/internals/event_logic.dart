@@ -247,6 +247,8 @@ final class EventLogic {
       duration: ended.duration ?? entry?.duration,
       readError: ended.readError,
       skippedSegments: ended.skippedSegments,
+      openCause: ended.openCause,
+      openError: ended.openError,
     );
   }
 

@@ -239,6 +239,31 @@ void main() {
     );
   });
 
+  test('END_FILE carries why the file failed to open through', () async {
+    final out = <MpvIsolateEvent>[];
+    final logic = EventLogic(_Reader(_parkedFirstOfTwo()), out.add);
+    await logic.dispatch(MpvEventStartFile(7));
+    await logic.dispatch(
+      MpvEventEndFile(
+        7,
+        MpvEndFileReason.mpvEndFileReasonError,
+        -13,
+        readError: false,
+        skippedSegments: 0,
+        openCause: 1,
+        openError: -111,
+      ),
+    );
+    await logic.dispatch(
+      MpvEventEndFile(8, MpvEndFileReason.mpvEndFileReasonStop, 0),
+    );
+    final ends = out.whereType<MpvEventEndFile>().toList();
+    expect(
+      [for (final e in ends) (e.openCause, e.openError)],
+      [(1, -111), (null, null)],
+    );
+  });
+
   test('a park on a libmpv without the properties reads nulls', () async {
     final out = <MpvIsolateEvent>[];
     final logic = EventLogic(_Reader(_parkedFirstOfTwo()), out.add);
