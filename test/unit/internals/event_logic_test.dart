@@ -301,6 +301,54 @@ void main() {
     expect(logic.waitSeconds(1), 1);
   });
 
+  // A seek at the park whose read fails again at once: eof-reached, pause
+  // and keep-open-parked go to 0 and back to 1 between two samples of mpv,
+  // which sends no change. The read of the restart found the core playing;
+  // only a read after it sees the new park (Windows, read_error_test "a
+  // seek at the park past the cut with the cache", CI 46257495310).
+  test('a restart that leaves the park, read before the next park, is read '
+      'again until mpv sends eof-reached', () async {
+    final values = _parkedFirstOfTwo()..['playlist-count'] = 1;
+    final out = <String>[];
+    final logic = EventLogic(_Reader(values), (e) => out.add(_describe(e)));
+    await logic.dispatch(MpvEventStartFile(7));
+    await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 1);
+    await logic.property('pause', MpvFormat.mpvFormatFlag, 1);
+    expect(out.last, 'eoc eof=true parked=true last=true');
+    // The seek: playing at its target when the restart is read.
+    values['eof-reached'] = 0;
+    values['pause'] = 0;
+    values['keep-open-parked'] = 0;
+    await logic.dispatch(MpvEventPlaybackRestart());
+    expect(out.last, 'eoc eof=false parked=false last=true');
+    // Parked again, with no notification.
+    values['eof-reached'] = 1;
+    values['pause'] = 1;
+    values['keep-open-parked'] = 1;
+    expect(logic.waitSeconds(1), lessThanOrEqualTo(0.05));
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await logic.idle();
+    expect(out.last, 'eoc eof=true parked=true last=true');
+    expect(logic.waitSeconds(1), 1, reason: 'parked: no read is due');
+  });
+
+  test('a restart that leaves the park stops reading again once mpv sends '
+      'eof-reached 0', () async {
+    final values = _parkedFirstOfTwo()..['playlist-count'] = 1;
+    final out = <String>[];
+    final logic = EventLogic(_Reader(values), (e) => out.add(_describe(e)));
+    await logic.dispatch(MpvEventStartFile(7));
+    await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 1);
+    values['eof-reached'] = 0;
+    values['pause'] = 0;
+    values['keep-open-parked'] = 0;
+    await logic.dispatch(MpvEventPlaybackRestart());
+    await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 0);
+    expect(logic.waitSeconds(1), 1);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(logic.idle(), isNull);
+  });
+
   // A pause of the client in the gapless tail: eof-reached and pause are
   // yes with the output still holding the tail, and keep-open has not
   // parked (libmpv-r22, keep-open-parked). No end of content.

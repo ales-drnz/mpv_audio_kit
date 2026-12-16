@@ -144,6 +144,7 @@ final class EventLogic {
     if (name == 'pause') {
       _cache.sentPause = value is int ? value : null;
     } else if (name != 'keep-open-parked') {
+      if (name == 'eof-reached') _cache.sentEof = value is int ? value : null;
       _properties.dispatch(name, format, value);
       if (identical(value, kPropertyUnavailable)) {
         final late = _properties.rereadLate(name);

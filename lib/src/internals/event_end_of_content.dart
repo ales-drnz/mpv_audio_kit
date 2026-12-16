@@ -94,7 +94,14 @@ final class _EndOfContent {
     // sent, and mpv sends nothing. eof-reached it samples only at a restart
     // or a change of core-idle. So no notification may follow the park:
     // read again shortly, until the read or a change of pause settles it.
-    if (eof && !parked && pause == 0 && cache.sentPause == 1) {
+    //
+    // Away from the end while mpv last sent eof-reached 1 (a seek at the
+    // park, read at its restart): mpv owes the change to 0, and sends it
+    // unless the core is back at the end before it samples again (a read
+    // that fails at once parks it anew). Then nothing follows: read again
+    // shortly, until mpv sends eof-reached or a read sees the park.
+    final noPark = eof && !parked && pause == 0 && cache.sentPause == 1;
+    if (noPark || (!eof && cache.sentEof == 1)) {
       cache.endOfContentAgainAt =
           _throttleClock.elapsedMilliseconds + _kEndOfContentAgainMs;
     }

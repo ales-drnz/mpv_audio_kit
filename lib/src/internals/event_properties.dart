@@ -89,6 +89,9 @@ class _PropertyCache {
   /// for a value that differs from it.
   int? sentPause;
 
+  /// The last value mpv sent for `eof-reached`, likewise.
+  int? sentEof;
+
   /// When the end of content is read again with no notification to start
   /// it ([_EndOfContent.send]), on [_throttleClock]; `null` when no read is
   /// due.
