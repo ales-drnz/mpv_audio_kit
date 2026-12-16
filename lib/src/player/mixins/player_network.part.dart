@@ -175,8 +175,10 @@ mixin _NetworkModule on _PlayerBase {
 
   /// Tries the entry that waits for the network ([NetworkState.wait]) again
   /// at once, with a new budget, paused or given up as well. The play
-  /// intent stays as it is: a paused player that reads again stays paused.
-  /// Does nothing when no entry waits.
+  /// intent stays as it is: a paused player that reads again stays paused,
+  /// and the wait ends once the core reads the entry again (playing, once
+  /// the playback passes where the entry stopped). Does nothing when no
+  /// entry waits.
   Future<void> retry() async {
     await _gate();
     _recovery.retry();

@@ -314,6 +314,292 @@ void main() {
     });
   });
 
+  group('the attempts of an open', () {
+    test('wait 1, 2, 4, 8, 16 and then 30 s each, counted in the state', () {
+      final r = _Rig()..m.giveUpAfter = null;
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      final delays = <Duration?>[r.delay];
+      for (var n = 1; n <= 7; n++) {
+        expect(r.fire(), [const TryOpen(9)]);
+        expect(r.m.wait.attempt, n);
+        expect(r.m.wait.nextRetryAt, isNull, reason: 'the open is in course');
+        expect(r.run(r.m.openFailed(9, NetworkCause.network)), [
+          ReportFailure(NetworkCause.network, n),
+        ]);
+        expect(r.m.wait.nextRetryAt, r.clock.add(r.delay!));
+        delays.add(r.delay);
+      }
+      expect(delays, [
+        _s,
+        _s * 2,
+        _s * 4,
+        _s * 8,
+        _s * 16,
+        _s * 30,
+        _s * 30,
+        _s * 30,
+      ]);
+    });
+
+    test('give up at the failure that ends the budget', () {
+      final r = _Rig()..m.giveUpAfter = _s * 10;
+      r.run(r.m.openFailed(9, NetworkCause.server));
+      expect(r.fire(), [const TryOpen(9)]);
+      // The open took the whole budget, as one that waits on the network
+      // timeout does.
+      r.clock = r.clock.add(_s * 10);
+      expect(r.run(r.m.openFailed(9, NetworkCause.server)), [
+        const ReportFailure(NetworkCause.server, 1),
+        const ReportFailure(NetworkCause.server, 1, givenUp: true),
+        GiveUp.effect,
+      ]);
+      expect(r.timer, isNull);
+      expect(
+        r.m.wait,
+        const NetworkWait(
+          phase: NetworkWaitPhase.givenUp,
+          attempt: 1,
+          cause: NetworkCause.server,
+        ),
+      );
+      // Failing again while given up reports nothing more.
+      expect(r.run(r.m.openFailed(9, NetworkCause.server)), isEmpty);
+    });
+
+    test('the cause of the last failure is the one told', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      r.fire();
+      expect(r.run(r.m.openFailed(9, NetworkCause.blocked)), [
+        const ReportFailure(NetworkCause.blocked, 1),
+      ]);
+      expect(r.m.wait.cause, NetworkCause.blocked);
+      r.fire();
+      expect(r.run(r.m.openFailed(9, NetworkCause.server)), [
+        const ReportFailure(NetworkCause.server, 2),
+      ]);
+      expect(r.m.wait.cause, NetworkCause.server);
+    });
+
+    test('a new budget changes the next attempt, not the one in course', () {
+      final r = _Rig()..m.giveUpAfter = const Duration(minutes: 5);
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      r.clock = r.clock.add(_s * 20);
+      r.m.giveUpAfter = _s * 10;
+      // The timer fires past the new budget: no attempt.
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.network, 0, givenUp: true),
+        GiveUp.effect,
+      ]);
+    });
+
+    test('an answer of another entry, or a second one, does nothing', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      r.fire();
+      expect(r.run(r.m.opened(8)), isEmpty);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      r.run(r.m.opened(9));
+      expect(r.m.opened(9), isEmpty);
+      expect(
+        r.m.wait.phase,
+        NetworkWaitPhase.waiting,
+        reason: 'not played yet',
+      );
+      expect(r.timer, isNull);
+    });
+  });
+
+  group('the pause and the play', () {
+    test('a second pause, or one with no episode, does nothing', () {
+      final r = _Rig();
+      expect(r.m.pause(), isEmpty);
+      expect(r.m.play(), isEmpty);
+      expect(r.m.retry(), isEmpty);
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.m.pause(), isNot(isEmpty));
+      expect(r.m.pause(), isEmpty);
+    });
+
+    test('a timer that fires while paused tries nothing', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      final token = r.timer!.token;
+      r.run(r.m.pause());
+      expect(r.m.timer(token), isEmpty);
+    });
+
+    test('retry() during an attempt waits for its answer', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.fire(), [TryHeld.effect]);
+      expect(r.run(r.m.retry()), isEmpty, reason: 'one attempt at a time');
+      expect(r.run(r.m.play()), isEmpty);
+      expect(r.m.wait.attempt, 1);
+    });
+
+    test('a seek while paused reads again with no deadline, and its '
+        'failure is reported', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.run(r.m.pause());
+      r.run(r.m.seek(_s * 30));
+      expect(r.timer, isNull);
+      expect(r.m.wait.attempt, 1);
+      expect(r.run(r.m.held(7, at: _s * 30)), [
+        const ReportFailure(NetworkCause.network, 1),
+      ]);
+      expect(r.timer, isNull, reason: 'still paused');
+    });
+  });
+
+  group('an answer while paused', () {
+    // Paused, no playback can pass the point the entry stopped at: the
+    // answer of the core is all there is, and the wait ends with it.
+    test('an open given up that retry() opens ends the wait', () {
+      final r = _Rig()..m.giveUpAfter = Duration.zero;
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      r.fire();
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      r.run(r.m.pause());
+      expect(r.run(r.m.retry()), isNotEmpty);
+      r.m.giveUpAfter = const Duration(minutes: 5);
+      r.run(r.m.opened(9));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.timer, isNull);
+    });
+
+    test('a held entry that a seek reads again ends the wait', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.run(r.m.pause());
+      r.run(r.m.seek(_s * 5));
+      r.run(r.m.released(7));
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('a pause after the answer ends the wait', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      r.fire();
+      r.run(r.m.opened(9));
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      r.run(r.m.pause());
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('a pause before the answer keeps the wait', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      r.fire();
+      r.run(r.m.pause());
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+    });
+  });
+
+  group('the state published', () {
+    test('reading while the cache plays, waiting once held, none after', () {
+      final r = _Rig();
+      final waits = <NetworkWait>[];
+      List<RecoveryEffect> keep(List<RecoveryEffect> e) {
+        waits.addAll(e.whereType<PublishWait>().map((p) => p.wait));
+        return r.run(e);
+      }
+
+      keep(r.m.readError(7, resumeAt: _s * 40));
+      keep(r.m.held(7, at: _s * 40));
+      keep(r.m.reset());
+      expect(waits.map((w) => w.phase), [
+        NetworkWaitPhase.reading,
+        NetworkWaitPhase.waiting,
+        NetworkWaitPhase.none,
+      ]);
+      expect(waits.first.nextRetryAt, r.clock.add(_s));
+      expect(waits.first.cause, NetworkCause.network);
+      expect(waits.last, NetworkWait.none);
+    });
+
+    test('is published only when it changes', () {
+      final r = _Rig();
+      final first = r.m.held(7, at: _s * 20);
+      expect(first.whereType<PublishWait>(), hasLength(1));
+      // The same hold again changes nothing.
+      expect(r.m.held(7, at: _s * 20), isEmpty);
+      expect(r.m.progress(7, _s * 10), isEmpty, reason: 'not past it');
+      expect(r.m.reset().whereType<PublishWait>(), hasLength(1));
+      expect(r.m.reset(), isEmpty);
+    });
+
+    test('mode and entryId follow the episode', () {
+      final r = _Rig();
+      expect(r.m.mode, isNull);
+      expect(r.m.entryId, isNull);
+      r.run(r.m.readError(7, resumeAt: _s * 40));
+      expect(r.m.mode, RecoveryMode.read);
+      r.run(r.m.held(7, at: _s * 40));
+      expect(r.m.mode, RecoveryMode.held);
+      expect(r.m.entryId, 7);
+      r.run(r.m.openFailed(8, NetworkCause.network));
+      expect(r.m.mode, RecoveryMode.open);
+      expect(r.m.entryId, 8);
+    });
+  });
+
+  test('the effects compare and tell themselves by value', () {
+    expect(const ScheduleAttempt(_s, 3), const ScheduleAttempt(_s, 3));
+    expect(
+      const ScheduleAttempt(_s, 3).hashCode,
+      const ScheduleAttempt(_s, 3).hashCode,
+    );
+    expect(const ScheduleAttempt(_s, 3), isNot(const ScheduleAttempt(_s, 4)));
+    expect(const TryOpen(9).hashCode, const TryOpen(9).hashCode);
+    expect(
+      const ReportFailure(NetworkCause.server, 2).hashCode,
+      const ReportFailure(NetworkCause.server, 2).hashCode,
+    );
+    expect(
+      const ReportFailure(NetworkCause.server, 2),
+      isNot(const ReportFailure(NetworkCause.server, 2, givenUp: true)),
+    );
+    expect(
+      const PublishWait(NetworkWait.none).hashCode,
+      const PublishWait(NetworkWait.none).hashCode,
+    );
+    expect(
+      [
+        const ScheduleAttempt(_s, 3),
+        CancelAttempt.effect,
+        TryRead.effect,
+        TryHeld.effect,
+        const TryOpen(9),
+        const ReportFailure(NetworkCause.blocked, 2, givenUp: true),
+        GiveUp.effect,
+      ].map((e) => e.toString()),
+      [
+        'ScheduleAttempt(0:00:01.000000, 3)',
+        'CancelAttempt',
+        'TryRead',
+        'TryHeld',
+        'TryOpen(9)',
+        'ReportFailure(NetworkCause.blocked, 2, givenUp: true)',
+        'GiveUp',
+      ],
+    );
+    expect(
+      const PublishWait(NetworkWait.none).toString(),
+      'PublishWait(${NetworkWait.none})',
+    );
+  });
+
+  test('the default timer fires once, and not once cancelled', () async {
+    var fired = 0;
+    defaultRecoveryTimer(Duration.zero, () => fired++);
+    final cancel = defaultRecoveryTimer(Duration.zero, () => fired += 10);
+    cancel();
+    await pumpEventQueue();
+    expect(fired, 1);
+  });
+
   test('never gives up with giveUpAfter null', () {
     final r = _Rig()..m.giveUpAfter = null;
     r.run(r.m.held(7, at: _s * 20));

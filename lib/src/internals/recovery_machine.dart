@@ -312,10 +312,13 @@ final class RecoveryMachine {
     return _attempt(e);
   }
 
-  /// The player paused: the attempts stop until play() or retry().
+  /// The player paused: the attempts stop until play() or retry(). Paused
+  /// after the core answered, nothing would play past the point the entry
+  /// stopped at: the answer ends the wait.
   List<RecoveryEffect> pause() {
     final e = _e;
     if (e == null || e.paused) return const [];
+    if (e.confirming) return reset();
     e.paused = true;
     return _publish(_cancel(e));
   }
@@ -405,12 +408,15 @@ final class RecoveryMachine {
 
   // The core answered the attempt: it reads again, or opened. Only the
   // answer of the way the entry waits counts: a seek clears the read error
-  // also when the core still holds the entry.
+  // also when the core still holds the entry. Playing, the playback past
+  // the point the entry stopped at ends the wait; paused (a retry() or a
+  // seek of a paused player), the answer does.
   List<RecoveryEffect> _answered(int entryId, RecoveryMode mode) {
     final e = _e;
     if (e == null || e.entryId != entryId || e.confirming || e.mode != mode) {
       return const [];
     }
+    if (e.paused) return reset();
     e.inFlight = false;
     e.confirming = true;
     return _publish(_cancel(e));
@@ -467,6 +473,8 @@ final class RecoveryMachine {
 
   List<RecoveryEffect> _giveUp(_Episode e) {
     e.givenUp = true;
+    // The player pauses on [GiveUp].
+    e.paused = true;
     e.inFlight = false;
     e.confirming = false;
     return _publish([
