@@ -90,7 +90,8 @@ final class TryOpen extends RecoveryEffect {
   final int entryId;
 
   @override
-  bool operator ==(Object other) => other is TryOpen && other.entryId == entryId;
+  bool operator ==(Object other) =>
+      other is TryOpen && other.entryId == entryId;
 
   @override
   int get hashCode => entryId.hashCode;

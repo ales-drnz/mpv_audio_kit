@@ -81,10 +81,9 @@ void main() {
       for (var n = 1; n <= 8; n++) {
         r.fire();
         r.run(r.m.released(7));
-        expect(
-          r.run(r.m.held(7, at: _s * 20)),
-          [ReportFailure(NetworkCause.network, n)],
-        );
+        expect(r.run(r.m.held(7, at: _s * 20)), [
+          ReportFailure(NetworkCause.network, n),
+        ]);
         delays.add(r.delay);
       }
       expect(delays, [
@@ -177,10 +176,9 @@ void main() {
       final r = _Rig();
       r.run(r.m.readError(3, resumeAt: _s * 40));
       r.fire();
-      expect(
-        r.run(r.m.held(3, at: _s * 40)),
-        [const ReportFailure(NetworkCause.network, 1)],
-      );
+      expect(r.run(r.m.held(3, at: _s * 40)), [
+        const ReportFailure(NetworkCause.network, 1),
+      ]);
       expect(r.m.wait.phase, NetworkWaitPhase.waiting);
       expect(r.fire(), [TryHeld.effect]);
     });
@@ -193,10 +191,9 @@ void main() {
       expect(r.m.wait.cause, NetworkCause.server);
       expect(r.fire(), [const TryOpen(9)]);
       expect(r.timer, isNull, reason: 'an open answers, after its timeout');
-      expect(
-        r.run(r.m.openFailed(9, NetworkCause.server)),
-        [const ReportFailure(NetworkCause.server, 1)],
-      );
+      expect(r.run(r.m.openFailed(9, NetworkCause.server)), [
+        const ReportFailure(NetworkCause.server, 1),
+      ]);
       expect(r.fire(), [const TryOpen(9)]);
       r.run(r.m.opened(9));
       r.run(r.m.progress(9, const Duration(milliseconds: 100)));
