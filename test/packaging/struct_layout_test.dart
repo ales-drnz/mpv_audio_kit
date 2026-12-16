@@ -179,6 +179,8 @@ final Map<String, _Measured> _ffiStructs = {
           _mpvEventEndFile((s) => s.makSkippedSegments = 1),
       'mak_duration': () => _mpvEventEndFile((s) => s.makDuration = 5e-324),
       'mak_position': () => _mpvEventEndFile((s) => s.makPosition = 5e-324),
+      'mak_open_cause': () => _mpvEventEndFile((s) => s.makOpenCause = 1),
+      'mak_open_error': () => _mpvEventEndFile((s) => s.makOpenError = 1),
     },
   ),
   'mpv_event_property': (
@@ -256,6 +258,8 @@ Map<String, ({int size, Map<String, int> fields})> _table(StructLayout t) => {
       'mak_skipped_segments': t.endFileSkippedSegments,
       'mak_duration': t.endFileDuration,
       'mak_position': t.endFilePosition,
+      'mak_open_cause': t.endFileOpenCause,
+      'mak_open_error': t.endFileOpenError,
     },
   ),
   'mpv_event_property': (
@@ -365,6 +369,8 @@ void main() {
       at('mpv_event_end_file', 'mak_skipped_segments'),
       at('mpv_event_end_file', 'mak_duration'),
       at('mpv_event_end_file', 'mak_position'),
+      at('mpv_event_end_file', 'mak_open_cause'),
+      at('mpv_event_end_file', 'mak_open_error'),
       size('mpv_event_hook'),
       at('mpv_event_hook', 'id'),
     ];

@@ -65,6 +65,16 @@ final class MpvEventEndFile extends Struct {
   /// closed, in seconds, or -1 when mpv knew none.
   @Double()
   external double makPosition;
+
+  /// `mak_open_cause`: why the file failed to open, 0 when it opened or the
+  /// open was cancelled, 1 the network, 2 the content, 3 blocked, 4 the
+  /// server.
+  @Int32()
+  external int makOpenCause;
+
+  /// `mak_open_error`: the FFmpeg code the open failed with, or 0.
+  @Int32()
+  external int makOpenError;
 }
 
 // ---------------------------------------------------------------------------

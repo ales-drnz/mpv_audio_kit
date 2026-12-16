@@ -11,18 +11,25 @@ import 'package:mpv_audio_kit/src/backend/web/web_layout.dart';
 import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
 import 'package:test/test.dart';
 
-/// mak_web_layout() of libmpv-r21 (ABI 2): END_FILE of 56 bytes, the read
-/// error at 28, the skipped segments at 32, the duration at 40 and the
-/// position at 48.
+/// mak_web_layout() of libmpv-r30 (ABI 3): END_FILE of 64 bytes, the read
+/// error at 28, the skipped segments at 32, the duration at 40, the
+/// position at 48, the open cause at 56 and the open error at 60.
+const _r30 = [
+  16, 8, 12, 4, 8, 8, 4, 24, 4, 8, 16, 12, 4, 8, 16, 8, 12, //
+  64, 4, 8, 16, 24, 28, 32, 40, 48, 56, 60, 16, 8,
+];
+
+/// mak_web_layout() of libmpv-r21 to r29 (ABI 2): END_FILE of 56 bytes,
+/// without the open cause and error.
 const _r21 = [
   16, 8, 12, 4, 8, 8, 4, 24, 4, 8, 16, 12, 4, 8, 16, 8, 12, //
   56, 4, 8, 16, 24, 28, 32, 40, 48, 16, 8,
 ];
 
-/// The same module built without the read_error patch.
+/// The same module built without the read_error and open_error patches.
 const _noReadError = [
   16, 8, 12, 4, 8, 8, 4, 24, 4, 8, 16, 12, 4, 8, 16, 8, 12, //
-  32, 4, 8, 16, 24, 0, 0, 0, 0, 16, 8,
+  32, 4, 8, 16, 24, 0, 0, 0, 0, 0, 0, 16, 8,
 ];
 
 /// mak_web_layout() of libmpv-r20 (ABI 1): END_FILE of 40 bytes, two
@@ -41,7 +48,7 @@ const _beforeAbi = [
 void main() {
   group('checkWebModuleAbi', () {
     test('takes the ABI of the package', () {
-      expect(webModuleAbi, 2);
+      expect(webModuleAbi, 3);
       checkWebModuleAbi(webModuleAbi);
     });
 
@@ -52,7 +59,7 @@ void main() {
           isA<StateError>().having(
             (e) => e.message,
             'message',
-            allOf(contains('has ABI 1'), contains('needs ABI 2')),
+            allOf(contains('has ABI 1'), contains('needs ABI 3')),
           ),
         ),
       );
@@ -74,25 +81,26 @@ void main() {
 
   group('checkWebLayout', () {
     test('takes the layout of the pinned release', () {
-      checkWebLayout(_r21);
+      checkWebLayout(_r30);
     });
 
     test('a module without the read_error patch is refused', () {
       expect(() => checkWebLayout(_noReadError), throwsStateError);
     });
 
-    test('the 26 entries of libmpv-r20 and the 24 of a module before the '
-        'ABI are refused', () {
+    test('the 28 entries of libmpv-r21 to r29, the 26 of libmpv-r20 and the '
+        '24 of a module before the ABI are refused', () {
+      expect(() => checkWebLayout(_r21), throwsStateError);
       expect(() => checkWebLayout(_r20), throwsStateError);
       expect(() => checkWebLayout(_beforeAbi), throwsStateError);
     });
 
     test('any other size or offset is refused', () {
-      for (var i = 0; i < _r21.length; i++) {
-        final table = [..._r21]..[i] += 4;
+      for (var i = 0; i < _r30.length; i++) {
+        final table = [..._r30]..[i] += 4;
         expect(() => checkWebLayout(table), throwsStateError, reason: '$i');
       }
-      expect(() => checkWebLayout([..._r21, 0]), throwsStateError);
+      expect(() => checkWebLayout([..._r30, 0]), throwsStateError);
     });
   });
 }
