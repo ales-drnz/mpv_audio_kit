@@ -16,12 +16,12 @@ import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/struct_layout.dart';
 
-// The table of web_layout.dart, with its -1 end.
-const List<int> _kLayout = [
-  16, 8, 12, 4, 8, 8, 4, 24, 4, 8, 16, 12, 4, 8, 16, 8, 12, //
-  56, 4, 8, 16, 24, 28, 32, 40, 48, 16, 8, -1,
-];
+// The table of web_layout.dart, with its -1 end: the one of the pin, so a
+// new release moves it too (web_module_check_test checks the table against
+// the module itself).
+final List<int> _kLayout = [...StructLayout.ilp32.webTable, -1];
 
 const int _kLayoutAddress = 1024;
 const int _kHeapStart = 4096;
