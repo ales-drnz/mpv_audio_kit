@@ -37,10 +37,12 @@ import '../types/sealed/channels.dart';
 import '../types/sealed/media_session_command.dart';
 import '../types/settings/cache_settings.dart';
 import '../types/settings/demuxer_settings.dart';
+import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
 import '../types/state/mpv_playback_state.dart';
+import '../types/state/network_wait.dart';
 import '../types/state/prefetch_state.dart';
 import 'mpv_playback_state_derive.dart';
 
@@ -131,6 +133,8 @@ interface class PlayerStream {
        cache = reactives.cache.stream,
        demuxer = reactives.demuxer.stream,
        networkTimeout = reactives.networkTimeout.stream,
+       networkRecovery = reactives.networkRecovery.stream,
+       networkWait = reactives.networkWait.stream,
        tlsVerify = reactives.tlsVerify.stream,
        hlsBitrate = reactives.hlsBitrate.stream,
        cookies = reactives.cookies.stream,
@@ -367,6 +371,15 @@ interface class PlayerStream {
 
   /// Emits the network timeout duration.
   final Stream<Duration> networkTimeout;
+
+  /// Emits how the player recovers an entry from a network error. Set with
+  /// [Player.setNetworkRecovery].
+  final Stream<NetworkRecovery> networkRecovery;
+
+  /// Emits the recovery of the current entry from a network error
+  /// ([NetworkState.wait]): its phase, the attempts made, and when the
+  /// next is due.
+  final Stream<NetworkWait> networkWait;
 
   /// Emits whether TLS verification is enabled.
   final Stream<bool> tlsVerify;

@@ -1,0 +1,293 @@
+// Copyright © 2026 & onwards, Alessandro Di Ronza <ales.drnz@gmail.com>.
+// All rights reserved.
+// Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
+part of 'player.dart';
+
+/// The recovery of an entry from a network error ([Player.setNetworkRecovery]).
+///
+/// The core does not move on from a network error (patch network_hold of
+/// libmpv-scripts, `network-hold`): it holds the entry where the reading
+/// stopped (`network-held`), or, when the entry failed to open, goes idle
+/// and keeps the playlist where it is. This driver hands those signals to
+/// [RecoveryMachine], which decides when to try again, and carries out
+/// what it asks: a read again from the end of the cache, a seek to where
+/// the entry is held, a new open of the entry, an error, the give-up, and
+/// the state.
+///
+/// An entry that failed to open is kept as after a stop that keeps the
+/// playlist ([KeptStop]): the state shows it current, a next or previous
+/// moves from it, and a play starts it again. Meanwhile the idle core does
+/// not spend the play intent ([_Transport.onIdle]).
+///
+/// A command goes out only while the episode that asked for it lasts: a
+/// stop, a load, a jump or [reset] ends it, and an attempt whose answer
+/// comes after that does nothing.
+final class _RecoveryDriver {
+  _RecoveryDriver(this._player);
+
+  final _PlayerBase _player;
+  final RecoveryMachine _machine = RecoveryMachine();
+
+  bool _enabled = true;
+  void Function()? _cancelTimer;
+
+  /// The entry mpv started last (START_FILE): the signals of the core are
+  /// about it.
+  int? _current;
+
+  /// The entry that failed to open and that the idle core keeps.
+  int? _idleKept;
+
+  /// The last values of the core's flags, so a repeat does nothing.
+  bool _held = false;
+  bool _readError = false;
+
+  /// Whether the driver shows the entry buffering ([_publish]).
+  bool _buffering = false;
+
+  /// Counts the episodes and their ends: a command that awaited checks it
+  /// is still in the one that asked for it.
+  int _epoch = 0;
+
+  /// Whether the recovery is on.
+  bool get enabled => _enabled;
+
+  /// Whether an entry waits for the network.
+  bool get active => _machine.entryId != null;
+
+  /// Whether the core is idle on an entry that failed to open and waits.
+  bool get holdsOpen => _idleKept != null;
+
+  /// Applies [recovery]. Turned off, a wait in course ends: an entry that
+  /// failed to open stays as after a kept stop, the intent spent.
+  void configure(NetworkRecovery recovery) {
+    _enabled = recovery.enabled;
+    _machine.giveUpAfter = recovery.giveUpAfter;
+    if (_enabled) return;
+    final idle = holdsOpen;
+    reset();
+    if (idle) _player._transport.onIdle(true);
+  }
+
+  // ── The core ──────────────────────────────────────────────────────────
+
+  /// mpv started entry [entryId]: an episode of another entry ends.
+  void onStartFile(int entryId) {
+    _current = entryId;
+    _idleKept = null;
+    _held = false;
+    _readError = false;
+    final waiting = _machine.entryId;
+    if (waiting != null && waiting != entryId) _run(_machine.reset());
+  }
+
+  /// The current entry opened.
+  void onFileLoaded() {
+    final id = _current;
+    if (id != null) _run(_machine.opened(id));
+  }
+
+  /// Entry [entryId] ended. Returns whether the recovery takes it: it
+  /// failed to open on the network ([openCause] of patch open_error), so
+  /// the core keeps it and the end is no error of the entry. An end that
+  /// is not that ends the wait of the entry; one that a new open of it
+  /// caused (a stop) leaves the wait to the open.
+  bool onEndFile(
+    int entryId, {
+    required MpvEndFileReason reason,
+    required int? openCause,
+  }) {
+    final waiting = _machine.entryId == entryId;
+    if (reason == MpvEndFileReason.error) {
+      final cause = _enabled ? _networkCause(openCause) : null;
+      if (cause != null) {
+        _idleKept = entryId;
+        _player._kept.keep(entryId);
+        _run(_machine.openFailed(entryId, cause));
+        return true;
+      }
+      if (waiting) _run(_machine.reset());
+    } else if (reason == MpvEndFileReason.eof && waiting) {
+      _run(_machine.reset());
+    }
+    return false;
+  }
+
+  static NetworkCause? _networkCause(int? openCause) => switch (openCause) {
+    1 => NetworkCause.network,
+    3 => NetworkCause.blocked,
+    4 => NetworkCause.server,
+    _ => null,
+  };
+
+  /// `network-held`: the core holds the current entry where its reading
+  /// stopped, or it reads again.
+  void onHeld(bool held) {
+    if (held == _held) return;
+    _held = held;
+    final id = _current;
+    if (id == null || !_enabled) return;
+    _run(
+      held
+          ? _machine.held(id, at: _player._state.playback.position)
+          : _machine.released(id),
+    );
+  }
+
+  /// `demuxer-read-error`: the reading of the current entry stopped on an
+  /// error, while its cache still plays, or it reads again.
+  void onReadError(bool error) {
+    if (error == _readError) return;
+    _readError = error;
+    final id = _current;
+    if (id == null || !_enabled) return;
+    if (!error) {
+      _run(_machine.readResumed(id));
+      return;
+    }
+    final position = _player._state.playback.position;
+    final cached = _player._state.network.buffer;
+    _run(
+      _machine.readError(id, resumeAt: cached > position ? cached : position),
+    );
+  }
+
+  /// `time-pos`: the playback past where the entry stopped ends the wait.
+  void onPosition(Duration position) {
+    final id = _current;
+    if (id == null || _machine.entryId != id) return;
+    _run(_machine.progress(id, position));
+  }
+
+  /// The entry parked at its end: whatever it waited for is over.
+  void onEndOfContent() {
+    if (active) _run(_machine.reset());
+  }
+
+  // ── The calls ─────────────────────────────────────────────────────────
+
+  /// play() while an entry waits: an attempt at once with a new budget.
+  void onPlay() => _run(_machine.play());
+
+  /// pause(): the attempts stop.
+  void onPause() => _run(_machine.pause());
+
+  /// A seek of the user to [to]: the seek reads the entry again.
+  void onSeek(Duration to) => _run(_machine.seek(to));
+
+  /// [Player.retry]: an attempt at once, paused or not.
+  void retry() => _run(_machine.retry());
+
+  /// The player moved away from the entry: no wait.
+  void reset() {
+    _idleKept = null;
+    _run(_machine.reset());
+  }
+
+  /// The player is disposed: the scheduled attempt goes.
+  void dispose() {
+    _cancelTimer?.call();
+    _cancelTimer = null;
+  }
+
+  // ── The effects ───────────────────────────────────────────────────────
+
+  void _run(List<RecoveryEffect> effects) {
+    for (final effect in effects) {
+      switch (effect) {
+        case ScheduleAttempt(:final delay, :final token):
+          _cancelTimer?.call();
+          _cancelTimer = recoveryTimer(delay, () {
+            _cancelTimer = null;
+            if (!_player._disposed) _run(_machine.timer(token));
+          });
+        case CancelAttempt():
+          _cancelTimer?.call();
+          _cancelTimer = null;
+        case TryRead():
+          unawaited(_player._calls.prop('demuxer-read-retry', 'yes'));
+        case TryHeld():
+          unawaited(_tryHeld(_epoch));
+        case TryOpen(:final entryId):
+          unawaited(_tryOpen(entryId, _epoch));
+        case ReportFailure(:final cause, :final attempt, :final givenUp):
+          _player._streams.errors.add(
+            NetworkError(
+              cause: cause,
+              attempt: attempt,
+              givenUp: givenUp,
+              media: _player._entries.mediaOf(_machine.entryId),
+            ),
+          );
+        case GiveUp():
+          _player._transport.claimIntent(false);
+          unawaited(_player._calls.prop('pause', 'yes'));
+        case PublishWait(:final wait):
+          _publish(wait);
+      }
+    }
+  }
+
+  void _publish(NetworkWait wait) {
+    if (wait.phase == NetworkWaitPhase.none) _epoch++;
+    _player._updateField(
+      (s) => s.copyWith(wait: wait),
+      _player._reactives.networkWait,
+      wait,
+    );
+    // The entry waits: buffering, as while the cache refills. The core
+    // writes it at its own events only (start, load, end, idle), none of
+    // which comes when the wait ends or is given up, so the driver takes
+    // back what it wrote.
+    final waiting = wait.phase == NetworkWaitPhase.waiting;
+    if (waiting == _buffering) return;
+    _buffering = waiting;
+    _player._updateLifecycle(
+      playing: waiting ? false : null,
+      buffering: waiting,
+    );
+  }
+
+  /// Reads the held entry again with a seek to where it waits. One that
+  /// cannot seek opens again from its start, if that loses nothing.
+  Future<void> _tryHeld(int epoch) async {
+    final position = _player._state.playback.position;
+    final seekable = await _player._readString('seekable') == 'yes';
+    if (epoch != _epoch || _player._disposed) return;
+    if (!seekable) {
+      final live = _player._state.playback.duration == Duration.zero;
+      _run(
+        _machine.unseekable(
+          canReopen: live || position < const Duration(seconds: 1),
+        ),
+      );
+      return;
+    }
+    await _player._calls.command([
+      'seek',
+      durationToSeconds(position).toStringAsFixed(6),
+      'absolute',
+    ]);
+  }
+
+  /// Opens entry [entryId] again, found by its id: the playlist may have
+  /// moved since. Gone from it, the wait ends as a kept stop would.
+  Future<void> _tryOpen(int entryId, int epoch) async {
+    final node = await _player._readPlaylist();
+    if (epoch != _epoch || _player._disposed) return;
+    if (_player._transport.loadsInFlight != 0) return;
+    final index = node == null
+        ? -1
+        : node.indexWhere((e) => e is Map && e['id'] == entryId);
+    if (index < 0) {
+      final idle = holdsOpen;
+      reset();
+      if (idle) {
+        _player._kept.drop();
+        _player._transport.onIdle(true);
+      }
+      return;
+    }
+    await _player._calls.command(['playlist-play-index', '$index']);
+  }
+}

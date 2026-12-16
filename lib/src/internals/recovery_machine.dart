@@ -10,9 +10,27 @@
 // the effects the player then carries out, so the rules run without a core
 // (recovery_machine_test).
 
+import 'dart:async';
+
 import 'package:meta/meta.dart';
 
 import '../types/state/network_wait.dart';
+
+/// Starts the timer of an attempt: [fire] runs after [delay], unless the
+/// returned callback cancelled it first.
+@internal
+typedef RecoveryTimer =
+    void Function() Function(Duration delay, void Function() fire);
+
+/// The timer of the attempts: [Timer].
+@internal
+void Function() defaultRecoveryTimer(Duration delay, void Function() fire) =>
+    Timer(delay, fire).cancel;
+
+/// The timer the players start their attempts with; a test replaces it to
+/// fire them by hand.
+@internal
+RecoveryTimer recoveryTimer = defaultRecoveryTimer;
 
 /// What [RecoveryMachine] asks of the player.
 @internal
@@ -238,6 +256,9 @@ final class RecoveryMachine {
   /// The entry an episode is about, `null` without one.
   int? get entryId => _e?.entryId;
 
+  /// How the entry of the episode waits, `null` without one.
+  RecoveryMode? get mode => _e?.mode;
+
   static Duration _delay(int attempt) =>
       backoff[attempt < backoff.length ? attempt : backoff.length - 1];
 
@@ -248,7 +269,8 @@ final class RecoveryMachine {
 
   /// The reading of entry [entryId] goes on again (`demuxer-read-error`
   /// false).
-  List<RecoveryEffect> readResumed(int entryId) => _answered(entryId);
+  List<RecoveryEffect> readResumed(int entryId) =>
+      _answered(entryId, RecoveryMode.read);
 
   /// The core holds entry [entryId] at [at], where its reading stopped
   /// (`network-held`).
@@ -256,7 +278,8 @@ final class RecoveryMachine {
       _failure(entryId, RecoveryMode.held, NetworkCause.network, at);
 
   /// The hold of entry [entryId] ended: a seek reads it again.
-  List<RecoveryEffect> released(int entryId) => _answered(entryId);
+  List<RecoveryEffect> released(int entryId) =>
+      _answered(entryId, RecoveryMode.held);
 
   /// Entry [entryId] failed to open for [cause], and the core kept the
   /// playlist where it is.
@@ -264,7 +287,8 @@ final class RecoveryMachine {
       _failure(entryId, RecoveryMode.open, cause, Duration.zero);
 
   /// Entry [entryId] opened (MPV_EVENT_FILE_LOADED).
-  List<RecoveryEffect> opened(int entryId) => _answered(entryId);
+  List<RecoveryEffect> opened(int entryId) =>
+      _answered(entryId, RecoveryMode.open);
 
   /// The playback of entry [entryId] is at [position]: past the point the
   /// episode stopped at, the episode ends.
@@ -324,10 +348,21 @@ final class RecoveryMachine {
     e.confirming = false;
     e.inFlight = true;
     final effects = _cancel(e);
-    if (e.mode == RecoveryMode.read && !e.paused) {
-      effects.addAll(_schedule(e, _delay(e.attempt)));
-    }
+    if (!e.paused) effects.addAll(_schedule(e, _delay(e.attempt)));
     return _publish(effects);
+  }
+
+  /// The held entry cannot seek, so a seek cannot read it again: it opens
+  /// again from its start ([TryOpen]) when that loses nothing
+  /// ([canReopen]: a live stream, or one held in its first second), and
+  /// the machine gives up otherwise.
+  List<RecoveryEffect> unseekable({required bool canReopen}) {
+    final e = _e;
+    if (e == null || e.mode != RecoveryMode.held) return const [];
+    if (!canReopen) return _giveUp(e);
+    e.mode = RecoveryMode.open;
+    e.resumeAt = Duration.zero;
+    return _publish([TryOpen(e.entryId)]);
   }
 
   /// The player moved away from the entry, or the recovery was turned
@@ -353,10 +388,12 @@ final class RecoveryMachine {
       effects.addAll(_schedule(next, _delay(0)));
       return _publish(effects);
     }
-    final upgrade = mode != e.mode;
-    if (upgrade) {
-      // The cache ran dry while the read was tried again: the core holds
-      // the entry now.
+    // The cache ran dry while the read was tried again: the core holds the
+    // entry now. Not the other way: the core reports the read error with
+    // the hold, or after it, and a read again from the end of the cache
+    // would not wake a decoder that reached its end; a seek does.
+    if (mode != e.mode &&
+        !(e.mode == RecoveryMode.held && mode == RecoveryMode.read)) {
       e.mode = mode;
       e.resumeAt = resumeAt;
     }
@@ -366,10 +403,14 @@ final class RecoveryMachine {
     return _publish(const []);
   }
 
-  // The core answered the attempt: it reads again, or opened.
-  List<RecoveryEffect> _answered(int entryId) {
+  // The core answered the attempt: it reads again, or opened. Only the
+  // answer of the way the entry waits counts: a seek clears the read error
+  // also when the core still holds the entry.
+  List<RecoveryEffect> _answered(int entryId, RecoveryMode mode) {
     final e = _e;
-    if (e == null || e.entryId != entryId || e.confirming) return const [];
+    if (e == null || e.entryId != entryId || e.confirming || e.mode != mode) {
+      return const [];
+    }
     e.inFlight = false;
     e.confirming = true;
     return _publish(_cancel(e));
@@ -393,14 +434,18 @@ final class RecoveryMachine {
     switch (e.mode) {
       case RecoveryMode.read:
         effects.add(TryRead.effect);
-        // A read again that fails may not show: the error can come back
-        // before its end is seen. Without an answer by the next delay, it
-        // failed.
-        effects.addAll(_schedule(e, _delay(e.attempt)));
       case RecoveryMode.held:
         effects.add(TryHeld.effect);
       case RecoveryMode.open:
         effects.add(TryOpen(e.entryId));
+    }
+    // An attempt that fails may not show. The read error can come back
+    // before its end is seen; the hold that a seek ends and that the same
+    // read starts again is one notification, or none, as mpv reports a
+    // property once per playloop iteration. Without an answer by the next
+    // delay, it failed. A failed open always ends with END_FILE.
+    if (e.mode != RecoveryMode.open) {
+      effects.addAll(_schedule(e, _delay(e.attempt)));
     }
     return _publish(effects);
   }

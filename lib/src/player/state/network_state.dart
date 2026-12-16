@@ -4,6 +4,7 @@
 
 import '../../internals/unset_sentinel.dart';
 import '../../models/demuxer_cache_state.dart';
+import '../../types/state/network_wait.dart';
 
 part '../../generated/network_state_data.dart';
 
@@ -96,6 +97,11 @@ final class NetworkState with _$NetworkState {
   /// [PlaybackState.completed].
   final int? skippedSegments;
 
+  /// The recovery of the current entry from a network error
+  /// ([NetworkRecovery]): [NetworkWait.none] while there is none. Follow it
+  /// through [PlayerStream.networkWait].
+  final NetworkWait wait;
+
   /// Creates a [NetworkState]; each value defaults to the one of a player that
   /// has loaded nothing.
   const NetworkState({
@@ -111,5 +117,6 @@ final class NetworkState with _$NetworkState {
     this.cacheBufferingState = 0,
     this.readError,
     this.skippedSegments,
+    this.wait = NetworkWait.none,
   });
 }

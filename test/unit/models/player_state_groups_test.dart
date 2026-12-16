@@ -14,7 +14,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
 /// The fields added in the groups after 0.6, with no flat getter.
-const _groupOnly = {'durationEstimated', 'tlsExtraCaFile'};
+// Added after 0.6: not among its 96 fields.
+const _groupOnly = {
+  'durationEstimated',
+  'tlsExtraCaFile',
+  'wait',
+  'networkRecovery',
+};
 
 /// The fields of each group, from its library, those of 0.6 only.
 Map<String, List<String>> _groupFields() {

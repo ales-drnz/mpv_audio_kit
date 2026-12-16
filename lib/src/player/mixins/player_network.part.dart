@@ -140,6 +140,48 @@ mixin _NetworkModule on _PlayerBase {
     );
   }
 
+  /// Sets how the player recovers an entry from a network error.
+  ///
+  /// On by default ([NetworkRecovery]): a connection that drops in the
+  /// middle of an entry, or a host that does not answer when it opens,
+  /// keeps the entry where it stopped. The player tries it again after 1,
+  /// 2, 4, 8, 16 and then every 30 seconds, until it plays or
+  /// [NetworkRecovery.giveUpAfter] passed; then it pauses, on the entry.
+  /// Meanwhile [PlaybackState.playWhenReady] stays `true` and
+  /// [NetworkState.buffering] is `true`, [NetworkState.wait] tells the
+  /// attempts and when the next is due, and each attempt that fails comes
+  /// on [PlayerStream.error] as a [NetworkError]. A pause stops the
+  /// attempts, and [play], [retry] or a [seek] tries at once. A stop, a
+  /// load or a jump to another entry ends the wait.
+  ///
+  /// Not network errors: a file that is not there (HTTP 404), or is not
+  /// audio, ends the entry as before. An HTTP 401 or 403, a certificate
+  /// the system refuses, and an HTTP 5xx do wait ([NetworkCause]): a
+  /// captive portal, a token that the app renews, or a server that
+  /// restarts mend them.
+  ///
+  /// [NetworkRecovery.off] ends the entry on a network error, as up to
+  /// 0.8, and ends a wait in course.
+  Future<void> setNetworkRecovery(NetworkRecovery recovery) async {
+    await _write(
+      'network-hold',
+      recovery.enabled ? 'yes' : 'no',
+      _reactives.networkRecovery,
+      recovery,
+      (s) => s.copyWith(networkRecovery: recovery),
+    );
+    _recovery.configure(recovery);
+  }
+
+  /// Tries the entry that waits for the network ([NetworkState.wait]) again
+  /// at once, with a new budget, paused or given up as well. The play
+  /// intent stays as it is: a paused player that reads again stays paused.
+  /// Does nothing when no entry waits.
+  Future<void> retry() async {
+    await _gate();
+    _recovery.retry();
+  }
+
   /// Whether to verify TLS (SSL) certificates for network streams.
   ///
   /// On by default ([PlayerConfiguration.tlsVerify]). For a home server

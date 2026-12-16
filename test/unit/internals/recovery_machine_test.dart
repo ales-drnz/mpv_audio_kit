@@ -66,8 +66,9 @@ void main() {
 
       expect(r.fire(), [TryHeld.effect]);
       expect(r.m.wait.attempt, 1);
-      expect(r.timer, isNull, reason: 'the core answers a seek');
+      expect(r.delay, _s * 2, reason: 'the deadline of the answer');
       expect(r.run(r.m.released(7)), isEmpty);
+      expect(r.timer, isNull, reason: 'answered');
       expect(r.run(r.m.progress(7, _s * 19)), isEmpty);
       expect(r.m.wait.phase, NetworkWaitPhase.waiting);
       expect(r.run(r.m.progress(7, _s * 21)), isEmpty);
@@ -135,11 +136,43 @@ void main() {
       final r = _Rig();
       r.run(r.m.held(7, at: _s * 20));
       expect(r.run(r.m.seek(_s * 5)), isEmpty);
-      expect(r.timer, isNull);
+      expect(r.delay, _s * 2, reason: 'the deadline of the answer');
       expect(r.m.wait.attempt, 1);
       r.run(r.m.released(7));
       expect(r.run(r.m.progress(7, _s * 6)), isEmpty);
       expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('an attempt the core does not answer failed by its deadline: the '
+        'hold a seek ends and the same read starts again can be one '
+        'notification, or none', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.fire(), [TryHeld.effect]);
+      expect(r.fire(), [const ReportFailure(NetworkCause.network, 1)]);
+      expect(r.delay, _s * 2);
+      expect(r.fire(), [TryHeld.effect]);
+    });
+
+    test('the read error the core reports with the hold, or after it, '
+        'leaves it held: the read again from the end of the cache would not '
+        'wake a decoder that reached its end', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.run(r.m.readError(7, resumeAt: _s * 20));
+      expect(r.m.mode, RecoveryMode.held);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.fire(), [TryHeld.effect]);
+    });
+
+    test('only the end of the hold answers a seek: the read error a seek '
+        'clears is no answer while the core still holds', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.fire();
+      expect(r.run(r.m.readResumed(7)), isEmpty);
+      expect(r.delay, _s * 2, reason: 'the deadline stays');
+      expect(r.fire(), [const ReportFailure(NetworkCause.network, 1)]);
     });
 
     test('retry() tries at once, also paused', () {
@@ -242,6 +275,42 @@ void main() {
       r.run(r.m.pause());
       r.run(r.m.play());
       expect(r.run(r.m.timer(old)), isEmpty);
+    });
+  });
+
+  group('a held entry that cannot seek', () {
+    test('opens again from its start when that loses nothing', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.fire(), [TryHeld.effect]);
+      expect(r.run(r.m.unseekable(canReopen: true)), [const TryOpen(7)]);
+      expect(r.m.mode, RecoveryMode.open);
+      // The open fails: an attempt that failed, on the open from now on.
+      expect(r.run(r.m.openFailed(7, NetworkCause.network)), [
+        const ReportFailure(NetworkCause.network, 1),
+      ]);
+      expect(r.fire(), [const TryOpen(7)]);
+      // It opens and plays from its start: the wait is over.
+      r.run(r.m.opened(7));
+      r.run(r.m.progress(7, const Duration(milliseconds: 100)));
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('gives up otherwise', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.fire();
+      expect(r.run(r.m.unseekable(canReopen: false)), [
+        const ReportFailure(NetworkCause.network, 1, givenUp: true),
+        GiveUp.effect,
+      ]);
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+    });
+
+    test('is not about an entry that does not wait held', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      expect(r.m.unseekable(canReopen: true), isEmpty);
     });
   });
 

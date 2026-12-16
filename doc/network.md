@@ -140,22 +140,46 @@ player.stream.pausedForCache.listen((waiting) {
 
 ## Dropped connections
 
-The player retries an HTTP connection that drops or fails to open:
+FFmpeg first retries an HTTP download cut short:
 
 - A cut download resumes where it stopped, after 0, 1, 3 and 7 s, on a server that accepts range requests. Files and HLS segments both resume.
-- A connection that fails to open is retried on the same schedule, five tries in all. A server that refuses the connection fails the entry after about 11 s. A host that never answers costs the network timeout on every try: about 5 minutes with the default of 60 s, and about 1 minute with 10 s.
-- A cut download that resumes runs the same five tries on each of its reconnects.
-- An HLS segment that fails to open gets four more tries before the player skips it, each with the tries above.
+- An HLS segment that fails to open gets four more tries before the player skips it.
 
-Protocols other than HTTP, such as `smb2://`, do not retry.
+Protocols other than HTTP, such as `smb2://`, do not retry there.
+
+## Waiting for the network
+
+When those retries fail, or a connection fails to open, the player keeps the entry (`NetworkRecovery`, on by default):
+
+- A connection that drops in the middle of an entry: it plays on from the cache, then holds where the reading stopped.
+- A host that does not answer, a name that does not resolve, a refused connection, an HTTP 401, 403, 429 or 5xx, a certificate the system refuses: the entry stays the current one, and nothing opens the next.
+
+The player tries the entry again after 1, 2, 4, 8, 16 and then every 30 seconds, from the point it stopped, with any protocol. It gives up after 5 minutes and pauses, on the entry. Meanwhile:
+
+- `state.playback.playWhenReady` stays `true` and `state.network.buffering` is `true`.
+- `state.network.wait` (`player.stream.networkWait`) tells the phase (`reading` while the cache still plays, `waiting`, `givenUp`), the attempts and when the next one is due.
+- Each attempt that fails is a `NetworkError` on `player.stream.error`, with its cause, and so is the give-up. The first error is not reported.
+- A pause stops the attempts. `play()`, `retry()` and a seek try at once, with a new budget. A stop, an open or a jump to another entry ends the wait.
+
+```dart
+await player.setNetworkRecovery(const NetworkRecovery(giveUpAfter: Duration(minutes: 30)));
+
+player.stream.networkWait.listen((wait) {
+  if (wait.phase == NetworkWaitPhase.givenUp) showRetryButton(); // calls player.retry()
+});
+```
+
+An error of the content (a 404, a missing file, a file that is not audio) moves to the next entry. A source that cannot seek and stopped past its first second cannot resume where it stopped, so the player gives up on it at once; a live stream opens again. `NetworkRecovery.off` ends the entry on any error, as up to 0.8.
+
+On the web a request the browser blocks (CORS) waits as `blocked`. Under `Cross-Origin-Embedder-Policy: require-corp` the browser hides the cause, and such a block looks like a network error: serve the page with `credentialless`, as [Web](web.md) recommends.
 
 The retries come from the global `stream-lavf-o` option. Setting it with `setRawProperty` replaces them, so add a key with `change-list` instead. This one allows longer waits between retries, up to 30 s:
 
 ```dart
 await player.sendRawCommand(['change-list', 'stream-lavf-o', 'add', 'reconnect_delay_max=30']);
 
-// Fail at once on an unreachable server, for one entry
-Media(url, streamLavfOptions: {'reconnect_on_network_error': '0'});
+// Let FFmpeg retry a connection that fails to open too, for one entry
+Media(url, streamLavfOptions: {'reconnect_on_network_error': '1'});
 ```
 
 `Media.streamLavfOptions` wins over the global value. A live stream that drops stays closed by default. Reopen it with `reconnect_streamed`:

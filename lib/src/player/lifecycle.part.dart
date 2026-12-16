@@ -168,6 +168,9 @@ extension _Lifecycle on _PlayerBase {
     // keeps the call's intent; landed at the end again, the read after the
     // move belongs to a new park and spends. A park reached while a load
     // runs waits for the load, which leaves it (see [TransportMachine.park]).
-    if (end) _transport.onEndOfContent();
+    if (end) {
+      _transport.onEndOfContent();
+      _recovery.onEndOfContent();
+    }
   }
 }

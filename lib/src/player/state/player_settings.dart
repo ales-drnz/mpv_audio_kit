@@ -13,6 +13,7 @@ import '../../types/enums/spdif.dart';
 import '../../types/sealed/channels.dart';
 import '../../types/settings/cache_settings.dart';
 import '../../types/settings/demuxer_settings.dart';
+import '../../types/settings/network_recovery.dart';
 import '../../types/settings/replay_gain_settings.dart';
 import '../../types/settings/spectrum_settings.dart';
 
@@ -106,6 +107,10 @@ final class PlayerSettings with _$PlayerSettings {
   /// Network connection timeout. Default 60s mirrors mpv's
   /// `--network-timeout=60`.
   final Duration networkTimeout;
+
+  /// How the player recovers an entry from a network error. See
+  /// [Player.setNetworkRecovery].
+  final NetworkRecovery networkRecovery;
 
   /// Whether to verify TLS/SSL certificates on `https://` streams.
   ///
@@ -216,6 +221,7 @@ final class PlayerSettings with _$PlayerSettings {
     this.cache = const CacheSettings(),
     this.demuxer = const DemuxerSettings(),
     this.networkTimeout = const Duration(seconds: 60),
+    this.networkRecovery = const NetworkRecovery(),
     this.tlsVerify = true,
     this.tlsCaFile = '',
     this.tlsExtraCaFile = '',

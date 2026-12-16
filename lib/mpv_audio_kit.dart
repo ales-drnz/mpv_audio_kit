@@ -47,6 +47,7 @@ export 'src/events/player_error.dart'
         EndFileError,
         EndFileErrorX,
         LogError,
+        NetworkError,
         MpvEndFileReason,
         MpvFileEndedEvent,
         MpvFileEndedEventX;
@@ -222,9 +223,12 @@ export 'src/types/sealed/media_session_command.dart'
 export 'src/types/sealed/track.dart' show Track, TrackAuto, TrackOff, TrackId;
 export 'src/types/settings/cache_settings.dart' show CacheSettings;
 export 'src/types/settings/demuxer_settings.dart' show DemuxerSettings;
+export 'src/types/settings/network_recovery.dart' show NetworkRecovery;
 export 'src/types/settings/replay_gain_settings.dart' show ReplayGainSettings;
 export 'src/types/settings/spectrum_settings.dart' show SpectrumSettings;
 export 'src/types/state/audio_output_state.dart' show AudioOutputState;
 export 'src/types/state/loudness_scan_state.dart' show LoudnessScanState;
 export 'src/types/state/mpv_playback_state.dart' show MpvPlaybackState;
+export 'src/types/state/network_wait.dart'
+    show NetworkCause, NetworkWait, NetworkWaitPhase;
 export 'src/types/state/prefetch_state.dart' show PrefetchState;

@@ -64,6 +64,9 @@ abstract class _PlayerBase {
   /// The source resolver, with what it keeps across the hooks of a load.
   late final _SourceResolverDriver _resolver = _SourceResolverDriver(this);
 
+  /// The recovery of an entry from a network error.
+  late final _RecoveryDriver _recovery = _RecoveryDriver(this);
+
   PlayerState _state = const PlayerState();
 
   /// Reused `commit` callback for every registry dispatch: tearing off (or
@@ -204,6 +207,9 @@ abstract class _PlayerBase {
         buildDefaultSpecs(
           _reactives,
           onIdleActive: _transport.onIdle,
+          onPosition: _recovery.onPosition,
+          onNetworkHeld: _recovery.onHeld,
+          onReadError: _recovery.onReadError,
           onAudioOutputState: _onAudioOutputState,
           durationHint: _durationHint,
         ),
@@ -438,6 +444,8 @@ abstract class _PlayerBase {
         _reactives.tlsCaFile.close(),
         _reactives.tlsExtraCaFile.close(),
         _reactives.spectrum.close(),
+        _reactives.networkRecovery.close(),
+        _reactives.networkWait.close(),
         // Set by the duration specs, outside their own cells.
         _reactives.durationEstimated.close(),
       ]),

@@ -26,12 +26,40 @@ void main() {
       String describe(PlayerError e) {
         return switch (e) {
           EndFileError() => 'end:${e.code}',
+          NetworkError() => 'network:${e.cause.name}',
           LogError() => 'log:${e.prefix}',
         };
       }
 
       expect(describe(endFile), 'end:${MpvError.mpvErrorLoadingFailed}');
       expect(describe(log), 'log:ffmpeg');
+      expect(
+        describe(const NetworkError(cause: NetworkCause.blocked, attempt: 2)),
+        'network:blocked',
+      );
+    });
+
+    test('a NetworkError tells the cause, the attempt and the give-up', () {
+      const failed = NetworkError(cause: NetworkCause.server, attempt: 3);
+      expect(failed.message, 'Attempt 3 failed: the server failed');
+      const gaveUp = NetworkError(
+        cause: NetworkCause.network,
+        attempt: 12,
+        givenUp: true,
+      );
+      expect(
+        gaveUp.message,
+        'Gave up after 12 attempts: the connection failed',
+      );
+      expect(
+        gaveUp,
+        const NetworkError(
+          cause: NetworkCause.network,
+          attempt: 12,
+          givenUp: true,
+        ),
+      );
+      expect(gaveUp, isNot(failed));
     });
 
     test('message getter routes to the variant payload', () {

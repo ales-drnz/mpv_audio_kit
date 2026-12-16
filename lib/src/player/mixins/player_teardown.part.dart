@@ -26,6 +26,9 @@ mixin _TeardownModule on _PlayerBase, _MediaSessionModule {
     for (final (mpvId, name) in _hooks.takeAll()) {
       _continueMpvHook(mpvId, name);
     }
+    // An attempt of the recovery would only find the player gone; its
+    // timer goes now.
+    _recovery.dispose();
     // Before the quit: an ended source wakes a reader blocked on it.
     _entries.endLive();
     // Release the OS media session BEFORE tearing libmpv down. After

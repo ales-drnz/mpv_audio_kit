@@ -46,6 +46,10 @@ void main() {
       player = await buildPlayer(configuration: const PlayerConfiguration());
       // The tests wait on reconnects, not on playback: decode at once.
       await player.setAudioNullUntimed(true);
+      // FFmpeg's own retries, and the end of the entry once they failed:
+      // with the recovery of 0.9.0 off, as up to 0.8
+      // (network_recovery_test covers the recovery).
+      await player.setNetworkRecovery(NetworkRecovery.off);
       log = [];
       final sub = player.stream.log.listen(
         (e) => log.add('${e.level.name} [${e.prefix}] ${e.text.trim()}'),
@@ -95,7 +99,9 @@ void main() {
       );
 
       test('a server down at the open is tried again', () async {
-        // Refused for 1.5 s: FFmpeg tries at 0, 0, 1 and 4 s.
+        // Refused for 1.5 s: since 0.9.0 the recovery of the player tries
+        // the open again, after 1 and 2 s, not FFmpeg.
+        await player.setNetworkRecovery(const NetworkRecovery());
         server.goDown(const Duration(milliseconds: 1500));
         final errors = <PlayerError>[];
         final sub = player.stream.error.listen(errors.add);
@@ -106,74 +112,87 @@ void main() {
         expect(player, playedToEnd(), reason: describe());
       }, timeout: const Timeout(Duration(seconds: 40)));
 
+      // FFmpeg does not try an open again by default since 0.9.0: the
+      // recovery of the player waits for the network instead.
       test(
-        'a server that stays down fails the entry after the retries',
+        'a server that stays down fails the entry at its first open',
         () async {
           server.goDown(const Duration(seconds: 30));
           final clock = Stopwatch()..start();
           final failed = player.stream.error
               .firstWhere((e) => e is EndFileError)
-              .timeout(const Duration(seconds: 25));
+              .timeout(const Duration(seconds: 10));
           await player.open(Media(server.url('a.flac')), play: true);
           await failed;
-          // The open and four more tries, after 0, 1, 3 and 7 s.
-          expect(server.refused, 5, reason: describe());
+          expect(server.refused, 1, reason: describe());
           expect(
             clock.elapsed,
-            greaterThanOrEqualTo(const Duration(seconds: 11)),
+            lessThan(const Duration(seconds: 5)),
             reason: describe(),
           );
         },
         timeout: const Timeout(Duration(seconds: 40)),
       );
 
-      // A port nothing listens on refuses the connection: each try fails
+      // A port nothing listens on refuses the connection: the try fails
       // at once, well before the network timeout. On Windows FFmpeg's
       // poll is a select, which reports a failed connect only to a socket
       // asked for errors: each try waited the whole timeout, 60 s here, and
       // the entry failed after five minutes (check 40328562509).
-      test('a port that refuses the connection fails the entry after the '
-          'retries, each try at once', () async {
-        final closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-        final port = closed.port;
-        await closed.close();
-        await player.setNetworkTimeout(const Duration(seconds: 60));
+      test(
+        'a port that refuses the connection fails the entry at once',
+        () async {
+          final closed = await ServerSocket.bind(
+            InternetAddress.loopbackIPv4,
+            0,
+          );
+          final port = closed.port;
+          await closed.close();
+          await player.setNetworkTimeout(const Duration(seconds: 60));
+          final clock = Stopwatch()..start();
+          final failed = player.stream.error
+              .firstWhere((e) => e is EndFileError)
+              .timeout(const Duration(seconds: 40));
+          await player.open(Media('http://127.0.0.1:$port/a.flac'), play: true);
+          try {
+            await failed;
+          } on TimeoutException {
+            fail(
+              'the refused open did not fail within 40 s\n'
+              'log:\n  ${log.join('\n  ')}',
+            );
+          }
+          // A refusal takes about 2 s on Windows.
+          expect(
+            clock.elapsed,
+            lessThan(const Duration(seconds: 10)),
+            reason: 'log:\n  ${log.join('\n  ')}',
+          );
+        },
+        timeout: const Timeout(Duration(seconds: 60)),
+      );
+
+      test('an app can turn FFmpeg\'s retries of the open back on', () async {
+        server.goDown(const Duration(seconds: 30));
         final clock = Stopwatch()..start();
         final failed = player.stream.error
             .firstWhere((e) => e is EndFileError)
-            .timeout(const Duration(seconds: 40));
-        await player.open(Media('http://127.0.0.1:$port/a.flac'), play: true);
-        try {
-          await failed;
-        } on TimeoutException {
-          fail(
-            'the refused open did not fail within 40 s\n'
-            'log:\n  ${log.join('\n  ')}',
-          );
-        }
-        // The open and four more tries, after 0, 1, 3 and 7 s; a refusal
-        // takes about 2 s on Windows.
-        expect(
-          clock.elapsed,
-          lessThan(const Duration(seconds: 30)),
-          reason: 'log:\n  ${log.join('\n  ')}',
-        );
-      }, timeout: const Timeout(Duration(seconds: 60)));
-
-      test('an app can turn a default off', () async {
-        server.goDown(const Duration(seconds: 30));
-        final failed = player.stream.error
-            .firstWhere((e) => e is EndFileError)
-            .timeout(const Duration(seconds: 5));
+            .timeout(const Duration(seconds: 25));
         await player.open(
           Media(
             server.url('a.flac'),
-            streamLavfOptions: const {'reconnect_on_network_error': '0'},
+            streamLavfOptions: const {'reconnect_on_network_error': '1'},
           ),
           play: true,
         );
         await failed;
-        expect(server.refused, 1, reason: describe());
+        // The open and four more tries, after 0, 1, 3 and 7 s.
+        expect(server.refused, 5, reason: describe());
+        expect(
+          clock.elapsed,
+          greaterThanOrEqualTo(const Duration(seconds: 11)),
+          reason: describe(),
+        );
       }, timeout: const Timeout(Duration(seconds: 40)));
 
       test('on a server without ranges a cut ends it, without replaying the '

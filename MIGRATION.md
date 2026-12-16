@@ -1,3 +1,64 @@
+# Migrating to 0.9.0
+
+0.9.0 runs on libmpv-r30, which the build hook bundles, and on no other
+libmpv. An app that bundles its own needs a build of libmpv-scripts at
+libmpv-r30. A network error no longer ends the entry.
+
+## A network error keeps the entry
+
+Up to 0.8 a connection that dropped in the middle of a track ended it,
+and a host that did not answer at the open failed the entry: in both
+cases the queue went on to the next one. The player now keeps the entry
+where it stopped and tries it again after 1, 2, 4, 8, 16 and then every
+30 seconds, until it plays again or 5 minutes passed. Then it pauses, on
+the entry.
+
+While the entry waits, `state.playback.playWhenReady` stays `true`,
+`state.network.buffering` is `true`, the playlist index does not move,
+and `state.network.wait` (`player.stream.networkWait`) tells the attempts
+and when the next one is due. A pause stops the attempts; `play()`,
+`retry()` or a seek tries at once. A stop, an open or a jump to another
+entry ends the wait.
+
+An error of the content (a file that is not there, a 404, a file that is
+not audio) moves to the next entry as before.
+
+- To keep the 0.8 behavior: `setNetworkRecovery(NetworkRecovery.off)`.
+- To try for longer, or for ever:
+  `setNetworkRecovery(const NetworkRecovery(giveUpAfter: null))`.
+
+## NetworkError is a new PlayerError
+
+`player.stream.error` carries a `NetworkError` for each attempt that
+fails, and one with `givenUp: true` when the player gives up. The first
+error is not reported, so a blip the first attempt mends stays silent. A
+`switch` over `PlayerError` needs a case for it:
+
+```dart
+player.stream.error.listen((error) {
+  switch (error) {
+    case EndFileError():
+      print('Playback ended: ${error.message}');
+    case NetworkError():
+      print('Network: ${error.cause}, attempt ${error.attempt}');
+    case LogError():
+      print(error.message);
+  }
+});
+```
+
+A file that failed to open on the network still ends with an event on
+`player.stream.endFile` (`MpvEndFileReason.error`), but it is no
+`EndFileError` any more.
+
+## FFmpeg no longer retries a failed open
+
+`reconnect_on_network_error` left the defaults of the global
+`stream-lavf-o` (now `reconnect=1,reconnect_delay_max=7,seg_max_retry=4`)
+and the keys `Media.httpChunkSize` adds. A connection that fails to open
+reaches the player at once, which waits for the network itself. An app
+that wants FFmpeg's retries back sets the key in `Media.streamLavfOptions`.
+
 # Migrating to 0.8.0
 
 0.8.0 runs on libmpv-r27, which the build hook bundles, and on no other
@@ -192,7 +253,8 @@ session over.
 
 The player retries a dropped HTTP connection through mpv's global
 `stream-lavf-o` (`reconnect=1,reconnect_delay_max=7,`
-`reconnect_on_network_error=1,seg_max_retry=4`). Setting `stream-lavf-o`
+`reconnect_on_network_error=1,seg_max_retry=4` in 0.6.0, without
+`reconnect_on_network_error` since 0.9.0). Setting `stream-lavf-o`
 with `setRawProperty` replaces them. To add a key and keep them:
 
 ```dart

@@ -31,6 +31,13 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     // transition, so set the intent axis here rather than relying on the
     // observer. See [PlaybackState.playWhenReady].
     final intent = _transport.claimIntent(true);
+    // An entry that waits for the network: the unpause lets it play once
+    // it reads, and the recovery tries it at once with a new budget.
+    if (_recovery.active) {
+      await _calls.prop('pause', 'no');
+      if (_transport.owns(intent)) _recovery.onPlay();
+      return;
+    }
     // Parked at the end (`keep-open`), an unpause alone is undone by the
     // playloop hitting EOF again, and the intent would show playing over
     // silence. Seek back first; the unpause after it sticks, as in [jump].
@@ -41,46 +48,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     // is already out, and an unpause written now would undo it.
     if (!_transport.owns(intent)) return;
     if (parked) {
-      // The seek leaves the park. Taken here, the park the reads saw spends
-      // nothing more and the intent shows playing at once, without a
-      // flicker. That is not the park the seek leaves when an earlier move
-      // is still on its way (a seek to the end called just before): its
-      // restart opens a new park, whose read can spend the intent before
-      // this seek runs. So the park is taken again after the seek's reply,
-      // which mpv queues ahead of the seek's own restart: that take is the
-      // generation this seek leaves, whatever came between, and a spend in
-      // between is undone. Landed at the end again, the seek's restart
-      // opens a new park, whose read spends the intent whether it comes
-      // before or after the replies below. A play() called since leaves
-      // the take to this reply: its own seek or unpause does not leave
-      // this park.
-      _transport.takePark();
-      _transport.writeIntent(true);
-      await _calls.command(['seek', '0', 'absolute']);
-      if (_transport.wantsPlay(intent)) {
-        _transport.takePark();
-        _transport.writeIntent(true);
-      }
-      // A seek that landed has left EOF by the next read: the seek wakes
-      // the core, which runs it before it serves another request. Still at
-      // EOF on a source that cannot seek, it failed. The unpause would only
-      // be paused again by keep-open, too fast for a notification, so it
-      // is not written and the intent goes back off. Not while a load is
-      // running: it replaces the parked file (openAll removes it first), so
-      // the reads tell nothing about the source, and the unpause arms the
-      // load.
-      // Statements, not one `&&` chain: compiled to WebAssembly, an await
-      // on the right of `&&` traps when the left decides (see
-      // `_sendEndOfContent`).
-      var stuck = _transport.loadsInFlight == 0;
-      if (stuck) stuck = await _parkedAtEof();
-      if (stuck) stuck = await _readString('seekable') != 'yes';
-      if (stuck && _transport.loadsInFlight == 0) {
-        if (_transport.owns(intent)) _transport.writeIntent(false);
-        return;
-      }
-      if (!_transport.owns(intent)) return;
-      await _calls.prop('pause', 'no');
+      await _playFromPark(intent);
       return;
     }
     await _calls.prop('pause', 'no');
@@ -92,6 +60,51 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     if (idle && _transport.loadsInFlight == 0 && _transport.owns(intent)) {
       await _playOnIdle(intent);
     }
+  }
+
+  /// [play] parked at the end: seeks back to the start, then unpauses,
+  /// unless the source cannot seek.
+  Future<void> _playFromPark(int intent) async {
+    // The seek leaves the park. Taken here, the park the reads saw spends
+    // nothing more and the intent shows playing at once, without a
+    // flicker. That is not the park the seek leaves when an earlier move
+    // is still on its way (a seek to the end called just before): its
+    // restart opens a new park, whose read can spend the intent before
+    // this seek runs. So the park is taken again after the seek's reply,
+    // which mpv queues ahead of the seek's own restart: that take is the
+    // generation this seek leaves, whatever came between, and a spend in
+    // between is undone. Landed at the end again, the seek's restart
+    // opens a new park, whose read spends the intent whether it comes
+    // before or after the replies below. A play() called since leaves
+    // the take to this reply: its own seek or unpause does not leave
+    // this park.
+    _transport.takePark();
+    _transport.writeIntent(true);
+    await _calls.command(['seek', '0', 'absolute']);
+    if (_transport.wantsPlay(intent)) {
+      _transport.takePark();
+      _transport.writeIntent(true);
+    }
+    // A seek that landed has left EOF by the next read: the seek wakes
+    // the core, which runs it before it serves another request. Still at
+    // EOF on a source that cannot seek, it failed. The unpause would only
+    // be paused again by keep-open, too fast for a notification, so it
+    // is not written and the intent goes back off. Not while a load is
+    // running: it replaces the parked file (openAll removes it first), so
+    // the reads tell nothing about the source, and the unpause arms the
+    // load.
+    // Statements, not one `&&` chain: compiled to WebAssembly, an await
+    // on the right of `&&` traps when the left decides (see
+    // `_sendEndOfContent`).
+    var stuck = _transport.loadsInFlight == 0;
+    if (stuck) stuck = await _parkedAtEof();
+    if (stuck) stuck = await _readString('seekable') != 'yes';
+    if (stuck && _transport.loadsInFlight == 0) {
+      if (_transport.owns(intent)) _transport.writeIntent(false);
+      return;
+    }
+    if (!_transport.owns(intent)) return;
+    await _calls.prop('pause', 'no');
   }
 
   /// Pauses playback. Idempotent: a no-op when already paused. Position
@@ -106,6 +119,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   Future<void> _pause() async {
     await _gate();
     _transport.claimIntent(false);
+    _recovery.onPause();
     await _calls.prop('pause', 'yes');
   }
 
@@ -339,6 +353,10 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
         ? 0.0
         : durationToSeconds(position);
     final mode = relative ? 'relative' : 'absolute';
+    // An entry that waits for the network reads again from the target.
+    _recovery.onSeek(
+      relative ? _state.playback.position + position : secondsToDuration(secs),
+    );
     await _calls.commandChecked([
       'seek',
       secs.toStringAsFixed(6),

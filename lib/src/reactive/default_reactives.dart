@@ -17,9 +17,11 @@ import '../types/enums/spdif.dart';
 import '../types/sealed/channels.dart';
 import '../types/settings/cache_settings.dart';
 import '../types/settings/demuxer_settings.dart';
+import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
+import '../types/state/network_wait.dart';
 import '../types/state/prefetch_state.dart';
 import 'reactive_property.dart';
 
@@ -177,6 +179,16 @@ class DefaultPropertyReactives {
   final ReactiveProperty<Duration> networkTimeout = ReactiveProperty<Duration>(
     const Duration(seconds: 60),
   );
+
+  /// How the player recovers an entry from a network error
+  /// ([Player.setNetworkRecovery]); not an mpv property.
+  final ReactiveProperty<NetworkRecovery> networkRecovery =
+      ReactiveProperty<NetworkRecovery>(const NetworkRecovery());
+
+  /// The recovery of the current entry from a network error; written by
+  /// the recovery driver, not by a spec.
+  final ReactiveProperty<NetworkWait> networkWait =
+      ReactiveProperty<NetworkWait>(NetworkWait.none);
 
   /// Whether the server certificate is verified for TLS streams
   /// (`tls-verify`).

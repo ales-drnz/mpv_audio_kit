@@ -146,7 +146,6 @@ Map<String, String> _streamOptions(Media media) {
       'initial_request_size': '$chunk',
       'request_size': '$chunk',
       'reconnect_streamed': '1',
-      'reconnect_on_network_error': '1',
     });
   }
   final own = media.streamLavfOptions;

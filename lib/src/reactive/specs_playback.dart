@@ -12,12 +12,14 @@ List<MpvPropertySpec<Object?>> _playbackSpecs(
   DefaultPropertyReactives r,
   DurationHint hint,
   void Function(bool idle) onIdleActive,
+  void Function(Duration position)? onPosition,
 ) => [
   MpvPropertySpec<Duration>.double(
     name: 'time-pos',
     reactive: r.position,
     parse: _toDuration,
     reduce: (v, s) => s.copyWith(position: v),
+    onChange: onPosition,
   ),
   MpvPropertySpec<Duration>.double(
     name: 'duration',

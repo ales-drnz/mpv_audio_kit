@@ -93,11 +93,10 @@ final class Media {
   /// - `reconnect=1` and `reconnect_delay_max=7`, mpv's own values for a
   ///   file, also for the segments of an HLS stream: a body cut short is
   ///   requested again from where it stopped, on a server that accepts
-  ///   range requests, after 0, 1, 3 and 7 s;
-  /// - `reconnect_on_network_error=1`: a connection that fails to open
-  ///   (refused, reset, a name that does not resolve, a TLS error) is tried
-  ///   again on the same schedule, so an unreachable server fails the
-  ///   entry after about 11 s;
+  ///   range requests, after 0, 1, 3 and 7 s; a connection that fails to
+  ///   open is left to the recovery of the player
+  ///   ([Player.setNetworkRecovery]), which tries it for as long as it
+  ///   takes;
   /// - `seg_max_retry=4`: the HLS demuxer requests a segment that fails to
   ///   open four more times before it skips it.
   ///

@@ -176,6 +176,10 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
 
   Map<String, String> _buildPostInitOptions() => {
     'volume': canonicalFloat(configuration.initialVolume).toString(),
+    // Patch network_hold: a network error keeps the entry for the recovery
+    // ([NetworkRecovery], on by default) instead of ending it. A property
+    // of the core, not an option: mpv takes it only once initialized.
+    'network-hold': 'yes',
   };
 
   /// Specs for `mpv_observe_property`: registry props plus the small
@@ -220,9 +224,6 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
 ///   FFmpeg then requests a body cut short again from where it stopped, on
 ///   a server that accepts ranges (http.c, http_read_stream), after 0, 1,
 ///   3 and 7 s.
-/// - `reconnect_on_network_error` tries a connection that fails to open
-///   (refused, reset, DNS, TLS) again on the same schedule (http.c,
-///   http_open_cnx), for the open and for each of those reconnects.
 /// - `seg_max_retry` is an option of the HLS demuxer, which takes the
 ///   network options as its own (demux_lavf.c sets them on a demuxer that
 ///   opens its URL itself). With FFmpeg's 0 a segment that fails to open
@@ -234,6 +235,10 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
 /// support FFmpeg reconnects from the first byte, so a file cut short
 /// plays again from its start, and one sent with no length plays over and
 /// over. A live stream asks for it with `Media.streamLavfOptions`.
+/// `reconnect_on_network_error` is not among them either: it would try a
+/// connection that fails to open again for 7 s inside FFmpeg, hiding the
+/// error from the recovery ([NetworkRecovery]), which waits for the network
+/// as long as it takes and shows it in the state. FFmpeg does not try a
+/// name that does not resolve or a certificate it refuses again anyway.
 const String _kStreamLavfDefaults =
-    'reconnect=1,reconnect_delay_max=7,'
-    'reconnect_on_network_error=1,seg_max_retry=4';
+    'reconnect=1,reconnect_delay_max=7,seg_max_retry=4';

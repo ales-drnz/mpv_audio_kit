@@ -16,7 +16,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     await _gate();
     await _keptStopping;
     if (_kept.stopped != null) {
-      final moved = await _moveKeptStop(1);
+      final moved = await _moveFromKept(1);
       if (moved != null) return moved;
     }
     // Execute in-flight transport writes (e.g. an un-awaited seek) before
@@ -35,7 +35,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     await _gate();
     await _keptStopping;
     if (_kept.stopped != null) {
-      final moved = await _moveKeptStop(-1);
+      final moved = await _moveFromKept(-1);
       if (moved != null) return moved;
     }
     // See [next]: in-flight transport writes apply to the old entry.
@@ -72,6 +72,20 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// `stop(keepPlaylist: true)`, or entries never started) mpv 0.42's
   /// `playlist-next-playlist` and `playlist-prev-playlist` read the source
   /// playlist of that missing entry and end the process.
+  /// A next or previous with no file loaded: it moves the kept entry. From
+  /// an entry that waits for the network, which the core keeps idle, the
+  /// wait ends, and the entry it moved to plays if the player plays.
+  Future<bool?> _moveFromKept(int delta) async {
+    final waiting = _recovery.holdsOpen;
+    final moved = await _moveKeptStop(delta);
+    if (moved != true || !waiting) return moved;
+    _recovery.reset();
+    if (_state.playback.playWhenReady) {
+      await _resumeKeptStop(_transport.claimIntent(true));
+    }
+    return moved;
+  }
+
   Future<bool> _hasCurrentEntry() async =>
       await _readString('playlist-pos') != '-1';
 

@@ -29,7 +29,7 @@ void main() {
       final PlayerError err = buildAudioOutputError(AudioOutputState.failed)!;
       final isLog = switch (err) {
         LogError() => true,
-        EndFileError() => false,
+        EndFileError() || NetworkError() => false,
       };
       expect(isLog, isTrue);
     });

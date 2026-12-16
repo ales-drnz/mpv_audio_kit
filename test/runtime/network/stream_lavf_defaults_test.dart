@@ -25,9 +25,7 @@ import '../../_helpers/setter_test_helpers.dart';
 /// `streamLavfOptions` add to them for that entry only. The opens that do
 /// not speak HTTP ignore them.
 void main() {
-  const defaults =
-      'reconnect=1,reconnect_delay_max=7,'
-      'reconnect_on_network_error=1,seg_max_retry=4';
+  const defaults = 'reconnect=1,reconnect_delay_max=7,seg_max_retry=4';
   final dir = '${Directory.current.path}/test/fixtures';
   final oneSecond = '$dir/sine_stereo_1s.flac';
   final fiveSeconds = '$dir/sine_5s.flac';
@@ -41,22 +39,11 @@ void main() {
       });
 
       test('set by the app, replaces them', () async {
-        final server = await RangeHttpServer.start({});
-        addTearDown(server.close);
         final player = await buildPlayer();
         addTearDown(player.dispose);
         await player.setRawProperty('stream-lavf-o', 'timeout=5000000');
         expect(await player.getRawProperty('stream-lavf-o'), 'timeout=5000000');
-        // No reconnect_on_network_error any more: one refused open fails
-        // the entry.
-        server.goDown(const Duration(seconds: 30));
-        final failed = player.stream.error
-            .firstWhere((e) => e is EndFileError)
-            .timeout(const Duration(seconds: 5));
-        await player.open(Media(server.url('a.flac')), play: true);
-        await failed;
-        expect(server.refused, 1);
-      }, timeout: const Timeout(Duration(seconds: 30)));
+      });
 
       test('change-list add keeps them', () async {
         final player = await buildPlayer();
@@ -203,6 +190,9 @@ void main() {
         );
         try {
           await player.setAudioNullUntimed(true);
+          // The entry ends on its error, as up to 0.8: the outcome compared
+          // is that of the open, not of the recovery that would wait.
+          await player.setNetworkRecovery(NetworkRecovery.off);
           if (networkTimeout != null) {
             await player.setNetworkTimeout(networkTimeout);
           }
