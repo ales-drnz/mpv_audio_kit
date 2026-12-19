@@ -60,5 +60,49 @@ void main() {
         expect(player.state.settings.audioMediaRole, isFalse);
       }, timeout: const Timeout(Duration(seconds: 15)));
     });
+
+    // A phone, a tablet or a TV starts with a demuxer cache of 64 MiB
+    // ahead and 16 MiB behind, as the web: with mpv's 150 and 50 an Android
+    // app in the background holds about 326 MB, with 64 and 16 about 176
+    // (_audit/r1-cache-ram-android.md). The desktop keeps mpv's values.
+    group('the demuxer cache', () {
+      const mib = 1024 * 1024;
+
+      test('64 and 16 MiB at init on a phone or a TV', () async {
+        debugHostIsPhoneOrTvOverride = true;
+        addTearDown(() => debugHostIsPhoneOrTvOverride = null);
+        final player = await buildPlayer();
+        addTearDown(player.dispose);
+        await waitUntil(
+          () =>
+              player.state.settings.demuxer.maxBytes == 64 * mib &&
+              player.state.settings.demuxer.maxBackBytes == 16 * mib,
+        );
+      }, timeout: const Timeout(Duration(seconds: 15)));
+
+      test('mpv\'s 150 and 50 MiB elsewhere', () async {
+        debugHostIsPhoneOrTvOverride = false;
+        addTearDown(() => debugHostIsPhoneOrTvOverride = null);
+        final player = await buildPlayer();
+        addTearDown(player.dispose);
+        await waitUntil(() => player.state.settings.demuxer.maxBytes > 0);
+        expect(player.state.settings.demuxer.maxBytes, 150 * mib);
+        expect(player.state.settings.demuxer.maxBackBytes, 50 * mib);
+      }, timeout: const Timeout(Duration(seconds: 15)));
+
+      test('setDemuxer still changes it on a phone or a TV', () async {
+        debugHostIsPhoneOrTvOverride = true;
+        addTearDown(() => debugHostIsPhoneOrTvOverride = null);
+        final player = await buildPlayer();
+        addTearDown(player.dispose);
+        // Its defaults are mpv's 150 and 50 MiB.
+        await player.setDemuxer(const DemuxerSettings());
+        await waitUntil(
+          () =>
+              player.state.settings.demuxer.maxBytes == 150 * mib &&
+              player.state.settings.demuxer.maxBackBytes == 50 * mib,
+        );
+      }, timeout: const Timeout(Duration(seconds: 15)));
+    });
   });
 }

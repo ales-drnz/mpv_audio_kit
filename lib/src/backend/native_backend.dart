@@ -74,6 +74,19 @@ bool get hostIsAndroid => debugHostIsAndroidOverride ?? Platform.isAndroid;
 @visibleForTesting
 bool? debugHostIsAndroidOverride;
 
+/// Whether the host is a phone, a tablet or a TV (Android, iOS, tvOS,
+/// OHOS, Tizen, webOS), where a player starts with a demuxer cache of 64
+/// MiB ahead and 16 MiB behind. Read once; [debugHostIsPhoneOrTvOverride]
+/// stands in for it in a test.
+@internal
+bool get hostIsPhoneOrTv =>
+    debugHostIsPhoneOrTvOverride ?? (_hostIsPhoneOrTv ??= hostPhoneOrTv());
+bool? _hostIsPhoneOrTv;
+
+/// Stands in for [hostIsPhoneOrTv] when set.
+@visibleForTesting
+bool? debugHostIsPhoneOrTvOverride;
+
 /// A native platform has what libmpv needs; a missing library fails the
 /// player itself.
 @internal

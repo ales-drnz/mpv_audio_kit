@@ -1,6 +1,7 @@
 {
-  "loc": 19256,
-  "test_per_lib_permille": 2606,
+  "loc": 19288,
+  "test_per_lib_permille": 2605,
+  "test_per_lib_drop": "from 2606 to 2605: the default cache of phones and TVs adds 5 tests and 41 lines of lib: nothing is checked less",
   "test_fixed_waits": 255,
   "complexity_over_15": 3,
   "complexity_over_10": 36,

@@ -59,6 +59,17 @@ and the keys `Media.httpChunkSize` adds. A connection that fails to open
 reaches the player at once, which waits for the network itself. An app
 that wants FFmpeg's retries back sets the key in `Media.streamLavfOptions`.
 
+## A smaller demuxer cache on phones and TVs
+
+On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache
+starts at 64 MiB ahead and 16 MiB behind, in place of 150 and 50, as on
+the web. An Android app in the background holds about half the memory
+with it. The desktop keeps 150 and 50. To keep the 0.8 sizes:
+
+```dart
+await player.setDemuxer(const DemuxerSettings());
+```
+
 # Migrating to 0.8.0
 
 0.8.0 runs on libmpv-r27, which the build hook bundles, and on no other

@@ -28,8 +28,8 @@ The demuxer reads the container and buffers its packets. `setDemuxer` sets how m
 
 ```dart
 await player.setDemuxer(const DemuxerSettings(
-  maxBytes: 50 * 1024 * 1024,      // ahead of the playhead, default 150 MiB, 64 MiB on the web
-  maxBackBytes: 20 * 1024 * 1024,  // behind the playhead, default 50 MiB, 16 MiB on the web
+  maxBytes: 50 * 1024 * 1024,      // ahead of the playhead, default 150 MiB, 64 MiB on phones, TVs and the web
+  maxBackBytes: 20 * 1024 * 1024,  // behind the playhead, default 50 MiB, 16 MiB on phones, TVs and the web
   readahead: Duration(seconds: 5), // default 1 s
 ));
 ```
@@ -37,6 +37,8 @@ await player.setDemuxer(const DemuxerSettings(
 <img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/demuxer_cache.png" width="100%" alt="The demuxer cache around the playhead: maxBackBytes behind it, maxBytes and CacheSettings.secs ahead of it">
 
 `maxBytes` bounds the cache in practice, because the default `CacheSettings.secs` is 1000 hours.
+
+On Android, iOS, tvOS, HarmonyOS, Tizen and webOS a player starts at 64 MiB ahead and 16 MiB behind. An Android app playing a long network file in the background holds about 176 MB with them, and about 326 MB with the 150 and 50 MiB of the desktop, where the system stops it sooner.
 
 ## Offline listening
 

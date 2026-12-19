@@ -169,6 +169,15 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     // sets it: the system then treats the stream as music (its volume
     // stream, its audio focus, its effects).
     if (hostIsAndroid) 'audio-set-media-role': 'yes',
+    // A phone, a tablet or a TV keeps a demuxer cache of 64 MiB ahead and
+    // 16 MiB behind, as the web, in place of mpv's 150 and 50: an Android
+    // app in the background holds about 176 MB of memory with it, 326 with
+    // mpv's. The system stops apps that hold too much. The desktop keeps
+    // mpv's. setDemuxer changes it as everywhere.
+    if (hostIsPhoneOrTv) ...{
+      'demuxer-max-bytes': '64MiB',
+      'demuxer-max-back-bytes': '16MiB',
+    },
     // On by default, as in mpv 0.42 and FFmpeg 9 (0.7 kept it off).
     'tls-verify': configuration.tlsVerify ? 'yes' : 'no',
     'stream-lavf-o': _kStreamLavfDefaults,
