@@ -41,7 +41,6 @@ String? shimSkipReason() {
 void slowCoreShimSuite(
   void Function(SlowCoreShim Function() shim) body, {
   int getDelayUs = 0,
-  int setDelayUs = 0,
   String? fixturePath,
   List<String> extraFixtures = const [],
   bool initialize = true,
@@ -72,7 +71,6 @@ void slowCoreShimSuite(
         shim.configure(
           realLibmpvPath: resolveLibmpv()!,
           getDelayUs: getDelayUs,
-          setDelayUs: setDelayUs,
         );
         if (initialize) {
           MpvAudioKit.ensureInitialized(
@@ -125,21 +123,18 @@ class SlowCoreShim {
     return SlowCoreShim._(out);
   }
 
-  /// Points the shim at the real libmpv and sets the per-call stalls.
+  /// Points the shim at the real libmpv and sets the stall of the
+  /// synchronous reads.
   /// Must run BEFORE the first `Player()` — the shim resolves the real
   /// symbols here, and every isolate that later dlopens the same path
   /// shares this process-wide state.
-  void configure({
-    required String realLibmpvPath,
-    int getDelayUs = 0,
-    int setDelayUs = 0,
-  }) {
+  void configure({required String realLibmpvPath, int getDelayUs = 0}) {
     final fn = _lib
         .lookupFunction<
-          Void Function(Pointer<Utf8>, Int32, Int32),
-          void Function(Pointer<Utf8>, int, int)
+          Void Function(Pointer<Utf8>, Int32),
+          void Function(Pointer<Utf8>, int)
         >('mak_shim_configure');
-    _withString(realLibmpvPath, (p) => fn(p, getDelayUs, setDelayUs));
+    _withString(realLibmpvPath, (p) => fn(p, getDelayUs));
   }
 
   /// Sets a probe knob: `hook_add_delay_us` (a sleep in front of every

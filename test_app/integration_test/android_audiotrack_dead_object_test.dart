@@ -8,7 +8,7 @@
 // was still down, and stayed silent when that failed. Now it asks mpv to
 // reload the output.
 //
-// Needs a host that kills audioserver: diag/android_emulator.sh waits for
+// Needs a host that kills audioserver: scripts/ci/android_emulator.sh waits for
 // the "[f278] playing" line this test prints, kills audioserver with adb
 // root, checks that a new one came up, and then writes `f278_killed` in the
 // app's cache directory (run-as). Android's own AudioTrack can restore the
@@ -70,7 +70,7 @@ void main() {
         if (DateTime.now().isAfter(deadline)) {
           fail(
             'audioserver was not killed within 90 s: run this test '
-            'through diag/android_emulator.sh',
+            'through scripts/ci/android_emulator.sh',
           );
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));

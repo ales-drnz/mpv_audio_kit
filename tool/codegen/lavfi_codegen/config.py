@@ -89,16 +89,8 @@ class NamingConfig:
     chain_label_prefix: str = "aek"         # per-slot chain label (@aek_<field>:)
 
     @property
-    def bundle_ext(self) -> str:  # AudioEffectsX
-        return self.bundle_name + "X"
-
-    @property
     def setter(self) -> str:  # setAudioEffects
         return "set" + self.bundle_name
-
-    @property
-    def updater(self) -> str:  # updateAudioEffects
-        return "update" + self.bundle_name
 
 
 @dataclass(frozen=True)

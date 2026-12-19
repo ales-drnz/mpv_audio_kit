@@ -1065,10 +1065,6 @@ def parse_filters_in_file(path: Path) -> list[Filter]:
 # ── filters.texi parsing ───────────────────────────────────────────────
 
 
-_TEXI_OPTION_TABLE_RE = re.compile(
-    r"@table\s+@option\s*\n(?P<body>.*?)\n@end\s+table",
-    re.DOTALL,
-)
 _TEXI_ITEM_RE = re.compile(
     r"^@item\s+(?P<name>\S[^\n]*)\n(?P<body>.*?)(?=^@item\s|\Z)",
     re.MULTILINE | re.DOTALL,

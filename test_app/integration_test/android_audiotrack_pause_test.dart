@@ -4,7 +4,7 @@
 // found in the LICENSE file.
 //
 // The audiotrack output of libmpv-r18 at rest and across pauses, on an
-// Android device or emulator (CI: diag/android_emulator.sh, API 24, 29 and
+// Android device or emulator (CI: scripts/ci/android_emulator.sh, API 24, 29 and
 // 34). Up to r17 the output thread spun on a full core while there was
 // nothing to play: paused, or with the source dry. A pause flushed
 // the audio the track held, so each resume skipped it and the position

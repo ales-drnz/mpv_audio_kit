@@ -80,11 +80,6 @@ ADVANCED_FILTERS = ["chorus", "pan", "channelmap", "aeval", "arnndn"]
 # user selects), not an inline string. These have no inline presets.
 FILE_BACKED_PARAM = {"arnndn": "model"}
 
-# Where to obtain the file for a file-backed filter (shown as a help link).
-# Empty: the bundled presets cover the common case and the custom picker
-# handles user models, so no external link is surfaced.
-FILE_HELP = {}
-
 # Curated, ffmpeg-8.1.1-validated presets per advanced filter: a friendly
 # name + the mandatory option values it sets. One-click valid starting points
 # (so the filter always initialises); the user can still type a custom value.
