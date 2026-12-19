@@ -196,10 +196,22 @@ abstract class _PlayerBase {
            createMpvSession(wakeupCounterAddress: wakeupCounterAddress),
        _clock = clock ?? stopwatchClock() {
     // Pure-Dart setup runs on the main isolate (microseconds).
-    _reactives = DefaultPropertyReactives(tlsVerify: configuration.tlsVerify);
-    // The state starts with the value mpv starts with, before it reports.
+    // The state starts with the values mpv starts with, before it
+    // reports: a copyWith of it at once keeps them.
+    final demuxer = kIsWeb || hostIsPhoneOrTv
+        ? _kPhoneOrTvDemuxer
+        : const DemuxerSettings();
+    _reactives = DefaultPropertyReactives(
+      tlsVerify: configuration.tlsVerify,
+      demuxer: demuxer,
+      audioMediaRole: hostIsAndroid,
+    );
     _state = PlayerState(
-      settings: PlayerSettings(tlsVerify: configuration.tlsVerify),
+      settings: PlayerSettings(
+        tlsVerify: configuration.tlsVerify,
+        demuxer: demuxer,
+        audioMediaRole: hostIsAndroid,
+      ),
     );
     _durationHint = DurationHint(_reactives);
     _registry = PropertyRegistry()

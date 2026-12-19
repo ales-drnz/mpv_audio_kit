@@ -166,8 +166,8 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     'input-builtin-bindings': 'no',
     'audio-client-name': 'mpv_audio_kit',
     // On Android the output tags its content type as music, as mpv-android
-    // sets it: the system then treats the stream as music (its volume
-    // stream, its audio focus, its effects).
+    // sets it. The usage stays media, so routing, volume and audio focus
+    // do not change (see setAudioMediaRole).
     if (hostIsAndroid) 'audio-set-media-role': 'yes',
     // A phone, a tablet or a TV keeps a demuxer cache of 64 MiB ahead and
     // 16 MiB behind, as the web, in place of mpv's 150 and 50: an Android
@@ -175,8 +175,8 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     // mpv's. The system stops apps that hold too much. The desktop keeps
     // mpv's. setDemuxer changes it as everywhere.
     if (hostIsPhoneOrTv) ...{
-      'demuxer-max-bytes': '64MiB',
-      'demuxer-max-back-bytes': '16MiB',
+      'demuxer-max-bytes': '${_kPhoneOrTvDemuxer.maxBytes}',
+      'demuxer-max-back-bytes': '${_kPhoneOrTvDemuxer.maxBackBytes}',
     },
     // On by default, as in mpv 0.42 and FFmpeg 9 (0.7 kept it off).
     'tls-verify': configuration.tlsVerify ? 'yes' : 'no',
@@ -218,6 +218,13 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     return specs;
   }
 }
+
+/// The demuxer cache a player starts with on a phone, a tablet or a TV, as
+/// on the web (web_session.dart): 64 MiB ahead and 16 MiB behind.
+const DemuxerSettings _kPhoneOrTvDemuxer = DemuxerSettings(
+  maxBytes: 64 * 1024 * 1024,
+  maxBackBytes: 16 * 1024 * 1024,
+);
 
 /// mpv's global `stream-lavf-o`, the options of every stream FFmpeg opens,
 /// so a dropped connection does not end a track early (verified against

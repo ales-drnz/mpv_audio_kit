@@ -76,6 +76,12 @@ with it. The desktop keeps 150 and 50. To keep the 0.8 sizes:
 await player.setDemuxer(const DemuxerSettings());
 ```
 
+## Other changes
+
+- On Android `audioMediaRole` is on by default, as mpv-android sets it:
+  the output tags its content type as music. The usage stays media.
+  `setAudioMediaRole(false)` turns it off.
+
 # Migrating to 0.8.0
 
 0.8.0 runs on libmpv-r27, which the build hook bundles, and on no other

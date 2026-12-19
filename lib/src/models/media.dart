@@ -95,8 +95,8 @@ final class Media {
   ///   requested again from where it stopped, on a server that accepts
   ///   range requests, after 0, 1, 3 and 7 s; a connection that fails to
   ///   open is left to the recovery of the player
-  ///   ([Player.setNetworkRecovery]), which tries it for as long as it
-  ///   takes;
+  ///   ([Player.setNetworkRecovery]), which tries it again for 5 minutes
+  ///   by default;
   /// - `seg_max_retry=4`: the HLS demuxer requests a segment that fails to
   ///   open four more times before it skips it.
   ///

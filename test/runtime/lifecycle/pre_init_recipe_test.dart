@@ -53,6 +53,16 @@ void main() {
         await waitUntil(() => player.state.settings.audioMediaRole);
       }, timeout: const Timeout(Duration(seconds: 15)));
 
+      test('the state says on from the start on Android', () async {
+        debugHostIsAndroidOverride = true;
+        addTearDown(() => debugHostIsAndroidOverride = null);
+        final player = Player();
+        addTearDown(player.dispose);
+        // Before mpv reports: the state starts with mpv's value.
+        expect(player.state.settings.audioMediaRole, isTrue);
+        await player.initialized;
+      }, timeout: const Timeout(Duration(seconds: 15)));
+
       test('off at init elsewhere', () async {
         final player = await buildPlayer();
         addTearDown(player.dispose);
@@ -73,21 +83,43 @@ void main() {
         addTearDown(() => debugHostIsPhoneOrTvOverride = null);
         final player = await buildPlayer();
         addTearDown(player.dispose);
-        await waitUntil(
-          () =>
-              player.state.settings.demuxer.maxBytes == 64 * mib &&
-              player.state.settings.demuxer.maxBackBytes == 16 * mib,
+        // Read from mpv: the state starts at these values anyway.
+        expect(await player.getRawProperty('demuxer-max-bytes'), '${64 * mib}');
+        expect(
+          await player.getRawProperty('demuxer-max-back-bytes'),
+          '${16 * mib}',
         );
       }, timeout: const Timeout(Duration(seconds: 15)));
+
+      test(
+        'the state says 64 and 16 MiB from the start on a phone or a TV',
+        () async {
+          debugHostIsPhoneOrTvOverride = true;
+          addTearDown(() => debugHostIsPhoneOrTvOverride = null);
+          final player = Player();
+          addTearDown(player.dispose);
+          // Before mpv reports: a copyWith of this state keeps the cache.
+          expect(player.state.settings.demuxer.maxBytes, 64 * mib);
+          expect(player.state.settings.demuxer.maxBackBytes, 16 * mib);
+          await player.initialized;
+        },
+        timeout: const Timeout(Duration(seconds: 15)),
+      );
 
       test('mpv\'s 150 and 50 MiB elsewhere', () async {
         debugHostIsPhoneOrTvOverride = false;
         addTearDown(() => debugHostIsPhoneOrTvOverride = null);
         final player = await buildPlayer();
         addTearDown(player.dispose);
-        await waitUntil(() => player.state.settings.demuxer.maxBytes > 0);
-        expect(player.state.settings.demuxer.maxBytes, 150 * mib);
-        expect(player.state.settings.demuxer.maxBackBytes, 50 * mib);
+        // Read from mpv: the state starts at these values anyway.
+        expect(
+          await player.getRawProperty('demuxer-max-bytes'),
+          '${150 * mib}',
+        );
+        expect(
+          await player.getRawProperty('demuxer-max-back-bytes'),
+          '${50 * mib}',
+        );
       }, timeout: const Timeout(Duration(seconds: 15)));
 
       test('setDemuxer still changes it on a phone or a TV', () async {
@@ -95,12 +127,16 @@ void main() {
         addTearDown(() => debugHostIsPhoneOrTvOverride = null);
         final player = await buildPlayer();
         addTearDown(player.dispose);
-        // Its defaults are mpv's 150 and 50 MiB.
+        // Its defaults are mpv's 150 and 50 MiB. Read from mpv: the state
+        // takes them before the write.
         await player.setDemuxer(const DemuxerSettings());
-        await waitUntil(
-          () =>
-              player.state.settings.demuxer.maxBytes == 150 * mib &&
-              player.state.settings.demuxer.maxBackBytes == 50 * mib,
+        expect(
+          await player.getRawProperty('demuxer-max-bytes'),
+          '${150 * mib}',
+        );
+        expect(
+          await player.getRawProperty('demuxer-max-back-bytes'),
+          '${50 * mib}',
         );
       }, timeout: const Timeout(Duration(seconds: 15)));
     });
