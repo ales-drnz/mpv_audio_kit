@@ -36,6 +36,7 @@ environment:
   flutter: '>=3.41.0'
 
 dependencies:
+  # 1.x is the code_assets of Flutter 3.41, 2.x of the later ones.
   code_assets: '>=1.1.0 <3.0.0'
   crypto: ^3.0.7
   ffi: ^2.1.3
@@ -52,6 +53,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   kiri_check: ^1.4.0
+  # flutter_test pins test_api, so the test a Flutter resolves stays
+  # behind the latest (1.31.1 on Flutter 3.47.9, 1.34.0 out).
   test: ^1.25.0
 
 flutter:
