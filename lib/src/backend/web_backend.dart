@@ -241,8 +241,9 @@ PcmNative openPcmNative(String? path) {
       _failure != null
           ? 'mpv_audio_kit: the web module failed to load: $_failure'
           : 'mpv_audio_kit: the web module is still loading. Create a '
-                'PcmSource once a Player is ready (await player.ready), or '
-                'with Player.openPcmStream, which waits for it.',
+                'PcmSource once a Player is ready (await '
+                'player.initialized), or with Player.openPcmStream, which '
+                'waits for it.',
     );
   }
   return WebPcmNative(loaded.module);

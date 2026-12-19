@@ -37,7 +37,11 @@ void main() {
         isA<StateError>().having(
           (e) => e.message,
           'message',
-          allOf(contains('still loading'), contains('openPcmStream')),
+          allOf(
+            contains('still loading'),
+            contains('player.initialized'),
+            contains('openPcmStream'),
+          ),
         ),
       ),
     );
