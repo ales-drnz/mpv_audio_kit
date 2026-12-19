@@ -237,7 +237,7 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.8.1"
+    version: "0.8.3"
   objective_c:
     dependency: transitive
     description:
@@ -461,4 +461,4 @@ packages:
     version: "3.1.4"
 sdks:
   dart: ">=3.13.0 <4.0.0"
-  flutter: ">=3.38.10"
+  flutter: ">=3.41.0"

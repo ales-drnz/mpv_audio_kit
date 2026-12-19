@@ -74,7 +74,7 @@ The build downloads the libmpv binary for each native target and checks its SHA-
 | Linux | glibc 2.31 | aarch64, x86_64 | 8.8 to 9.0 MB |
 | Web | Chrome 92, Firefox 114, Safari 15.2 | wasm32 | 4.5 MB, 2.1 MB zipped |
 
-The package needs Flutter 3.38.10 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
+The package needs Flutter 3.41 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
 
 ### Play a file
 

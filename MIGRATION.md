@@ -59,6 +59,12 @@ and the keys `Media.httpChunkSize` adds. A connection that fails to open
 reaches the player at once, which waits for the network itself. An app
 that wants FFmpeg's retries back sets the key in `Media.streamLavfOptions`.
 
+## Flutter 3.41
+
+The package needs Flutter 3.41 or later, as up to 0.6. 0.7 lowered it to
+3.38.10 for flutter-webos, which now builds with Flutter 3.47.9 and webOS
+NDK 11.4.0 or later.
+
 ## A smaller demuxer cache on phones and TVs
 
 On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache
