@@ -161,7 +161,7 @@ The player tries the entry again after 1, 2, 4, 8, 16 and then every 30 seconds,
 - `state.playback.playWhenReady` stays `true` and `state.network.buffering` is `true`.
 - `state.network.wait` (`player.stream.networkWait`) tells the phase (`reading` while the cache still plays, `waiting`, `givenUp`), the attempts and when the next one is due.
 - Each attempt that fails is a `NetworkError` on `player.stream.error`, with its cause, and so is the give-up. The first error is not reported.
-- A pause stops the attempts. `play()`, `retry()` and a seek try at once, with a new budget. A stop, an open or a jump to another entry ends the wait.
+- A pause stops the attempts. `play()` and `retry()` try at once, with a new budget. A `seek()` of an entry that stopped while it played reads it again from the target. A stop, an open or a jump ends the wait, also a jump to the entry that waits.
 - Paused, the wait ends as soon as the entry reads again. Playing, it ends once the playback passes where the entry stopped.
 
 ```dart

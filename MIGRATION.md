@@ -16,9 +16,10 @@ the entry.
 While the entry waits, `state.playback.playWhenReady` stays `true`,
 `state.network.buffering` is `true`, the playlist index does not move,
 and `state.network.wait` (`player.stream.networkWait`) tells the attempts
-and when the next one is due. A pause stops the attempts; `play()`,
-`retry()` or a seek tries at once. A stop, an open or a jump to another
-entry ends the wait.
+and when the next one is due. A pause stops the attempts; `play()` or
+`retry()` tries at once, and a `seek()` of an entry that stopped while it
+played reads it again from the target. A stop, an open or a jump ends the
+wait.
 
 An error of the content (a file that is not there, a 404, a file that is
 not audio) moves to the next entry as before.

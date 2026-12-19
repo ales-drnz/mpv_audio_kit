@@ -151,8 +151,10 @@ mixin _NetworkModule on _PlayerBase {
   /// [NetworkState.buffering] is `true`, [NetworkState.wait] tells the
   /// attempts and when the next is due, and each attempt that fails comes
   /// on [PlayerStream.error] as a [NetworkError]. A pause stops the
-  /// attempts, and [play], [retry] or a [seek] tries at once. A stop, a
-  /// load or a jump to another entry ends the wait.
+  /// attempts, and [play] or [retry] tries at once. A [seek] of an entry
+  /// that stopped while it played reads it again from the target; an
+  /// entry that failed to open waits on. A stop, a load or a jump ends the
+  /// wait.
   ///
   /// Not network errors: a file that is not there (HTTP 404), or is not
   /// audio, ends the entry as before. An HTTP 401 or 403, a certificate
