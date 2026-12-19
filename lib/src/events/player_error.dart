@@ -169,9 +169,12 @@ final class NetworkError extends PlayerError {
   });
 
   @override
-  String get message => givenUp
-      ? 'Gave up after $attempt attempts: ${_causes[cause]}'
-      : 'Attempt $attempt failed: ${_causes[cause]}';
+  String get message => switch ((givenUp, attempt)) {
+    (true, 0) => 'Gave up with no attempt: ${_causes[cause]}',
+    (true, 1) => 'Gave up after 1 attempt: ${_causes[cause]}',
+    (true, _) => 'Gave up after $attempt attempts: ${_causes[cause]}',
+    (false, _) => 'Attempt $attempt failed: ${_causes[cause]}',
+  };
 
   static const _causes = {
     NetworkCause.network: 'the connection failed',

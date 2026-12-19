@@ -496,6 +496,29 @@ void main() {
     expect(session.commands, contains(equals(['playlist-play-index', '0'])));
   });
 
+  test('an error while the player is paused waits for play(): a pause '
+      'stops the attempts, also before the first', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await player.pause();
+    await openFails(5, _causeNetwork);
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    expect(timers.live, isEmpty);
+    session.commands.clear();
+    await player.play();
+    await settle();
+    expect(session.commands, contains(equals(['playlist-play-index', '0'])));
+  });
+
+  test('an END_FILE of the held entry that no new start follows (the entry '
+      'removed) ends the wait', () async {
+    await heldAt42();
+    session.endFile(7, reason: 2);
+    session.emit(MpvEventPropertyInt('idle-active', 1));
+    await settle();
+    expect(player.state.network.wait, NetworkWait.none);
+    expect(timers.live, isEmpty);
+  });
+
   test('a failed attempt carries the media of the entry', () async {
     session.reads['playlist'] = (0, _playlist([5]));
     await openFails(5, _causeNetwork);

@@ -97,8 +97,8 @@ final class _RecoveryDriver {
   /// Entry [entryId] ended. Returns whether the recovery takes it: it
   /// failed to open on the network ([openCause] of patch open_error), so
   /// the core keeps it and the end is no error of the entry. An end that
-  /// is not that ends the wait of the entry; one that a new open of it
-  /// caused (a stop) leaves the wait to the open.
+  /// is not that ends the wait of the entry; the stop that the driver's
+  /// own new open of it caused leaves the wait to the open.
   bool onEndFile(
     int entryId, {
     required MpvEndFileReason reason,
@@ -110,15 +110,18 @@ final class _RecoveryDriver {
       if (cause != null) {
         _idleKept = entryId;
         _player._kept.keep(entryId);
-        _run(_machine.openFailed(entryId, cause));
+        _run(_machine.openFailed(entryId, cause, paused: _paused));
         return true;
       }
       if (waiting) _run(_machine.reset());
-    } else if (reason == MpvEndFileReason.eof && waiting) {
+    } else if (waiting && _opening != entryId) {
       _run(_machine.reset());
     }
     return false;
   }
+
+  /// Whether the player is paused: the attempts wait for play().
+  bool get _paused => !_player._state.playback.playWhenReady;
 
   static NetworkCause? _networkCause(int? openCause) => switch (openCause) {
     1 => NetworkCause.network,
@@ -136,7 +139,11 @@ final class _RecoveryDriver {
     if (id == null || !_enabled) return;
     _run(
       held
-          ? _machine.held(id, at: _player._state.playback.position)
+          ? _machine.held(
+              id,
+              at: _player._state.playback.position,
+              paused: _paused,
+            )
           : _machine.released(id),
     );
   }
@@ -155,7 +162,11 @@ final class _RecoveryDriver {
     final position = _player._state.playback.position;
     final cached = _player._state.network.buffer;
     _run(
-      _machine.readError(id, resumeAt: cached > position ? cached : position),
+      _machine.readError(
+        id,
+        resumeAt: cached > position ? cached : position,
+        paused: _paused,
+      ),
     );
   }
 

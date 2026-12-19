@@ -264,8 +264,17 @@ final class RecoveryMachine {
 
   /// The reading of entry [entryId] stopped on an error while its cache
   /// plays (`demuxer-read-error`). [resumeAt] is the end of the cache.
-  List<RecoveryEffect> readError(int entryId, {required Duration resumeAt}) =>
-      _failure(entryId, RecoveryMode.read, NetworkCause.network, resumeAt);
+  List<RecoveryEffect> readError(
+    int entryId, {
+    required Duration resumeAt,
+    bool paused = false,
+  }) => _failure(
+    entryId,
+    RecoveryMode.read,
+    NetworkCause.network,
+    resumeAt,
+    paused,
+  );
 
   /// The reading of entry [entryId] goes on again (`demuxer-read-error`
   /// false).
@@ -274,8 +283,11 @@ final class RecoveryMachine {
 
   /// The core holds entry [entryId] at [at], where its reading stopped
   /// (`network-held`).
-  List<RecoveryEffect> held(int entryId, {required Duration at}) =>
-      _failure(entryId, RecoveryMode.held, NetworkCause.network, at);
+  List<RecoveryEffect> held(
+    int entryId, {
+    required Duration at,
+    bool paused = false,
+  }) => _failure(entryId, RecoveryMode.held, NetworkCause.network, at, paused);
 
   /// The hold of entry [entryId] ended: a seek reads it again.
   List<RecoveryEffect> released(int entryId) =>
@@ -283,8 +295,11 @@ final class RecoveryMachine {
 
   /// Entry [entryId] failed to open for [cause], and the core kept the
   /// playlist where it is.
-  List<RecoveryEffect> openFailed(int entryId, NetworkCause cause) =>
-      _failure(entryId, RecoveryMode.open, cause, Duration.zero);
+  List<RecoveryEffect> openFailed(
+    int entryId,
+    NetworkCause cause, {
+    bool paused = false,
+  }) => _failure(entryId, RecoveryMode.open, cause, Duration.zero, paused);
 
   /// Entry [entryId] opened (MPV_EVENT_FILE_LOADED).
   List<RecoveryEffect> opened(int entryId) =>
@@ -382,19 +397,18 @@ final class RecoveryMachine {
   }
 
   // An error of entryId: a new episode, or for the one in course, the
-  // failure of its attempt.
+  // failure of its attempt. A new episode of a [paused] player waits for
+  // play() or retry().
   List<RecoveryEffect> _failure(
     int entryId,
     RecoveryMode mode,
     NetworkCause cause,
     Duration resumeAt,
+    bool paused,
   ) {
     final e = _e;
     if (e == null || e.entryId != entryId) {
-      final effects = e == null ? <RecoveryEffect>[] : _cancel(e);
-      final next = _e = _Episode(entryId, mode, cause, _now(), resumeAt);
-      effects.addAll(_schedule(next, _delay(0)));
-      return _publish(effects);
+      return _begin(_Episode(entryId, mode, cause, _now(), resumeAt), paused);
     }
     // The cache ran dry while the read was tried again: the core holds the
     // entry now. Not the other way: the core reports the read error with
@@ -409,6 +423,16 @@ final class RecoveryMachine {
     if (e.givenUp) return _publish(const []);
     if (e.inFlight || e.confirming) return _fail(e);
     return _publish(const []);
+  }
+
+  // A new episode [next], in place of the one in course: its first attempt
+  // after the first delay, or at play() or retry() when [paused].
+  List<RecoveryEffect> _begin(_Episode next, bool paused) {
+    final e = _e;
+    final effects = e == null ? <RecoveryEffect>[] : _cancel(e);
+    _e = next..paused = paused;
+    if (!paused) effects.addAll(_schedule(next, _delay(0)));
+    return _publish(effects);
   }
 
   // The core answered the attempt: it reads again, or opened. Only the

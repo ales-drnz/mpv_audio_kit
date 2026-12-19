@@ -52,6 +52,22 @@ void main() {
         'Gave up after 12 attempts: the connection failed',
       );
       expect(
+        const NetworkError(
+          cause: NetworkCause.network,
+          attempt: 1,
+          givenUp: true,
+        ).message,
+        'Gave up after 1 attempt: the connection failed',
+      );
+      expect(
+        const NetworkError(
+          cause: NetworkCause.network,
+          attempt: 0,
+          givenUp: true,
+        ).message,
+        'Gave up with no attempt: the connection failed',
+      );
+      expect(
         gaveUp,
         const NetworkError(
           cause: NetworkCause.network,
