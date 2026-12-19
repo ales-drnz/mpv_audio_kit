@@ -218,18 +218,10 @@ bool get outputNeedsGesture => _loaded?.output.needsGesture ?? false;
 @internal
 bool get hostIsAndroid => false;
 
-/// The web build has nothing for it to stand in for.
-@visibleForTesting
-bool? debugHostIsAndroidOverride;
-
 /// A browser starts every player with the small cache itself
 /// (web_session.dart), whatever it runs on.
 @internal
 bool get hostIsPhoneOrTv => false;
-
-/// The web build has nothing for it to stand in for.
-@visibleForTesting
-bool? debugHostIsPhoneOrTvOverride;
 
 /// [outputNeedsGesture] at each change.
 @internal

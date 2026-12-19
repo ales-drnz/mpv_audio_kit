@@ -95,7 +95,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     // load.
     // Statements, not one `&&` chain: compiled to WebAssembly, an await
     // on the right of `&&` traps when the left decides (see
-    // `_sendEndOfContent`).
+    // `_EndOfContent.send` in event_end_of_content.dart).
     var stuck = _transport.loadsInFlight == 0;
     if (stuck) stuck = await _parkedAtEof();
     if (stuck) stuck = await _readString('seekable') != 'yes';
@@ -167,7 +167,8 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     await _gate();
     final args = ['delete-watch-later-config'];
     // Not an await under `?:` or a collection if: compiled to WebAssembly
-    // those trap when the other branch is taken (see `_sendEndOfContent`).
+    // those trap when the other branch is taken (see `_EndOfContent.send`
+    // in event_end_of_content.dart).
     if (filename != null) args.add(await loadedName(filename));
     await _calls.command(args);
   }

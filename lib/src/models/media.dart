@@ -365,22 +365,21 @@ final RegExp _userInfo = RegExp(r'^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@');
 
 /// [uri] with the user info of its authority, a name and often a
 /// password, replaced by `<redacted>`, for a log. Anything else is kept.
-@internal
-String redactUserInfo(String uri) =>
+String _redactUserInfo(String uri) =>
     uri.replaceFirstMapped(_userInfo, (m) => '${m[1]}<redacted>@');
 
 final RegExp _scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
 final RegExp _hasAuthority = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*://');
 
 /// [uri] for a log: without the user info of its authority, as
-/// [redactUserInfo] gives it, and with each value of its query replaced
+/// [_redactUserInfo] gives it, and with each value of its query replaced
 /// by `<redacted>`. The names of the query stay, since they tell what
 /// the URL asks for, and the values are where a music server's
 /// credentials sit (`api_key`, `X-Plex-Token`, Subsonic's `u`, `t` and
 /// `s`). A string with no scheme, a path, is kept as it is.
 @internal
 String redactUrl(String uri) {
-  final url = redactUserInfo(uri);
+  final url = _redactUserInfo(uri);
   final query = url.indexOf('?') + 1;
   if (query == 0 || !_scheme.hasMatch(url)) return url;
   final fragment = url.indexOf('#', query);

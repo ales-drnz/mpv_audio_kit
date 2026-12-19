@@ -49,9 +49,6 @@ final class _RecoveryDriver {
   /// is still in the one that asked for it.
   int _epoch = 0;
 
-  /// Whether the recovery is on.
-  bool get enabled => _enabled;
-
   /// Whether an entry waits for the network.
   bool get active => _machine.entryId != null;
 
