@@ -149,9 +149,27 @@ void main() {
       final r = _Rig();
       r.run(r.m.held(7, at: _s * 20));
       expect(r.fire(), [TryHeld.effect]);
-      expect(r.fire(), [const ReportFailure(NetworkCause.network, 1)]);
-      expect(r.delay, _s * 2);
-      expect(r.fire(), [TryHeld.effect]);
+      // The deadline is the next delay: the next attempt goes out with the
+      // failure, not one delay later.
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.network, 1),
+        TryHeld.effect,
+      ]);
+      expect(r.delay, _s * 4);
+    });
+
+    test('attempts the core never answers come 1, 2, 4, 8, 16 and then 30 s '
+        'apart, as the docs say', () {
+      final r = _Rig();
+      final start = r.clock;
+      r.run(r.m.held(7, at: _s * 20));
+      final at = <int>[];
+      while (at.length < 8) {
+        if (r.fire().contains(TryHeld.effect)) {
+          at.add(r.clock.difference(start).inSeconds);
+        }
+      }
+      expect(at, [1, 3, 7, 15, 31, 61, 91, 121]);
     });
 
     test('the read error the core reports with the hold, or after it, '
@@ -172,7 +190,10 @@ void main() {
       r.fire();
       expect(r.run(r.m.readResumed(7)), isEmpty);
       expect(r.delay, _s * 2, reason: 'the deadline stays');
-      expect(r.fire(), [const ReportFailure(NetworkCause.network, 1)]);
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.network, 1),
+        TryHeld.effect,
+      ]);
     });
 
     test('retry() tries at once, also paused', () {
@@ -196,13 +217,15 @@ void main() {
       expect(r.m.wait, NetworkWait.none);
     });
 
-    test('no answer by the next delay is a failure', () {
+    test('no answer by the next delay is a failure, and the next attempt', () {
       final r = _Rig();
       r.run(r.m.readError(3, resumeAt: _s * 40));
       r.fire();
-      expect(r.fire(), [const ReportFailure(NetworkCause.network, 1)]);
-      expect(r.delay, _s * 2);
-      expect(r.fire(), [TryRead.effect]);
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.network, 1),
+        TryRead.effect,
+      ]);
+      expect(r.delay, _s * 4);
     });
 
     test('the cache runs dry: the hold takes over', () {
@@ -438,18 +461,51 @@ void main() {
       expect(r.m.wait.attempt, 1);
     });
 
-    test('a seek while paused reads again with no deadline, and its '
-        'failure is reported', () {
+    test('a seek while paused reads again, and its failure is reported', () {
       final r = _Rig();
       r.run(r.m.held(7, at: _s * 20));
       r.run(r.m.pause());
       r.run(r.m.seek(_s * 30));
-      expect(r.timer, isNull);
       expect(r.m.wait.attempt, 1);
       expect(r.run(r.m.held(7, at: _s * 30)), [
         const ReportFailure(NetworkCause.network, 1),
       ]);
       expect(r.timer, isNull, reason: 'still paused');
+    });
+
+    test('a seek while paused that the core never answers fails by its '
+        'deadline, and play() then tries again', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.run(r.m.pause());
+      r.run(r.m.seek(_s * 30));
+      expect(r.fire(), [const ReportFailure(NetworkCause.network, 1)]);
+      expect(r.timer, isNull, reason: 'still paused');
+      expect(r.run(r.m.play()), [TryHeld.effect]);
+    });
+
+    test('a pause during an attempt the core never answers: its deadline '
+        'still fails it, and play() then tries again', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.fire(), [TryHeld.effect]);
+      r.run(r.m.pause());
+      expect(r.fire(), [const ReportFailure(NetworkCause.network, 1)]);
+      expect(r.run(r.m.play()), [TryHeld.effect]);
+      expect(r.m.wait.attempt, 2);
+    });
+
+    test('retry() after giving up that the core never answers fails by its '
+        'deadline, and retry() then tries again', () {
+      final r = _Rig()..m.giveUpAfter = _s * 2;
+      r.run(r.m.held(7, at: _s * 20));
+      r.fire();
+      r.fire();
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      r.m.giveUpAfter = _s * 60;
+      expect(r.run(r.m.retry()), [TryHeld.effect]);
+      expect(r.fire(), [const ReportFailure(NetworkCause.network, 2)]);
+      expect(r.run(r.m.retry()), [TryHeld.effect]);
     });
   });
 

@@ -309,21 +309,24 @@ final class RecoveryMachine {
     if (e == null || e.token != token) return const [];
     e.token = null;
     e.nextAt = null;
-    if (e.paused || e.givenUp || e.confirming) return _publish(const []);
-    // No answer to a read again in time: it failed.
-    if (e.inFlight) return _fail(e);
+    if (e.givenUp || e.confirming) return _publish(const []);
+    // No answer to an attempt by its deadline, which is the next delay: it
+    // failed, and the next one goes out now, unless the player paused.
+    if (e.inFlight) return _fail(e, next: e.paused ? null : _attempt);
+    if (e.paused) return _publish(const []);
     return _attempt(e);
   }
 
   /// The player paused: the attempts stop until play() or retry(). Paused
   /// after the core answered, nothing would play past the point the entry
-  /// stopped at: the answer ends the wait.
+  /// stopped at: the answer ends the wait. An attempt in course keeps its
+  /// deadline, so one the core never answers still fails.
   List<RecoveryEffect> pause() {
     final e = _e;
     if (e == null || e.paused) return const [];
     if (e.confirming) return reset();
     e.paused = true;
-    return _publish(_cancel(e));
+    return _publish(e.inFlight ? [] : _cancel(e));
   }
 
   /// The player plays: an attempt at once, with a new budget.
@@ -353,9 +356,8 @@ final class RecoveryMachine {
     e.attempt++;
     e.confirming = false;
     e.inFlight = true;
-    final effects = _cancel(e);
-    if (!e.paused) effects.addAll(_schedule(e, _delay(e.attempt)));
-    return _publish(effects);
+    // Its deadline also while paused: a seek the core never answers fails.
+    return _publish([..._cancel(e), ..._schedule(e, _delay(e.attempt))]);
   }
 
   /// The held entry cannot seek, so a seek cannot read it again: it opens
@@ -459,7 +461,13 @@ final class RecoveryMachine {
     return _publish(effects);
   }
 
-  List<RecoveryEffect> _fail(_Episode e) {
+  // The attempt in course failed: reported, then [next] at once when its
+  // deadline passed (the deadline was the delay before it), else the next
+  // attempt after the next delay.
+  List<RecoveryEffect> _fail(
+    _Episode e, {
+    List<RecoveryEffect> Function(_Episode e)? next,
+  }) {
     e.inFlight = false;
     e.confirming = false;
     final effects = <RecoveryEffect>[
@@ -470,6 +478,7 @@ final class RecoveryMachine {
     if (budget != null && !_now().isBefore(e.since.add(budget))) {
       return [...effects, ..._giveUp(e)];
     }
+    if (next != null) return [...effects, ...next(e)];
     if (!e.paused) effects.addAll(_schedule(e, _delay(e.attempt)));
     return _publish(effects);
   }
