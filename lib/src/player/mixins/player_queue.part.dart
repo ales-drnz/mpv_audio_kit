@@ -236,7 +236,11 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     _checkNotDisposed();
     // Claim the load epoch synchronously so an in-flight open()/add()
     // can't repopulate the queue this call is clearing (see [Player.open]).
-    final load = _transport.claimLoad();
+    // A held entry kept stays held, and waits on. One that failed to open
+    // is no current entry of the core, so the clear empties the playlist.
+    final load = _transport.claimLoad(
+      keepWait: keepCurrent && !_recovery.holdsOpen,
+    );
     await _gate();
     // The kept entry keeps its Media, under every URI it is cached by: the
     // source resolver looks it up there when the entry loads again (a

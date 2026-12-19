@@ -444,6 +444,58 @@ void main() {
     expect(player.state.network.wait, NetworkWait.none);
   });
 
+  // Entry 7 plays and the core holds it at 42 s.
+  Future<void> heldAt42() async {
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    session.reads['seekable'] = (0, 'yes');
+    await settle();
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+  }
+
+  test('a START_FILE of the entry that waits, which the player did not '
+      'ask for, ends the wait: the user started it again', () async {
+    await heldAt42();
+    // A jump to the same entry: the core opens it anew and it plays.
+    session.emit(MpvEventPropertyInt('network-held', 0));
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 1));
+    await settle();
+    expect(player.state.network.wait, NetworkWait.none);
+    expect(timers.live, isEmpty);
+    expect(player.state.network.buffering, isFalse);
+  });
+
+  test('clearPlaylist(keepCurrent: true) keeps the wait of the held entry '
+      'it keeps', () async {
+    session.reads['playlist'] = (0, _playlist([6, 7, 8], current: 7));
+    await heldAt42();
+    await player.clearPlaylist(keepCurrent: true);
+    await settle();
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    expect(timers.live, isNotEmpty);
+    timers.fire();
+    await settle();
+    expect(session.commands.last, ['seek', '42.000000', 'absolute']);
+  });
+
+  test('stop(keepPlaylist: true) of an entry that waits after a failed open '
+      'keeps it: play() opens it again', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await openFails(5, _causeNetwork);
+    await player.stop(keepPlaylist: true);
+    await settle();
+    expect(player.state.network.wait, NetworkWait.none);
+    session.reads['idle-active'] = (0, 'yes');
+    session.commands.clear();
+    await player.play();
+    await settle();
+    expect(session.commands, contains(equals(['playlist-play-index', '0'])));
+  });
+
   test('a failed attempt carries the media of the entry', () async {
     session.reads['playlist'] = (0, _playlist([5]));
     await openFails(5, _causeNetwork);

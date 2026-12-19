@@ -38,6 +38,10 @@ final class _RecoveryDriver {
   /// The entry that failed to open and that the idle core keeps.
   int? _idleKept;
 
+  /// The entry the driver opens again ([_tryOpen]): its START_FILE is the
+  /// attempt, not a new start of the user.
+  int? _opening;
+
   /// The last values of the core's flags, so a repeat does nothing.
   bool _held = false;
   bool _readError = false;
@@ -68,14 +72,20 @@ final class _RecoveryDriver {
 
   // ── The core ──────────────────────────────────────────────────────────
 
-  /// mpv started entry [entryId]: an episode of another entry ends.
+  /// mpv started entry [entryId]: an episode ends, but for the start of
+  /// its own entry that the driver asked for. The user who starts the
+  /// waiting entry again (a jump to it) starts it anew.
   void onStartFile(int entryId) {
+    final own = _opening == entryId;
+    _opening = null;
     _current = entryId;
     _idleKept = null;
     _held = false;
     _readError = false;
     final waiting = _machine.entryId;
-    if (waiting != null && waiting != entryId) _run(_machine.reset());
+    if (waiting != null && (waiting != entryId || !own)) {
+      _run(_machine.reset());
+    }
   }
 
   /// The current entry opened.
@@ -178,6 +188,7 @@ final class _RecoveryDriver {
   /// The player moved away from the entry: no wait.
   void reset() {
     _idleKept = null;
+    _opening = null;
     _run(_machine.reset());
   }
 
@@ -297,6 +308,7 @@ final class _RecoveryDriver {
       }
       return;
     }
+    _opening = entryId;
     await _player._calls.command(['playlist-play-index', '$index']);
   }
 }

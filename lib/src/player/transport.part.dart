@@ -50,11 +50,12 @@ final class _Transport {
   }
 
   /// Claims the load epoch for a content-replacing call: every earlier
-  /// load in flight is superseded from now on.
-  _LoadTicket claimLoad() {
+  /// load in flight is superseded from now on. With [keepWait] the entry
+  /// that waits for the network stays (a clear that keeps it).
+  _LoadTicket claimLoad({bool keepWait = false}) {
     // The load replaces the content: an entry that waits for the network
     // waits no more.
-    _player._recovery.reset();
+    if (!keepWait) _player._recovery.reset();
     return _LoadTicket(_player, _machine.claimLoad());
   }
 

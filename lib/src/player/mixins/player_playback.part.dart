@@ -302,7 +302,12 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     final starts = _entries.starts;
     // Execute in-flight transport writes first; see [CoreCalls.settleWrites].
     await _calls.settleWrites();
-    final stoppedId = keepPlaylist ? await _currentEntryId() : null;
+    // With no current entry, the one already kept stays: an entry that
+    // waits after a failed open, which the idle core keeps, or an earlier
+    // kept stop.
+    final stoppedId = keepPlaylist
+        ? await _currentEntryId() ?? _kept.stopped
+        : null;
     await _calls.commandChecked(['stop', if (keepPlaylist) 'keep-playlist']);
     // A load called meanwhile, or the file it started, has the last word:
     // no entry to start again, no stopped state over its playback.
