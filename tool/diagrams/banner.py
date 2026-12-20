@@ -4,9 +4,11 @@ A 1280x320 card with its own ground, so it reads on light and dark pages
 and on pub.dev: a light blue tint on the left with the icon, the wordmark
 and the tagline, a navy band on the right, and a frame of the mpv_studio
 player (imgs/playback.gif) in a window that sits across the two. The
-cursor the recording caught over the waveform is painted out with the
-same pixels from a nearby frame, where that part of the waveform is
-identical and the pointer is elsewhere.
+window shows the top of the frame (CROP): the sidebar, the cover, the
+title and the waveform with its chapters. The pointer the recording
+caught over the spectrum stays below the cut; if a frame shows it in
+view, it is painted out with the same pixels from a frame where it is
+elsewhere (DONOR, PATCH).
 
 The SVG is drawn in a temporary directory and exported at 3x with
 rsvg-convert, so the text uses Fira Sans from the system. Pillow reads
@@ -29,6 +31,7 @@ CAP = 0.691             # Fira Sans Medium cap height, in em
 FRAME = 0               # the player at the start of the loop, the pointer over the spectrum below the cut
 DONOR = 0               # no pointer to paint out in the visible part
 PATCH = (880, 40, 1060, 345)  # where to paint the pointer out when FRAME shows it in view
+CROP = (0, 0, 1090, 620)      # the sidebar and the now playing column, down past the waveform
 
 
 def esc(t):
@@ -79,6 +82,7 @@ def screenshot():
     diff = ImageChops.difference(frame.crop(box), donor.crop(box)).convert('L')
     mask = diff.point(lambda v: 255 if v > 12 else 0)
     frame.paste(donor.crop(box), box[:2], mask)
+    frame = frame.crop(CROP)
     buf = io.BytesIO()
     frame.save(buf, 'PNG')
     return frame.size, 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
@@ -86,7 +90,7 @@ def screenshot():
 
 def banner_svg():
     (fw, fh), uri = screenshot()
-    sw = 536                      # the bottom edge cuts under the artist line
+    sw = 536                      # the bottom edge cuts under the waveform
     sh = sw * fh / fw
     sx, sy = 664, 48
     b = [f'<clipPath id="card"><rect width="{W}" height="{H}" rx="{R}"/></clipPath>',

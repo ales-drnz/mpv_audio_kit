@@ -1,6 +1,6 @@
 Catch failed loads, cut streams, a silent output and failed calls, and read the logs.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/error_streams.png" width="100%" alt="Error streams: file ends, log messages and output changes each reach a stream, and errors also reach stream.error">
+<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/error_streams.png" width="100%" alt="Error streams: file ends, network waits, log messages and output changes each reach a stream, and errors also reach stream.error">
 
 ## Error stream
 

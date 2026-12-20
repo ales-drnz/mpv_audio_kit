@@ -164,6 +164,8 @@ The player tries the entry again after 1, 2, 4, 8, 16 and then every 30 seconds,
 - A pause stops the attempts. `play()` and `retry()` try at once, with a new budget. A `seek()` of an entry that stopped while it played reads it again from the target. A stop, an open or a jump ends the wait, also a jump to the entry that waits.
 - Paused, the wait ends as soon as the entry reads again. Playing, it ends once the playback passes where the entry stopped.
 
+<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/network_wait.png" width="100%" alt="Waiting for the network: the phase goes from reading to waiting, each failed attempt is a NetworkError, and the wait ends when an attempt reads or after giveUpAfter, when retry() tries again">
+
 ```dart
 await player.setNetworkRecovery(const NetworkRecovery(giveUpAfter: Duration(minutes: 30)));
 

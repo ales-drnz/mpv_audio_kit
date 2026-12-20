@@ -131,12 +131,15 @@ def cover(t):
 
 
 def errors(t):
-    d = D('error_streams', 438, t, 'Which events feed stream.error, endFile, audioOutputState and the two logs')
-    rows = [90, 190, 290, 390]
+    d = D('error_streams', 538, t,
+          'Which events feed stream.error, endFile, networkWait, audioOutputState and the two logs')
+    rows = [90, 190, 290, 390, 490]
     sx, dx, ex = 118, 465, 840        # column centers: source, every event, errors only
-    src = [('end of a file', 'mpv end-file event'), ('log message', 'mpv, any level'),
-           ('audio output', 'opens, plays, fails'), ('the library', 'hook timeouts, resolver errors')]
-    dst = [('stream.endFile', 'every file end'), ('stream.log', 'every message'),
+    src = [('end of a file', 'mpv end-file event'), ('a network error', 'the entry waits'),
+           ('log message', 'mpv, any level'), ('audio output', 'opens, plays, fails'),
+           ('the library', 'hook timeouts, resolver errors')]
+    dst = [('stream.endFile', 'every file end'), ('stream.networkWait', 'phase, attempts, next try'),
+           ('stream.log', 'every message'),
            ('stream.audioOutputState', 'closed, initializing, active, failed'),
            ('stream.internalLog', 'prefix mpv_audio_kit')]
     for x, h in ((sx, 'source'), (dx, 'every event'), (ex, 'errors only')):
@@ -147,7 +150,7 @@ def errors(t):
         d.arrow(f'M{sx + 102},{y} L{dx - 139},{y}')
     # the error collector
     cl, cw = ex - 100, 200
-    lg = (rows[1] + rows[2]) / 2 + 50         # where the one LogError sits
+    lg = (rows[2] + rows[3]) / 2 + 50         # where the one LogError sits
     top, bot = rows[0] - 28, lg + 46
     d.add(f'<rect x="{cl}" y="{top}" width="{cw}" height="{bot - top}" rx="14" fill="{NAVY}"/>')
     d.text(ex, top + 30, 'stream.error', size=14, mono=True, color='#FFFFFF', weight=600)
@@ -157,16 +160,18 @@ def errors(t):
         d.add(f'<rect x="{cl + 16}" y="{y - 15}" width="{cw - 32}" height="30" rx="6" fill="#FFFFFF" fill-opacity="0.12"/>')
         d.text(ex, y + 4.5, name, size=13, mono=True, color='#FFFFFF', weight=600)
 
-    # end of a file: straight across
+    # end of a file and a network error: straight across
     fork = sx + 144
-    ly = rows[0] + 50
-    d.dot(fork, rows[0], kind='fail', r=4)
-    d.arrow(f'M{fork},{rows[0]} L{fork},{ly} L{cl - 4},{ly}', kind='fail')
-    d.text((dx + 135 + cl) / 2, ly - 9, 'when error < 0', color='fail')
-    kind(ly, 'EndFileError')
+    for y, cond, name in ((rows[0], 'when error < 0, unless the entry waits', 'EndFileError'),
+                          (rows[1], 'an attempt fails, or the player gives up', 'NetworkError')):
+        ly = y + 50
+        d.dot(fork, y, kind='fail', r=4)
+        d.arrow(f'M{fork},{y} L{fork},{ly} L{cl - 4},{ly}', kind='fail')
+        d.text(cl - 44, ly - 9, cond, anchor='end', color='fail')
+        kind(ly, name)
     # log message and audio output: two arrows into one LogError
     turn = cl - 30
-    for y, cond, k in ((rows[1], 'at error or fatal', -9), (rows[2], 'when failed or silent', 9)):
+    for y, cond, k in ((rows[2], 'at error or fatal', -9), (rows[3], 'when failed or silent', 9)):
         ly = y + 50
         d.dot(fork, y, kind='fail', r=4)
         d.arrow(f'M{fork},{y} L{fork},{ly} L{turn},{ly} L{turn},{lg + k} L{cl - 4},{lg + k}', kind='fail')
