@@ -86,8 +86,8 @@ final class TryRead extends RecoveryEffect {
   String toString() => 'TryRead';
 }
 
-/// Seek the held entry to where it waits, which reads it again
-/// (`network-held`).
+/// Read the held entry again (`network-held`): from the end of its cache,
+/// or by a seek to where it waits when the core cannot.
 @internal
 final class TryHeld extends RecoveryEffect {
   const TryHeld._();

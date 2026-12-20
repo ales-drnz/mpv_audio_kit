@@ -6,13 +6,15 @@ part of 'player.dart';
 /// The recovery of an entry from a network error ([Player.setNetworkRecovery]).
 ///
 /// The core does not move on from a network error (patch network_hold of
-/// libmpv-scripts, `network-hold`): it holds the entry where the reading
-/// stopped (`network-held`), or, when the entry failed to open, goes idle
-/// and keeps the playlist where it is. This driver hands those signals to
-/// [RecoveryMachine], which decides when to try again, and carries out
-/// what it asks: a read again from the end of the cache, a seek to where
-/// the entry is held, a new open of the entry, an error, the give-up, and
-/// the state.
+/// libmpv-scripts, `network-hold`): the reading of the entry waits where it
+/// stopped, the decoder untouched, and the player waits for the cache once
+/// it played out (`network-held`), or, when the entry failed to open, the
+/// core goes idle and keeps the playlist where it is. This driver hands
+/// those signals to [RecoveryMachine], which decides when to try again, and
+/// carries out what it asks: a read again from the end of the cache (also
+/// of a held entry, so the decoder goes on sample for sample), a seek to
+/// where the entry is held when the core cannot read in place, a new open
+/// of the entry, an error, the give-up, and the state.
 ///
 /// An entry that failed to open is kept as after a stop that keeps the
 /// playlist ([KeptStop]): the state shows it current, a next or previous
@@ -282,8 +284,10 @@ final class _RecoveryDriver {
     );
   }
 
-  /// Reads the held entry again with a seek to where it waits. One that
-  /// cannot seek opens again from its start, if that loses nothing.
+  /// Reads the held entry again from the end of its cache, with no seek:
+  /// the decoder goes on where it stopped. When the core cannot (nothing
+  /// was read yet), a seek to where the entry waits reads it again. One
+  /// that cannot seek opens again from its start, if that loses nothing.
   Future<void> _tryHeld(int epoch) async {
     final position = _player._state.playback.position;
     final seekable = await _player._readString('seekable') == 'yes';
@@ -297,6 +301,13 @@ final class _RecoveryDriver {
       );
       return;
     }
+    try {
+      await _player._calls.prop('demuxer-read-retry', 'yes');
+      return;
+    } on MpvCommandException {
+      // Nothing to resume from: the seek below.
+    }
+    if (epoch != _epoch || _player._disposed) return;
     await _player._calls.command([
       'seek',
       durationToSeconds(position).toStringAsFixed(6),
@@ -304,10 +315,10 @@ final class _RecoveryDriver {
     ]);
   }
 
-  /// Tries the read again from the end of the cache. The core refuses it
-  /// once it holds the entry, or once the decoder reached its end: the hold
-  /// then reads it again by a seek, and the end of the entry ends the wait.
-  /// Neither in time, the deadline of the attempt reports it failed.
+  /// Tries the read again from the end of the cache, while it plays. The
+  /// core refuses it when it cannot: the hold that follows reads it again,
+  /// and the end of the entry ends the wait. Neither in time, the deadline
+  /// of the attempt reports it failed.
   Future<void> _tryRead() async {
     try {
       await _player._calls.prop('demuxer-read-retry', 'yes');

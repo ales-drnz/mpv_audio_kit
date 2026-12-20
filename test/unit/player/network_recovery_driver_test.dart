@@ -178,7 +178,8 @@ void main() {
     expect(player.state.playback.playWhenReady, isTrue);
   });
 
-  test('a held entry is read again by a seek to where it waits', () async {
+  test('a held entry is read again from the end of its cache, with no '
+      'seek: the decoder goes on', () async {
     session.startFile(7);
     session.emit(MpvEventFileLoaded());
     session.emit(MpvEventPropertyDouble('time-pos', 42));
@@ -190,7 +191,8 @@ void main() {
 
     timers.fire();
     await settle();
-    expect(session.commands.last, ['seek', '42.000000', 'absolute']);
+    expect(session.properties['demuxer-read-retry'], 'yes');
+    expect(session.commands.where((c) => c.first == 'seek'), isEmpty);
 
     // The server is back: the core reads again and the playback passes the
     // point it stopped at.
@@ -198,6 +200,23 @@ void main() {
     session.emit(MpvEventPropertyDouble('time-pos', 42.5));
     await settle();
     expect(player.state.network.wait, NetworkWait.none);
+  });
+
+  test('a held entry the core cannot read again in place (nothing read '
+      'yet) is read again by a seek to where it waits', () async {
+    session.writeRc = (name, _) => name == 'demuxer-read-retry'
+        ? MpvError.mpvErrorPropertyError
+        : MpvError.mpvErrorSuccess;
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    session.reads['seekable'] = (0, 'yes');
+    await settle();
+    timers.fire();
+    await settle();
+    expect(session.requests, contains('set demuxer-read-retry'));
+    expect(session.commands.last, ['seek', '42.000000', 'absolute']);
   });
 
   test('a read error while the cache plays tries the read again', () async {
@@ -479,7 +498,7 @@ void main() {
     expect(timers.live, isNotEmpty);
     timers.fire();
     await settle();
-    expect(session.commands.last, ['seek', '42.000000', 'absolute']);
+    expect(session.properties['demuxer-read-retry'], 'yes');
   });
 
   test('stop(keepPlaylist: true) of an entry that waits after a failed open '
@@ -597,7 +616,7 @@ void main() {
   });
 
   test('the cache runs dry during a read error: the hold takes over and '
-      'a seek reads again', () async {
+      'reads again in place', () async {
     await playsWithCache();
     session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
     await settle();
@@ -610,11 +629,11 @@ void main() {
     session.properties.remove('demuxer-read-retry');
     timers.fire();
     await settle();
-    expect(session.commands.last, ['seek', '40.000000', 'absolute']);
+    expect(session.properties['demuxer-read-retry'], 'yes');
     expect(
-      session.properties['demuxer-read-retry'],
-      isNull,
-      reason: 'a held entry is not read again in place',
+      session.commands.where((c) => c.first == 'seek'),
+      isEmpty,
+      reason: 'a held entry is read again in place',
     );
   });
 
