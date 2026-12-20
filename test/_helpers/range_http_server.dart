@@ -205,6 +205,15 @@ final class RangeHttpServer {
   /// bytes; the GETs after it are served in full.
   int? dropAfterBytes;
 
+  /// When set, the first GET whose body reaches this byte of the file has
+  /// its connection closed there, whatever offset it started from: a cut
+  /// at a point of the file, not of a request (the open of a WAV reads a
+  /// first block and seeks back, so its first GET never gets that far).
+  /// What follows a [dropAfterBytes] cut follows this one too. With no
+  /// [bytesPerSecond] a GET the client left can reach it in the socket
+  /// buffers.
+  int? cutAtOffset;
+
   /// After a [dropAfterBytes] cut, answer 503 to every GET that tries to
   /// resume the body from where it was cut, so the client cannot complete
   /// that download; a GET from anywhere else is served.
@@ -228,6 +237,12 @@ final class RangeHttpServer {
   /// After a [dropAfterBytes] cut, every connection is accepted and never
   /// answered until [comeBack], as by a host that drops the packets.
   bool blackholeAfterDrop = false;
+
+  /// After a [dropAfterBytes] cut, every GET, from any offset, is answered
+  /// with this status, an empty body and [retryAfter], until [comeBack]: a
+  /// signed URL that expired (403), a file removed (404), a server that
+  /// sheds load (503).
+  int? statusAfterDrop;
 
   /// The next GET of each path here is answered with that status and an
   /// empty body; the GETs after it are served.
@@ -267,6 +282,7 @@ final class RangeHttpServer {
   int? _cutAt;
   DateTime? _downUntil;
   bool _outage = false;
+  int? _status;
 
   final List<ServedRequest> _requests = [];
   final Stopwatch _clock = Stopwatch()..start();
@@ -337,6 +353,7 @@ final class RangeHttpServer {
   /// next connection is answered.
   void comeBack() {
     _outage = false;
+    _status = null;
     blackhole = false;
     _downUntil = null;
     _event(ServerEventKind.up);
@@ -489,8 +506,10 @@ final class RangeHttpServer {
     }
     final name = path.startsWith('/') ? path.substring(1) : path;
     final queued = statuses[name];
-    if (method == 'GET' && queued != null && queued.isNotEmpty) {
-      final status = queued.removeAt(0);
+    final fixed = _status;
+    if (method == 'GET' &&
+        (fixed != null || (queued != null && queued.isNotEmpty))) {
+      final status = fixed ?? queued!.removeAt(0);
       req.status = status;
       await _writeHead(client, status, {
         'Content-Length': '0',
@@ -661,6 +680,12 @@ final class RangeHttpServer {
         return;
       }
       var n = to - pos < chunkSize ? to - pos : chunkSize;
+      final at = cutAtOffset;
+      if (at != null && req.method == 'GET' && pos < at && pos + n >= at) {
+        // Taken only by the GET that gets there.
+        cutAtOffset = null;
+        drop = req.bytesSent + (at - pos);
+      }
       if (drop != null && req.bytesSent + n > drop) {
         final left = drop - req.bytesSent;
         if (frame != null && cutInsideChunk) {
@@ -700,7 +725,10 @@ final class RangeHttpServer {
         if (downFor != null) _downUntil = DateTime.now().add(downFor);
         if (outageAfterDrop) _outage = true;
         if (blackholeAfterDrop) blackhole = true;
-        if (downFor != null || outageAfterDrop) _event(ServerEventKind.down);
+        _status = statusAfterDrop;
+        if (downFor != null || outageAfterDrop || _status != null) {
+          _event(ServerEventKind.down);
+        }
         return;
       }
       if (pos >= to) break;

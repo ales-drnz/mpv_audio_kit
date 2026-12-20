@@ -109,7 +109,10 @@ void main() {
       }
       await player.setAudioDriver('pcm');
       if (outage != _Outage.none) {
-        server.dropAfterBytes = (bytes.length * 0.4).round();
+        server.cutAtOffset = (bytes.length * 0.4).round();
+        // So a GET the client left (the open of a WAV reads a block and
+        // seeks back) does not run to the cut in the socket buffers.
+        server.bytesPerSecond = 8 << 20;
         // Short: down 2 s from the cut, inside FFmpeg's own reconnect,
         // which waits 1, 2, 4 s between its tries. Long: until comeBack.
         if (outage == _Outage.short) {

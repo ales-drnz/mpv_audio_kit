@@ -293,6 +293,95 @@ void main() {
         },
       );
 
+      test('HTTP 403 after the cut: opened again, it goes on from where it '
+          'stopped', () async {
+        final lab = await start(
+          fault: (a) => a
+            ..dropAfterBytes = (flac.length * 0.4).round()
+            ..statusAfterDrop = 403,
+        );
+        await openBoth(lab);
+        await twoAttempts(lab);
+        lab.expectHeld();
+        expect(lab.netErrors.map((e) => e.cause).toSet(), {
+          NetworkCause.blocked,
+        }, reason: lab.describe());
+        final stopped = lab.player.state.playback.position;
+        final before = lab.a.gets('/a.flac').length;
+        var lowest = stopped;
+        final sub = lab.player.stream.position.listen((p) {
+          if (lab.wait.phase == NetworkWaitPhase.none && p < lowest) {
+            lowest = p;
+          }
+        });
+        addTearDown(sub.cancel);
+        await lab.expectRecovers(back: lab.a.comeBack);
+        final after = lab.a.gets('/a.flac').skip(before).toList();
+        expect(
+          after.first.start,
+          0,
+          reason: 'a new open of the URL\n${lab.describe()}',
+        );
+        expect(
+          lowest,
+          greaterThan(stopped - const Duration(seconds: 2)),
+          reason:
+              'it went on from ${stopped.inMilliseconds} ms, not from '
+              'the start\n${lab.describe()}',
+        );
+      });
+
+      test('HTTP 404 after the cut: the next entry, with no wait', () async {
+        final lab = await start(
+          fault: (a) => a
+            ..dropAfterBytes = (flac.length * 0.4).round()
+            ..statusAfterDrop = 404,
+        );
+        await openBoth(lab);
+        await lab.until(() => lab.index == 1, 'the next entry');
+        expect(lab.netErrors, isEmpty, reason: lab.describe());
+        expect(
+          lab.waits.where((w) => w.phase == NetworkWaitPhase.waiting),
+          isEmpty,
+          reason: lab.describe(),
+        );
+      });
+
+      test(
+        'HTTP 503 with Retry-After 9 after the cut: no attempt sooner',
+        () async {
+          final lab = await start(
+            fault: (a) => a
+              ..dropAfterBytes = (flac.length * 0.4).round()
+              ..statusAfterDrop = 503
+              ..retryAfter = '9',
+          );
+          await openBoth(lab);
+          await lab.until(
+            () => lab.wait.phase == NetworkWaitPhase.waiting,
+            'the wait',
+          );
+          final requests = lab.a.gets('/a.flac').length;
+          final at = DateTime.now();
+          await lab.until(
+            () => lab.a.gets('/a.flac').length > requests,
+            'the next attempt',
+            seconds: 20,
+          );
+          final took = DateTime.now().difference(at);
+          expect(lab.wait.cause, NetworkCause.server, reason: lab.describe());
+          expect(
+            took,
+            greaterThan(const Duration(milliseconds: 8000)),
+            reason:
+                'the attempt came after ${took.inMilliseconds} ms\n'
+                '${lab.describe()}',
+          );
+          lab.expectHeld();
+          await lab.expectRecovers(back: lab.a.comeBack);
+        },
+      );
+
       test('a pause stops the attempts; play() tries at once', () async {
         final lab = await start(fault: cut);
         await openBoth(lab);
