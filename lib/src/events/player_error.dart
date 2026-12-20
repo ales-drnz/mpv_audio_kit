@@ -11,9 +11,10 @@ import '../types/enums/log_level.dart';
 import '../types/state/network_wait.dart';
 
 /// Typed error events delivered on [PlayerStream.error]. A sealed union
-/// over [EndFileError] (playback failures) and [LogError]
-/// (`error` or `fatal` log lines from an mpv subsystem). Pattern-match on
-/// the variant to distinguish them.
+/// over [EndFileError] (playback failures), [NetworkError] (an entry that
+/// waits for the network) and [LogError] (`error` or `fatal` log lines
+/// from an mpv subsystem). Pattern-match on the variant to distinguish
+/// them.
 ///
 /// ```dart
 /// player.stream.error.listen((error) {

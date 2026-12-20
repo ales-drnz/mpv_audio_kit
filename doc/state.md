@@ -64,7 +64,7 @@ if (i >= 0 && i < playlist.items.length) {
 player.stream.playbackState.listen((phase) {
   switch (phase) {
     case MpvPlaybackState.idle:      // no file loaded
-    case MpvPlaybackState.loading:   // a file opens
+    case MpvPlaybackState.loading:   // a file opens, or waits to read again
     case MpvPlaybackState.buffering: // waits for the network during playback
     case MpvPlaybackState.playing:   // produces audio
     case MpvPlaybackState.paused:    // a file is loaded, no audio
@@ -83,7 +83,7 @@ A paused live stream is `paused`, not `idle`.
 | `playing` | A spinner. It turns false during seeks and buffering |
 | `playWhenReady && playing` | Audio comes out now |
 | `completed` | The end of the last entry. It stays false between entries and while a loop is on |
-| `buffering` | A file opens. A stall during playback shows on `pausedForCache` |
+| `buffering` | A file opens, or the entry waits for the network (`state.network.wait`). A stall during playback shows on `pausedForCache` |
 | `cacheBufferingState` | A buffering indicator, from 0 to 100 |
 
 `bufferingPercentage` compares the cache with `state.settings.cache.secs`. It stays near 0 with the default cache size, so prefer `cacheBufferingState` or `bufferDuration` against your own target.
@@ -98,7 +98,7 @@ A paused live stream is `paused`, not `idle`.
 | Playlist and tracks | `playlist`, `loop`, `shuffle`, `tracks`, `chapters` | The queue and its entries |
 | Output | `audioDevice`, `audioDevices`, `audioParams`, `audioOutParams`, `systemVolume` | Devices and the format that plays |
 | Effects | `audioEffects`, `replayGain`, `gapless` | The effects chain |
-| Network and cache | `cache`, `pausedForCache`, `cacheSpeed`, `demuxerCacheState` | Buffering and download speed |
+| Network and cache | `cache`, `pausedForCache`, `cacheSpeed`, `demuxerCacheState`, `networkWait` | Buffering, download speed and the wait for the network |
 | File | `metadata`, `coverArt`, `mediaTitle`, `fileFormat`, `fileSize`, `path` | Tags and file details |
 | Timing | `audioPts`, `timeRemaining`, `playtimeRemaining` | Time left, with or without the rate |
 | A-B loop | `abLoopA`, `abLoopB`, `abLoopCount`, `remainingAbLoops` | The loop section |
