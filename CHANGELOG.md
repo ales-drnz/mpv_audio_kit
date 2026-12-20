@@ -1,3 +1,39 @@
+## [0.9.0] - 20-12-2026
+
+### libmpv-r30
+**All platforms**
+- The libraries say `mpv v0.42.0+r30`, on the mpv 0.42.0 and FFmpeg 9.0.3 of r28.
+- The property `network-hold`: a network error keeps the entry where its reading stopped, and a file that failed to open for the network leaves the player idle on it, with the playlist kept. `network-held` says the entry waits.
+- The property `demuxer-read-retry` reads again from the end of the cache while the cache still plays, with no gap.
+- END_FILE says why a file failed to open: the network, the content, a block or the server.
+- An HLS segment lost to the network ends the reading instead of being skipped, and a seek reads it again.
+- The read again after a read error no longer gives the decoder a frame cut short.
+- OpenSSL 4.1.1, HarfBuzz 15.2.0, fontconfig 2.18.4, xz 5.8.5 and expat 2.11.0.
+
+**Linux**
+- libunibreak 8.0.1.
+
+### All platforms
+**Breaking**
+- A network error keeps the entry: the player tries it again after 1, 2, 4, 8, 16 and then every 30 seconds, and pauses on it after 5 minutes. Up to 0.8 the queue moved to the next entry. See MIGRATION.md.
+- `NetworkError` is a new `PlayerError`, so a `switch` over `PlayerError` needs a case for it. A file that failed to open on the network is no `EndFileError` any more.
+- FFmpeg no longer retries a failed open: `reconnect_on_network_error` left the default `stream-lavf-o`.
+
+**Added**
+- `setNetworkRecovery` sets how long the player tries, or turns the recovery off, as up to 0.8.
+- `state.network.wait` and `player.stream.networkWait` tell the attempts and when the next one is due.
+- `retry` tries the entry that waits at once, also paused or after the give-up.
+- `NetworkError` on `player.stream.error` reports each attempt that fails, with its cause, and the give-up.
+
+**Changed**
+- Flutter 3.41 is the minimum, raised from 3.38.10. flutter-webos builds with Flutter 3.47.9.
+- On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache starts at 64 MiB ahead and 16 MiB behind, in place of 150 and 50.
+- On Android `audioMediaRole` is on by default, as in mpv-android.
+
+### Web
+**Fixed**
+- The error of a live PCM source made before the module loaded names `player.initialized`. It named `player.ready`, which does not exist.
+
 ## [0.8.3] - 15-12-2026
 
 ### libmpv-r29
