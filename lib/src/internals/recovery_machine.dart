@@ -337,9 +337,7 @@ final class RecoveryMachine {
     // attempt goes out whatever the budget says, and the attempt the
     // sleep cut short counts as no failure. The give-up, if it is due,
     // comes at its answer.
-    if (due != null &&
-        !e.paused &&
-        _now().isAfter(due.add(_delay(e.attempt)))) {
+    if (_slept(e, due)) {
       e.inFlight = false;
       e.confirming = false;
       return _attempt(e, force: true);
@@ -480,6 +478,9 @@ final class RecoveryMachine {
   // with none for some (smb2 with no network-timeout). A new attempt would
   // cut that short: the deadline only checks the budget, so a read that
   // never goes on still gives up.
+  bool _slept(_Episode e, DateTime? due) =>
+      due != null && !e.paused && _now().isAfter(due.add(_delay(e.attempt)));
+
   List<RecoveryEffect> _watch(_Episode e) {
     final budget = giveUpAfter;
     if (budget != null && !_now().isBefore(e.since.add(budget))) {
