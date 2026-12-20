@@ -308,6 +308,12 @@ void main() {
       expect(r.fire(), [TryHeld.effect]);
       expect(r.run(r.m.unseekable(canReopen: true)), [const TryOpen(7)]);
       expect(r.m.mode, RecoveryMode.open);
+      expect(
+        r.timer,
+        isNull,
+        reason: 'the open ends with END_FILE: no deadline of the held '
+            'attempt left to start it again',
+      );
       // The open fails: an attempt that failed, on the open from now on.
       expect(r.run(r.m.openFailed(7, NetworkCause.network)), [
         const ReportFailure(NetworkCause.network, 1),

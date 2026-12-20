@@ -385,7 +385,8 @@ final class RecoveryMachine {
     if (!canReopen) return _giveUp(e);
     e.mode = RecoveryMode.open;
     e.resumeAt = Duration.zero;
-    return _publish([TryOpen(e.entryId)]);
+    // The open ends with END_FILE: no deadline, as for any open.
+    return _publish([..._cancel(e), TryOpen(e.entryId)]);
   }
 
   /// The player moved away from the entry, or the recovery was turned
