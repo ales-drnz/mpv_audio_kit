@@ -290,8 +290,16 @@ final class _RecoveryDriver {
   /// that cannot seek opens again from its start, if that loses nothing.
   Future<void> _tryHeld(int epoch) async {
     final position = _player._state.playback.position;
+    // A seek of the user in between is an attempt of its own: this one
+    // stops, or its seek would undo it.
+    final attempt = _machine.wait.attempt;
+    bool stale() =>
+        epoch != _epoch ||
+        _player._disposed ||
+        _machine.wait.attempt != attempt ||
+        _machine.mode != RecoveryMode.held;
     final seekable = await _player._readString('seekable') == 'yes';
-    if (epoch != _epoch || _player._disposed) return;
+    if (stale()) return;
     if (!seekable) {
       final live = _player._state.playback.duration == Duration.zero;
       _run(
@@ -307,7 +315,7 @@ final class _RecoveryDriver {
     } on MpvCommandException {
       // Nothing to resume from: the seek below.
     }
-    if (epoch != _epoch || _player._disposed) return;
+    if (stale()) return;
     await _player._calls.command([
       'seek',
       durationToSeconds(position).toStringAsFixed(6),

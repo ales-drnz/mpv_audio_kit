@@ -219,6 +219,31 @@ void main() {
     expect(session.commands.last, ['seek', '42.000000', 'absolute']);
   });
 
+  test('a seek of the user while an attempt on the held entry waits for '
+      'the core is not undone by the seek of the attempt', () async {
+    session.writeRc = (name, _) => name == 'demuxer-read-retry'
+        ? MpvError.mpvErrorPropertyError
+        : MpvError.mpvErrorSuccess;
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyDouble('duration', 300));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    session.reads['seekable'] = (0, 'yes');
+    await settle();
+    session.hold();
+    timers.fire();
+    await settle();
+    final seek = player.seek(const Duration(seconds: 60));
+    await settle();
+    session.release();
+    await seek;
+    await settle();
+    expect(session.commands.where((c) => c.first == 'seek').map((c) => c[1]), [
+      '60.000000',
+    ], reason: 'the attempt seeks no more once the user moved');
+  });
+
   test('a read error while the cache plays tries the read again', () async {
     session.startFile(7);
     session.emit(MpvEventFileLoaded());
