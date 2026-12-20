@@ -60,10 +60,11 @@ void main() {
     Future<({String pcm, String report})> play(
       String name,
       Uint8List bytes,
-      _Outage outage,
-    ) async {
-      final server = await RangeHttpServer.start({name: bytes});
-      final pcm = '${out.path}/${outage.name}_$name.wav';
+      _Outage outage, {
+      ServeMode mode = ServeMode.ranges,
+    }) async {
+      final server = await RangeHttpServer.start({name: bytes}, mode: mode);
+      final pcm = '${out.path}/${outage.name}_${mode.name}_$name.wav';
       final player = await buildPlayer(
         configuration: const PlayerConfiguration(),
       );
@@ -159,19 +160,29 @@ void main() {
       'n.opus',
       'n.m4a',
       'n_frag.m4a',
+      'n.aac',
       'n.mka',
       'n.webm',
       'n.ogg',
       'n.wav',
     ];
+    // The size hidden, as a live radio serves (Icecast): the cut resumes
+    // with a range, and the end of the body is its close.
+    const unknownSize = ['n.aac', 'n.mp3'];
     for (final outage in [_Outage.short, _Outage.long]) {
-      for (final f in formats) {
+      for (final (f, mode) in [
+        for (final f in formats) (f, ServeMode.ranges),
+        for (final f in unknownSize) (f, ServeMode.rangesUnknownSize),
+      ]) {
+        final served = mode == ServeMode.ranges ? '' : ', size unknown';
         test(
-          '$f cut at 40 %, ${outage.name} outage: the clean samples',
+          '$f$served cut at 40 %, ${outage.name} outage: the clean samples',
           () async {
             final bytes = File('$_lab/$f').readAsBytesSync();
-            final clean = await play(f, bytes, _Outage.none);
-            final cut = await play(f, bytes, outage);
+            // The clean play from the same server: an MP3 of unknown size keeps
+            // its encoder padding at the end, as mpv cannot trim it there.
+            final clean = await play(f, bytes, _Outage.none, mode: mode);
+            final cut = await play(f, bytes, outage, mode: mode);
             final a = _samples(clean.pcm);
             final b = _samples(cut.pcm);
             var first = -1;
@@ -182,7 +193,7 @@ void main() {
               }
             }
             final line =
-                '$f ${outage.name}: clean ${a.length} bytes, cut '
+                '$f$served ${outage.name}: clean ${a.length} bytes, cut '
                 '${b.length} bytes, first difference at byte $first';
             // ignore: avoid_print
             print(line);

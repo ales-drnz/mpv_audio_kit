@@ -9,6 +9,8 @@
 - END_FILE says why a file failed to open: the network, the content, a block or the server.
 - `demuxer-read-cause` says why a read stopped, and `demuxer-retry-after` the wait the server asked for. A file gone or a 404 in the middle of a track ends it, as before, instead of holding it.
 - A body cut short ends with the HTTP error of its last resume, and no longer with EIO for every error.
+- The resume of a read waits the `Retry-After` of the server.
+- A file or a transcode whose size the server hides goes on after a cut, as in FFmpeg 9.1. It ended at the cut.
 - An HLS segment lost to the network ends the reading instead of being skipped, and a seek reads it again.
 - The read again after a read error no longer gives the decoder a frame cut short.
 - OpenSSL 4.1.1, HarfBuzz 15.2.0, fontconfig 2.18.4, xz 5.8.5 and expat 2.11.0.
