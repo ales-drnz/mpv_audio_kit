@@ -233,14 +233,14 @@ final class RecoveryMachine {
 
   final DateTime Function() _now;
 
-  /// The delays before each attempt; the last one repeats.
+  /// The delays before each attempt; the last one repeats. The network
+  /// that comes back is found by the next attempt, so the last delay is
+  /// also the longest the user waits for it once back: 5 s, as ExoPlayer.
   static const backoff = [
     Duration(seconds: 1),
     Duration(seconds: 2),
     Duration(seconds: 4),
-    Duration(seconds: 8),
-    Duration(seconds: 16),
-    Duration(seconds: 30),
+    Duration(seconds: 5),
   ];
 
   /// How long an episode lasts before the machine gives up; `null` never.

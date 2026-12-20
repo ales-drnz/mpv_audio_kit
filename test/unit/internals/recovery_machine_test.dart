@@ -90,12 +90,12 @@ void main() {
       expect(delays, [
         _s * 2,
         _s * 4,
-        _s * 8,
-        _s * 16,
-        _s * 30,
-        _s * 30,
-        _s * 30,
-        _s * 30,
+        _s * 5,
+        _s * 5,
+        _s * 5,
+        _s * 5,
+        _s * 5,
+        _s * 5,
       ]);
     });
 
@@ -158,8 +158,8 @@ void main() {
       expect(r.delay, _s * 4);
     });
 
-    test('attempts the core never answers come 1, 2, 4, 8, 16 and then 30 s '
-        'apart, as the docs say', () {
+    test('attempts the core never answers come 1, 2, 4 and then 5 s apart, '
+        'as the docs say', () {
       final r = _Rig();
       final start = r.clock;
       r.run(r.m.held(7, at: _s * 20));
@@ -169,7 +169,7 @@ void main() {
           at.add(r.clock.difference(start).inSeconds);
         }
       }
-      expect(at, [1, 3, 7, 15, 31, 61, 91, 121]);
+      expect(at, [1, 3, 7, 12, 17, 22, 27, 32]);
     });
 
     test('the read error the core reports with the hold, or after it, '
@@ -338,7 +338,7 @@ void main() {
   });
 
   group('the attempts of an open', () {
-    test('wait 1, 2, 4, 8, 16 and then 30 s each, counted in the state', () {
+    test('wait 1, 2, 4 and then 5 s each, counted in the state', () {
       final r = _Rig()..m.giveUpAfter = null;
       r.run(r.m.openFailed(9, NetworkCause.network));
       final delays = <Duration?>[r.delay];
@@ -356,11 +356,11 @@ void main() {
         _s,
         _s * 2,
         _s * 4,
-        _s * 8,
-        _s * 16,
-        _s * 30,
-        _s * 30,
-        _s * 30,
+        _s * 5,
+        _s * 5,
+        _s * 5,
+        _s * 5,
+        _s * 5,
       ]);
     });
 

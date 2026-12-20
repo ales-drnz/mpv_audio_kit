@@ -156,7 +156,7 @@ When those retries fail, or a connection fails to open, the player keeps the ent
 - A connection that drops in the middle of an entry: it plays on from the cache, then holds where the reading stopped.
 - A host that does not answer, a name that does not resolve, a refused connection, an HTTP 401, 403, 429 or 5xx, a certificate the system refuses: the entry stays the current one, and nothing opens the next.
 
-The player tries the entry again after 1, 2, 4, 8, 16 and then every 30 seconds, from the point it stopped, with any protocol. It gives up after 5 minutes and pauses, on the entry. Meanwhile:
+The player tries the entry again after 1, 2, 4 and then every 5 seconds, from the point it stopped, with any protocol. It gives up after 5 minutes and pauses, on the entry. Meanwhile:
 
 - `state.playback.playWhenReady` stays `true` and `state.network.buffering` is `true`.
 - `state.network.wait` (`player.stream.networkWait`) tells the phase (`reading` while the cache still plays, `waiting`, `givenUp`), the attempts and when the next one is due.

@@ -6,9 +6,8 @@
 ///
 /// On by default. A connection that drops in the middle of an entry, or a
 /// host that does not answer when the entry opens, keeps the entry: the
-/// player holds it where it stopped and tries it again, after 1, 2, 4, 8,
-/// 16 and then every 30 seconds, until it plays again or [giveUpAfter]
-/// passed. The state tells where it stands
+/// player holds it where it stopped and tries it again, after 1, 2, 4 and
+/// then every 5 seconds, until it plays again or [giveUpAfter] passed. The state tells where it stands
 /// ([NetworkState.wait], [PlayerStream.networkWait]), and each attempt that
 /// fails comes on [PlayerStream.error] as a [NetworkError]. A content error
 /// (a file that is not there, or not audio) moves to the next entry as

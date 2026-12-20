@@ -145,7 +145,7 @@ mixin _NetworkModule on _PlayerBase {
   /// On by default ([NetworkRecovery]): a connection that drops in the
   /// middle of an entry, or a host that does not answer when it opens,
   /// keeps the entry where it stopped. The player tries it again after 1,
-  /// 2, 4, 8, 16 and then every 30 seconds, until it plays or
+  /// 2, 4 and then every 5 seconds, until it plays or
   /// [NetworkRecovery.giveUpAfter] passed; then it pauses, on the entry.
   /// Meanwhile [PlaybackState.playWhenReady] stays `true` and
   /// [NetworkState.buffering] is `true`, [NetworkState.wait] tells the

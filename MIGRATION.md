@@ -9,9 +9,9 @@ libmpv-r30. A network error no longer ends the entry.
 Up to 0.8 a connection that dropped in the middle of a track ended it,
 and a host that did not answer at the open failed the entry: in both
 cases the queue went on to the next one. The player now keeps the entry
-where it stopped and tries it again after 1, 2, 4, 8, 16 and then every
-30 seconds, until it plays again or 5 minutes passed. Then it pauses, on
-the entry.
+where it stopped and tries it again after 1, 2, 4 and then every 5
+seconds, until it plays again or 5 minutes passed. Then it pauses, on the
+entry.
 
 While the entry waits, `state.playback.playWhenReady` stays `true`,
 `state.network.buffering` is `true`, the playlist index does not move,

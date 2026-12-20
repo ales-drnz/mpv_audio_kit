@@ -391,8 +391,8 @@ def network_wait(t):
          [(x0, 200, 'none', 'ghost', False), (200, 276, 'reading', 'lib', False),
           (276, T[-1], 'waiting', 'lib', True), (T[-1], x1, 'none', 'ghost', False)],
          [(200, 'the connection drops'), (T[-1], 'an attempt reads')],
-         T, [(200, T[0], '1 s'), (T[0], T[1], '2 s'), (T[1], T[2], '4 s'), (T[2], T[3], '8 s'),
-             (T[3], T[4], '16 s'), (T[4], T[5], '30 s')],
+         T, [(200, T[0], '1 s'), (T[0], T[1], '2 s'), (T[1], T[2], '4 s'), (T[2], T[3], '5 s'),
+             (T[3], T[4], '5 s'), (T[4], T[5], '5 s')],
          T[:-1], T[-1])
     d.rule(258)
     # the network stays down: the player gives up, retry() tries at once
@@ -402,7 +402,7 @@ def network_wait(t):
          [(x0, 200, 'none', 'ghost', False), (200, G, 'waiting', 'lib', True), (G, R, 'givenUp', 'fail', False),
           (R, x1, 'none', 'ghost', False)],
          [(200, 'an open fails'), (G, 'giveUpAfter: 5 min'), (R, 'retry()')],
-         U + [R], [(200, U[0], '1 s'), (U[-1], G, 'every 30 s')],
+         U + [R], [(200, U[0], '1 s'), (U[-1], G, 'every 5 s')],
          U + [G], R)
     d.text((U[-1] + G) / 2, 290 + 82 + 5, '…', color='#FFFFFF', size=16, weight=700)
     tick(d.w / 2 - 172, d.h - 44)

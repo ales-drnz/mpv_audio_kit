@@ -15,7 +15,7 @@
 
 ### All platforms
 **Breaking**
-- A network error keeps the entry: the player tries it again after 1, 2, 4, 8, 16 and then every 30 seconds, and pauses on it after 5 minutes. Up to 0.8 the queue moved to the next entry. See MIGRATION.md.
+- A network error keeps the entry: the player tries it again after 1, 2, 4 and then every 5 seconds, and pauses on it after 5 minutes. Up to 0.8 the queue moved to the next entry. See MIGRATION.md.
 - `NetworkError` is a new `PlayerError`, so a `switch` over `PlayerError` needs a case for it. A file that failed to open on the network is no `EndFileError` any more.
 - FFmpeg no longer retries a failed open: `reconnect_on_network_error` left the default `stream-lavf-o`.
 
