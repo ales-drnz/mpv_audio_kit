@@ -524,6 +524,26 @@ void main() {
     expect(player.state.network.wait, NetworkWait.none);
   });
 
+  test('a seek by percent of a held entry reads again from the target, '
+      'as a seek does', () async {
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('duration', 300));
+    session.emit(MpvEventPropertyDouble('time-pos', 120));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    await player.seekToPercent(10);
+    expect(player.state.network.wait.attempt, 1);
+    session.emit(MpvEventPropertyInt('network-held', 0));
+    session.emit(MpvEventPropertyDouble('time-pos', 30.5));
+    await settle();
+    expect(
+      player.state.network.wait,
+      NetworkWait.none,
+      reason: 'past the 30 s of the target, not the 120 of the hold',
+    );
+  });
+
   // Entry 7 plays and the core holds it at 42 s.
   Future<void> heldAt42() async {
     session.startFile(7);

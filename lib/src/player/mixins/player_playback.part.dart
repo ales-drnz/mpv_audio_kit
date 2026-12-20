@@ -383,6 +383,13 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     _checkFinite(percent, 'percent');
     await _gate();
     final mode = relative ? 'relative-percent' : 'absolute-percent';
+    // An entry that waits for the network reads again from the target, as
+    // for [seek]. With no length known mpv refuses the seek.
+    final duration = _state.playback.duration;
+    if (duration > Duration.zero) {
+      final offset = duration * (percent / 100);
+      _recovery.onSeek(relative ? _state.playback.position + offset : offset);
+    }
     await _calls.commandChecked([
       'seek',
       percent.toStringAsFixed(4),
