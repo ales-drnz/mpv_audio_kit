@@ -125,6 +125,27 @@ expect_eq "a red on Linux and macOS: checked" 1 \
   "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
 git reset -q --hard HEAD~1
 
+# A runtime red seen against the library of one Build of the release
+# cannot be checked on another: a later Build may carry the other half of
+# the fix, and the parent then passes. Skipped, unless the run's Build is
+# that one.
+printf '// lib, fixed with the core\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek with the core\n\nRed: seek_test.dart failed against the library of Build 111.\nGreen: seek_test +1.')"
+status=0
+out="$(PATH="$fake:$PATH" VERIFY_RED_BUILD=222 bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of another Build: exit 0" 0 "$status"
+expect_eq "a red of another Build: skipped with a notice" 1 \
+  "$(grep -c 'red against the library of Build 111, not the run.s 222' <<<"$out" || true)"
+status=0
+out="$(PATH="$fake:$PATH" VERIFY_RED_BUILD=111 bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of the run's Build: checked" 1 \
+  "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
+status=0
+out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of a Build, no run Build: checked" 1 \
+  "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
+git reset -q --hard HEAD~1
+
 # A unit test still runs on the stub, with --runtime too.
 : > "$scratch/defines"
 out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~3..HEAD~2" 2>&1)" || true

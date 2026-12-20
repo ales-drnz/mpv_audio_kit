@@ -91,6 +91,24 @@ while read -r sha; do
     continue
   fi
   mapfile -t tests < <(printf '%s\n' "${tests[@]}" | sort -u)
+  # A runtime red seen against the library of one Build (its Red says
+  # "against the library of Build N") holds for that library: a later Build
+  # of the release may carry the core's half of the fix, and the parent then
+  # passes with it. Checked only on that Build (VERIFY_RED_BUILD, the run's).
+  built="$(grep -Eo 'against the library of Build [0-9]+' <<<"$red" | grep -Eo '[0-9]+$' | sort -u || true)"
+  if [[ -n "$built" && -n "${VERIFY_RED_BUILD:-}" ]] &&
+    ! grep -qx "$VERIFY_RED_BUILD" <<<"$built"; then
+    kept=()
+    for t in "${tests[@]}"; do
+      if [[ "$t" =~ $runtime_dirs ]]; then
+        echo "::notice title=Red by machine::${sha:0:7} \"$subject\": $t red against the library of Build $(head -1 <<<"$built"), not the run's $VERIFY_RED_BUILD, skipped"
+      else
+        kept+=("$t")
+      fi
+    done
+    [[ ${#kept[@]} -gt 0 ]] || continue
+    tests=("${kept[@]}")
+  fi
   checked=$((checked + 1))
 
   # The parent, with the test files of the commit.

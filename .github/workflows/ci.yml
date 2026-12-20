@@ -278,6 +278,7 @@ jobs:
       - name: Red by machine
         env:
           VERIFY_RED_LIBMPV: ${{ steps.libmpv.outputs.dir }}
+          VERIFY_RED_BUILD: ${{ needs.changes.outputs.libmpv_run }}
         run: scripts/ci/verify_red.sh --runtime "${{ steps.trailers.outputs.range }}"
       # A break of the API against the latest version on pub.dev needs a
       # **Breaking** part in the CHANGELOG entry of this version.
