@@ -25,9 +25,15 @@ part of 'player.dart';
 /// stop, a load, a jump or [reset] ends it, and an attempt whose answer
 /// comes after that does nothing.
 final class _RecoveryDriver {
-  _RecoveryDriver(this._player);
+  _RecoveryDriver(this._player) {
+    _lifecycle = _listenResume(_onResume);
+  }
 
   final _PlayerBase _player;
+
+  /// The app back in the foreground ([_onResume]); none without a Flutter
+  /// binding.
+  AppLifecycleListener? _lifecycle;
   final RecoveryMachine _machine = RecoveryMachine();
 
   bool _enabled = true;
@@ -223,6 +229,29 @@ final class _RecoveryDriver {
   void dispose() {
     _cancelTimer?.call();
     _cancelTimer = null;
+    _lifecycle?.dispose();
+    _lifecycle = null;
+  }
+
+  /// The app is back in the foreground: the network may be back with it,
+  /// and the timer of the next attempt may have slept with the app. An
+  /// entry that waits is tried at once; one given up waits for [retry].
+  void _onResume() {
+    if (_machine.wait.phase != NetworkWaitPhase.waiting) return;
+    retry();
+  }
+
+  /// Listens for the app back in the foreground, when there is a Flutter
+  /// binding to tell it (a player made before it, or in a plain Dart
+  /// test, has none).
+  static AppLifecycleListener? _listenResume(void Function() onResume) {
+    final WidgetsBinding binding;
+    try {
+      binding = WidgetsBinding.instance;
+    } catch (_) {
+      return null;
+    }
+    return AppLifecycleListener(binding: binding, onResume: onResume);
   }
 
   // ── The effects ───────────────────────────────────────────────────────

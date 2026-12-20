@@ -8,6 +8,7 @@
 // cause of END_FILE) go in, and the commands and the state come out. The
 // timers of the attempts are those of [recoveryTimer], fired by hand.
 
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/internals/core_events.dart';
@@ -543,6 +544,54 @@ void main() {
       reason: 'past the 30 s of the target, not the 120 of the hold',
     );
   });
+
+  // The app goes to the background and comes back, through the states
+  // the platform passes.
+  void backgroundAndBack() {
+    final binding = TestWidgetsFlutterBinding.instance;
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      binding.handleAppLifecycleStateChanged(state);
+    }
+  }
+
+  test('the app back in the foreground tries the entry that waits at '
+      'once', () async {
+    session.reads['playlist'] = (0, _playlist([5]));
+    await openFails(5, _causeNetwork);
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    session.commands.clear();
+    backgroundAndBack();
+    await settle();
+    expect(session.commands, [
+      ['playlist-play-index', '0'],
+    ], reason: 'the attempt of the open goes out, not at its timer');
+  });
+
+  test(
+    'the app back in the foreground does not play an entry given up',
+    () async {
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration.zero),
+      );
+      session.reads['playlist'] = (0, _playlist([5]));
+      await openFails(5, _causeNetwork);
+      timers.fire();
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.givenUp);
+      session.commands.clear();
+      backgroundAndBack();
+      await settle();
+      expect(session.commands, isEmpty);
+      expect(player.state.playback.playWhenReady, isFalse);
+    },
+  );
 
   // Entry 7 plays and the core holds it at 42 s.
   Future<void> heldAt42() async {
