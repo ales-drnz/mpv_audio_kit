@@ -97,7 +97,13 @@ void main() {
       await player.setAudioDriver('pcm');
       if (outage != _Outage.none) {
         server.dropAfterBytes = (bytes.length * 0.4).round();
-        server.outageAfterDrop = true;
+        // Short: down 2 s from the cut, inside FFmpeg's own reconnect,
+        // which waits 1, 2, 4 s between its tries. Long: until comeBack.
+        if (outage == _Outage.short) {
+          server.downAfterDrop = const Duration(seconds: 2);
+        } else {
+          server.outageAfterDrop = true;
+        }
       }
       await player.open(Media(server.url(name)), play: true);
       switch (outage) {
@@ -109,8 +115,6 @@ void main() {
             timeout: const Duration(seconds: 60),
             reason: report(),
           );
-          await Future<void>.delayed(const Duration(seconds: 2));
-          server.comeBack();
         case _Outage.long:
           await waitUntil(
             () => errors.whereType<NetworkError>().length >= 2,

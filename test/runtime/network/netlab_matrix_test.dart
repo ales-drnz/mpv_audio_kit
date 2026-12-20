@@ -302,10 +302,10 @@ void main() {
         );
         await lab.player.pause();
         final before = lab.a.refused;
-        await Future<void>.delayed(const Duration(seconds: 5));
-        expect(
-          lab.a.refused,
-          before,
+        await expectStays(
+          () => lab.a.refused,
+          equals(before),
+          window: const Duration(seconds: 5),
           reason: 'no attempt while paused\n${lab.describe()}',
         );
         lab.a.comeBack();
@@ -449,10 +449,10 @@ void main() {
           addTearDown(sub.cancel);
           lab.a.goDown(const Duration(seconds: 3));
           await lab.a.closeOpenConnections();
-          await Future<void>.delayed(const Duration(seconds: 8));
-          expect(
-            stalls.where((b) => b),
+          await expectStays(
+            () => stalls.where((b) => b),
             isEmpty,
+            window: const Duration(seconds: 8),
             reason: 'stalled\n${lab.describe()}',
           );
           lab.expectHeld();
