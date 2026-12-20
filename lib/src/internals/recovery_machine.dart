@@ -99,23 +99,30 @@ final class TryHeld extends RecoveryEffect {
   String toString() => 'TryHeld';
 }
 
-/// Open the entry [entryId] again, which failed to open.
+/// Open the entry [entryId] again, which failed to open, or which the
+/// server refused to read on (a signed URL that expired): then [at] is
+/// where it stopped, and the player seeks there once it opened.
 @internal
 final class TryOpen extends RecoveryEffect {
-  const TryOpen(this.entryId);
+  const TryOpen(this.entryId, {this.at});
 
   /// The `playlist_entry_id` of the entry.
   final int entryId;
 
+  /// Where the playback goes on once the entry opened; null from its
+  /// start.
+  final Duration? at;
+
   @override
   bool operator ==(Object other) =>
-      other is TryOpen && other.entryId == entryId;
+      other is TryOpen && other.entryId == entryId && other.at == at;
 
   @override
-  int get hashCode => entryId.hashCode;
+  int get hashCode => Object.hash(entryId, at);
 
   @override
-  String toString() => 'TryOpen($entryId)';
+  String toString() =>
+      at == null ? 'TryOpen($entryId)' : 'TryOpen($entryId, at: $at)';
 }
 
 /// An attempt failed, or the machine gave up ([givenUp]): the player emits
@@ -210,6 +217,10 @@ final class _Episode {
   int? token;
   DateTime? nextAt;
 
+  /// The Retry-After the server asked for with the last failure: the next
+  /// attempt waits at least that long.
+  Duration retryAfter = Duration.zero;
+
   /// When the timer of [token] is due, also for a deadline that shows no
   /// next attempt ([nextAt] null): a timer that fires much later tells
   /// that the app slept.
@@ -269,17 +280,16 @@ final class RecoveryMachine {
 
   /// The reading of entry [entryId] stopped on an error while its cache
   /// plays (`demuxer-read-error`). [resumeAt] is the end of the cache.
+  /// [cause] and [retryAfter] are those the core tells
+  /// (`demuxer-read-cause`, `demuxer-retry-after`).
   List<RecoveryEffect> readError(
     int entryId, {
     required Duration resumeAt,
     bool paused = false,
-  }) => _failure(
-    entryId,
-    RecoveryMode.read,
-    NetworkCause.network,
-    resumeAt,
-    paused,
-  );
+    NetworkCause cause = NetworkCause.network,
+    Duration retryAfter = Duration.zero,
+  }) =>
+      _failure(entryId, RecoveryMode.read, cause, resumeAt, paused, retryAfter);
 
   /// The reading of entry [entryId] goes on again (`demuxer-read-error`
   /// false).
@@ -287,12 +297,16 @@ final class RecoveryMachine {
       _answered(entryId, RecoveryMode.read);
 
   /// The core holds entry [entryId] at [at], where its reading stopped
-  /// (`network-held`).
+  /// (`network-held`), for [cause]. Blocked (a 401 or 403: a signed URL
+  /// that expired), reading on is refused again: the entry opens again
+  /// from its URL, and the player seeks to [at].
   List<RecoveryEffect> held(
     int entryId, {
     required Duration at,
     bool paused = false,
-  }) => _failure(entryId, RecoveryMode.held, NetworkCause.network, at, paused);
+    NetworkCause cause = NetworkCause.network,
+    Duration retryAfter = Duration.zero,
+  }) => _failure(entryId, RecoveryMode.held, cause, at, paused, retryAfter);
 
   /// The hold of entry [entryId] ended: a seek reads it again.
   List<RecoveryEffect> released(int entryId) =>
@@ -304,7 +318,15 @@ final class RecoveryMachine {
     int entryId,
     NetworkCause cause, {
     bool paused = false,
-  }) => _failure(entryId, RecoveryMode.open, cause, Duration.zero, paused);
+    Duration retryAfter = Duration.zero,
+  }) => _failure(
+    entryId,
+    RecoveryMode.open,
+    cause,
+    Duration.zero,
+    paused,
+    retryAfter,
+  );
 
   /// Entry [entryId] opened (MPV_EVENT_FILE_LOADED).
   List<RecoveryEffect> opened(int entryId) =>
@@ -424,11 +446,17 @@ final class RecoveryMachine {
     NetworkCause cause,
     Duration resumeAt,
     bool paused,
+    Duration retryAfter,
   ) {
     final e = _e;
     if (e == null || e.entryId != entryId) {
-      return _begin(_Episode(entryId, mode, cause, _now(), resumeAt), paused);
+      return _begin(
+        _Episode(entryId, mode, cause, _now(), resumeAt)
+          ..retryAfter = retryAfter,
+        paused,
+      );
     }
+    e.retryAfter = retryAfter;
     // The cache ran dry while the read was tried again: the core holds the
     // entry now. Not the other way: the core reports the read error with
     // the hold, or after it, and a read again from the end of the cache
@@ -450,7 +478,7 @@ final class RecoveryMachine {
     final e = _e;
     final effects = e == null ? <RecoveryEffect>[] : _cancel(e);
     _e = next..paused = paused;
-    if (!paused) effects.addAll(_schedule(next, _delay(0)));
+    if (!paused) effects.addAll(_schedule(next, _after(next, _delay(0))));
     return _publish(effects);
   }
 
@@ -509,10 +537,20 @@ final class RecoveryMachine {
     switch (e.mode) {
       case RecoveryMode.read:
         effects.add(TryRead.effect);
+      case RecoveryMode.held when e.cause == NetworkCause.blocked:
+        // The server refuses to read on: the entry opens again from its
+        // URL (a new redirect, the source resolver), at where it stopped.
+        e.mode = RecoveryMode.open;
+        effects.add(TryOpen(e.entryId, at: e.resumeAt));
       case RecoveryMode.held:
         effects.add(TryHeld.effect);
       case RecoveryMode.open:
-        effects.add(TryOpen(e.entryId));
+        effects.add(
+          TryOpen(
+            e.entryId,
+            at: e.resumeAt > Duration.zero ? e.resumeAt : null,
+          ),
+        );
     }
     // An attempt that fails may not show. The read error can come back
     // before its end is seen; the hold that a seek ends and that the same
@@ -542,10 +580,17 @@ final class RecoveryMachine {
     if (budget != null && !_now().isBefore(e.since.add(budget))) {
       return [...effects, ..._giveUp(e)];
     }
-    if (next != null) return [...effects, ...next(e)];
-    if (!e.paused) effects.addAll(_schedule(e, _delay(e.attempt)));
+    // The server asked for a wait: it comes first.
+    if (next != null && e.retryAfter == Duration.zero) {
+      return [...effects, ...next(e)];
+    }
+    if (!e.paused) effects.addAll(_schedule(e, _after(e, _delay(e.attempt))));
     return _publish(effects);
   }
+
+  // [delay], or the Retry-After of the last failure when it is longer.
+  static Duration _after(_Episode e, Duration delay) =>
+      e.retryAfter > delay ? e.retryAfter : delay;
 
   List<RecoveryEffect> _giveUp(_Episode e) {
     e.givenUp = true;

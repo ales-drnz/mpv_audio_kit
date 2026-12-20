@@ -200,6 +200,17 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
   /// out-of-registry set kept here for cross-reference clarity.
   List<MpvObserveSpec> _buildObserveSpecs() {
     final specs = <MpvObserveSpec>[];
+    var extraReplyId = PropertyRegistry.registryReplyIdMax + 1;
+    // Why the reading stopped, and the Retry-After of the server (patch
+    // network_hold, r30), observed first: mpv sends the changes of one
+    // update in the order they were observed, so the recovery has them
+    // when network-held and demuxer-read-error come.
+    for (final (name, format) in const [
+      ('demuxer-read-cause', MpvFormat.mpvFormatString),
+      ('demuxer-retry-after', MpvFormat.mpvFormatDouble),
+    ]) {
+      specs.add(MpvObserveSpec(name, format, extraReplyId++));
+    }
     var replyId = 1;
     for (final spec in _registry.specs) {
       specs.add(MpvObserveSpec(spec.name, spec.format, replyId++));
@@ -216,7 +227,6 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
       ('loop-file', MpvFormat.mpvFormatString),
       ('loop-playlist', MpvFormat.mpvFormatString),
     ];
-    var extraReplyId = PropertyRegistry.registryReplyIdMax + 1;
     for (final (name, format) in extras) {
       specs.add(MpvObserveSpec(name, format, extraReplyId++));
     }

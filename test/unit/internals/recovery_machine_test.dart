@@ -501,6 +501,104 @@ void main() {
     });
   });
 
+  group('the cause the core tells', () {
+    test('a held entry blocked (a signed URL that expired) opens again at '
+        'where it stopped', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20, cause: NetworkCause.blocked));
+      expect(r.m.wait.cause, NetworkCause.blocked);
+      expect(r.fire(), [const TryOpen(7, at: Duration(seconds: 20))]);
+      // The open ends with END_FILE or FILE_LOADED: no deadline.
+      expect(r.timer, isNull);
+      // Refused again: the next attempt opens it again, from the same point.
+      expect(r.run(r.m.openFailed(7, NetworkCause.blocked)), [
+        const ReportFailure(NetworkCause.blocked, 1),
+      ]);
+      expect(r.fire(), [const TryOpen(7, at: Duration(seconds: 20))]);
+      // It opens: the playback past the point ends the wait.
+      r.run(r.m.opened(7));
+      r.run(r.m.progress(7, _s * 21));
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('a held entry of the network or the server reads on from the end '
+        'of its cache', () {
+      for (final cause in [NetworkCause.network, NetworkCause.server]) {
+        final r = _Rig();
+        r.run(r.m.held(7, at: _s * 20, cause: cause));
+        expect(r.fire(), [TryHeld.effect]);
+        expect(r.m.wait.cause, cause);
+      }
+    });
+
+    test('blocked while the cache still plays, the read is tried first: '
+        'the entry opens again only once the core holds it', () {
+      final r = _Rig();
+      r.run(r.m.readError(7, resumeAt: _s * 30, cause: NetworkCause.blocked));
+      expect(r.m.wait.phase, NetworkWaitPhase.reading);
+      expect(r.fire(), [TryRead.effect]);
+      // The cache ran dry: the core holds it, blocked again.
+      expect(r.run(r.m.held(7, at: _s * 30, cause: NetworkCause.blocked)), [
+        const ReportFailure(NetworkCause.blocked, 1),
+      ]);
+      expect(r.fire(), [const TryOpen(7, at: Duration(seconds: 30))]);
+    });
+
+    test('a hold of the network after the open again reads on, with no '
+        'second open', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20, cause: NetworkCause.blocked));
+      expect(r.fire(), [const TryOpen(7, at: Duration(seconds: 20))]);
+      r.run(r.m.opened(7));
+      // Before it passed the point, the network drops: held, not blocked.
+      r.run(r.m.held(7, at: _s * 25));
+      expect(r.m.wait.cause, NetworkCause.network);
+      final next = r.fire();
+      expect(next, [TryHeld.effect]);
+    });
+
+    test('the Retry-After of the server delays the next attempt', () {
+      final r = _Rig();
+      r.run(
+        r.m.held(
+          7,
+          at: _s * 20,
+          cause: NetworkCause.server,
+          retryAfter: _s * 9,
+        ),
+      );
+      expect(r.delay, _s * 9);
+      expect(r.m.wait.nextRetryAt, r.clock.add(_s * 9));
+      expect(r.fire(), [TryHeld.effect]);
+    });
+
+    test('a Retry-After shorter than the delay changes nothing', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(9, NetworkCause.server));
+      for (var n = 0; n < 2; n++) {
+        r.fire();
+        r.run(r.m.openFailed(9, NetworkCause.server));
+      }
+      r.fire();
+      // After the third attempt the delay is 5 s.
+      expect(
+        r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 2)),
+        [const ReportFailure(NetworkCause.server, 3)],
+      );
+      expect(r.delay, _s * 5);
+    });
+
+    test('a Retry-After past the budget gives up when it is due', () {
+      final r = _Rig()..m.giveUpAfter = _s * 30;
+      r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 60));
+      expect(r.delay, _s * 60);
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.server, 0, givenUp: true),
+        GiveUp.effect,
+      ]);
+    });
+  });
+
   group('the pause and the play', () {
     test('a second pause, or one with no episode, does nothing', () {
       final r = _Rig();

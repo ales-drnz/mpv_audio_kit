@@ -54,6 +54,17 @@ final class _RecoveryDriver {
   bool _held = false;
   bool _readError = false;
 
+  /// Why the reading stopped (`demuxer-read-cause`: network, server,
+  /// blocked, content), null when the core does not tell (the network),
+  /// and the Retry-After of the server (`demuxer-retry-after`). mpv sends
+  /// them before the flags.
+  String? _readCause;
+  Duration _retryAfter = Duration.zero;
+
+  /// Where the entry the driver opens again goes on once it opened: the
+  /// point a server refused to read on from ([TryOpen.at]).
+  Duration? _reopenAt;
+
   /// Whether the driver shows the entry buffering ([_publish]).
   bool _buffering = false;
 
@@ -94,6 +105,7 @@ final class _RecoveryDriver {
   void onStartFile(int entryId) {
     final own = _opening == entryId;
     _opening = null;
+    if (!own) _reopenAt = null;
     _current = entryId;
     _idleKept = null;
     _held = false;
@@ -104,10 +116,43 @@ final class _RecoveryDriver {
     }
   }
 
-  /// The current entry opened.
+  /// The current entry opened. One opened again because the server
+  /// refused to read on goes on from where it stopped.
   void onFileLoaded() {
     final id = _current;
+    final at = _reopenAt;
+    _reopenAt = null;
+    if (at != null && id != null && id == _machine.entryId) {
+      unawaited(
+        _player._calls.command([
+          'seek',
+          durationToSeconds(at).toStringAsFixed(6),
+          'absolute',
+        ]),
+      );
+    }
     if (id != null) _run(_machine.opened(id));
+  }
+
+  /// `demuxer-read-cause`: why the reading of the current entry stopped,
+  /// null when the core has none.
+  void onReadCause(Object? cause) => _readCause = cause as String?;
+
+  /// The cause of the read error the core tells; null for the content (a
+  /// file gone, data it could not parse), which no attempt mends: the core
+  /// ends the entry as before.
+  NetworkCause? get _readErrorCause => switch (_readCause) {
+    'content' => null,
+    'server' => NetworkCause.server,
+    'blocked' => NetworkCause.blocked,
+    _ => NetworkCause.network,
+  };
+
+  /// `demuxer-retry-after`: the seconds the server asked to wait, null
+  /// when the core has none.
+  void onRetryAfter(Object? value) {
+    final seconds = (value as num?)?.toDouble() ?? 0;
+    _retryAfter = seconds > 0 ? secondsToDuration(seconds) : Duration.zero;
   }
 
   /// Entry [entryId] ended. Returns whether the recovery takes it: it
@@ -153,14 +198,20 @@ final class _RecoveryDriver {
     _held = held;
     final id = _current;
     if (id == null || !_enabled) return;
+    if (!held) {
+      _run(_machine.released(id));
+      return;
+    }
+    final cause = _readErrorCause;
+    if (cause == null) return;
     _run(
-      held
-          ? _machine.held(
-              id,
-              at: _player._state.playback.position,
-              paused: _paused,
-            )
-          : _machine.released(id),
+      _machine.held(
+        id,
+        at: _player._state.playback.position,
+        paused: _paused,
+        cause: cause,
+        retryAfter: _retryAfter,
+      ),
     );
   }
 
@@ -175,6 +226,8 @@ final class _RecoveryDriver {
       _run(_machine.readResumed(id));
       return;
     }
+    final cause = _readErrorCause;
+    if (cause == null) return;
     final position = _player._state.playback.position;
     final cached = _player._state.network.buffer;
     _run(
@@ -182,6 +235,8 @@ final class _RecoveryDriver {
         id,
         resumeAt: cached > position ? cached : position,
         paused: _paused,
+        cause: cause,
+        retryAfter: _retryAfter,
       ),
     );
   }
@@ -222,6 +277,7 @@ final class _RecoveryDriver {
   void reset() {
     _idleKept = null;
     _opening = null;
+    _reopenAt = null;
     _run(_machine.reset());
   }
 
@@ -272,8 +328,8 @@ final class _RecoveryDriver {
           unawaited(_tryRead());
         case TryHeld():
           unawaited(_tryHeld(_epoch));
-        case TryOpen(:final entryId):
-          unawaited(_tryOpen(entryId, _epoch));
+        case TryOpen(:final entryId, :final at):
+          unawaited(_tryOpen(entryId, _epoch, at: at));
         case ReportFailure(:final cause, :final attempt, :final givenUp):
           _player._streams.errors.add(
             NetworkError(
@@ -366,7 +422,7 @@ final class _RecoveryDriver {
 
   /// Opens entry [entryId] again, found by its id: the playlist may have
   /// moved since. Gone from it, the wait ends as a kept stop would.
-  Future<void> _tryOpen(int entryId, int epoch) async {
+  Future<void> _tryOpen(int entryId, int epoch, {Duration? at}) async {
     final node = await _player._readPlaylist();
     if (epoch != _epoch || _player._disposed) return;
     if (_player._transport.loadsInFlight != 0) return;
@@ -383,6 +439,7 @@ final class _RecoveryDriver {
       return;
     }
     _opening = entryId;
+    _reopenAt = at;
     await _player._calls.command(['playlist-play-index', '$index']);
   }
 }

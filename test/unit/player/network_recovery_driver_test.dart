@@ -95,6 +95,15 @@ void main() {
     expect(recipe.preInitOptions, isNot(contains('network-hold')));
     final observed = recipe.observes.map((o) => o.name).toSet();
     expect(observed, containsAll(['network-held', 'demuxer-read-error']));
+    // mpv sends the changes of one update in the order they were observed:
+    // the cause and the Retry-After come before the flags they explain.
+    final order = recipe.observes.map((o) => o.name).toList();
+    for (final why in ['demuxer-read-cause', 'demuxer-retry-after']) {
+      for (final flag in ['network-held', 'demuxer-read-error']) {
+        expect(order.indexOf(why), lessThan(order.indexOf(flag)));
+        expect(order.indexOf(why), isNonNegative);
+      }
+    }
     expect(
       recipe.preInitOptions['stream-lavf-o'],
       isNot(contains('reconnect_on_network_error')),
@@ -543,6 +552,134 @@ void main() {
       NetworkWait.none,
       reason: 'past the 30 s of the target, not the 120 of the hold',
     );
+  });
+
+  test('a held entry that the server refuses (403) opens again and goes '
+      'on from where it stopped', () async {
+    session.reads['playlist'] = (0, _playlist([7]));
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('duration', 300));
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyString('demuxer-read-cause', 'blocked'));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    expect(player.state.network.wait.cause, NetworkCause.blocked);
+    session.commands.clear();
+    timers.fire();
+    await settle();
+    expect(session.commands, [
+      ['playlist-play-index', '0'],
+    ], reason: 'a new open, not a read of the refused URL');
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    await settle();
+    expect(session.commands.last, [
+      'seek',
+      '42.000000',
+      'absolute',
+    ], reason: 'the playback goes on where it stopped');
+    session.emit(MpvEventPropertyDouble('time-pos', 42.5));
+    await settle();
+    expect(player.state.network.wait, NetworkWait.none);
+  });
+
+  test('the open again of a refused entry that fails tries it again, '
+      'and the one that opens goes on from where it stopped', () async {
+    session.reads['playlist'] = (0, _playlist([7]));
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('duration', 300));
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyString('demuxer-read-cause', 'blocked'));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    timers.fire();
+    await settle();
+    // Refused at the open too: the entry waits, kept, and its next
+    // attempt opens it again.
+    await openFails(7, 3);
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    expect(player.state.network.wait.cause, NetworkCause.blocked);
+    session.commands.clear();
+    timers.fire();
+    await settle();
+    expect(session.commands, [
+      ['playlist-play-index', '0'],
+    ]);
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    await settle();
+    expect(session.commands.last, ['seek', '42.000000', 'absolute']);
+  });
+
+  test(
+    'a move of the user before the open again opened seeks nothing',
+    () async {
+      session.reads['playlist'] = (0, _playlist([7, 8]));
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyDouble('time-pos', 42));
+      session.emit(MpvEventPropertyString('demuxer-read-cause', 'blocked'));
+      session.emit(MpvEventPropertyInt('network-held', 1));
+      await settle();
+      timers.fire();
+      await settle();
+      // The user moves to entry 8 before 7 opened again.
+      session.startFile(8);
+      session.emit(MpvEventFileLoaded());
+      await settle();
+      expect(session.commands.where((c) => c.first == 'seek'), isEmpty);
+      expect(player.state.network.wait, NetworkWait.none);
+    },
+  );
+
+  test(
+    'a read error of the content is no wait: the core ends the entry',
+    () async {
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyDouble('time-pos', 42));
+      session.emit(MpvEventPropertyString('demuxer-read-cause', 'content'));
+      session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+      await settle();
+      expect(player.state.network.wait, NetworkWait.none);
+      expect(timers.live, isEmpty);
+    },
+  );
+
+  test('the cause of an error before is not that of the next one', () async {
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyString('demuxer-read-cause', 'content'));
+    session.emit(MpvEventPropertyDouble('demuxer-retry-after', 9));
+    session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+    await settle();
+    expect(player.state.network.wait, NetworkWait.none);
+    // The next entry: mpv tells the two unavailable, then an error of an
+    // older libmpv, which tells no cause.
+    session.startFile(8);
+    session.emit(MpvEventPropertyUnavailable('demuxer-read-cause'));
+    session.emit(MpvEventPropertyUnavailable('demuxer-retry-after'));
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 10));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    expect(player.state.network.wait.cause, NetworkCause.network);
+    expect(timers.live, [const Duration(seconds: 1)]);
+  });
+
+  test('the Retry-After of the server delays the attempt', () async {
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyString('demuxer-read-cause', 'server'));
+    session.emit(MpvEventPropertyDouble('demuxer-retry-after', 9));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    expect(player.state.network.wait.cause, NetworkCause.server);
+    expect(timers.live, [const Duration(seconds: 9)]);
   });
 
   // The app goes to the background and comes back, through the states

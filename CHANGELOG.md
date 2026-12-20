@@ -7,6 +7,8 @@
 - The property `demuxer-read-retry` reads again from the end of the cache, also once the entry waits, and the playback goes on sample for sample.
 - A seek that failed on the network is a read error. A WAV whose first seek failed played from the wrong byte and ended there with no error.
 - END_FILE says why a file failed to open: the network, the content, a block or the server.
+- `demuxer-read-cause` says why a read stopped, and `demuxer-retry-after` the wait the server asked for. A file gone or a 404 in the middle of a track ends it, as before, instead of holding it.
+- A body cut short ends with the HTTP error of its last resume, and no longer with EIO for every error.
 - An HLS segment lost to the network ends the reading instead of being skipped, and a seek reads it again.
 - The read again after a read error no longer gives the decoder a frame cut short.
 - OpenSSL 4.1.1, HarfBuzz 15.2.0, fontconfig 2.18.4, xz 5.8.5 and expat 2.11.0.
@@ -31,6 +33,9 @@
 - On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache starts at 64 MiB ahead and 16 MiB behind, in place of 150 and 50.
 - On Android `audioMediaRole` is on by default, as in mpv-android.
 - The network timeout is 15 seconds, in place of mpv's 60, so that a read that hangs fails in time for the recovery.
+- An app back in the foreground, or one that slept past the budget, tries the entry that waits once.
+- A server that refuses a resume with 401 or 403 makes the entry open again from its URL, and it goes on from where it stopped.
+- The recovery waits at least as long as the `Retry-After` of the server.
 
 ### Web
 **Fixed**

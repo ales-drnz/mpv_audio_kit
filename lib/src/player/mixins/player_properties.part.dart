@@ -78,22 +78,23 @@ mixin _PropertiesModule on _PlayerBase {
     // logic touches more than `(parse → reduce)` (player-side context like
     // `_mediaCache`, `_state.playlist`, `_state.cache.secs`, or the
     // two-property aggregation behind `loop`).
-    switch (name) {
-      case 'loop-file':
-      case 'loop-playlist':
-        _updateLoopFromMpv(name, raw as String);
-      case 'playlist':
-        _updatePlaylistFromNode(raw);
-      case 'audio-device':
-        _updateActiveAudioDevice(raw as String);
-      case 'audio-device-list':
-        _updateDevicesFromNode(raw);
-      case 'metadata':
-        _updateMetadataFromNode(raw);
-      case 'demuxer-cache-state':
-        _updateBufferingPercentageFromNode(raw);
-    }
+    _outOfRegistry[name]?.call(raw);
   }
+
+  /// The handlers of the properties outside the registry, whose update
+  /// touches more than `(parse → reduce)`.
+  late final Map<String, void Function(Object? raw)> _outOfRegistry = {
+    'loop-file': (raw) => _updateLoopFromMpv('loop-file', raw as String),
+    'loop-playlist': (raw) =>
+        _updateLoopFromMpv('loop-playlist', raw as String),
+    'playlist': _updatePlaylistFromNode,
+    'audio-device': (raw) => _updateActiveAudioDevice(raw as String),
+    'audio-device-list': _updateDevicesFromNode,
+    'metadata': _updateMetadataFromNode,
+    'demuxer-cache-state': _updateBufferingPercentageFromNode,
+    'demuxer-read-cause': _recovery.onReadCause,
+    'demuxer-retry-after': _recovery.onRetryAfter,
+  };
 
   /// Returns the state behind [name] to its seed when mpv reports the
   /// property unavailable, so a stopped player or a file without that value
@@ -104,6 +105,8 @@ mixin _PropertiesModule on _PlayerBase {
       return;
     }
     switch (name) {
+      case 'demuxer-read-cause' || 'demuxer-retry-after':
+        _outOfRegistry[name]!(null);
       case 'metadata':
         _updateField(
           (s) => s.copyWith(metadata: _streams.metadata.initial),
