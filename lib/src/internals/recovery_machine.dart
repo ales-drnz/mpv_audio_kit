@@ -204,6 +204,9 @@ final class _Episode {
   Duration resumeAt;
 
   int attempt = 0;
+
+  /// The last position [RecoveryMachine.progress] saw.
+  Duration? playedTo;
   bool paused = false;
   bool givenUp = false;
 
@@ -336,13 +339,22 @@ final class RecoveryMachine {
   /// episode stopped at, the episode ends. A held entry only once the core
   /// released it: until then the output plays out what the decoder had
   /// when the core held it, past the point of the hold.
+  ///
+  /// The playback that starts over from near the point, with no seek of
+  /// the user (the loop of the file, an A-B loop), went through what
+  /// stopped: the last position reported before the end can be short of
+  /// the point, and the next ones are all before it.
   List<RecoveryEffect> progress(int entryId, Duration position) {
     final e = _e;
-    if (e == null || e.entryId != entryId || position <= e.resumeAt) {
-      return const [];
-    }
+    if (e == null || e.entryId != entryId) return const [];
+    final last = e.playedTo;
+    e.playedTo = position;
     if (e.mode == RecoveryMode.held && !e.confirming) return const [];
-    return reset();
+    if (position > e.resumeAt) return reset();
+    const near = Duration(seconds: 2);
+    final looped =
+        last != null && last >= e.resumeAt - near && position < last - near;
+    return looped ? reset() : const [];
   }
 
   /// The timer [token] fired.
@@ -406,6 +418,7 @@ final class RecoveryMachine {
     final e = _e;
     if (e == null || e.mode == RecoveryMode.open) return const [];
     e.resumeAt = to;
+    e.playedTo = null;
     e.givenUp = false;
     e.since = _now();
     e.attempt++;

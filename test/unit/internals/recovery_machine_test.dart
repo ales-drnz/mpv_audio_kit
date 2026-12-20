@@ -75,6 +75,43 @@ void main() {
       expect(r.m.wait, NetworkWait.none);
     });
 
+    test('a hold at the end of a track that loops ends when the playback '
+        'starts over, never past the point', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 100));
+      r.fire();
+      r.run(r.m.released(7));
+      expect(r.run(r.m.progress(7, _s * 99 + _s ~/ 2)), isEmpty);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      // Loop.file or an A-B loop: the playback went through what the hold
+      // stopped, and starts over.
+      expect(r.run(r.m.progress(7, _s ~/ 10)), isEmpty);
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('a seek of the user back from near the point does not end the '
+        'wait', () {
+      final r = _Rig();
+      r.run(r.m.readError(7, resumeAt: _s * 100));
+      r.run(r.m.progress(7, _s * 99 + _s ~/ 2));
+      r.run(r.m.seek(_s * 10));
+      r.run(r.m.progress(7, _s * 10));
+      expect(r.m.wait.phase, NetworkWaitPhase.reading);
+    });
+
+    test(
+      'the seek of an attempt, back to the point, does not end the wait',
+      () {
+        final r = _Rig();
+        r.run(r.m.held(7, at: _s * 20));
+        r.fire();
+        r.run(r.m.released(7));
+        // The output had played on past the point, then the seek went back.
+        r.run(r.m.progress(7, _s * 20 - _s ~/ 2));
+        expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      },
+    );
+
     test('an answer whose read never goes on (no timeout of the protocol) '
         'still gives up at the budget, with no new attempt', () {
       final r = _Rig()..m.giveUpAfter = const Duration(seconds: 30);
