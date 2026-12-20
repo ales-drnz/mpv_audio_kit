@@ -436,13 +436,51 @@ void main() {
     test('a new budget changes the next attempt, not the one in course', () {
       final r = _Rig()..m.giveUpAfter = const Duration(minutes: 5);
       r.run(r.m.openFailed(9, NetworkCause.network));
-      r.clock = r.clock.add(_s * 20);
-      r.m.giveUpAfter = _s * 10;
-      // The timer fires past the new budget: no attempt.
+      expect(r.fire(), [const TryOpen(9)]);
+      expect(r.run(r.m.openFailed(9, NetworkCause.network)), [
+        const ReportFailure(NetworkCause.network, 1),
+      ]);
+      r.m.giveUpAfter = _s;
+      // The timer fires on time past the new budget: no attempt.
       expect(r.fire(), [
-        const ReportFailure(NetworkCause.network, 0, givenUp: true),
+        const ReportFailure(NetworkCause.network, 1, givenUp: true),
         GiveUp.effect,
       ]);
+    });
+
+    test('a timer that fires late past the budget (the app slept) still '
+        'tries once', () {
+      final r = _Rig()..m.giveUpAfter = _s * 10;
+      r.run(r.m.openFailed(9, NetworkCause.network));
+      // The app slept 6 minutes: the timer of 1 s fires then.
+      r.clock = r.clock.add(const Duration(minutes: 6));
+      expect(r.fire(), [const TryOpen(9)]);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      // It fails: the budget is spent, the give-up follows.
+      expect(r.run(r.m.openFailed(9, NetworkCause.network)), [
+        const ReportFailure(NetworkCause.network, 1),
+        const ReportFailure(NetworkCause.network, 1, givenUp: true),
+        GiveUp.effect,
+      ]);
+    });
+
+    test('an attempt whose deadline fires late (the app slept) is tried '
+        'again once, not given up', () {
+      final r = _Rig()..m.giveUpAfter = _s * 10;
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.fire(), [TryHeld.effect]);
+      r.clock = r.clock.add(const Duration(minutes: 6));
+      expect(r.fire(), [TryHeld.effect]);
+    });
+
+    test('a read the core took again whose deadline fires late (the app '
+        'slept) is tried again once, not given up', () {
+      final r = _Rig()..m.giveUpAfter = _s * 10;
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.fire(), [TryHeld.effect]);
+      r.run(r.m.released(7));
+      r.clock = r.clock.add(const Duration(minutes: 6));
+      expect(r.fire(), [TryHeld.effect]);
     });
 
     test('an answer of another entry, or a second one, does nothing', () {

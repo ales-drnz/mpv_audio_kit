@@ -209,6 +209,11 @@ final class _Episode {
 
   int? token;
   DateTime? nextAt;
+
+  /// When the timer of [token] is due, also for a deadline that shows no
+  /// next attempt ([nextAt] null): a timer that fires much later tells
+  /// that the app slept.
+  DateTime? dueAt;
 }
 
 /// The recovery of an entry from a network error: see the inputs.
@@ -322,9 +327,23 @@ final class RecoveryMachine {
   List<RecoveryEffect> timer(int token) {
     final e = _e;
     if (e == null || e.token != token) return const [];
+    final due = e.dueAt;
     e.token = null;
     e.nextAt = null;
+    e.dueAt = null;
     if (e.givenUp) return _publish(const []);
+    // Fired later than one more delay past its time: the app slept (a
+    // phone in the background, Doze), and the network may be back. One
+    // attempt goes out whatever the budget says, and the attempt the
+    // sleep cut short counts as no failure. The give-up, if it is due,
+    // comes at its answer.
+    if (due != null &&
+        !e.paused &&
+        _now().isAfter(due.add(_delay(e.attempt)))) {
+      e.inFlight = false;
+      e.confirming = false;
+      return _attempt(e, force: true);
+    }
     if (e.confirming) return _watch(e);
     // No answer to an attempt by its deadline, which is the next delay: it
     // failed, and the next one goes out now, unless the player paused.
@@ -452,6 +471,7 @@ final class RecoveryMachine {
     e.confirming = true;
     final effects = _cancel(e);
     final token = e.token = ++_tokens;
+    e.dueAt = _now().add(_delay(e.attempt));
     return _publish([...effects, ScheduleAttempt(_delay(e.attempt), token)]);
   }
 
@@ -466,6 +486,7 @@ final class RecoveryMachine {
       return _giveUp(e);
     }
     final token = e.token = ++_tokens;
+    e.dueAt = _now().add(_delay(e.attempt));
     return _publish([ScheduleAttempt(_delay(e.attempt), token)]);
   }
 
@@ -476,9 +497,9 @@ final class RecoveryMachine {
     return _attempt(e);
   }
 
-  List<RecoveryEffect> _attempt(_Episode e) {
+  List<RecoveryEffect> _attempt(_Episode e, {bool force = false}) {
     final budget = giveUpAfter;
-    if (budget != null && !_now().isBefore(e.since.add(budget))) {
+    if (!force && budget != null && !_now().isBefore(e.since.add(budget))) {
       return _giveUp(e);
     }
     e.attempt++;
@@ -540,14 +561,14 @@ final class RecoveryMachine {
 
   List<RecoveryEffect> _schedule(_Episode e, Duration delay) {
     final token = e.token = ++_tokens;
-    e.nextAt = _now().add(delay);
+    e.nextAt = e.dueAt = _now().add(delay);
     return [ScheduleAttempt(delay, token)];
   }
 
   List<RecoveryEffect> _cancel(_Episode e) {
     if (e.token == null) return [];
     e.token = null;
-    e.nextAt = null;
+    e.nextAt = e.dueAt = null;
     return [CancelAttempt.effect];
   }
 
