@@ -145,6 +145,15 @@ out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || stat
 expect_eq "a red of a Build, no run Build: checked" 1 \
   "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
 git reset -q --hard HEAD~1
+# The same said across two lines, as a wrapped body has it.
+printf '// lib, fixed with the core\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek with the core\n\nRed: seek_test.dart failed against\nthe library of Build 111.\nGreen: seek_test +1.')"
+status=0
+out="$(PATH="$fake:$PATH" VERIFY_RED_BUILD=222 bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of another Build, wrapped: exit 0" 0 "$status"
+expect_eq "a red of another Build, wrapped: skipped with a notice" 1 \
+  "$(grep -c 'red against the library of Build 111, not the run.s 222' <<<"$out" || true)"
+git reset -q --hard HEAD~1
 
 # A unit test still runs on the stub, with --runtime too.
 : > "$scratch/defines"

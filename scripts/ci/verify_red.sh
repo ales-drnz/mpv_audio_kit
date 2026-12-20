@@ -95,7 +95,7 @@ while read -r sha; do
   # "against the library of Build N") holds for that library: a later Build
   # of the release may carry the core's half of the fix, and the parent then
   # passes with it. Checked only on that Build (VERIFY_RED_BUILD, the run's).
-  built="$(grep -Eo 'against the library of Build [0-9]+' <<<"$red" | grep -Eo '[0-9]+$' | sort -u || true)"
+  built="$(tr -s '[:space:]' ' ' <<<"$red" | grep -Eo 'against the library of Build [0-9]+' | grep -Eo '[0-9]+$' | sort -u || true)"
   if [[ -n "$built" && -n "${VERIFY_RED_BUILD:-}" ]] &&
     ! grep -qx "$VERIFY_RED_BUILD" <<<"$built"; then
     kept=()
