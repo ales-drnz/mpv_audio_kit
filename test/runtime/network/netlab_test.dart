@@ -8,7 +8,9 @@
 // short one, that FFmpeg's own reconnect bridges, and a long one, past it,
 // that the player waits out (two failed attempts). Long fixtures, so it
 // runs only with MAK_NETLAB set to a folder of them (tool/netlab/
-// fixtures.sh writes them); MAK_NETLAB_OUT keeps the PCM files there.
+// fixtures.sh writes them); MAK_NETLAB_OUT keeps the PCM files there,
+// MAK_NETLAB_LOG=<prefix> writes the log of mpv of each case to
+// <prefix>-<file>-<outage>.log, at the levels of MAK_NETLAB_MSG (all=v).
 
 @TestOn('linux')
 library;
@@ -94,6 +96,17 @@ void main() {
           '${log.join('\n')}\n${server.describeTimeline()}\nposition '
           '${player.state.playback.position}';
       await player.setRawProperty('ao-pcm-file', pcm);
+      final logf = Platform.environment['MAK_NETLAB_LOG'];
+      if (logf != null) {
+        await player.setRawProperty(
+          'log-file',
+          '$logf-$name-${outage.name}.log',
+        );
+        await player.setRawProperty(
+          'msg-level',
+          Platform.environment['MAK_NETLAB_MSG'] ?? 'all=v',
+        );
+      }
       await player.setAudioDriver('pcm');
       if (outage != _Outage.none) {
         server.dropAfterBytes = (bytes.length * 0.4).round();
