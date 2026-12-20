@@ -3,8 +3,9 @@
 ### libmpv-r30
 **All platforms**
 - The libraries say `mpv v0.42.0+r30`, on the mpv 0.42.0 and FFmpeg 9.0.3 of r28.
-- The property `network-hold`: a network error keeps the entry where its reading stopped, and a file that failed to open for the network leaves the player idle on it, with the playlist kept. `network-held` says the entry waits.
-- The property `demuxer-read-retry` reads again from the end of the cache while the cache still plays, with no gap.
+- The property `network-hold`: a network error keeps the entry where its reading stopped, with its decoder, and a file that failed to open for the network leaves the player idle on it, with the playlist kept. `network-held` says the entry waits.
+- The property `demuxer-read-retry` reads again from the end of the cache, also once the entry waits, and the playback goes on sample for sample.
+- A seek that failed on the network is a read error. A WAV whose first seek failed played from the wrong byte and ended there with no error.
 - END_FILE says why a file failed to open: the network, the content, a block or the server.
 - An HLS segment lost to the network ends the reading instead of being skipped, and a seek reads it again.
 - The read again after a read error no longer gives the decoder a frame cut short.
@@ -22,7 +23,7 @@
 **Added**
 - `setNetworkRecovery` sets how long the player tries, or turns the recovery off, as up to 0.8.
 - `state.network.wait` and `player.stream.networkWait` tell the attempts and when the next one is due.
-- `retry` tries the entry that waits at once, also paused or after the give-up.
+- `retry` tries the entry that waits at once, also paused or after the give-up, and after the give-up plays again.
 - `NetworkError` on `player.stream.error` reports each attempt that fails, with its cause, and the give-up.
 
 **Changed**
