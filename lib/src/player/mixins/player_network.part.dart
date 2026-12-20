@@ -10,7 +10,7 @@ const _kMaxNetworkTimeout = Duration(microseconds: 2147483647);
 
 /// Network setters: cache configuration, demuxer limits, network
 /// timeouts, TLS verification, and audio-output buffering.
-mixin _NetworkModule on _PlayerBase {
+mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// Sets the cache configuration atomically.
   ///
   /// Writes the six backing mpv properties (`cache`, `cache-secs`,
@@ -176,13 +176,15 @@ mixin _NetworkModule on _PlayerBase {
   }
 
   /// Tries the entry that waits for the network ([NetworkState.wait]) again
-  /// at once, with a new budget, paused or given up as well. The play
-  /// intent stays as it is: a paused player that reads again stays paused,
-  /// and the wait ends once the core reads the entry again (playing, once
-  /// the playback passes where the entry stopped). Does nothing when no
-  /// entry waits.
+  /// at once, with a new budget, paused or given up as well. Given up while
+  /// it played, the player plays again, as [play] does: the pause was the
+  /// give-up's. Otherwise the play intent stays as it is: a player the user
+  /// paused that reads again stays paused, and the wait ends once the core
+  /// reads the entry again (playing, once the playback passes where the
+  /// entry stopped). Does nothing when no entry waits.
   Future<void> retry() async {
     await _gate();
+    if (_recovery.resumesOnRetry) return play();
     _recovery.retry();
   }
 

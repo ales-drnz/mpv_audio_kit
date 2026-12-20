@@ -49,6 +49,9 @@ final class _RecoveryDriver {
   /// Whether the driver shows the entry buffering ([_publish]).
   bool _buffering = false;
 
+  /// Whether the give-up paused a player that played: [retry] then plays.
+  bool _pausedByGiveUp = false;
+
   /// Counts the episodes and their ends: a command that awaited checks it
   /// is still in the one that asked for it.
   int _epoch = 0;
@@ -58,6 +61,11 @@ final class _RecoveryDriver {
 
   /// Whether the core is idle on an entry that failed to open and waits.
   bool get holdsOpen => _idleKept != null;
+
+  /// Whether [Player.retry] plays: the entry was given up while it played,
+  /// and the pause is the give-up's, not the user's.
+  bool get resumesOnRetry =>
+      _pausedByGiveUp && _machine.wait.phase == NetworkWaitPhase.givenUp;
 
   /// Applies [recovery]. Turned off, a wait in course ends: an entry that
   /// failed to open stays as after a kept stop, the intent spent.
@@ -185,10 +193,16 @@ final class _RecoveryDriver {
   // ── The calls ─────────────────────────────────────────────────────────
 
   /// play() while an entry waits: an attempt at once with a new budget.
-  void onPlay() => _run(_machine.play());
+  void onPlay() {
+    _pausedByGiveUp = false;
+    _run(_machine.play());
+  }
 
-  /// pause(): the attempts stop.
-  void onPause() => _run(_machine.pause());
+  /// pause(): the attempts stop. Given up, the pause becomes the user's.
+  void onPause() {
+    _pausedByGiveUp = false;
+    _run(_machine.pause());
+  }
 
   /// A seek of the user to [to]: the seek reads the entry again.
   void onSeek(Duration to) => _run(_machine.seek(to));
@@ -239,6 +253,7 @@ final class _RecoveryDriver {
             ),
           );
         case GiveUp():
+          _pausedByGiveUp = _player._state.playback.playWhenReady;
           _player._transport.claimIntent(false);
           unawaited(_player._calls.prop('pause', 'yes'));
         case PublishWait(:final wait):

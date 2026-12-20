@@ -721,8 +721,8 @@ void main() {
     expect(timers.live, isEmpty);
   });
 
-  test('given up, retry() opens the entry, and its load ends the wait '
-      'with the player paused', () async {
+  test('given up, retry() opens the entry and plays it again: the pause '
+      'was the give-up\'s', () async {
     await player.setNetworkRecovery(
       const NetworkRecovery(giveUpAfter: Duration.zero),
     );
@@ -731,16 +731,38 @@ void main() {
     timers.fire();
     await settle();
     expect(player.state.network.wait.phase, NetworkWaitPhase.givenUp);
+    expect(session.properties['pause'], 'yes');
     // A budget of zero would give up again at once.
     await player.setNetworkRecovery(const NetworkRecovery());
     await player.retry();
     await settle();
     expect(session.commands.last, ['playlist-play-index', '0']);
+    expect(session.properties['pause'], 'no');
+    expect(player.state.playback.playWhenReady, isTrue);
     session.startFile(5);
+    session.emit(MpvEventPropertyInt('idle-active', 0));
     session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 0.5));
     await settle();
     expect(player.state.network.wait, NetworkWait.none);
-    expect(player.state.network.buffering, isFalse);
+    expect(player.state.playback.playWhenReady, isTrue);
+  });
+
+  test('given up, a pause() of the user keeps retry() paused', () async {
+    await player.setNetworkRecovery(
+      const NetworkRecovery(giveUpAfter: Duration.zero),
+    );
+    session.reads['playlist'] = (0, _playlist([5]));
+    await openFails(5, _causeNetwork);
+    timers.fire();
+    await settle();
+    expect(player.state.network.wait.phase, NetworkWaitPhase.givenUp);
+    await player.pause();
+    await player.setNetworkRecovery(const NetworkRecovery());
+    await player.retry();
+    await settle();
+    expect(session.commands.last, ['playlist-play-index', '0']);
+    expect(session.properties['pause'], 'yes');
     expect(player.state.playback.playWhenReady, isFalse);
   });
 
