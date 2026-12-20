@@ -104,7 +104,8 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
 
   /// Sets the network connection timeout.
   ///
-  /// Default 60 seconds. Pass [Duration.zero] to fall back to FFmpeg's
+  /// Default 15 seconds, in place of mpv's 60: a read that hangs fails in
+  /// time for the network recovery. Pass [Duration.zero] to fall back to FFmpeg's
   /// own protocol-specific defaults. Applied to every connection attempt
   /// mpv makes (HTTP, HTTPS, …). Sub-second precision is honoured
   /// down to the microsecond.

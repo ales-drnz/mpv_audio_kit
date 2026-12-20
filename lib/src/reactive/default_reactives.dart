@@ -180,9 +180,10 @@ class DefaultPropertyReactives {
   /// snapshot per change.
   final ReactiveProperty<DemuxerSettings> demuxer;
 
-  /// Network I/O timeout (`network-timeout`).
+  /// Network I/O timeout (`network-timeout`), 15 s as the player sets it
+  /// ([PlayerSettings.networkTimeout]).
   final ReactiveProperty<Duration> networkTimeout = ReactiveProperty<Duration>(
-    const Duration(seconds: 60),
+    const Duration(seconds: 15),
   );
 
   /// How the player recovers an entry from a network error

@@ -181,6 +181,11 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     // On by default, as in mpv 0.42 and FFmpeg 9 (0.7 kept it off).
     'tls-verify': configuration.tlsVerify ? 'yes' : 'no',
     'stream-lavf-o': _kStreamLavfDefaults,
+    // 15 s in place of mpv's 60: a connection or a read that hangs (a
+    // network that went away with no reset, as from Wi-Fi to mobile data)
+    // fails in time for the recovery, whose attempts then run every few
+    // seconds. setNetworkTimeout changes it.
+    'network-timeout': '15',
   };
 
   Map<String, String> _buildPostInitOptions() => {

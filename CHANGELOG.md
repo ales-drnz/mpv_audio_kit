@@ -30,6 +30,7 @@
 - Flutter 3.41 is the minimum, raised from 3.38.10. flutter-webos builds with Flutter 3.47.9.
 - On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache starts at 64 MiB ahead and 16 MiB behind, in place of 150 and 50.
 - On Android `audioMediaRole` is on by default, as in mpv-android.
+- The network timeout is 15 seconds, in place of mpv's 60, so that a read that hangs fails in time for the recovery.
 
 ### Web
 **Fixed**

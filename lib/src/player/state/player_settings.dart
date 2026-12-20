@@ -104,8 +104,10 @@ final class PlayerSettings with _$PlayerSettings {
   /// snapshot.
   final DemuxerSettings demuxer;
 
-  /// Network connection timeout. Default 60s mirrors mpv's
-  /// `--network-timeout=60`.
+  /// Network timeout (`network-timeout`): how long a connection or a read
+  /// waits for the server before it fails. 15 s, in place of mpv's 60, so
+  /// that a read that hangs (a network that went away with no reset of
+  /// the connection) fails in time for the recovery.
   final Duration networkTimeout;
 
   /// How the player recovers an entry from a network error. See
@@ -220,7 +222,7 @@ final class PlayerSettings with _$PlayerSettings {
     this.prefetchPlaylist = false,
     this.cache = const CacheSettings(),
     this.demuxer = const DemuxerSettings(),
-    this.networkTimeout = const Duration(seconds: 60),
+    this.networkTimeout = const Duration(seconds: 15),
     this.networkRecovery = const NetworkRecovery(),
     this.tlsVerify = true,
     this.tlsCaFile = '',

@@ -104,7 +104,7 @@ It applies to that entry only. Leave it `null` for servers that do not throttle,
 ## Connection settings
 
 ```dart
-await player.setNetworkTimeout(const Duration(seconds: 10)); // default 60 s
+await player.setNetworkTimeout(const Duration(seconds: 10)); // default 15 s
 
 await player.setTlsVerify(false);                    // on by default
 await player.setTlsCaFile('/path/to/company-ca.pem'); // replaces the built-in roots, '' for them
@@ -114,6 +114,7 @@ await player.setHttpProxy('http://proxy.example:8080'); // '' clears it
 await player.setCookies(true);                          // off by default
 ```
 
+- The default is 15 s, in place of mpv's 60: a read that hangs, as when the phone moves from Wi-Fi to mobile data, fails in time for the recovery.
 - `Duration.zero` uses FFmpeg's default timeout for each protocol. For `smb2://` it gives the connection 30 s and no limit on the reads.
 - The longest timeout is about 36 minutes, and a longer one is capped there.
 <img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/tls_trust.png" width="100%" alt="Which servers open with each TLS setting: the built-in roots, setTlsExtraCaFile, setTlsCaFile and verification off">
