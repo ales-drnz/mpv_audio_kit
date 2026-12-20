@@ -188,9 +188,10 @@ final class ServerEvent {
 
 /// A loopback server for in-memory files. See the file comment.
 final class RangeHttpServer {
-  RangeHttpServer._(this._socket, this._files, this.mode);
+  RangeHttpServer._(this._socket, this._files, this.mode)
+    : _port = _socket.port;
 
-  final ServerSocket _socket;
+  ServerSocket _socket;
   final Map<String, Uint8List> _files;
 
   /// How every request is answered.
@@ -224,6 +225,10 @@ final class RangeHttpServer {
   /// down: no request after the cut gets an answer, from any offset.
   bool outageAfterDrop = false;
 
+  /// After a [dropAfterBytes] cut, every connection is accepted and never
+  /// answered until [comeBack], as by a host that drops the packets.
+  bool blackholeAfterDrop = false;
+
   /// The next GET of each path here is answered with that status and an
   /// empty body; the GETs after it are served.
   final Map<String, int> statusOnce = {};
@@ -231,6 +236,21 @@ final class RangeHttpServer {
   /// The next GET of each path here has its connection closed after that
   /// many body bytes; the GETs after it are served in full.
   final Map<String, int> cutOnce = {};
+
+  /// The next GETs of each path here are answered with these statuses, one
+  /// each, in order, and an empty body; the GETs after them are served.
+  final Map<String, List<int>> statuses = {};
+
+  /// A `Retry-After` value sent with every status from [statuses].
+  String? retryAfter;
+
+  /// Every GET of these paths is answered 200 with an HTML login page, as
+  /// by a captive portal, until the path is removed.
+  final Set<String> captive = {};
+
+  /// Every connection is accepted and never answered until [comeBack], as
+  /// by a host that drops the packets: the client waits for its timeout.
+  bool blackhole = false;
 
   /// Answer with `HTTP/1.0` in the status line instead of `HTTP/1.1`.
   bool http10 = false;
@@ -317,13 +337,39 @@ final class RangeHttpServer {
   /// next connection is answered.
   void comeBack() {
     _outage = false;
+    blackhole = false;
     _downUntil = null;
     _event(ServerEventKind.up);
   }
 
+  /// Closes every open connection at once, as a network that went away
+  /// does to a download in flight.
+  Future<void> closeOpenConnections() async {
+    for (final s in _open.toList()) {
+      s.destroy();
+    }
+    _open.clear();
+    _event(ServerEventKind.down);
+  }
+
+  /// Closes the listening socket, so every connection is refused by the
+  /// system (ECONNREFUSED) until [listenAgain].
+  Future<void> stopListening() async {
+    await _socket.close();
+    _event(ServerEventKind.down);
+  }
+
+  /// Listens again on the port [stopListening] closed.
+  Future<void> listenAgain() async {
+    _socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, _port);
+    _socket.listen(_accept);
+    _event(ServerEventKind.up);
+  }
+
+  final int _port;
+
   /// The URL of the file served as [name].
-  String url(String name) =>
-      'http://${_socket.address.address}:${_socket.port}/$name';
+  String url(String name) => 'http://127.0.0.1:$_port/$name';
 
   /// Stops accepting connections and closes the open ones.
   Future<void> close() async {
@@ -335,6 +381,12 @@ final class RangeHttpServer {
   }
 
   void _accept(Socket client) {
+    if (blackhole) {
+      _open.add(client);
+      _event(ServerEventKind.refused);
+      client.listen((_) {}, onError: (_) {}, cancelOnError: true);
+      return;
+    }
     final down = _downUntil;
     if (_outage || (down != null && DateTime.now().isBefore(down))) {
       refused++;
@@ -436,6 +488,31 @@ final class RangeHttpServer {
       return;
     }
     final name = path.startsWith('/') ? path.substring(1) : path;
+    final queued = statuses[name];
+    if (method == 'GET' && queued != null && queued.isNotEmpty) {
+      final status = queued.removeAt(0);
+      req.status = status;
+      await _writeHead(client, status, {
+        'Content-Length': '0',
+        'Retry-After': ?retryAfter,
+      });
+      req.completed = true;
+      return;
+    }
+    if (method == 'GET' && captive.contains(name)) {
+      final page = latin1.encode(
+        '<html><body>Sign in to the Wi-Fi</body></html>',
+      );
+      req.status = 200;
+      await _writeHead(client, 200, {
+        'Content-Type': 'text/html',
+        'Content-Length': '${page.length}',
+      });
+      client.add(page);
+      await _flush(client);
+      req.completed = true;
+      return;
+    }
     final once = method == 'GET' ? statusOnce.remove(name) : null;
     if (once != null) {
       req.status = once;
@@ -622,6 +699,7 @@ final class RangeHttpServer {
         final downFor = downAfterDrop;
         if (downFor != null) _downUntil = DateTime.now().add(downFor);
         if (outageAfterDrop) _outage = true;
+        if (blackholeAfterDrop) blackhole = true;
         if (downFor != null || outageAfterDrop) _event(ServerEventKind.down);
         return;
       }
