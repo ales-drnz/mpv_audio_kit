@@ -23,7 +23,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     // the track change, so they apply to the OLD entry; see
     // [CoreCalls.settleWrites].
     await _calls.settleWrites();
-    return _calls.navigate(['playlist-next', force ? 'force' : 'weak']);
+    return _navigated(['playlist-next', force ? 'force' : 'weak']);
   }
 
   /// Skips to the previous track and returns `true`, or `false` when there
@@ -40,7 +40,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     }
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
-    return _calls.navigate(['playlist-prev', force ? 'force' : 'weak']);
+    return _navigated(['playlist-prev', force ? 'force' : 'weak']);
   }
 
   /// Jumps to the next entry whose source playlist (`playlist-path`) differs
@@ -66,6 +66,15 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     await _calls.settleWrites();
     if (!await _hasCurrentEntry()) return false;
     return _calls.navigate(['playlist-prev-playlist']);
+  }
+
+  /// [CoreCalls.navigate], and the entry that waited for the network
+  /// waits no more once it moved: an attempt due before the START_FILE of
+  /// the move would open or seek it again.
+  Future<bool> _navigated(List<String> args) async {
+    final moved = await _calls.navigate(args);
+    if (moved) _recovery.reset();
+    return moved;
   }
 
   /// Whether mpv has a current entry. Without one (idle after
@@ -131,6 +140,9 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
       'playlist-play-index',
       _kept.toCore(index).toString(),
     ]);
+    // The entry that waited for the network waits no more: an attempt
+    // due before the START_FILE of the jump would open it again.
+    _recovery.reset();
     // The jump leaves the park, as the seek of [play] does: its START_FILE
     // is queued behind this reply. A read of the park that spent the
     // intent since the call began is undone; an entry that parks at once

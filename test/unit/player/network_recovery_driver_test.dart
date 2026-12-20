@@ -121,6 +121,42 @@ void main() {
     expect(player.state.network.wait.attempt, 1);
   });
 
+  test('a jump() of the user that the core has not started yet is not '
+      'undone by an attempt due in between', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    session.reads['playlist-count'] = (0, 2);
+    await openFails(5, _causeNetwork);
+    await player.jump(1);
+    await settle();
+    // Its START_FILE not come yet: the attempt is due.
+    for (var n = 0; n < 3 && timers.live.isNotEmpty; n++) {
+      timers.fire();
+      await settle();
+    }
+    expect(
+      session.commands.where((c) => c.first == 'playlist-play-index').last,
+      ['playlist-play-index', '1'],
+      reason: 'the entry the user chose plays',
+    );
+  });
+
+  test('a next() of the user that the core has not started yet is not '
+      'undone by an attempt due in between', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await openFails(5, _causeNetwork);
+    await player.next();
+    await settle();
+    for (var n = 0; n < 3 && timers.live.isNotEmpty; n++) {
+      timers.fire();
+      await settle();
+    }
+    expect(
+      session.commands.where((c) => c.first == 'playlist-play-index'),
+      isEmpty,
+      reason: 'the entry the user moved to plays',
+    );
+  });
+
   test('an attempt that fails is a NetworkError, and the next one waits '
       'longer', () async {
     session.reads['playlist'] = (0, _playlist([5, 6]));
