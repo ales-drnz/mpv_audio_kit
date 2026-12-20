@@ -324,7 +324,8 @@ final class RecoveryMachine {
     if (e == null || e.token != token) return const [];
     e.token = null;
     e.nextAt = null;
-    if (e.givenUp || e.confirming) return _publish(const []);
+    if (e.givenUp) return _publish(const []);
+    if (e.confirming) return _watch(e);
     // No answer to an attempt by its deadline, which is the next delay: it
     // failed, and the next one goes out now, unless the player paused.
     if (e.inFlight) return _fail(e, next: e.paused ? null : _attempt);
@@ -449,7 +450,23 @@ final class RecoveryMachine {
     if (e.paused) return reset();
     e.inFlight = false;
     e.confirming = true;
-    return _publish(_cancel(e));
+    final effects = _cancel(e);
+    final token = e.token = ++_tokens;
+    return _publish([...effects, ScheduleAttempt(_delay(e.attempt), token)]);
+  }
+
+  // The core answered, and the read goes on in the protocol, which tries
+  // again on its own (FFmpeg's reconnect) for as long as its timeout says,
+  // with none for some (smb2 with no network-timeout). A new attempt would
+  // cut that short: the deadline only checks the budget, so a read that
+  // never goes on still gives up.
+  List<RecoveryEffect> _watch(_Episode e) {
+    final budget = giveUpAfter;
+    if (budget != null && !_now().isBefore(e.since.add(budget))) {
+      return _giveUp(e);
+    }
+    final token = e.token = ++_tokens;
+    return _publish([ScheduleAttempt(_delay(e.attempt), token)]);
   }
 
   List<RecoveryEffect> _again(_Episode e) {

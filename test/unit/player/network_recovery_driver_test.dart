@@ -567,7 +567,11 @@ void main() {
     await settle();
     session.emit(MpvEventPropertyInt('demuxer-read-error', 0));
     await settle();
-    expect(timers.live, isEmpty, reason: 'answered: no deadline');
+    expect(
+      player.state.network.wait.nextRetryAt,
+      isNull,
+      reason: 'answered: no attempt due',
+    );
     // Still in the cache it had: the wait goes on.
     session.emit(MpvEventPropertyDouble('time-pos', 30));
     await settle();

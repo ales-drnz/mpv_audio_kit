@@ -68,11 +68,32 @@ void main() {
       expect(r.m.wait.attempt, 1);
       expect(r.delay, _s * 2, reason: 'the deadline of the answer');
       expect(r.run(r.m.released(7)), isEmpty);
-      expect(r.timer, isNull, reason: 'answered');
+      expect(r.m.wait.nextRetryAt, isNull, reason: 'answered');
       expect(r.run(r.m.progress(7, _s * 19)), isEmpty);
       expect(r.m.wait.phase, NetworkWaitPhase.waiting);
       expect(r.run(r.m.progress(7, _s * 21)), isEmpty);
       expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('an answer whose read never goes on (no timeout of the protocol) '
+        'still gives up at the budget, with no new attempt', () {
+      final r = _Rig()..m.giveUpAfter = const Duration(seconds: 30);
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.fire(), [TryHeld.effect]);
+      r.run(r.m.released(7));
+      final effects = <RecoveryEffect>[];
+      for (var n = 0; n < 20 && r.timer != null; n++) {
+        effects.addAll(r.fire());
+      }
+      expect(effects, [
+        const ReportFailure(NetworkCause.network, 1, givenUp: true),
+        GiveUp.effect,
+      ]);
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      expect(
+        r.clock.difference(_Rig().clock),
+        lessThanOrEqualTo(const Duration(seconds: 35)),
+      );
     });
 
     test('a failed attempt reports it and waits longer each time', () {
@@ -212,7 +233,8 @@ void main() {
       expect(r.fire(), [TryRead.effect]);
       expect(r.delay, _s * 2, reason: 'the answer is due by the next delay');
       r.run(r.m.readResumed(3));
-      expect(r.timer, isNull);
+      expect(r.m.wait.nextRetryAt, isNull);
+      expect(r.fire(), isEmpty, reason: 'answered: the budget only');
       expect(r.run(r.m.progress(3, _s * 41)), isEmpty);
       expect(r.m.wait, NetworkWait.none);
     });
@@ -311,7 +333,8 @@ void main() {
       expect(
         r.timer,
         isNull,
-        reason: 'the open ends with END_FILE: no deadline of the held '
+        reason:
+            'the open ends with END_FILE: no deadline of the held '
             'attempt left to start it again',
       );
       // The open fails: an attempt that failed, on the open from now on.
@@ -435,7 +458,8 @@ void main() {
         NetworkWaitPhase.waiting,
         reason: 'not played yet',
       );
-      expect(r.timer, isNull);
+      expect(r.m.wait.nextRetryAt, isNull);
+      expect(r.fire(), isEmpty, reason: 'answered: the budget only');
     });
   });
 
