@@ -612,10 +612,12 @@ void main() {
         await heldThenBack(lab, lab.a.comeBack);
       });
 
-      /// The lowest position past 0 the playback reports from now on.
+      /// The lowest position past 0 the playback of a.flac reports from now
+      /// on: the next entry, which plays from its start, does not count.
       Duration Function() lowestFromNow(_Lab lab) {
         Duration? lowest;
         final sub = lab.player.stream.position.listen((p) {
+          if (lab.index != 0) return;
           if (p > Duration.zero && (lowest == null || p < lowest!)) {
             lowest = p;
           }
