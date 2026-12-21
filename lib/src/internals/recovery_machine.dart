@@ -452,6 +452,21 @@ final class RecoveryMachine {
     return _publish([..._cancel(e), TryOpen(e.entryId)]);
   }
 
+  /// The attempt in course was not made: the player is loading other
+  /// content, which ends the episode once mpv has it. It may never have it
+  /// (the load fails first), so the attempt comes again after its delay. It
+  /// counts as none.
+  List<RecoveryEffect> postponed() {
+    final e = _e;
+    if (e == null || !e.inFlight) return const [];
+    e.inFlight = false;
+    e.attempt--;
+    return _publish([
+      ..._cancel(e),
+      if (!e.paused) ..._schedule(e, _delay(e.attempt)),
+    ]);
+  }
+
   /// The player moved away from the entry, or the recovery was turned
   /// off: no episode.
   List<RecoveryEffect> reset() {

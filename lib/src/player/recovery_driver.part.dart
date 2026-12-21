@@ -459,7 +459,10 @@ final class _RecoveryDriver {
   Future<void> _tryOpen(int entryId, int epoch, {Duration? at}) async {
     final node = await _player._readPlaylist();
     if (epoch != _epoch || _player._disposed) return;
-    if (_player._transport.loadsInFlight != 0) return;
+    if (_player._transport.loadsInFlight != 0) {
+      _run(_machine.postponed());
+      return;
+    }
     final index = node == null
         ? -1
         : node.indexWhere((e) => e is Map && e['id'] == entryId);

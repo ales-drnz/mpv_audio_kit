@@ -8,6 +8,9 @@
 // cause of END_FILE) go in, and the commands and the state come out. The
 // timers of the attempts are those of [recoveryTimer], fired by hand.
 
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
@@ -165,6 +168,43 @@ void main() {
       isEmpty,
       reason: 'the entry the user moved to plays',
     );
+  });
+
+  test('an attempt due while an open() that then fails is loading comes '
+      'again', () async {
+    // The asset of the open(), read until [asset] tells it is missing.
+    final asset = Completer<ByteData?>();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMessageHandler('flutter/assets', (_) => asset.future);
+    addTearDown(
+      () => messenger.setMockMessageHandler('flutter/assets', null),
+    );
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    final opened = expectLater(
+      player.open(const Media('asset://missing.flac'), play: true),
+      throwsA(anything),
+    );
+    await settle();
+    // The entry that played before the open() fails meanwhile.
+    await openFails(5, _causeNetwork);
+    timers.fire();
+    await settle();
+    expect(
+      session.commands.where((c) => c.first == 'playlist-play-index'),
+      isEmpty,
+      reason: 'the open() is about to replace the entry',
+    );
+    asset.complete(null);
+    await opened;
+    await settle();
+
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    expect(timers.live, isNotEmpty, reason: 'another attempt is due');
+    timers.fire();
+    await settle();
+    expect(session.commands.last, ['playlist-play-index', '0']);
+    expect(player.state.network.wait.attempt, 1);
   });
 
   test('an attempt that fails is a NetworkError, and the next one waits '
