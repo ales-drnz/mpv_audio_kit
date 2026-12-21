@@ -20,6 +20,7 @@ test/web/
 ├── parity_trace.txt         the native order of events, for web_parity_test
 ├── web_compile_test.dart    compiles with every web compiler, DDC included
 ├── web_isolation_test.dart  a page without isolation fails the player at once
+├── web_recovery_test.dart   the network recovery, on servers that go down
 └── web_*_test.dart          the suites, under dart2wasm only
 ```
 

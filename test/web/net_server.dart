@@ -16,6 +16,13 @@
 //   GET /file/<fixture> the fixture in full, with Range support.
 //   GET /nocors/<fixture> the same without CORS: a page of another origin
 //                       cannot read it.
+//   GET /lab/<name>/<fixture> the fixture in full, with Range support, from
+//                       the server <name>, whose network a test drives:
+//   GET /lab/<name>/down  every request of <name> gets no reply from now on,
+//                       and a body being sent breaks;
+//   GET /lab/<name>/cut the next body breaks at half, and <name> is down;
+//   GET /lab/<name>/up  it is back;
+//   GET /lab/<name>/gets the requests for a fixture it got, down included.
 //   GET /hls/a.m3u8     an HLS playlist of eight segments, s0.aac to
 //                       s7.aac, each codec/aac_adts_44100.aac; s6.aac
 //                       answers 404: a segment that never opens.
@@ -29,6 +36,7 @@ import 'dart:typed_data';
 
 /// How long the bytes of a cut body stand before the connection breaks.
 const _cutDelay = Duration(seconds: 2);
+Future<void> _breakLater() => Future<void>.delayed(_cutDelay);
 
 Future<void> main() async {
   final fixtures = Directory.fromUri(Platform.script.resolve('../fixtures/'));
@@ -37,6 +45,54 @@ Future<void> main() async {
   await stdout.flush();
   await for (final client in server) {
     unawaited(_serve(client, fixtures).catchError((Object _) {}));
+  }
+}
+
+/// A server a test takes down and brings back.
+class _Lab {
+  bool down = false;
+  bool cutNext = false;
+  int gets = 0;
+}
+
+final _labs = <String, _Lab>{};
+
+Future<void> _lab(
+  Socket client,
+  Directory fixtures,
+  _Lab lab,
+  String what,
+  int? from,
+) async {
+  if (const ['down', 'cut', 'up', 'gets'].contains(what)) {
+    if (what == 'down') lab.down = true;
+    if (what == 'cut') lab.cutNext = true;
+    if (what == 'up') lab.down = false;
+    final body = '${lab.gets}';
+    await _head(client, 200, {'Content-Length': '${body.length}'});
+    client.write(body);
+    await client.flush();
+    return;
+  }
+  lab.gets++;
+  if (lab.down) return;
+  final bytes = File('${fixtures.path}$what').readAsBytesSync();
+  final start = (from ?? 0).clamp(0, bytes.length);
+  await _head(client, from == null ? 200 : 206, {
+    'Content-Type': 'application/octet-stream',
+    'Accept-Ranges': 'bytes',
+    'Content-Length': '${bytes.length - start}',
+    if (from != null)
+      'Content-Range': 'bytes $start-${bytes.length - 1}/${bytes.length}',
+  });
+  final cut = lab.cutNext && start < bytes.length ~/ 2;
+  client.add(bytes.sublist(start, cut ? bytes.length ~/ 2 : bytes.length));
+  await client.flush();
+  if (cut) {
+    lab
+      ..cutNext = false
+      ..down = true;
+    await _breakLater();
   }
 }
 
@@ -78,6 +134,16 @@ Future<void> _serve(Socket client, Directory fixtures) async {
       });
       return;
     }
+    if (path.length == 3 && path[0] == 'lab' && !path[2].contains('..')) {
+      await _lab(
+        client,
+        fixtures,
+        _labs.putIfAbsent(path[1], _Lab.new),
+        path[2],
+        range == null ? null : from,
+      );
+      return;
+    }
     if (path.length == 2 && path[0] == 'hls') {
       await _hls(client, fixtures, path[1]);
       return;
@@ -112,7 +178,7 @@ Future<void> _serve(Socket client, Directory fixtures) async {
     // Chrome drops what the page has not read yet of a body that breaks, and
     // a page on a slow machine then gets no byte at all: the open fails
     // instead of the file ending short. The break waits for the read.
-    if (cut) await Future<void>.delayed(_cutDelay);
+    if (cut) await _breakLater();
   } finally {
     await sub.cancel();
     client.destroy();
