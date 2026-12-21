@@ -585,6 +585,33 @@ void main() {
         await heldThenBack(lab, lab.a.comeBack);
       });
 
+      test('a connection closed before the answer', () async {
+        final lab = await start(fault: (a) => a.blackhole = true);
+        // The request is in, unanswered, and the connection closes: as a
+        // proxy or a network that goes away while the server thinks.
+        var closing = true;
+        unawaited(() async {
+          while (closing) {
+            await Future<void>.delayed(const Duration(milliseconds: 700));
+            await lab.a.closeOpenConnections();
+          }
+        }());
+        addTearDown(() => closing = false);
+        await heldThenBack(lab, () {
+          closing = false;
+          lab.a.comeBack();
+        });
+      });
+
+      test('a cut while the file is probed', () async {
+        final lab = await start(
+          fault: (a) => a
+            ..cutAtOffset = 3000
+            ..outageAfterDrop = true,
+        );
+        await heldThenBack(lab, lab.a.comeBack);
+      });
+
       test('a host that drops the packets', () async {
         final lab = await start(fault: (a) => a.blackhole = true);
         await lab.player.setRawProperty('network-timeout', '3');
