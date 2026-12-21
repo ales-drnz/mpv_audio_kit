@@ -35,4 +35,33 @@ void main() {
       reason: 'destroyed during process exit, where WinRT is gone',
     );
   });
+
+  // Flutter takes the engine off the messenger before it destroys the
+  // plugins (~FlutterWindowsEngine), and a handler set or cleared then
+  // dereferences the null engine: every app crashed as it closed (#34).
+  // CI closes a real app too (scripts/ci/windows_close.ps1).
+  test('the channel leaves the messenger alone as it goes', () {
+    final start = cpp.indexOf('::~MediaSessionChannelWin() {');
+    expect(start, isNonNegative);
+    final body = cpp.substring(start, cpp.indexOf('\n}\n', start));
+    expect(
+      RegExp(
+        r'SetMethodCallHandler|SetStreamHandler|messenger\(\)',
+      ).allMatches(body).map((m) => m.group(0)).toList(),
+      isEmpty,
+    );
+  });
+
+  test('the handlers, which outlive the channel, check that it is there', () {
+    final start = cpp.indexOf(
+      'MediaSessionChannelWin::MediaSessionChannelWin(',
+    );
+    final body = cpp.substring(start, cpp.indexOf('\n}\n', start));
+    final handlers = RegExp(r'\[this[^\]]*\]').allMatches(body);
+    expect(handlers, hasLength(3));
+    for (final h in handlers) {
+      expect(h.group(0), contains('alive'));
+    }
+    expect('alive.expired()'.allMatches(body), hasLength(3));
+  });
 }

@@ -243,11 +243,18 @@ MediaSessionChannelWin::MediaSessionChannelWin(
     flutter::PluginRegistrarWindows* registrar) {
   MediaSessionHub::Get();  // the first channel creates it here
 
+  // The messenger keeps the handlers after the channel is gone, and they
+  // cannot be taken off it then (see the destructor): each one checks that
+  // the channel is there. One that is not answers nothing, since a reply
+  // needs the engine too.
+  std::weak_ptr<const bool> alive = alive_;
+
   method_channel_ = std::make_unique<flutter::MethodChannel<EncodableValue>>(
       registrar->messenger(), "mpv_audio_kit/media_session",
       &flutter::StandardMethodCodec::GetInstance());
   method_channel_->SetMethodCallHandler(
-      [this](const auto& call, auto result) {
+      [this, alive](const auto& call, auto result) {
+        if (alive.expired()) return;
         HandleMethodCall(call, std::move(result));
       });
 
@@ -256,15 +263,18 @@ MediaSessionChannelWin::MediaSessionChannelWin(
       &flutter::StandardMethodCodec::GetInstance());
   event_channel_->SetStreamHandler(
       std::make_unique<flutter::StreamHandlerFunctions<EncodableValue>>(
-          [this](const EncodableValue*,
-                 std::unique_ptr<flutter::EventSink<EncodableValue>>&& events)
+          [this, alive](
+              const EncodableValue*,
+              std::unique_ptr<flutter::EventSink<EncodableValue>>&& events)
               -> std::unique_ptr<flutter::StreamHandlerError<EncodableValue>> {
+            if (alive.expired()) return nullptr;
             event_sink_ = std::move(events);
             MediaSessionHub::Get().engines().OnListen(this, event_sink_.get());
             return nullptr;
           },
-          [this](const EncodableValue*)
+          [this, alive](const EncodableValue*)
               -> std::unique_ptr<flutter::StreamHandlerError<EncodableValue>> {
+            if (alive.expired()) return nullptr;
             MediaSessionHub::Get().engines().OnCancel(this);
             event_sink_.reset();
             return nullptr;
@@ -272,10 +282,10 @@ MediaSessionChannelWin::MediaSessionChannelWin(
 }
 
 MediaSessionChannelWin::~MediaSessionChannelWin() {
-  // The handlers capture this, and the messenger keeps them past the
-  // channels: off first, so no message reaches a plugin that is gone.
-  method_channel_->SetMethodCallHandler(nullptr);
-  event_channel_->SetStreamHandler(nullptr);
+  // No message reaches a channel that is going. The handlers stay on the
+  // messenger: Flutter takes the engine off it before it destroys the
+  // plugins, and clearing one there dereferences the null engine (#34).
+  alive_.reset();
   // The engine is going, and its Dart may never have disabled (an engine
   // destroyed while it plays): the session goes with its owner, and the
   // sink leaves the hub before the messenger it sends on (F221). Another
