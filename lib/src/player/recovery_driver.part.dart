@@ -469,19 +469,21 @@ final class _RecoveryDriver {
   Future<void> _tryOpen(int entryId, int epoch, {Duration? at}) async {
     final node = await _player._readPlaylist();
     if (epoch != _epoch || _player._disposed) return;
-    if (_player._transport.loadsInFlight != 0) {
+    if (node == null || _player._transport.loadsInFlight != 0) {
       _run(_machine.postponed());
       return;
     }
-    final index = node == null
-        ? -1
-        : node.indexWhere((e) => e is Map && e['id'] == entryId);
+    final index = node.indexWhere((e) => e is Map && e['id'] == entryId);
     if (index < 0) {
       _gone();
       return;
     }
     _opening = entryId;
     _reopenAt = at;
-    await _player._calls.command(['playlist-play-index', '$index']);
+    final rc = await _player._calls.command(['playlist-play-index', '$index']);
+    // Refused, no END_FILE comes to tell the attempt failed.
+    if (rc >= 0 || epoch != _epoch || _player._disposed) return;
+    _opening = null;
+    _run(_machine.postponed());
   }
 }

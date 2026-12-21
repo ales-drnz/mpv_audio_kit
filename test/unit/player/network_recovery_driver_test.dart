@@ -205,6 +205,36 @@ void main() {
     expect(player.state.network.wait.attempt, 1);
   });
 
+  test('an open the core refuses comes again', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await openFails(5, _causeNetwork);
+    session.commandReply = (args) => args.first == 'playlist-play-index'
+        ? (MpvError.mpvErrorCommand, null)
+        : (MpvError.mpvErrorSuccess, null);
+    timers.fire();
+    await settle();
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    expect(timers.live, isNotEmpty, reason: 'another attempt is due');
+    session.commandReply = (_) => (MpvError.mpvErrorSuccess, null);
+    session.requests.clear();
+    timers.fire();
+    await settle();
+    expect(session.requests, contains('command playlist-play-index 0'));
+  });
+
+  test(
+    'a playlist the core does not answer leaves the entry waiting',
+    () async {
+      session.reads['playlist'] = (0, _playlist([5, 6]));
+      await openFails(5, _causeNetwork);
+      session.reads.remove('playlist');
+      timers.fire();
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(timers.live, isNotEmpty, reason: 'another attempt is due');
+    },
+  );
+
   test('an attempt that fails is a NetworkError, and the next one waits '
       'longer', () async {
     session.reads['playlist'] = (0, _playlist([5, 6]));
