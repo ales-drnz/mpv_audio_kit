@@ -798,6 +798,17 @@ jobs:
           for f in media_session_test windows_smtc_test; do
             flutter test -d windows -r expanded "integration_test/$f.dart"
           done
+      # The app closed by its window, as a user does: flutter test ends it
+      # without that, so a crash while the engine goes was seen by nobody.
+      - name: Close the app
+        if: matrix.name == 'Windows'
+        timeout-minutes: 15
+        working-directory: test_app
+        shell: pwsh
+        run: |
+          flutter build windows --debug -t lib/windows_close_entry.dart
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ../scripts/ci/windows_close.ps1 build/windows/x64/runner/Debug/mpv_audio_kit_test_app.exe ../test/fixtures/sine_5s.flac
       # The plugin's JVM tests (android/src/test), through the test app's
       # Gradle build, whose wrapper flutter build apk has just written.
       - name: Kotlin unit tests
