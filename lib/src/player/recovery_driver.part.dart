@@ -105,7 +105,20 @@ final class _RecoveryDriver {
   void onStartFile(int entryId) {
     final own = _opening == entryId;
     _opening = null;
-    if (!own) _reopenAt = null;
+    // The point an own open goes on from: the core keeps a seek sent while
+    // the file opens for the start of its playback (patch
+    // seek_while_loading), so no sample of its start plays first.
+    final at = own ? _reopenAt : null;
+    _reopenAt = null;
+    if (at != null) {
+      unawaited(
+        _player._calls.command([
+          'seek',
+          durationToSeconds(at).toStringAsFixed(6),
+          'absolute',
+        ]),
+      );
+    }
     _current = entryId;
     _idleKept = null;
     _held = false;
@@ -116,21 +129,9 @@ final class _RecoveryDriver {
     }
   }
 
-  /// The current entry opened. One opened again because the server
-  /// refused to read on goes on from where it stopped.
+  /// The current entry opened.
   void onFileLoaded() {
     final id = _current;
-    final at = _reopenAt;
-    _reopenAt = null;
-    if (at != null && id != null && id == _machine.entryId) {
-      unawaited(
-        _player._calls.command([
-          'seek',
-          durationToSeconds(at).toStringAsFixed(6),
-          'absolute',
-        ]),
-      );
-    }
     if (id != null) _run(_machine.opened(id));
   }
 
@@ -267,8 +268,20 @@ final class _RecoveryDriver {
     _run(_machine.pause());
   }
 
-  /// A seek of the user to [to]: the seek reads the entry again.
-  void onSeek(Duration to) => _run(_machine.seek(to));
+  /// A seek of the user to [to]: the seek reads the entry again. Returns
+  /// whether the core has no file to seek in for it, and the seek is the
+  /// recovery's alone: an entry that waits to open opens from [to], and an
+  /// open of the driver's that has not started goes on from [to].
+  bool onSeek(Duration to) {
+    if (_opening != null) {
+      _reopenAt = to;
+      _run(_machine.seek(to));
+      return true;
+    }
+    final idle = holdsOpen;
+    _run(_machine.seek(to));
+    return idle;
+  }
 
   /// [Player.retry]: an attempt at once, paused or not.
   void retry() => _run(_machine.retry());

@@ -612,6 +612,61 @@ void main() {
         await heldThenBack(lab, lab.a.comeBack);
       });
 
+      /// The lowest position past 0 the playback reports from now on.
+      Duration Function() lowestFromNow(_Lab lab) {
+        Duration? lowest;
+        final sub = lab.player.stream.position.listen((p) {
+          if (p > Duration.zero && (lowest == null || p < lowest!)) {
+            lowest = p;
+          }
+        });
+        addTearDown(sub.cancel);
+        return () => lowest ?? Duration.zero;
+      }
+
+      test(
+        'a seek while it waits to open plays from there once back',
+        () async {
+          final lab = await start(
+            fault: (a) => a.goDown(const Duration(hours: 1)),
+          );
+          await openBoth(lab);
+          await twoAttempts(lab);
+          lab.expectHeld();
+          final lowest = lowestFromNow(lab);
+          // Nothing is loaded: the seek is the wait's, and opens from there.
+          await lab.player.seek(const Duration(seconds: 30));
+          await lab.expectRecovers(back: lab.a.comeBack);
+          expect(
+            lowest(),
+            greaterThan(const Duration(milliseconds: 29500)),
+            reason: 'it played from the seek, not the start\n${lab.describe()}',
+          );
+        },
+      );
+
+      test('a seek while the file opens plays from there', () async {
+        final answer = Completer<void>();
+        final lab = await start(fault: (a) => a.hold = answer.future);
+        await openBoth(lab);
+        await lab.until(() => lab.a.gets('/a.flac').isNotEmpty, 'the GET');
+        final lowest = lowestFromNow(lab);
+        // The file opens: the core keeps the seek for the start of its
+        // playback instead of refusing it.
+        await lab.player.seek(const Duration(seconds: 30));
+        lab.a.hold = null;
+        answer.complete();
+        await lab.until(
+          () => lab.index == 1 || lab.player.state.playback.completed,
+          'the entry played to its end',
+        );
+        expect(
+          lowest(),
+          greaterThan(const Duration(milliseconds: 29500)),
+          reason: 'it played from the seek, not the start\n${lab.describe()}',
+        );
+      });
+
       test('a host that drops the packets', () async {
         final lab = await start(fault: (a) => a.blackhole = true);
         await lab.player.setRawProperty('network-timeout', '3');

@@ -315,11 +315,13 @@ void main() {
       expect(r.m.wait, NetworkWait.none);
     });
 
-    test('a seek does nothing to it', () {
+    test('a seek opens it at once from there, and one while that open '
+        'is in flight moves the point only', () {
       final r = _Rig();
       r.run(r.m.openFailed(9, NetworkCause.blocked));
-      expect(r.run(r.m.seek(_s * 5)), isEmpty);
-      expect(r.delay, _s);
+      expect(r.run(r.m.seek(_s * 5)), [TryOpen(9, at: _s * 5)]);
+      expect(r.run(r.m.seek(_s * 8)), isEmpty);
+      expect(r.m.wait.attempt, 1);
     });
   });
 

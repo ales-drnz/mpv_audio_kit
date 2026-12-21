@@ -596,6 +596,77 @@ void main() {
     expect(player.state.network.wait, NetworkWait.none);
   });
 
+  test('the open again goes on from its point before any sample plays: '
+      'the seek goes out as the file starts, not once it loaded', () async {
+    session.reads['playlist'] = (0, _playlist([7]));
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyString('demuxer-read-cause', 'blocked'));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    timers.fire();
+    await settle();
+    session.startFile(7);
+    await settle();
+    // The core keeps a seek sent while the file opens for the start of its
+    // playback (patch seek_while_loading).
+    expect(session.commands.last, ['seek', '42.000000', 'absolute']);
+  });
+
+  test('a seek while an entry waits to open tries it at once from there, '
+      'and asks the core no seek it has no file for', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await openFails(5, _causeNetwork);
+    session.commands.clear();
+    await player.seek(const Duration(seconds: 30));
+    await settle();
+    expect(session.commands, [
+      ['playlist-play-index', '0'],
+    ]);
+    expect(player.state.network.wait.attempt, 1);
+    session.startFile(5);
+    await settle();
+    expect(session.commands.last, ['seek', '30.000000', 'absolute']);
+  });
+
+  test('a seek while an entry waits paused to open tries it at once from '
+      'there too, the player paused', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await player.pause();
+    await openFails(5, _causeNetwork);
+    session.commands.clear();
+    await player.seek(const Duration(seconds: 30));
+    await settle();
+    expect(session.commands, [
+      ['playlist-play-index', '0'],
+    ]);
+    expect(player.state.playback.playWhenReady, isFalse);
+  });
+
+  test('a seek before the open again started replaces the point it goes '
+      'on from', () async {
+    session.reads['playlist'] = (0, _playlist([7]));
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyString('demuxer-read-cause', 'blocked'));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    timers.fire();
+    await settle();
+    session.commands.clear();
+    await player.seek(const Duration(seconds: 10));
+    await settle();
+    expect(session.commands.where((c) => c.first == 'seek'), isEmpty);
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    await settle();
+    expect(session.commands.where((c) => c.first == 'seek'), [
+      ['seek', '10.000000', 'absolute'],
+    ]);
+  });
+
   test('the open again of a refused entry that fails tries it again, '
       'and the one that opens goes on from where it stopped', () async {
     session.reads['playlist'] = (0, _playlist([7]));

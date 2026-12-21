@@ -413,10 +413,20 @@ final class RecoveryMachine {
   }
 
   /// The user seeks the entry to [to]: the seek is an attempt (it reads
-  /// again from there), and the playback has to pass [to].
+  /// again from there), and the playback has to pass [to]. An entry that
+  /// waits to open has no file to seek in: it opens at once from [to],
+  /// paused or not; one that opens now opens there.
   List<RecoveryEffect> seek(Duration to) {
     final e = _e;
-    if (e == null || e.mode == RecoveryMode.open) return const [];
+    if (e == null) return const [];
+    if (e.mode == RecoveryMode.open) {
+      e.resumeAt = to;
+      e.playedTo = null;
+      if (e.inFlight) return const [];
+      e.givenUp = false;
+      e.since = _now();
+      return _attempt(e, force: true);
+    }
     e.resumeAt = to;
     e.playedTo = null;
     e.givenUp = false;

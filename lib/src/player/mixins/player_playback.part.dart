@@ -345,6 +345,10 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// await player.seek(const Duration(seconds: 30), relative: true);    // skip forward 30s
   /// ```
   ///
+  /// A seek while a file opens is made as its playback starts, so the
+  /// playback starts there. One while an entry waits for the network to
+  /// open it (see [NetworkRecovery]) opens it at once from there.
+  ///
   /// Throws [MpvCommandException] if mpv rejects the seek: most commonly when
   /// nothing is loaded.
   Future<void> seek(
@@ -359,10 +363,12 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
         ? 0.0
         : durationToSeconds(position);
     final mode = relative ? 'relative' : 'absolute';
-    // An entry that waits for the network reads again from the target.
-    _recovery.onSeek(
+    // An entry that waits for the network reads again from the target; one
+    // that waits to open has no file to seek in, and opens from there.
+    final recovered = _recovery.onSeek(
       relative ? _state.playback.position + position : secondsToDuration(secs),
     );
+    if (recovered) return;
     await _calls.commandChecked([
       'seek',
       secs.toStringAsFixed(6),
@@ -388,7 +394,10 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     final duration = _state.playback.duration;
     if (duration > Duration.zero) {
       final offset = duration * (percent / 100);
-      _recovery.onSeek(relative ? _state.playback.position + offset : offset);
+      final recovered = _recovery.onSeek(
+        relative ? _state.playback.position + offset : offset,
+      );
+      if (recovered) return;
     }
     await _calls.commandChecked([
       'seek',
