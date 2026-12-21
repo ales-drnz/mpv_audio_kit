@@ -143,6 +143,7 @@ mixin _PropertiesModule on _PlayerBase {
       // appended after this node was taken (a batch of appends replies
       // ahead of the playlist notifications): it stays.
       _entries.onPlaylist(raw);
+      _recovery.onPlaylist(raw);
       _mediaCache.prune(
         raw,
         _entries.media.values,

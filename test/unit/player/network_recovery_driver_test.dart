@@ -382,6 +382,18 @@ void main() {
     expect(timers.live, isEmpty);
   });
 
+  test('an entry removed while it waits paused ends the wait at once, '
+      'with no attempt to find it gone', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await player.pause();
+    await openFails(5, _causeNetwork);
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    session.emit(MpvEventPropertyNode('playlist', _playlist([6])));
+    await settle();
+    expect(player.state.network.wait, NetworkWait.none);
+    expect(timers.live, isEmpty);
+  });
+
   test(
     'an entry removed while it waits ends the wait as a kept stop',
     () async {

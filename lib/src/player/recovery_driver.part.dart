@@ -281,6 +281,27 @@ final class _RecoveryDriver {
     _run(_machine.reset());
   }
 
+  /// `playlist`: the entry that waits is no longer in it (removed,
+  /// replaced, the playlist cleared). The wait ends at once, also paused
+  /// or given up, when no attempt would come to find it gone.
+  void onPlaylist(Object? node) {
+    final id = _machine.entryId;
+    if (id == null || node is! List) return;
+    if (node.any((e) => e is Map && e['id'] == id)) return;
+    _gone();
+  }
+
+  // The entry that waited is gone: the wait ends, and one that failed to
+  // open ends as a kept stop.
+  void _gone() {
+    final idle = holdsOpen;
+    reset();
+    if (idle) {
+      _player._kept.drop();
+      _player._transport.onIdle(true);
+    }
+  }
+
   /// The player is disposed: the scheduled attempt goes.
   void dispose() {
     _cancelTimer?.call();
@@ -430,12 +451,7 @@ final class _RecoveryDriver {
         ? -1
         : node.indexWhere((e) => e is Map && e['id'] == entryId);
     if (index < 0) {
-      final idle = holdsOpen;
-      reset();
-      if (idle) {
-        _player._kept.drop();
-        _player._transport.onIdle(true);
-      }
+      _gone();
       return;
     }
     _opening = entryId;
