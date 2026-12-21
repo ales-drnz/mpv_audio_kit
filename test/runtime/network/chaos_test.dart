@@ -301,7 +301,9 @@ void main() {
           try {
             await userStep();
           } on MpvCommandException catch (e) {
-            refused.add('${e.name} with ${state()}');
+            final idle = await player.getRawProperty('idle-active');
+            final before = recent.skip(max(0, recent.length - 3)).join(' | ');
+            refused.add('${e.name} with ${state()}, idle $idle, after $before');
             note('refused $e');
           }
         }
@@ -328,7 +330,7 @@ void main() {
       // ignore: avoid_print
       print(
         'chaos: $steps steps in ${clock.elapsed.inSeconds} s, '
-        '${refused.length} calls refused:\n${refused.take(20).join('\n')}',
+        '${refused.length} calls refused:\n${refused.take(40).join('\n')}',
       );
 
       for (final s in subs) {
