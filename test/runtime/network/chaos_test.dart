@@ -126,7 +126,10 @@ void main() {
             '${e.media?.uri.split('/').last}',
           );
           if (offSinceHeal) return;
-          if (e.readError == true) {
+          // A stop of the user (a jump, a move) of an entry held on a
+          // read error reports the error too: only an end of its own
+          // counts.
+          if (e.readError == true && e.reason != MpvEndFileReason.stop) {
             violation('an entry ended on a read error');
           }
           if (e.reason == MpvEndFileReason.error) {
