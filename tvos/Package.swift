@@ -22,7 +22,7 @@ import Foundation
 import PackageDescription
 
 let release = "libmpv-r30"
-let checksum = "67923c2d810cd81531aaa3581597ce2f66e477fb52d55ce468da534dca7e8b1c"
+let checksum = "8147fc955d8370550b4ee962fb2a8b8cd0aa9c3ea45da64fbdfa6e3f3cb4445b"
 
 let local = FileManager.default.fileExists(
     atPath: Context.packageDirectory + "/libmpv.xcframework")
