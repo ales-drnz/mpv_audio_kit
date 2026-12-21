@@ -633,30 +633,30 @@
     ]
   },
   "source": {
-    "commit": "9ad1867432ad1af0ea11051a5a908d0625b80141",
-    "run": "50689850925"
+    "commit": "da2f5556dc410469c6b5db12ef84a160cd3fbc59",
+    "run": "50785671479"
   },
   "assets": {
-    "libmpv_android-arm64-v8a.so": "cea128eecbf3c2507f8c321c0c1bd521d03d16ef5c2943c923b3a61494201a28",
-    "libmpv_android-armeabi-v7a.so": "5b3f13df4b3b3d682ce4e511c95816988485528759f1f46c083002f49524151c",
-    "libmpv_android-x86_64.so": "7f461958ec1b4d1d98222432e64815df33511eef7fb368e9f1cd73f8b7c391f5",
-    "libmpv_ios.xcframework.zip": "260693c7183c4a36251a33edb4caed609090b6c618c2f76964fc36b006c84319",
-    "libmpv_linux-aarch64.so": "8bbc05bba8b199dcc4c0b53a120a13427a885fec1a2b8db99e67182213d1140e",
-    "libmpv_linux-x86_64.so": "8dd83515ac10062d9f67eb56fd3c069acc9f379f992fa2b5ce012bf305970706",
-    "libmpv_macos.xcframework.zip": "e4312fff70215167c4c79f2c4e4937ee55b24e1b0f7c4e41008bceeafad58ec9",
-    "libmpv_ohos-arm64-v8a.so": "ac60d57eeb093e4c3a05e6a1111f523266a15dc74e76a6a2b734d1eee1b1df8d",
-    "libmpv_ohos-x86_64.so": "f10070b94f089511470c68f27c426960d14002396d9f1fd85e6fe07cebb2bd82",
-    "libmpv_tizen-armv7l.so": "ff2efca781ae296f229ef8b4d9de721f7a703559c972a6ea3cadb37773f75af1",
-    "libmpv_tizen-x86_64.so": "1bb049c7e4e549a7a7ca68692a4372d16688f5c2b9f8462d5ff6ece65f823eeb",
-    "libmpv_tvos.xcframework.zip": "0fc47ff096257c94cc45b4847fdfb9439a9d271d5055911edf3269a8a47473fc",
-    "libmpv_web.zip": "1e13547621a4179043c30a7cf22262484d1f1cc470dacd84689a5de3a2e66953",
-    "libmpv_webos-armv7l.so": "beb8adddec17b7fe8058c0db4810e7ea0115e761e9f5cf806ca900b8c3310e5c",
-    "libmpv_windows-arm64.dll": "3a3cb705e86c1660e24ef4f343ae35e89b10d89aaa610dad7c4ed98e1adeccd9",
-    "libmpv_windows-x86_64.dll": "9b9b1a6ec53d41d3756edfa1d7d157f73318d70cdebe141be2a8dc7929c80fb2"
+    "libmpv_android-arm64-v8a.so": "5064f5c360abc1f5995e4d163a66b6cb59c22d6c98b12da7f26a250de78714e3",
+    "libmpv_android-armeabi-v7a.so": "5b1e79499605aa676388c3e12a3b43556d5a558ec6c0d3b593273edb022d31bd",
+    "libmpv_android-x86_64.so": "da34c9a24d2c12801107949dfd00eb59a9920a45b8cb7c79baf9b73100f153a4",
+    "libmpv_ios.xcframework.zip": "af184d88476af00f63462e98b8fc3430681cd19310c7507a2e6de8326f46c272",
+    "libmpv_linux-aarch64.so": "02bc4c8d5eaff7586f070de5a5e6674123bb344974a707435a9d19ac88a1e925",
+    "libmpv_linux-x86_64.so": "4b8da25d3cc572f6cae9d1bef0e3c858a98205558ea47fb0f3852145536a7702",
+    "libmpv_macos.xcframework.zip": "1745838c9dc7894fcb6316074c446bde3758b73f0edbc5f526f30ea41b27347f",
+    "libmpv_ohos-arm64-v8a.so": "ec18f7a1b7091af9455f21d575e7cd9224b2fd3e6fce3200d6d618992271d14e",
+    "libmpv_ohos-x86_64.so": "460727b80af9ad2c5eedcf1458e3dd4bbc6e4176c0f8ec909c8928dda1a7246c",
+    "libmpv_tizen-armv7l.so": "491038b0b09a266d04c402f62c006c75ed07f42ce93467ac57073f4f0ad2f1a9",
+    "libmpv_tizen-x86_64.so": "85a5d82e633cc81242ed2e525d6678a6eb4a21f597c8c811e3b78aedf9f4efb3",
+    "libmpv_tvos.xcframework.zip": "ff42c91a41df17d65a4d7ad8f8448a0d86ee8e11ee8e8e4c97a593bb796815f8",
+    "libmpv_web.zip": "e858ac69fe54695d6c403cdc2f331cb7ef3fabd3f34958fbdb1ddbc9f40702a5",
+    "libmpv_webos-armv7l.so": "a66ad085898ac80bf93f2f56c3faf1987e87d46043faa2a1d1edaea2f7e28d42",
+    "libmpv_windows-arm64.dll": "73828fb2dcf78faeab886e90e24ab4e0eac22a64f0a0256827800f6c9be50fd6",
+    "libmpv_windows-x86_64.dll": "118ce828f94f450dab8dc8b39dbc23d51d0be1672b4ca6a1819907a4ab018532"
   },
   "licenses": {
     "asset": "licenses.zip",
-    "sha256": "a608677ffc55eda9396dd366e22c083bb32d9d1d1e0f1e615d870b8f0f6def55"
+    "sha256": "37511b0e6ae01992cccd39b4c943c6adff4e2d9c4169332d0f75029913e061af"
   },
   "components": {
     "android-arm64-v8a": {
@@ -982,7 +982,7 @@
     "emscripten": "7.0.0",
     "files": {
       "libmpv.mjs": "13461ccf78122facc0c30f7089de2e7e2bb71692d1cc061a0f1ccc60311ff116",
-      "libmpv.wasm": "76617562e5aa43e250f49971f02ac0baa467cd1a51f3d91b0f46c4c84f0030dc",
+      "libmpv.wasm": "089d8f96ee3e7c96107151c755be648cdb6361b2d88975114cb8e3ff8b069fc6",
       "mak_webaudio_processor.js": "253e3882e772051e749292e518768c75e2d61a807355d45d00ad7215f7c7bee4"
     }
   },
