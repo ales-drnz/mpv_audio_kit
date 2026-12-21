@@ -50,7 +50,10 @@ void main() {
           '${server.describe()}\nlog:\n  ${log.join('\n  ')}\n'
           'ended: $ended\nstate: position ${player.state.playback.position}, '
           'duration ${player.state.playback.duration}, readError '
-          '${player.state.network.readError}, skipped ${player.state.network.skippedSegments}';
+          '${player.state.network.readError}, skipped '
+          '${player.state.network.skippedSegments}, completed '
+          '${player.state.playback.completed}, playing '
+          '${player.state.playback.playing}';
 
       setUpAll(() => flac = File(flacPath).readAsBytesSync());
 
@@ -256,7 +259,7 @@ void main() {
               () =>
                   completions.contains(false) &&
                   player.state.playback.completed,
-              reason: 'parked again (${describe()})',
+              reason: 'parked again, completions $completions (${describe()})',
             );
             expect(player.state.network.readError, isTrue, reason: describe());
           }
