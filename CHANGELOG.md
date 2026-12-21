@@ -1,11 +1,11 @@
 ## [0.8.4] - 21-12-2026
 
 ### Contributions
-- [@jpangestu](https://github.com/jpangestu): reported that Windows apps crashed as they closed, with the cause and a fix ([#34](https://github.com/ales-drnz/mpv_audio_kit/issues/34)).
+- [@jpangestu](https://github.com/jpangestu): reported that Windows apps crashed as they closed, with the fix ([#34](https://github.com/ales-drnz/mpv_audio_kit/issues/34)).
 
 ### Windows
 **Fixed**
-- An app closes without the silent crash, and the wait of a few seconds, that every close had since 0.7.1.
+- An app that includes the package no longer crashes as it closes.
 
 ## [0.8.3] - 15-12-2026
 
