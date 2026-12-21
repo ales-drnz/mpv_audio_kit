@@ -252,6 +252,7 @@ void main() {
         skippedSegments: 0,
         openCause: 1,
         openError: -111,
+        openRetryAfter: 9,
       ),
     );
     await logic.dispatch(
@@ -259,8 +260,8 @@ void main() {
     );
     final ends = out.whereType<MpvEventEndFile>().toList();
     expect(
-      [for (final e in ends) (e.openCause, e.openError)],
-      [(1, -111), (null, null)],
+      [for (final e in ends) (e.openCause, e.openError, e.openRetryAfter)],
+      [(1, -111, 9), (null, null, null)],
     );
   });
 

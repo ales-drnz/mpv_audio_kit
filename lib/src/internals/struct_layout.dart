@@ -37,6 +37,7 @@ final class StructLayout {
     required this.endFilePosition,
     required this.endFileOpenCause,
     required this.endFileOpenError,
+    required this.endFileOpenRetryAfter,
     required this.propertySize,
     required this.propertyName,
     required this.propertyFormat,
@@ -71,7 +72,7 @@ final class StructLayout {
     eventData: 16,
     startFileSize: 8,
     startFileEntryId: 0,
-    endFileSize: 64,
+    endFileSize: 72,
     endFileReason: 0,
     endFileError: 4,
     endFileEntryId: 8,
@@ -83,6 +84,7 @@ final class StructLayout {
     endFilePosition: 48,
     endFileOpenCause: 56,
     endFileOpenError: 60,
+    endFileOpenRetryAfter: 64,
     propertySize: 24,
     propertyName: 0,
     propertyFormat: 8,
@@ -118,7 +120,7 @@ final class StructLayout {
     eventData: 16,
     startFileSize: 8,
     startFileEntryId: 0,
-    endFileSize: 64,
+    endFileSize: 72,
     endFileReason: 0,
     endFileError: 4,
     endFileEntryId: 8,
@@ -130,6 +132,7 @@ final class StructLayout {
     endFilePosition: 48,
     endFileOpenCause: 56,
     endFileOpenError: 60,
+    endFileOpenRetryAfter: 64,
     propertySize: 12,
     propertyName: 0,
     propertyFormat: 4,
@@ -182,7 +185,7 @@ final class StructLayout {
 
   /// `mpv_event_end_file`: the fields of the patch open_error, why a file
   /// failed to open.
-  final int endFileOpenCause, endFileOpenError;
+  final int endFileOpenCause, endFileOpenError, endFileOpenRetryAfter;
 
   /// `mpv_event_property`: its size and the offset of each field.
   final int propertySize, propertyName, propertyFormat, propertyData;
@@ -234,6 +237,7 @@ final class StructLayout {
     endFilePosition,
     endFileOpenCause,
     endFileOpenError,
+    endFileOpenRetryAfter,
     hookSize,
     hookId,
   ];

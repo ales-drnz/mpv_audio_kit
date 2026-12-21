@@ -166,7 +166,7 @@ The player tries the entry again after 1, 2, 4 and then every 5 seconds, from th
 - A pause stops the attempts. `play()` and `retry()` try at once, with a new budget. After the give-up `retry()` also plays again, unless the user paused since. A `seek()` or `seekToPercent()` of an entry that stopped while it played reads it again from the target. A stop, an open, a jump, `next()` or `previous()` ends the wait, also a jump to the entry that waits.
 - Paused, the wait ends as soon as the entry reads again. Playing, it ends once the playback passes where the entry stopped.
 - A server that answers a resume with 401 or 403 (a signed URL that expired) makes the entry open again from its URL, through the `SourceResolver` when one is set, and the playback goes on from where it stopped.
-- A server that asks for a wait with `Retry-After` (a 503 or a 429) gets it: the next attempt comes no sooner.
+- A server that asks for a wait with `Retry-After` (a 503 or a 429) gets it, at the open and in the middle of a track: the next attempt comes no sooner. On the web the player does not see the header.
 - A file or a transcode whose size the server hides goes on after a cut too, when the server takes ranges.
 
 <img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/network_wait.png" width="100%" alt="Waiting for the network: the phase goes from reading to waiting, each failed attempt is a NetworkError, and the wait ends when an attempt reads or after giveUpAfter, when retry() tries again">

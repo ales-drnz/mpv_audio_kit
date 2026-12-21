@@ -11,12 +11,13 @@ import 'package:mpv_audio_kit/src/backend/web/web_layout.dart';
 import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
 import 'package:test/test.dart';
 
-/// mak_web_layout() of libmpv-r30 (ABI 3): END_FILE of 64 bytes, the read
+/// mak_web_layout() of libmpv-r30 (ABI 3): END_FILE of 72 bytes, the read
 /// error at 28, the skipped segments at 32, the duration at 40, the
-/// position at 48, the open cause at 56 and the open error at 60.
+/// position at 48, the open cause at 56, the open error at 60 and the
+/// Retry-After of the open at 64.
 const _r30 = [
   16, 8, 12, 4, 8, 8, 4, 24, 4, 8, 16, 12, 4, 8, 16, 8, 12, //
-  64, 4, 8, 16, 24, 28, 32, 40, 48, 56, 60, 16, 8,
+  72, 4, 8, 16, 24, 28, 32, 40, 48, 56, 60, 64, 16, 8,
 ];
 
 /// mak_web_layout() of libmpv-r21 to r29 (ABI 2): END_FILE of 56 bytes,
@@ -29,7 +30,7 @@ const _r21 = [
 /// The same module built without the read_error and open_error patches.
 const _noReadError = [
   16, 8, 12, 4, 8, 8, 4, 24, 4, 8, 16, 12, 4, 8, 16, 8, 12, //
-  32, 4, 8, 16, 24, 0, 0, 0, 0, 0, 0, 16, 8,
+  32, 4, 8, 16, 24, 0, 0, 0, 0, 0, 0, 0, 16, 8,
 ];
 
 /// mak_web_layout() of libmpv-r20 (ABI 1): END_FILE of 40 bytes, two

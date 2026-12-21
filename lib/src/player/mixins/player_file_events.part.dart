@@ -144,6 +144,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       :readError,
       :skippedSegments,
       :openCause,
+      :openRetryAfter,
     ) = ended;
     final media = _entries.onEndFile(entryId);
     _releaseSettled();
@@ -161,6 +162,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       entryId,
       reason: typedReason,
       openCause: openCause,
+      retryAfter: Duration(seconds: openRetryAfter ?? 0),
     );
     _streams.endFile.add(
       MpvFileEndedEvent(

@@ -160,11 +160,14 @@ final class _RecoveryDriver {
   /// failed to open on the network ([openCause] of patch open_error), so
   /// the core keeps it and the end is no error of the entry. An end that
   /// is not that ends the wait of the entry; the stop that the driver's
-  /// own new open of it caused leaves the wait to the open.
+  /// own new open of it caused leaves the wait to the open. [retryAfter]
+  /// is what the server that refused the open asked to wait, zero for
+  /// nothing.
   bool onEndFile(
     int entryId, {
     required MpvEndFileReason reason,
     required int? openCause,
+    Duration retryAfter = Duration.zero,
   }) {
     final waiting = _machine.entryId == entryId;
     if (reason == MpvEndFileReason.error) {
@@ -172,7 +175,14 @@ final class _RecoveryDriver {
       if (cause != null) {
         _idleKept = entryId;
         _player._kept.keep(entryId);
-        _run(_machine.openFailed(entryId, cause, paused: _paused));
+        _run(
+          _machine.openFailed(
+            entryId,
+            cause,
+            paused: _paused,
+            retryAfter: retryAfter,
+          ),
+        );
         return true;
       }
       if (waiting) _run(_machine.reset());

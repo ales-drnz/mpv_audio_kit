@@ -712,6 +712,30 @@ void main() {
         expect(lab.movedWhileWaiting, isEmpty, reason: lab.describe());
       });
 
+      test('HTTP 503 with Retry-After 9: no request sooner', () async {
+        final lab = await start(
+          fault: (a) => a
+            ..statuses['a.flac'] = [503]
+            ..retryAfter = '9',
+        );
+        await openBoth(lab);
+        await lab.until(
+          () => lab.a.gets('/a.flac').length >= 2,
+          'the second GET',
+          seconds: 20,
+        );
+        final gets = lab.a.gets('/a.flac');
+        final gap = gets[1].at.difference(gets[0].at);
+        expect(
+          gap,
+          greaterThan(const Duration(milliseconds: 8000)),
+          reason:
+              'the second GET came after ${gap.inMilliseconds} ms\n'
+              '${lab.describe()}',
+        );
+        lab.expectHeld();
+      });
+
       test('a captive portal', () async {
         final lab = await start(fault: (a) => a.captive.add('a.flac'));
         await heldThenBack(

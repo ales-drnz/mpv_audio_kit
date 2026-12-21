@@ -805,6 +805,31 @@ void main() {
     expect(timers.live, [const Duration(seconds: 9)]);
   });
 
+  test('the Retry-After of an open the server refused delays the attempt, '
+      'and not the one of an open after it', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    void refused({int after = 0}) {
+      session.startFile(5);
+      session.endFile(
+        5,
+        reason: _error,
+        error: -13,
+        openCause: _causeServer,
+        openRetryAfter: after,
+      );
+    }
+
+    refused(after: 9);
+    await settle();
+    expect(player.state.network.wait.cause, NetworkCause.server);
+    expect(timers.live, [const Duration(seconds: 9)]);
+    timers.fire();
+    await settle();
+    refused();
+    await settle();
+    expect(timers.live, [const Duration(seconds: 2)]);
+  });
+
   // The app goes to the background and comes back, through the states
   // the platform passes.
   void backgroundAndBack() {

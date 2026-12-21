@@ -75,6 +75,11 @@ final class MpvEventEndFile extends Struct {
   /// `mak_open_error`: the FFmpeg code the open failed with, or 0.
   @Int32()
   external int makOpenError;
+
+  /// `mak_open_retry_after`: the seconds the server that refused the open
+  /// asked to wait, or 0.
+  @Int64()
+  external int makOpenRetryAfter;
 }
 
 // ---------------------------------------------------------------------------

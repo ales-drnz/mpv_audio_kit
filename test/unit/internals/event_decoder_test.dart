@@ -286,6 +286,7 @@ Object? _describe(DecodedEvent? d) => switch (d) {
       'position': e.position,
       'openCause': e.openCause,
       'openError': e.openError,
+      'openRetryAfter': e.openRetryAfter,
     },
     MpvEventReply(:final userdata, :final error, :final result) => {
       'reply': userdata,
@@ -465,8 +466,9 @@ void main() {
       int error = 0,
       int openCause = 0,
       int openError = 0,
+      int openRetryAfter = 0,
     }) {
-      final d = h.alloc(64);
+      final d = h.alloc(72);
       h.i32(d, reason);
       h.i32(d + 4, error);
       h.i64(d + 8, 8);
@@ -476,6 +478,7 @@ void main() {
       h.f64(d + 48, position);
       h.i32(d + 56, openCause);
       h.i32(d + 60, openError);
+      h.i64(d + 64, openRetryAfter);
       return _event(h, MpvEventId.mpvEventEndFile, data: d);
     }
 
@@ -489,6 +492,7 @@ void main() {
       'position': 179.25,
       'openCause': 0,
       'openError': 0,
+      'openRetryAfter': 0,
     });
     _same(
       'a duration or position mpv did not know is null',
@@ -503,6 +507,7 @@ void main() {
         'position': null,
         'openCause': 0,
         'openError': 0,
+        'openRetryAfter': 0,
       },
     );
     // The error code sits past the reason: a read at the reason's offset
@@ -524,6 +529,7 @@ void main() {
         'position': 179.25,
         'openCause': 0,
         'openError': 0,
+        'openRetryAfter': 0,
       },
     );
     // 0 is a duration and a position mpv knows: an entry that ended at once.
@@ -540,6 +546,7 @@ void main() {
         'position': 0.0,
         'openCause': 0,
         'openError': 0,
+        'openRetryAfter': 0,
       },
     );
     // libmpv-r30 (open_error): why a file failed to open, its cause (1 the
@@ -552,6 +559,7 @@ void main() {
         error: -13,
         openCause: 1,
         openError: -111,
+        openRetryAfter: 9,
       ),
       {
         'end-file': 8,
@@ -563,6 +571,7 @@ void main() {
         'position': 179.25,
         'openCause': 1,
         'openError': -111,
+        'openRetryAfter': 9,
       },
     );
     _same(

@@ -173,6 +173,7 @@ final class FakeMpvSession extends FakeMpv implements MpvSession {
     int skippedSegments = 0,
     int openCause = 0,
     int openError = 0,
+    int openRetryAfter = 0,
   }) => emit(
     MpvEventEndFile(
       entryId,
@@ -185,6 +186,7 @@ final class FakeMpvSession extends FakeMpv implements MpvSession {
       skippedSegments: skippedSegments,
       openCause: openCause,
       openError: openError,
+      openRetryAfter: openRetryAfter,
     ),
   );
 

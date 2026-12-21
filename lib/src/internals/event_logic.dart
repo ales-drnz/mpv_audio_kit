@@ -256,6 +256,7 @@ final class EventLogic {
       skippedSegments: ended.skippedSegments,
       openCause: ended.openCause,
       openError: ended.openError,
+      openRetryAfter: ended.openRetryAfter,
     );
   }
 

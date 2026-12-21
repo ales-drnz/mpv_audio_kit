@@ -170,9 +170,14 @@ class MpvEventEndFile extends MpvIsolateEvent {
   /// for [readError].
   final int? openError;
 
+  /// The seconds the server that refused the open asked to wait
+  /// (`Retry-After`), 0 for none; `null` as for [readError].
+  final int? openRetryAfter;
+
   /// Carries the end-of-file [reason] and [error] codes of entry [entryId],
   /// with its last [position] and [duration], and the [readError],
-  /// [skippedSegments], [openCause] and [openError] of the event.
+  /// [skippedSegments], [openCause], [openError] and [openRetryAfter] of the
+  /// event.
   MpvEventEndFile(
     this.entryId,
     this.reason,
@@ -184,6 +189,7 @@ class MpvEventEndFile extends MpvIsolateEvent {
     this.skippedSegments,
     this.openCause,
     this.openError,
+    this.openRetryAfter,
   });
 }
 

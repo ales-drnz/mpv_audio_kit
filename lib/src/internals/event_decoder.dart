@@ -193,6 +193,7 @@ MpvEventEndFile _endFile(CoreMemory m, StructLayout l, int data) {
     position: known(m.f64(data + l.endFilePosition)),
     openCause: m.i32(data + l.endFileOpenCause),
     openError: m.i32(data + l.endFileOpenError),
+    openRetryAfter: m.i64(data + l.endFileOpenRetryAfter),
   );
 }
 
