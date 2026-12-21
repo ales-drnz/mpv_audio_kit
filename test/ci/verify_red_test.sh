@@ -155,6 +155,22 @@ expect_eq "a red of another Build, wrapped: skipped with a notice" 1 \
   "$(grep -c 'red against the library of Build 111, not the run.s 222' <<<"$out" || true)"
 git reset -q --hard HEAD~1
 
+# A runtime test that skips itself where its setup is missing (the
+# network lab without MAK_NETLAB) runs nothing on the parent: no red to
+# check, and not one that passes.
+printf '// lib, fixed in the lab\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek in the lab\n\nRed: seek_test.dart -1.\nGreen: seek_test +1.')"
+printf '#!/usr/bin/env bash\necho "00:00 +0: seek lands"\necho "  Skip: set MAK_NETLAB to the fixtures folder"\necho "00:00 +0 ~1: All tests skipped."\n' > "$fake/flutter"
+status=0
+out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a test skipped on the parent: exit 0" 0 "$status"
+expect_eq "a test skipped on the parent: not never red" 0 \
+  "$(grep -c 'so it was never red' <<<"$out" || true)"
+expect_eq "a test skipped on the parent: a notice" 1 \
+  "$(grep -c 'seek_test.dart skipped all its tests on the parent' <<<"$out" || true)"
+cp "$scratch/flutter.pass" "$fake/flutter"
+git reset -q --hard HEAD~1
+
 # A unit test still runs on the stub, with --runtime too.
 : > "$scratch/defines"
 out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~3..HEAD~2" 2>&1)" || true
