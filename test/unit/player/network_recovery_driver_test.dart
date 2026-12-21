@@ -177,9 +177,7 @@ void main() {
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMessageHandler('flutter/assets', (_) => asset.future);
-    addTearDown(
-      () => messenger.setMockMessageHandler('flutter/assets', null),
-    );
+    addTearDown(() => messenger.setMockMessageHandler('flutter/assets', null));
     session.reads['playlist'] = (0, _playlist([5, 6]));
     final opened = expectLater(
       player.open(const Media('asset://missing.flac'), play: true),
