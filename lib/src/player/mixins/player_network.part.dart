@@ -174,7 +174,25 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
       (s) => s.copyWith(networkRecovery: recovery),
     );
     _recovery.configure(recovery);
+    if (_ffmpegReconnects == !recovery.enabled) return;
+    _ffmpegReconnects = !recovery.enabled;
+    await _calls.command([
+      'change-list',
+      'stream-lavf-o',
+      if (_ffmpegReconnects) ...[
+        'add',
+        'reconnect_on_network_error=1',
+      ] else ...[
+        'remove',
+        'reconnect_on_network_error',
+      ],
+    ]);
   }
+
+  /// Whether `stream-lavf-o` has `reconnect_on_network_error`, as up to 0.8:
+  /// with the recovery off, FFmpeg tries a connection that fails to open
+  /// again ([_kStreamLavfDefaults]).
+  bool _ffmpegReconnects = false;
 
   /// Tries the entry that waits for the network ([NetworkState.wait]) again
   /// at once, with a new budget, paused or given up as well. Given up while
