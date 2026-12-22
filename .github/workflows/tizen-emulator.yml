@@ -249,7 +249,9 @@ jobs:
           echo "rootstrap: $root"; echo "gcc: $gcc"; echo "lld: $lld"
           mkdir -p "$RUNNER_TEMP/lld"
           ln -sf "$lld" "$RUNNER_TEMP/lld/ld.lld"
-          PATH="$RUNNER_TEMP/lld:$PATH" "$gcc" -fuse-ld=lld --sysroot="$root" -O1 -o mpv_play_check "$GITHUB_WORKSPACE/kit/.github/tizen/mpv_play_check.c" -ldl
+          # -B: a cross compiler looks for its linker there, not on the PATH
+          # (where it would want the prefix of the target).
+          "$gcc" -B"$RUNNER_TEMP/lld/" -fuse-ld=lld --sysroot="$root" -O1 -o mpv_play_check "$GITHUB_WORKSPACE/kit/.github/tizen/mpv_play_check.c" -ldl
           dir=/home/owner/share/tmp/sdk_tools/mak
           sdb shell "mkdir -p $dir"
           # sdb push takes one local file at a time.
