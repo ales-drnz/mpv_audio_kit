@@ -481,7 +481,8 @@ void main() {
       test('recovery off: the queue moves on, as up to 0.8', () async {
         final lab = await start(fault: cut, recovery: NetworkRecovery.off);
         await openBoth(lab);
-        await lab.until(() => lab.index == 1, 'the next entry', seconds: 30);
+        // FFmpeg tries each of its four resumes four more times, 55 s in all.
+        await lab.until(() => lab.index == 1, 'the next entry', seconds: 100);
         expect(lab.netErrors, isEmpty, reason: lab.describe());
       });
 

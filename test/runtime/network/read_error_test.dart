@@ -434,17 +434,15 @@ void main() {
             expect(player.state.network.readError, isFalse, reason: describe());
           }, timeout: const Timeout(Duration(seconds: 40)));
 
-          // libmpv-r30 (segment_skips V2): a segment lost to the network or
-          // the server is not skipped, the reading ends on it with the error.
-          test('ends on a segment whose read breaks off and whose resume '
-              'the server refuses', () async {
+          // With the recovery off, as here. On, the reading waits for it.
+          test('counts a segment whose read breaks off', () async {
             await serve();
             server.cutOnce['s5.aac'] = aac.length ~/ 2;
             server.refuseResume = true;
             await playToEnd([Media(server.url('a.m3u8')), Media(shortPath)]);
             expect(ended, hasLength(1), reason: describe());
-            expect(ended.single.skippedSegments, 0, reason: describe());
-            expect(ended.single.readError, isTrue, reason: describe());
+            expect(ended.single.skippedSegments, 1, reason: describe());
+            expect(ended.single.readError, isFalse, reason: describe());
           }, timeout: const Timeout(Duration(seconds: 60)));
         });
       });

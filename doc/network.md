@@ -182,7 +182,7 @@ player.stream.networkWait.listen((wait) {
 });
 ```
 
-An error of the content (a 404, a missing file, a file that is not audio) moves to the next entry, also in the middle of a track. A source that cannot seek and stopped past its first second cannot resume where it stopped, so the player gives up on it at once. One whose length nobody tells, as a live stream, opens again from its start. The player cannot tell a live stream from a transcode sent with no length and no ranges: that one starts over too. `NetworkRecovery.off` ends the entry on any error, as up to 0.8: FFmpeg then tries a connection that fails to open four more times, for 11 s.
+An error of the content (a 404, a missing file, a file that is not audio) moves to the next entry, also in the middle of a track. A source that cannot seek and stopped past its first second cannot resume where it stopped, so the player gives up on it at once. One whose length nobody tells, as a live stream, opens again from its start. The player cannot tell a live stream from a transcode sent with no length and no ranges: that one starts over too. `NetworkRecovery.off` ends the entry on any error, as up to 0.8: FFmpeg then tries a connection that fails to open four more times, for 11 s, and an entry cut in the middle ends after about 55 s.
 
 On the web a request the browser blocks (CORS) waits as `blocked`. Under `Cross-Origin-Embedder-Policy: require-corp` the browser hides the cause, and such a block looks like a network error: serve the page with `credentialless`, as the [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html) topic recommends.
 

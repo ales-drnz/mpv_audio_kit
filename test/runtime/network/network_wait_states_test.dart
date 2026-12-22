@@ -152,6 +152,64 @@ void main() {
       expect(player.state.playback.playWhenReady, isFalse, reason: describe());
     });
 
+    test('an entry whose source resolver has no server waits, and plays '
+        'once it has', () async {
+      var up = false;
+      var asked = 0;
+      await player.setSourceResolver((request) {
+        asked++;
+        if (!up) throw const SocketException('no server');
+        return server.url('a.wav');
+      });
+      await player.openAll(const [
+        Media('resolve://1'),
+        Media('resolve://2'),
+      ], play: true);
+      await until(() => player.state.network.wait.attempt >= 1);
+      expect(player.state.playback.playlist.index, 0, reason: describe());
+      expect(player.state.network.wait.cause, NetworkCause.network);
+      expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());
+      up = true;
+      await until(
+        () => player.state.playback.position > const Duration(seconds: 1),
+      );
+      expect(player.state.playback.playlist.index, 0, reason: describe());
+      expect(player.state.network.wait, NetworkWait.none, reason: describe());
+      expect(asked, greaterThan(1));
+    });
+
+    test('a live HLS cut in a segment asks for it again, and does not start '
+        'over', () async {
+      final live = StringBuffer(
+        '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n'
+        '#EXT-X-MEDIA-SEQUENCE:0\n',
+      );
+      for (var i = 0; i < 8; i++) {
+        live.write('#EXTINF:1.044900,\ns$i.aac\n');
+      }
+      final adts = File(aacPath).readAsBytesSync();
+      await server.close();
+      server = await RangeHttpServer.start({
+        'live.m3u8': Uint8List.fromList(live.toString().codeUnits),
+        for (var i = 0; i < 8; i++) 's$i.aac': adts,
+      });
+      // A live playlist starts three segments before its end.
+      server
+        ..cutOnce['s6.aac'] = adts.length ~/ 2
+        ..outageAfterDrop = true;
+      await player.open(media('live.m3u8'), play: true);
+      await until(waiting);
+      final opened = server.gets('/s5.aac').length;
+      server.comeBack();
+      await until(
+        () =>
+            server.gets('/s7.aac').isNotEmpty &&
+            player.state.playback.position > const Duration(seconds: 2),
+      );
+      expect(server.gets('/s5.aac'), hasLength(opened), reason: describe());
+      expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());
+    });
+
     test('a refused entry whose open again fails too goes on from where it '
         'stopped, once the server takes it', () async {
       server
