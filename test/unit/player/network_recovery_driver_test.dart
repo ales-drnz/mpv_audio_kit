@@ -559,17 +559,34 @@ void main() {
     expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
   });
 
+  test('a live stream that forceSeekable marks seekable opens again '
+      'too', () async {
+    session.reads['playlist'] = (0, _playlist([7]));
+    session.reads['seekable'] = (0, 'yes');
+    session.reads['partially-seekable'] = (0, 'yes');
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 9.6));
+    session.emit(MpvEventPropertyDouble('duration', 9.9));
+    session.emit(MpvEventPropertyDouble('demuxer-cache-time', 9.9));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+    timers.fire();
+    await settle();
+    expect(session.commands.last, ['playlist-play-index', '0']);
+  });
+
   // Entry 7 stopped at 101 s, refused; its open again fails too, and the
   // core drops the position as it opens and as it goes idle.
   Future<void> reopenFails() async {
     session.reads['playlist'] = (0, _playlist([7, 8], current: 7));
     session.startFile(7);
     session.emit(MpvEventFileLoaded());
-    session.emit(MpvEventPropertyDouble('time-pos', 101));
+    session.emit(MpvEventPropertyDouble('time-pos', 100.98));
     session.emit(MpvEventPropertyString('demuxer-read-cause', 'blocked'));
     session.emit(MpvEventPropertyInt('network-held', 1));
     // The output plays out what the decoder had.
-    session.emit(MpvEventPropertyDouble('time-pos', 101.02));
+    session.emit(MpvEventPropertyDouble('time-pos', 101));
     await settle();
     timers.fire();
     await settle();

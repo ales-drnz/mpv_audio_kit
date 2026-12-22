@@ -129,40 +129,70 @@ void main() {
         ..bytesPerSecond = 2 * bytesPerSecond
         ..cutAtOffset = 3 * bytesPerSecond
         ..statusAfterDrop = 403;
+      var furthest = Duration.zero;
+      final before = player.stream.position.listen((p) {
+        if (p > furthest) furthest = p;
+      });
+      addTearDown(before.cancel);
       await player.open(media('a.wav'), play: true);
       await until(() => errors.length >= 2);
       expect(waiting(), isTrue, reason: describe());
+      final stopped = furthest;
       final played = <Duration>[];
-      final sub = player.stream.position.listen(played.add);
+      final sub = player.stream.position.listen((p) {
+        if (p > Duration.zero) played.add(p);
+      });
       addTearDown(sub.cancel);
       server.comeBack();
       await until(
         () => player.state.playback.position > const Duration(seconds: 3),
       );
+      // Neither its start nor what the output played out after the hold
+      // plays again.
       expect(
-        played.where(
-          (p) => p > Duration.zero && p < const Duration(milliseconds: 2500),
-        ),
-        isEmpty,
-        reason: 'its start never plays again\n${describe()}',
+        played.reduce((a, b) => a < b ? a : b),
+        greaterThan(stopped - const Duration(milliseconds: 200)),
+        reason: describe(),
       );
       await until(() => player.state.network.wait == NetworkWait.none);
     });
 
-    test('a live stream that drops opens again', () async {
+    for (final forced in [false, true]) {
+      test('a live stream that drops opens again'
+          '${forced ? ', also with force-seekable' : ''}', () async {
+        if (forced) await player.setRawProperty('force-seekable', 'yes');
+        server
+          ..mode = ServeMode.chunked
+          ..bytesPerSecond = 40000
+          ..cutAtOffset = 80000
+          ..outageAfterDrop = true;
+        await player.open(media('live.aac'), play: true);
+        await until(waiting);
+        await until(() => errors.isNotEmpty);
+        expect(waiting(), isTrue, reason: describe());
+        server.comeBack();
+        await until(() => server.gets('/live.aac').length >= 2);
+        await until(() => player.state.network.wait == NetworkWait.none);
+        expect(player.state.playback.playWhenReady, isTrue, reason: describe());
+      });
+    }
+
+    test('a Retry-After told while the cache plays gives up giveUpAfter '
+        'past the stop', () async {
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration(seconds: 3)),
+      );
       server
-        ..mode = ServeMode.chunked
-        ..bytesPerSecond = 40000
-        ..cutAtOffset = 80000
-        ..outageAfterDrop = true;
-      await player.open(media('live.aac'), play: true);
+        ..bytesPerSecond = 2 * bytesPerSecond
+        ..cutAtOffset = 3 * bytesPerSecond
+        ..statusAfterDrop = 503
+        ..retryAfter = '60';
+      await player.open(media('a.wav'), play: true);
       await until(waiting);
-      await until(() => errors.isNotEmpty);
-      expect(waiting(), isTrue, reason: describe());
-      server.comeBack();
-      await until(() => server.gets('/live.aac').length >= 2);
-      await until(() => player.state.network.wait == NetworkWait.none);
-      expect(player.state.playback.playWhenReady, isTrue, reason: describe());
+      await until(
+        () => player.state.network.wait.phase == NetworkWaitPhase.givenUp,
+        seconds: 6,
+      );
     });
 
     test(

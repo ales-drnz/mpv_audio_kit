@@ -91,7 +91,10 @@ final class _RecoveryDriver {
   void configure(NetworkRecovery recovery) {
     _enabled = recovery.enabled;
     _machine.giveUpAfter = recovery.giveUpAfter;
-    if (_enabled) return;
+    if (_enabled) {
+      _run(_machine.rebudget());
+      return;
+    }
     final idle = holdsOpen;
     reset();
     if (idle) _player._transport.onIdle(true);
@@ -462,7 +465,11 @@ final class _RecoveryDriver {
         _player._disposed ||
         _machine.wait.attempt != attempt ||
         _machine.mode != RecoveryMode.held;
-    final seekable = await _player._readString('seekable') == 'yes';
+    // force-seekable marks a stream that cannot seek as seekable within its
+    // cache: the server still serves it from the start only.
+    final seekable =
+        await _player._readString('seekable') == 'yes' &&
+        await _player._readString('partially-seekable') != 'yes';
     if (stale()) return;
     if (!seekable) {
       // With no length known, mpv raises the duration to the end of what it

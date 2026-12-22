@@ -312,7 +312,7 @@ void main() {
         reason: 'the wait starts now',
       );
       final from = r.clock;
-      while (!r.all.contains(GiveUp.effect)) {
+      for (var n = 0; n < 20 && !r.all.contains(GiveUp.effect); n++) {
         r.fire();
       }
       expect(r.clock.difference(from), greaterThanOrEqualTo(_s * 10));
@@ -357,14 +357,76 @@ void main() {
     });
 
     test('an answered read that never caches on does not pause what the '
-        'cache plays', () {
+        'cache plays, and gives up once the playback stops', () {
       final r = _Rig()..m.giveUpAfter = _s * 10;
       r.run(r.m.readError(3, resumeAt: _s * 400));
       r.fire();
       r.run(r.m.readResumed(3));
       for (var n = 0; n < 20; n++) {
+        r.run(r.m.progress(3, _s * (10 + 2 * n)));
         expect(r.fire(), isEmpty);
       }
+      // A read that hangs, with no timeout of its protocol: the cache ran
+      // dry, with no error and no hold to tell it.
+      final from = r.clock;
+      for (var n = 0; n < 20 && r.timer != null; n++) {
+        r.fire();
+      }
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      expect(r.clock.difference(from), lessThanOrEqualTo(_s * 15));
+    });
+
+    test('a Retry-After told while the cache plays does not outlast the '
+        'budget once the entry is held', () {
+      final r = _Rig()..m.giveUpAfter = _s * 30;
+      r.run(
+        r.m.readError(
+          3,
+          resumeAt: _s * 40,
+          cause: NetworkCause.server,
+          retryAfter: _s * 3600,
+        ),
+      );
+      expect(r.delay, _s * 3600, reason: 'the cache plays: no budget');
+      r.clock = r.clock.add(_s * 20);
+      r.run(
+        r.m.held(
+          3,
+          at: _s * 40,
+          cause: NetworkCause.server,
+          retryAfter: _s * 3600,
+        ),
+      );
+      expect(r.delay, _s * 30);
+      expect(r.fire(), contains(GiveUp.effect));
+    });
+
+    test('a Retry-After told while the cache plays is not waited anew by '
+        'the hold', () {
+      final r = _Rig()..m.giveUpAfter = _s * 60;
+      void told(List<RecoveryEffect> e) => r.run(e);
+      told(
+        r.m.readError(
+          3,
+          resumeAt: _s * 40,
+          cause: NetworkCause.server,
+          retryAfter: _s * 30,
+        ),
+      );
+      r.clock = r.clock.add(_s * 20);
+      told(
+        r.m.held(
+          3,
+          at: _s * 40,
+          cause: NetworkCause.server,
+          retryAfter: _s * 30,
+        ),
+      );
+      expect(
+        r.m.wait.nextRetryAt!.difference(r.clock),
+        _s * 10,
+        reason: 'the 30 s told 20 s ago',
+      );
     });
   });
 
@@ -729,6 +791,28 @@ void main() {
       r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 3600));
       expect(r.delay, _s * 29);
       expect(r.fire(), contains(GiveUp.effect));
+    });
+
+    test('a longer budget set meanwhile waits the whole Retry-After, a '
+        'shorter one gives up sooner', () {
+      final r = _Rig()..m.giveUpAfter = _s * 30;
+      r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 60));
+      r.clock = r.clock.add(_s * 10);
+      r.m.giveUpAfter = null;
+      r.run(r.m.rebudget());
+      expect(r.delay, _s * 50);
+      r.m.giveUpAfter = _s * 15;
+      r.run(r.m.rebudget());
+      expect(r.delay, _s * 5);
+      expect(r.fire(), contains(GiveUp.effect));
+    });
+
+    test('a refused entry opens again where the output played out to, not '
+        'where the core held it', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20, cause: NetworkCause.blocked));
+      r.run(r.m.progress(7, _s * 20 + _s ~/ 2));
+      expect(r.fire(), [TryOpen(7, at: _s * 20 + _s ~/ 2)]);
     });
 
     test('with no budget the whole Retry-After is waited', () {
