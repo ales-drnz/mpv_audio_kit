@@ -201,8 +201,10 @@ final class PlayerSettings with _$PlayerSettings {
   /// disable. See [MediaSession] for the full field semantics.
   final MediaSession? mediaSession;
 
-  /// Creates a [PlayerSettings]; each value defaults to the one of a player
-  /// that has loaded nothing.
+  /// Creates a [PlayerSettings]; each value defaults to the one of a desktop
+  /// player that has loaded nothing. On phones and TVs [demuxer] starts
+  /// smaller, and on Android [audioMediaRole] starts on: read the start
+  /// values from [Player.state].
   const PlayerSettings({
     this.volume = 100.0,
     this.mute = false,

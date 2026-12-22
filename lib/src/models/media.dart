@@ -98,11 +98,13 @@ final class Media {
   ///   ([Player.setNetworkRecovery]), which tries it again for 5 minutes
   ///   by default;
   /// - `seg_max_retry=4`: the HLS demuxer requests a segment that fails to
-  ///   open four more times before it skips it.
+  ///   open four more times. One the server does not have is then skipped;
+  ///   one lost to the network keeps the entry waiting.
   ///
   /// A key set here wins over them, and over what [httpChunkSize] adds.
-  /// For a live stream (a radio) add `'reconnect_streamed': '1'`, so a
-  /// stream that drops is opened again:
+  /// The recovery of the player opens again a live stream (a radio) cut by
+  /// the network. Add `'reconnect_streamed': '1'` for one the server closes
+  /// cleanly, or with the recovery off:
   ///
   /// ```dart
   /// Media(radioUrl, streamLavfOptions: {'reconnect_streamed': '1'})

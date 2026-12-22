@@ -16,8 +16,9 @@ part '../../generated/network_state_data.dart';
 ///
 /// {@category State and streams}
 final class NetworkState with _$NetworkState {
-  /// Whether a file is opening, from start-file to file-loaded. A network
-  /// stall during playback does not set it: see [pausedForCache].
+  /// Whether a file is opening, from start-file to file-loaded, or the entry
+  /// waits for the network ([wait] in [NetworkWaitPhase.waiting]). A stall
+  /// with no error does not set it: see [pausedForCache].
   final bool buffering;
 
   /// Absolute position up to which the demuxer has buffered content.

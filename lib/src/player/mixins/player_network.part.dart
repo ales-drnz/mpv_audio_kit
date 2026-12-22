@@ -153,9 +153,14 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// attempts and when the next is due, and each attempt that fails comes
   /// on [PlayerStream.error] as a [NetworkError]. A pause stops the
   /// attempts, and [play] or [retry] tries at once. A [seek] of an entry
-  /// that stopped while it played reads it again from the target; an
-  /// entry that failed to open waits on. A stop, a load or a jump ends the
-  /// wait.
+  /// that stopped while it played reads it again from the target; one of
+  /// an entry that failed to open opens it at once from there, paused or
+  /// not. A stop, a load or a jump ends the wait.
+  ///
+  /// An entry that its server refuses to open (an HTTP 401, 403, 429 or
+  /// 5xx) gets three attempts, then the next one plays and it ends with an
+  /// [EndFileError]. When that one is refused too, or none comes after it,
+  /// the player waits.
   ///
   /// Not network errors: a file that is not there (HTTP 404), or is not
   /// audio, ends the entry as before. An HTTP 401 or 403, a certificate
@@ -164,7 +169,9 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// restarts mend them.
   ///
   /// [NetworkRecovery.off] ends the entry on a network error, as up to
-  /// 0.8, and ends a wait in course.
+  /// 0.8, and ends a wait in course. FFmpeg then tries a connection that
+  /// fails to open four more times itself
+  /// (`reconnect_on_network_error` in `stream-lavf-o`).
   Future<void> setNetworkRecovery(NetworkRecovery recovery) async {
     await _write(
       'network-hold',

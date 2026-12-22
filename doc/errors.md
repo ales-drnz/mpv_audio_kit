@@ -15,7 +15,8 @@ player.stream.error.listen((error) {
   switch (error) {
     case EndFileError():
       print('File failed: ${error.reason}, code ${error.code}');
-      if (error.isLoadingError) print('file not found or not audio');
+      if (error.isLoadingError) print('file not found');
+      if (error.isFormatError) print('not audio');
     case NetworkError():
       print('Waiting for the network: ${error.cause}, attempt ${error.attempt}');
     case LogError():
@@ -34,7 +35,7 @@ The event carries the `Media` of the entry, its last `position` and its `duratio
 
 ### Cut streams
 
-The player keeps an entry whose connection dropped and plays it on once the network is back. With `NetworkRecovery.off`, or after the player gave up and the app moved on, a dropped connection ends the file with a normal `eof`. Check `readError` and `skippedSegments` to tell a cut from the real end:
+The player keeps an entry whose connection dropped and plays it on once the network is back. With `NetworkRecovery.off` a dropped connection ends the file with a normal `eof`. So do, with the recovery on, a 404 in the middle of a track and a cut in its last second. An entry the app leaves after the give-up ends with `stop`. Check `readError` and `skippedSegments` to tell a cut from the real end:
 
 ```dart
 player.stream.endFile.listen((event) {
@@ -44,7 +45,7 @@ player.stream.endFile.listen((event) {
 });
 ```
 
-`skippedSegments` counts the HLS and DASH segments lost to errors.
+`skippedSegments` counts the HLS and DASH segments skipped: those the server did not have, and with `NetworkRecovery.off` those lost to the network too.
 
 The last entry of the playlist stays open at its end. `state.playback.completed` turns true, and `state.network.readError` tells how it ended:
 
@@ -66,7 +67,7 @@ Its `endFile` event comes later, with `reason: stop`, when the entry is stopped 
 
 An entry whose content fails (a 404, a missing file, a file that is not audio) does not stop the playlist: the player goes on to the next entry. The failed entry ends with an `EndFileError` on `stream.error` and with its `endFile` event, which name the entry.
 
-A network error does not move on: the entry waits for the network, and stays the current one. An entry that failed to open on the network still ends with its `endFile` event (`reason: error`), but with no `EndFileError`. With `NetworkRecovery.off` it goes on to the next entry, as up to 0.8.
+A network error does not move on: the entry waits for the network, and stays the current one. An entry that fails to open on the network ends with an `endFile` event (`reason: error`) at each attempt, but with no `EndFileError`. One its server refuses gives way to the next after three attempts, with an `EndFileError`. With `NetworkRecovery.off` it goes on to the next entry, as up to 0.8.
 
 ## Silent output
 

@@ -71,7 +71,8 @@ final class EndFileError extends PlayerError {
     required this.message,
   });
 
-  /// Whether this is likely a loading or network failure.
+  /// Whether the file failed to load: it is not there, or, with the recovery
+  /// off, the network failed.
   bool get isLoadingError => code == MpvError.mpvErrorLoadingFailed;
 
   /// Whether the audio output failed to initialize.
@@ -280,7 +281,7 @@ final class MpvFileEndedEvent {
   ///
   /// A local file always reads to its end. A response with neither a
   /// length nor chunks, from a server without range support, ends where the
-  /// connection closes, and reads as an error even when it was whole.
+  /// connection closes, and reads as a normal end even when it was cut.
   ///
   /// Always set for an event of the player; `null` only in an event built
   /// by hand.

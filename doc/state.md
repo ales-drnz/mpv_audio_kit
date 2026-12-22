@@ -64,8 +64,8 @@ if (i >= 0 && i < playlist.items.length) {
 player.stream.playbackState.listen((phase) {
   switch (phase) {
     case MpvPlaybackState.idle:      // no file loaded
-    case MpvPlaybackState.loading:   // a file opens, or waits to read again
-    case MpvPlaybackState.buffering: // waits for the network during playback
+    case MpvPlaybackState.loading:   // a file opens, or waits to open
+    case MpvPlaybackState.buffering: // waits for the network during playback, also after an error
     case MpvPlaybackState.playing:   // produces audio
     case MpvPlaybackState.paused:    // a file is loaded, no audio
     case MpvPlaybackState.completed: // the last entry ended, no loop on

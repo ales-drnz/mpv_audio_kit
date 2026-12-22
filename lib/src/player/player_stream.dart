@@ -281,10 +281,10 @@ interface class PlayerStream {
   /// Emits the current pitch multiplier.
   final Stream<double> pitch;
 
-  /// Emits `true` while a file opens, from start-file to file-loaded, and
-  /// `false` once it is loaded, ends or fails. A network stall during
-  /// playback shows on [pausedForCache], not here; [playbackState] folds
-  /// both into one value.
+  /// Emits `true` while a file opens, from start-file to file-loaded, or the
+  /// entry waits for the network, and `false` once it is loaded, ends, fails
+  /// or is given up. A stall with no error shows on [pausedForCache], not
+  /// here; [playbackState] folds both into one value.
   final Stream<bool> buffering;
 
   /// Emits the absolute timestamp the demuxer has buffered up to
@@ -478,12 +478,12 @@ interface class PlayerStream {
   /// the entry that ended.
   ///
   /// [MpvFileEndedEventX.reachedNaturalEnd] is `true` for any EOF, and mpv
-  /// also reports EOF when a network stream drops. To tell the two apart,
-  /// compare [MpvFileEndedEvent.position] with
-  /// [MpvFileEndedEvent.duration], not the state: when the event arrives
-  /// the state can already describe the next entry. The last entry parks
-  /// on its end instead ([PlaybackState.completed]) and emits here only
-  /// when it is stopped or replaced.
+  /// also reports EOF when a network stream drops. To tell the two apart
+  /// read [MpvFileEndedEvent.readError] and
+  /// [MpvFileEndedEvent.skippedSegments], not the state: when the event
+  /// arrives the state can already describe the next entry. The last entry
+  /// parks on its end instead ([PlaybackState.completed]) and emits here
+  /// only when it is stopped or replaced.
   final Stream<MpvFileEndedEvent> endFile;
 
   /// Emits typed error events from the mpv engine.
