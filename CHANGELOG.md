@@ -1,4 +1,4 @@
-## [0.9.0] - 20-12-2026
+## [0.9.0] - 22-12-2026
 
 ### libmpv-r30
 **All platforms**
@@ -50,6 +50,15 @@
 ### Web
 **Fixed**
 - The error of a live PCM source made before the module loaded names `player.initialized`.
+
+## [0.8.4] - 21-12-2026
+
+### Contributions
+- [@jpangestu](https://github.com/jpangestu): reported that Windows apps crashed as they closed, with the fix ([#34](https://github.com/ales-drnz/mpv_audio_kit/issues/34)).
+
+### Windows
+**Fixed**
+- An app that includes the package no longer crashes as it closes.
 
 ## [0.8.3] - 15-12-2026
 
