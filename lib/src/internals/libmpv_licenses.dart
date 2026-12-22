@@ -46,7 +46,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -59,7 +59,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -90,7 +90,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -103,7 +103,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -134,7 +134,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -147,7 +147,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -177,7 +177,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -190,7 +190,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d  https://downloads.xiph.org/releases/speex/speexdsp-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -222,7 +222,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -236,7 +236,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  49f1c2038fb7b5249affa56709b117a2a8603b52  https://gitlab.freedesktop.org/pipewire/pipewire.git#0.3.57\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -268,7 +268,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -282,7 +282,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  49f1c2038fb7b5249affa56709b117a2a8603b52  https://gitlab.freedesktop.org/pipewire/pipewire.git#0.3.57\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -312,7 +312,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -325,7 +325,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d  https://downloads.xiph.org/releases/speex/speexdsp-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -355,7 +355,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -368,7 +368,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -398,7 +398,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -411,7 +411,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -441,7 +441,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -454,7 +454,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -484,7 +484,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -497,7 +497,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -527,7 +527,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -540,7 +540,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d  https://downloads.xiph.org/releases/speex/speexdsp-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -567,7 +567,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  musl           musl libc of Emscripten of the toolchain: COPYRIGHT\n"
         "  llvm-runtimes  LLVM libc++, libc++abi, libunwind and compiler-rt of the toolchain: libcxx/LICENSE.TXT, libcxxabi/LICENSE.TXT, libunwind/LICENSE.TXT, compiler-rt/LICENSE.TXT\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -605,7 +605,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -618,7 +618,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -651,7 +651,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -664,7 +664,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
@@ -696,7 +696,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit f306207a49e29490e739511d9eda28e8ab86073f\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 8670b57735d09ed160c130ba12ed05194a16a8e4\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -709,7 +709,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
-        "  b9444620ba7f26ed216a663bf2282a9427e36c36  https://github.com/sahlberg/libsmb2.git#v6.0.0\n",
+        "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["bzip2"],
