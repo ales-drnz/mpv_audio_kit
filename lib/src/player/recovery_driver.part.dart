@@ -467,9 +467,10 @@ final class _RecoveryDriver {
         _machine.mode != RecoveryMode.held;
     // force-seekable marks a stream that cannot seek as seekable within its
     // cache: the server still serves it from the start only.
-    final seekable =
-        await _player._readString('seekable') == 'yes' &&
-        await _player._readString('partially-seekable') != 'yes';
+    var seekable = await _player._readString('seekable') == 'yes';
+    if (seekable) {
+      seekable = await _player._readString('partially-seekable') != 'yes';
+    }
     if (stale()) return;
     if (!seekable) {
       // With no length known, mpv raises the duration to the end of what it

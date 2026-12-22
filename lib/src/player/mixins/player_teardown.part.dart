@@ -145,8 +145,8 @@ mixin _TeardownModule on _PlayerBase, _MediaSessionModule {
   Future<void> _destroyOnceStopped() async {
     try {
       for (var tries = 0; tries < 30; tries++) {
-        if (await _session.stop() &&
-            await _session.settleHookAdds(const Duration(seconds: 2))) {
+        if (!await _session.stop()) continue;
+        if (await _session.settleHookAdds(const Duration(seconds: 2))) {
           await _session.terminateDestroy();
           for (final release in _entries.takeAll()) {
             await release();

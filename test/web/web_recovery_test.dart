@@ -119,6 +119,26 @@ void main() {
       expect(wait(player).phase, NetworkWaitPhase.none);
     });
 
+    test('a file with no Range cut in the middle gives up, and retry() '
+        'plays it from its start', () async {
+      await _tell('radio', 'live');
+      await _tell('radio', 'cut');
+      final player = await playing('$_net/lab/radio/$_fixture');
+      await _until(
+        () => wait(player).phase == NetworkWaitPhase.givenUp,
+        'the give-up',
+      );
+      // The page still runs: a call of the player is answered.
+      expect(await player.getRawProperty('seekable'), 'no');
+      await _tell('radio', 'up');
+      await player.retry();
+      await _until(
+        () => player.state.playback.playlist.index == 1,
+        'the next entry',
+      );
+      expect(wait(player).phase, NetworkWaitPhase.none);
+    });
+
     test('a request CORS refuses waits as blocked', () async {
       final player = await playing('$_net/nocors/$_fixture');
       await _until(

@@ -22,6 +22,8 @@
 //                       and a body being sent breaks;
 //   GET /lab/<name>/cut the next body breaks at half, and <name> is down;
 //   GET /lab/<name>/up  it is back;
+//   GET /lab/<name>/live it takes no Range and tells no length, as a web
+//                       radio;
 //   GET /lab/<name>/gets the requests for a fixture it got, down included.
 //   GET /hls/a.m3u8     an HLS playlist of eight segments, s0.aac to
 //                       s7.aac, each codec/aac_adts_44100.aac; s6.aac
@@ -52,6 +54,9 @@ Future<void> main() async {
 class _Lab {
   bool down = false;
   bool cutNext = false;
+
+  /// A web radio: no Range, no length.
+  bool live = false;
   int gets = 0;
 }
 
@@ -64,10 +69,11 @@ Future<void> _lab(
   String what,
   int? from,
 ) async {
-  if (const ['down', 'cut', 'up', 'gets'].contains(what)) {
+  if (const ['down', 'cut', 'up', 'gets', 'live'].contains(what)) {
     if (what == 'down') lab.down = true;
     if (what == 'cut') lab.cutNext = true;
     if (what == 'up') lab.down = false;
+    if (what == 'live') lab.live = true;
     final body = '${lab.gets}';
     await _head(client, 200, {'Content-Length': '${body.length}'});
     client.write(body);
@@ -77,16 +83,25 @@ Future<void> _lab(
   lab.gets++;
   if (lab.down) return;
   final bytes = File('${fixtures.path}$what').readAsBytesSync();
+  if (lab.live) from = null;
   final start = (from ?? 0).clamp(0, bytes.length);
   await _head(client, from == null ? 200 : 206, {
     'Content-Type': 'application/octet-stream',
-    'Accept-Ranges': 'bytes',
-    'Content-Length': '${bytes.length - start}',
+    // A body with neither ends at any close: only a chunk that is missing
+    // tells that it broke.
+    if (lab.live) 'Transfer-Encoding': 'chunked',
+    if (!lab.live) ...{
+      'Accept-Ranges': 'bytes',
+      'Content-Length': '${bytes.length - start}',
+    },
     if (from != null)
       'Content-Range': 'bytes $start-${bytes.length - 1}/${bytes.length}',
   });
   final cut = lab.cutNext && start < bytes.length ~/ 2;
-  client.add(bytes.sublist(start, cut ? bytes.length ~/ 2 : bytes.length));
+  final body = bytes.sublist(start, cut ? bytes.length ~/ 2 : bytes.length);
+  if (lab.live) client.write('${body.length.toRadixString(16)}\r\n');
+  client.add(body);
+  if (lab.live) client.write(cut ? '\r\n' : '\r\n0\r\n\r\n');
   await client.flush();
   if (cut) {
     lab
