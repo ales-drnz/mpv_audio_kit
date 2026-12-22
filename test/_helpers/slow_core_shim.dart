@@ -140,12 +140,16 @@ class SlowCoreShim {
   /// Sets a probe knob: `hook_add_delay_us` (a sleep in front of every
   /// `mpv_hook_add`), `destroy_delay_us` (a sleep in front of every
   /// `mpv_terminate_destroy`), `hide_eof` (non-zero: synchronous flag
-  /// reads of `eof-reached` answer 0, the reads the event isolate makes)
+  /// reads of `eof-reached` answer 0, the reads the event isolate makes),
   /// `freeze_park` (non-zero: those of `eof-reached`, `pause` and
-  /// `keep-open-parked` answer 1, a park the player never sees mpv leave)
-  /// or `pause_zero_once` (non-zero: the next of `pause` answers 0, and
+  /// `keep-open-parked` answer 1, a park the player never sees mpv leave),
+  /// `pause_zero_once` (non-zero: the next of `pause` answers 0, and
   /// the `keep-open-parked` after it, as when the read lands while an
-  /// unpause that keep-open undoes is in effect) or
+  /// unpause that keep-open undoes is in effect), `park_zero_once`
+  /// (non-zero: the next of `keep-open-parked` answers 0, as when that
+  /// unpause comes after the read of `pause`), `mute_park` (non-zero: the
+  /// changes of `eof-reached`, `pause` and `keep-open-parked` never reach
+  /// the event isolate, as when mpv samples none of them) or
   /// `stall_park_read_us` (the next of `pause` that answers 1, the read of
   /// a park, returns after that many microseconds, counted in
   /// `park_reads_stalled`).

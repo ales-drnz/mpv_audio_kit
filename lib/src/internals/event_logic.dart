@@ -159,12 +159,14 @@ final class EventLogic {
     return null;
   }
 
-  /// Keeps what mpv last sent for `pause` and `eof-reached`: it sends the
-  /// next change only for a value that differs from it.
+  /// Keeps what mpv last sent for `pause`, `eof-reached` and
+  /// `keep-open-parked`: it sends the next change only for a value that
+  /// differs from it.
   void _noteSent(String name, Object? value) {
     final sent = value is int ? value : null;
     if (name == 'pause') _cache.sentPause = sent;
     if (name == 'eof-reached') _cache.sentEof = sent;
+    if (name == 'keep-open-parked') _cache.sentParked = sent;
   }
 
   /// mpv sent AUDIO_RECONFIG: the audio chain was rebuilt, for a track

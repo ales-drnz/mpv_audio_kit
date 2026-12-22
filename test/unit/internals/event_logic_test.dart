@@ -97,6 +97,13 @@ Future<void> _closeGroupWindow(EventLogic logic) async {
   await logic.idle();
 }
 
+/// Lets the read of the end of content that is due run, as the pump does
+/// once its wait is over.
+Future<void> _readAgain(EventLogic logic) async {
+  await Future<void>.delayed(const Duration(milliseconds: 60));
+  await logic.idle();
+}
+
 /// A script of decoded events, each a dispatch or a property change.
 typedef _Step = Future<void>? Function(EventLogic logic);
 
@@ -295,8 +302,7 @@ void main() {
     expect(logic.idle(), isNull, reason: 'not due yet');
     values['pause'] = 1;
     values['keep-open-parked'] = 1;
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    await logic.idle();
+    await _readAgain(logic);
     expect(out.last, 'eoc eof=true parked=true last=true');
     expect(logic.holdsValues, isFalse);
     expect(logic.waitSeconds(1), 1);
@@ -327,10 +333,56 @@ void main() {
     values['pause'] = 1;
     values['keep-open-parked'] = 1;
     expect(logic.waitSeconds(1), lessThanOrEqualTo(0.05));
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    await logic.idle();
+    await _readAgain(logic);
     expect(out.last, 'eoc eof=true parked=true last=true');
     expect(logic.waitSeconds(1), 1, reason: 'parked: no read is due');
+  });
+
+  // play() at a park its seek lands on again: the read takes eof-reached and
+  // pause while the core is still parked, and keep-open-parked after the
+  // unpause. The core parks again before mpv samples any of the three, so
+  // it sends no change (macOS and Flutter floor, read_error_test "a seek at
+  // the park past the cut without the cache", CI 51186635710).
+  test('a read that finds the pause of a park but not the park is done '
+      'again shortly', () async {
+    final values = _parkedFirstOfTwo()..['playlist-count'] = 1;
+    final out = <String>[];
+    final logic = EventLogic(_Reader(values), (e) => out.add(_describe(e)));
+    await logic.dispatch(MpvEventStartFile(7));
+    await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 1);
+    await logic.property('pause', MpvFormat.mpvFormatFlag, 1);
+    await logic.property('keep-open-parked', MpvFormat.mpvFormatFlag, 1);
+    expect(logic.waitSeconds(1), 1, reason: 'parked: no read is due');
+    values['keep-open-parked'] = 0;
+    await logic.dispatch(MpvEventPlaybackRestart());
+    expect(out.last, 'eoc eof=true parked=false last=true');
+    values['keep-open-parked'] = 1;
+    expect(logic.waitSeconds(1), lessThanOrEqualTo(0.05));
+    await _readAgain(logic);
+    expect(out.last, 'eoc eof=true parked=true last=true');
+    expect(logic.waitSeconds(1), 1, reason: 'parked again: no read is due');
+  });
+
+  // The same with a seek of the paused core: mpv sampled eof-reached 0 at
+  // the restart, the end comes back with core-idle and pause as they were,
+  // and only the park itself tells it.
+  test('a read away from the end is done again until mpv sends that the '
+      'park was left', () async {
+    final values = _parkedFirstOfTwo()..['playlist-count'] = 1;
+    final out = <String>[];
+    final logic = EventLogic(_Reader(values), (e) => out.add(_describe(e)));
+    await logic.dispatch(MpvEventStartFile(7));
+    await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 1);
+    await logic.property('pause', MpvFormat.mpvFormatFlag, 1);
+    await logic.property('keep-open-parked', MpvFormat.mpvFormatFlag, 1);
+    values['eof-reached'] = 0;
+    values['keep-open-parked'] = 0;
+    await logic.dispatch(MpvEventPlaybackRestart());
+    await logic.property('eof-reached', MpvFormat.mpvFormatFlag, 0);
+    expect(out.last, 'eoc eof=false parked=false last=true');
+    expect(logic.waitSeconds(1), lessThanOrEqualTo(0.05));
+    await logic.property('keep-open-parked', MpvFormat.mpvFormatFlag, 0);
+    expect(logic.waitSeconds(1), 1, reason: 'mpv sends the next park');
   });
 
   test('a restart that leaves the park stops reading again once mpv sends '

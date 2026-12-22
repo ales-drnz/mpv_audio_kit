@@ -119,15 +119,20 @@ final class _EndOfContent {
   /// change to 0, and sends it unless the core is back at the end before
   /// it samples again (a read that fails at once parks it anew). Then
   /// nothing follows: read again shortly, until mpv sends eof-reached or a
-  /// read sees the park.
+  /// read sees the park. Not parked while mpv last sent that it is: the
+  /// core left the park, at times between two reads of this very call
+  /// (pause still 1), and mpv sends that only if it samples before the
+  /// next park.
   static bool _owedChange(
     _PropertyCache cache, {
     required bool eof,
     required bool parked,
     required int? pause,
   }) {
+    if (parked) return false;
+    if (cache.sentParked == 1) return true;
     if (!eof) return cache.sentEof == 1;
-    return !parked && pause == 0 && cache.sentPause == 1;
+    return pause == 0 && cache.sentPause == 1;
   }
 
   /// The reads of the park of entry [pos]. `demuxer-read-error` and
