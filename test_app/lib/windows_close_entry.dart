@@ -7,7 +7,9 @@
 // user does: `flutter test` ends the app without that, so no integration
 // test sees the engine go. The arguments are the file to write once ready,
 // and a track: with one, the app is closed while it plays with the OS media
-// session on. Nothing is disposed: the engine goes away under the player.
+// session on, or, with a URL whose server is away, while the entry waits
+// for the network and its attempts go on. Nothing is disposed: the engine
+// goes away under the player.
 
 import 'dart:io';
 
@@ -34,6 +36,12 @@ Future<void> _play(String path) async {
   await player.setLoop(Loop.file);
   await player.setMediaSession(const MediaSession(title: 'Closing'));
   await player.open(Media(path), play: true);
+  if (path.startsWith('http')) {
+    await player.stream.networkWait
+        .firstWhere((w) => w.phase == NetworkWaitPhase.waiting && w.attempt > 0)
+        .timeout(const Duration(seconds: 20));
+    return;
+  }
   await player.stream.position
       .firstWhere((p) => p > const Duration(milliseconds: 300))
       .timeout(const Duration(seconds: 20));

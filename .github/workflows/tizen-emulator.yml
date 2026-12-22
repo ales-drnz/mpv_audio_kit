@@ -235,12 +235,21 @@ jobs:
           fi
       # libmpv and ao_tizen without a package: a small client built with the
       # SDK's toolchain and the 10.0 rootstrap, pushed and run with sdb shell.
+      # The libraries of the rootstrap have a .relr.dyn section, which the ld
+      # of the SDK (GCC 9.2) refuses: lld links in its place.
       - name: libmpv plays on the emulator
         run: |
           root="$(find "$HOME/tizen-studio/platforms/tizen-10.0" -maxdepth 4 -type d -name '*emulator64.core' | head -1)"
           gcc="$(find "$HOME/tizen-studio/tools" -path '*bin*' -name 'x86_64-linux-gnu-gcc' | head -1)"
-          echo "rootstrap: $root"; echo "gcc: $gcc"
-          "$gcc" --sysroot="$root" -O1 -o mpv_play_check "$GITHUB_WORKSPACE/kit/.github/tizen/mpv_play_check.c" -ldl
+          lld="$(find /usr/lib/llvm-*/bin -name ld.lld 2>/dev/null | sort -V | tail -1)"
+          if [[ -z "$lld" ]]; then
+            "$GITHUB_WORKSPACE/kit/scripts/ci/apt_install.sh" lld
+            lld="$(command -v ld.lld)"
+          fi
+          echo "rootstrap: $root"; echo "gcc: $gcc"; echo "lld: $lld"
+          mkdir -p "$RUNNER_TEMP/lld"
+          ln -sf "$lld" "$RUNNER_TEMP/lld/ld.lld"
+          PATH="$RUNNER_TEMP/lld:$PATH" "$gcc" -fuse-ld=lld --sysroot="$root" -O1 -o mpv_play_check "$GITHUB_WORKSPACE/kit/.github/tizen/mpv_play_check.c" -ldl
           dir=/home/owner/share/tmp/sdk_tools/mak
           sdb shell "mkdir -p $dir"
           # sdb push takes one local file at a time.

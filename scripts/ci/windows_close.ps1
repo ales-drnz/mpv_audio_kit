@@ -6,7 +6,8 @@
 # its window and reads its exit code: a crash of a plugin while the engine
 # goes is silent to the user, and to `flutter test`, which ends the app
 # without closing it. Once with nothing used of the package, once while a
-# track plays with the media session on.
+# track plays with the media session on, once while an entry waits for the
+# network.
 #
 #   pwsh scripts/ci/windows_close.ps1 <app.exe> <track>
 param(
@@ -47,6 +48,8 @@ function Test-Close([string[]]$More) {
 $cases = [ordered]@{
   'closed with nothing used' = @()
   'closed while it plays, with the media session on' = @($Track)
+  # Port 1 of the loopback refuses the connection at once.
+  'closed while it waits for the network' = @('http://127.0.0.1:1/a.flac')
 }
 foreach ($name in $cases.Keys) {
   $problem = Test-Close $cases[$name]
