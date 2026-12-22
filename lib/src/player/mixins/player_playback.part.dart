@@ -366,7 +366,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     // An entry that waits for the network reads again from the target; one
     // that waits to open has no file to seek in, and opens from there.
     final recovered = _recovery.onSeek(
-      relative ? _state.playback.position + position : secondsToDuration(secs),
+      relative ? _recovery.seekOrigin + position : secondsToDuration(secs),
     );
     if (recovered) return;
     await _calls.commandChecked([
@@ -395,7 +395,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     if (duration > Duration.zero) {
       final offset = duration * (percent / 100);
       final recovered = _recovery.onSeek(
-        relative ? _state.playback.position + offset : offset,
+        relative ? _recovery.seekOrigin + offset : offset,
       );
       if (recovered) return;
     }

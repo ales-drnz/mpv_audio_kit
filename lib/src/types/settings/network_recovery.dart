@@ -32,7 +32,9 @@ final class NetworkRecovery {
   final bool enabled;
 
   /// How long the player tries an entry again before it gives up, counted
-  /// from the error, or from the last [Player.play] or [Player.retry].
+  /// from where the playback stopped, or from the last [Player.play] or
+  /// [Player.retry]. While the cache still plays, the player tries on and
+  /// never gives up.
   /// `null` never gives up. Given up, the entry stays the current one,
   /// paused.
   final Duration? giveUpAfter;

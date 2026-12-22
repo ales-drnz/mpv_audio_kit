@@ -164,6 +164,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       openCause: openCause,
       retryAfter: Duration(seconds: openRetryAfter ?? 0),
     );
+    if (waits) _reapplyPlaylist();
     _streams.endFile.add(
       MpvFileEndedEvent(
         reason: typedReason,

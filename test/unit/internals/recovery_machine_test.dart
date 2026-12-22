@@ -297,9 +297,92 @@ void main() {
       expect(r.m.wait.phase, NetworkWaitPhase.waiting);
       expect(r.fire(), [TryHeld.effect]);
     });
+
+    test('while the cache plays there is no give-up: the budget starts '
+        'where the playback stops', () {
+      final r = _Rig()..m.giveUpAfter = _s * 10;
+      r.run(r.m.readError(3, resumeAt: _s * 400));
+      for (var n = 0; n < 10; n++) {
+        expect(r.fire(), isNot(contains(GiveUp.effect)));
+      }
+      expect(r.m.wait.phase, NetworkWaitPhase.reading);
+      expect(
+        r.run(r.m.held(3, at: _s * 400)),
+        isNot(contains(GiveUp.effect)),
+        reason: 'the wait starts now',
+      );
+      final from = r.clock;
+      while (!r.all.contains(GiveUp.effect)) {
+        r.fire();
+      }
+      expect(r.clock.difference(from), greaterThanOrEqualTo(_s * 10));
+    });
+
+    test('an answered read that caches on ends the wait, far from the end '
+        'of the cache it had', () {
+      final r = _Rig()..m.giveUpAfter = _s * 10;
+      r.run(r.m.readError(3, resumeAt: _s * 400));
+      // A cache end told late, of what was read before the error.
+      expect(r.run(r.m.cached(3, _s * 401)), isEmpty);
+      r.fire();
+      r.run(r.m.readResumed(3));
+      r.run(r.m.cached(3, _s * 401));
+      expect(r.m.wait.phase, NetworkWaitPhase.reading, reason: 'no new data');
+      r.run(r.m.cached(3, _s * 402));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.timer, isNull);
+    });
+
+    test('a cache that grew before the core answered ends the wait at the '
+        'answer', () {
+      final r = _Rig();
+      r.run(r.m.readError(3, resumeAt: _s * 400));
+      r.fire();
+      // A server fast enough: the rest came at once, told ahead of the
+      // answer and never again.
+      expect(r.run(r.m.cached(3, _s * 900)), isEmpty);
+      r.run(r.m.readResumed(3));
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('a cache that grew for an attempt that failed is no answer to the '
+        'next one', () {
+      final r = _Rig();
+      r.run(r.m.readError(3, resumeAt: _s * 400));
+      r.fire();
+      r.run(r.m.cached(3, _s * 410));
+      expect(r.fire(), contains(TryRead.effect), reason: 'no answer in time');
+      r.run(r.m.readResumed(3));
+      expect(r.m.wait.phase, NetworkWaitPhase.reading);
+    });
+
+    test('an answered read that never caches on does not pause what the '
+        'cache plays', () {
+      final r = _Rig()..m.giveUpAfter = _s * 10;
+      r.run(r.m.readError(3, resumeAt: _s * 400));
+      r.fire();
+      r.run(r.m.readResumed(3));
+      for (var n = 0; n < 20; n++) {
+        expect(r.fire(), isEmpty);
+      }
+    });
   });
 
   group('an entry that failed to open', () {
+    test('the position the core drops while the entry opens again is no '
+        'loop: the wait and its point stay', () {
+      final r = _Rig();
+      r.run(r.m.progress(7, _s * 42));
+      r.run(r.m.held(7, at: _s * 42, cause: NetworkCause.blocked));
+      r.run(r.m.progress(7, _s * 42));
+      expect(r.fire(), [TryOpen(7, at: _s * 42)]);
+      expect(r.run(r.m.progress(7, Duration.zero)), isEmpty);
+      expect(r.m.entryId, 7);
+      r.run(r.m.openFailed(7, NetworkCause.blocked));
+      r.run(r.m.progress(7, Duration.zero));
+      expect(r.fire(), [TryOpen(7, at: _s * 42)]);
+    });
+
     test('opens it again; FILE_LOADED and playback end the episode', () {
       final r = _Rig();
       expect(r.run(r.m.openFailed(9, NetworkCause.server)), isEmpty);
@@ -627,14 +710,32 @@ void main() {
       expect(r.delay, _s * 5);
     });
 
-    test('a Retry-After past the budget gives up when it is due', () {
+    test('a Retry-After past the budget gives up when the budget ends', () {
       final r = _Rig()..m.giveUpAfter = _s * 30;
-      r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 60));
-      expect(r.delay, _s * 60);
+      r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 3600));
+      expect(r.delay, _s * 30);
+      expect(r.m.wait.nextRetryAt, isNull, reason: 'no attempt will come');
       expect(r.fire(), [
         const ReportFailure(NetworkCause.server, 0, givenUp: true),
         GiveUp.effect,
       ]);
+    });
+
+    test('a Retry-After past what is left of the budget after a failure '
+        'gives up when the budget ends', () {
+      final r = _Rig()..m.giveUpAfter = _s * 30;
+      r.run(r.m.openFailed(9, NetworkCause.server));
+      r.fire();
+      r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 3600));
+      expect(r.delay, _s * 29);
+      expect(r.fire(), contains(GiveUp.effect));
+    });
+
+    test('with no budget the whole Retry-After is waited', () {
+      final r = _Rig()..m.giveUpAfter = null;
+      r.run(r.m.openFailed(9, NetworkCause.server, retryAfter: _s * 3600));
+      expect(r.delay, _s * 3600);
+      expect(r.m.wait.nextRetryAt, isNotNull);
     });
   });
 

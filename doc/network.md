@@ -157,16 +157,16 @@ When those retries fail, or a connection fails to open, the player keeps the ent
 - A connection that drops in the middle of an entry: it plays on from the cache, then holds where the reading stopped.
 - A host that does not answer, a name that does not resolve, a refused connection, an HTTP 401, 403, 429 or 5xx, a certificate the system refuses: the entry stays the current one, and nothing opens the next.
 
-The player tries the entry again after 1, 2, 4 and then every 5 seconds, from the point it stopped, with any protocol. It gives up after 5 minutes and pauses, on the entry. Meanwhile:
+The player tries the entry again after 1, 2, 4 and then every 5 seconds, from the point it stopped, with any protocol. It gives up after 5 minutes and pauses, on the entry. The time counts from where the playback stopped: while the cache plays, it tries on and pauses nothing. Meanwhile:
 
 - `state.playback.playWhenReady` stays `true` and `state.network.buffering` is `true`.
 - `state.network.wait` (`player.stream.networkWait`) tells the phase (`reading` while the cache still plays, `waiting`, `givenUp`), the attempts and when the next one is due.
 - Each attempt that fails is a `NetworkError` on `player.stream.error`, with its cause, and so is the give-up. The first error is not reported.
 - An app back in the foreground tries the entry that waits at once. An app that slept (in the background, or a phone in Doze) tries once when it wakes, also past `giveUpAfter`, and gives up only if that attempt fails. A given up entry waits for `retry()`.
-- A pause stops the attempts. `play()` and `retry()` try at once, with a new budget. After the give-up `retry()` also plays again, unless the user paused since. A `seek()` or `seekToPercent()` of an entry that stopped while it played reads it again from the target. A stop, an open, a jump, `next()` or `previous()` ends the wait, also a jump to the entry that waits.
+- A pause stops the attempts. `play()` and `retry()` try at once, with a new budget. After the give-up `retry()` also plays again, unless the user paused since. A `seek()` or `seekToPercent()` of an entry that stopped while it played reads it again from the target. A stop, an open, a jump, `next()` or `previous()` ends the wait, also a jump to the entry that waits. `replace()` of an entry that failed to open plays the new one in its place; `remove()` of it stops the player.
 - Paused, the wait ends as soon as the entry reads again. Playing, it ends once the playback passes where the entry stopped.
 - A server that answers a resume with 401 or 403 (a signed URL that expired) makes the entry open again from its URL, through the `SourceResolver` when one is set, and the playback goes on from where it stopped.
-- A server that asks for a wait with `Retry-After` (a 503 or a 429) gets it, at the open and in the middle of a track: the next attempt comes no sooner. On the web the player does not see the header.
+- A server that asks for a wait with `Retry-After` (a 503 or a 429) gets it, at the open and in the middle of a track: the next attempt comes no sooner. A wait longer than what is left of `giveUpAfter` gives up when that time ends. On the web the player does not see the header.
 - A file or a transcode whose size the server hides goes on after a cut too, when the server takes ranges.
 
 <img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/network_wait.png" width="100%" alt="Waiting for the network: the phase goes from reading to waiting, each failed attempt is a NetworkError, and the wait ends when an attempt reads or after giveUpAfter, when retry() tries again">
@@ -179,7 +179,7 @@ player.stream.networkWait.listen((wait) {
 });
 ```
 
-An error of the content (a 404, a missing file, a file that is not audio) moves to the next entry, also in the middle of a track. A source that cannot seek and stopped past its first second cannot resume where it stopped, so the player gives up on it at once; a live stream opens again. `NetworkRecovery.off` ends the entry on any error, as up to 0.8.
+An error of the content (a 404, a missing file, a file that is not audio) moves to the next entry, also in the middle of a track. A source that cannot seek and stopped past its first second cannot resume where it stopped, so the player gives up on it at once. One whose length nobody tells, as a live stream, opens again from its start. The player cannot tell a live stream from a transcode sent with no length and no ranges: that one starts over too. `NetworkRecovery.off` ends the entry on any error, as up to 0.8.
 
 On the web a request the browser blocks (CORS) waits as `blocked`. Under `Cross-Origin-Embedder-Policy: require-corp` the browser hides the cause, and such a block looks like a network error: serve the page with `credentialless`, as [Web](web.md) recommends.
 

@@ -136,6 +136,9 @@ mixin _PropertiesModule on _PlayerBase {
     _updateField((s) => s.copyWith(loop: next), _streams.loop, next);
   }
 
+  /// The last `playlist` mpv told.
+  Object? _playlistNode;
+
   void _updatePlaylistFromNode(Object? raw) {
     try {
       // Forget the entries mpv no longer has. mpv numbers entries in
@@ -149,6 +152,23 @@ mixin _PropertiesModule on _PlayerBase {
         _entries.media.values,
         busy: _transport.loadsInFlight > 0,
       );
+      _playlistNode = raw;
+      _applyPlaylist(raw);
+    } catch (e) {
+      _internalLog('Failed to parse playlist: $e', level: LogLevel.warn);
+    }
+  }
+
+  /// Applies the last playlist mpv told once more, now that an entry is
+  /// kept ([_kept]): one that failed to open before mpv told it current
+  /// changes no property, so no notification would follow.
+  void _reapplyPlaylist() {
+    final node = _playlistNode;
+    if (node != null) _applyPlaylist(node);
+  }
+
+  void _applyPlaylist(Object? raw) {
+    try {
       // The entry openAll still holds in mpv after its jump is left out.
       final hidden = retainedEntryAt(raw, _kept.retained);
       final playlist = parsePlaylistNode(

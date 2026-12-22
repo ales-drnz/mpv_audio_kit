@@ -53,6 +53,7 @@ List<MpvPropertySpec<Object?>> buildDefaultSpecs(
   required void Function(bool idle) onIdleActive,
   required void Function(AudioOutputState state) onAudioOutputState,
   void Function(Duration position)? onPosition,
+  void Function(Duration end)? onCached,
   void Function(bool held)? onNetworkHeld,
   void Function(bool error)? onReadError,
   DurationHint? durationHint,
@@ -61,7 +62,7 @@ List<MpvPropertySpec<Object?>> buildDefaultSpecs(
   // player applies it again when the playlist or its index changes.
   final hint = durationHint ?? DurationHint(r);
   return <MpvPropertySpec<Object?>>[
-    ..._playbackSpecs(r, hint, onIdleActive, onPosition),
+    ..._playbackSpecs(r, hint, onIdleActive, onPosition, onCached),
     ..._audioParamsSpecs(r),
     ..._gainSpecs(r),
     ..._networkSpecs(r, onNetworkHeld, onReadError),

@@ -191,17 +191,27 @@ final class PublishWait extends RecoveryEffect {
 enum RecoveryMode { read, held, open }
 
 final class _Episode {
-  _Episode(this.entryId, this.mode, this.cause, this.since, this.resumeAt);
+  _Episode(this.entryId, this.mode, this.cause, this.since, this.resumeAt)
+    : cachedTo = resumeAt;
 
   final int entryId;
   RecoveryMode mode;
   NetworkCause cause;
 
   /// When the budget started: the error, or the last play() or retry().
+  /// A read error that the cache still covers has no budget: it starts
+  /// where the playback stops.
   DateTime since;
 
   /// Playback past this position is the way out: the entry plays again.
   Duration resumeAt;
+
+  /// The end of the cache before the core read again: past it, the read
+  /// goes on ([RecoveryMachine.cached]).
+  Duration cachedTo;
+
+  /// The cache grew since the attempt in course went out.
+  bool grew = false;
 
   int attempt = 0;
 
@@ -216,6 +226,9 @@ final class _Episode {
   /// The core answered that it reads again: the machine waits for the
   /// playback to pass [resumeAt], and tries nothing meanwhile.
   bool confirming = false;
+
+  /// The entry waits to open, or opens.
+  bool get opening => mode == RecoveryMode.open && !confirming;
 
   int? token;
   DateTime? nextAt;
@@ -275,6 +288,9 @@ final class RecoveryMachine {
   /// The entry an episode is about, `null` without one.
   int? get entryId => _e?.entryId;
 
+  /// Where the playback of the entry goes on, zero without an episode.
+  Duration get resumeAt => _e?.resumeAt ?? Duration.zero;
+
   /// How the entry of the episode waits, `null` without one.
   RecoveryMode? get mode => _e?.mode;
 
@@ -310,6 +326,24 @@ final class RecoveryMachine {
     NetworkCause cause = NetworkCause.network,
     Duration retryAfter = Duration.zero,
   }) => _failure(entryId, RecoveryMode.held, cause, at, paused, retryAfter);
+
+  /// `demuxer-cache-time`: entry [entryId] is cached up to [end]. Further
+  /// than when the read stopped, once the core answered, the read goes on:
+  /// the episode ends, however much of the cache is still to play.
+  List<RecoveryEffect> cached(int entryId, Duration end) {
+    final e = _e;
+    if (e == null || e.entryId != entryId || e.mode != RecoveryMode.read) {
+      return const [];
+    }
+    if (end <= e.cachedTo) return const [];
+    if (e.confirming) return reset();
+    // Before an attempt it is a value told late, of what was read before
+    // the error. During one it is the read that goes on, told ahead of the
+    // answer.
+    e.cachedTo = end;
+    e.grew = e.inFlight;
+    return const [];
+  }
 
   /// The hold of entry [entryId] ended: a seek reads it again.
   List<RecoveryEffect> released(int entryId) =>
@@ -348,8 +382,10 @@ final class RecoveryMachine {
     final e = _e;
     if (e == null || e.entryId != entryId) return const [];
     final last = e.playedTo;
-    e.playedTo = position;
-    if (e.mode == RecoveryMode.held && !e.confirming) return const [];
+    // While the entry opens the core has no position, which reads as zero:
+    // no loop, and no place it played to.
+    e.playedTo = e.opening ? null : position;
+    if (e.mode != RecoveryMode.read && !e.confirming) return const [];
     if (position > e.resumeAt) return reset();
     const near = Duration(seconds: 2);
     final looped =
@@ -501,6 +537,7 @@ final class RecoveryMachine {
     // would not wake a decoder that reached its end; a seek does.
     if (mode != e.mode &&
         !(e.mode == RecoveryMode.held && mode == RecoveryMode.read)) {
+      if (e.mode == RecoveryMode.read) e.since = _now();
       e.mode = mode;
       e.resumeAt = resumeAt;
     }
@@ -516,7 +553,7 @@ final class RecoveryMachine {
     final e = _e;
     final effects = e == null ? <RecoveryEffect>[] : _cancel(e);
     _e = next..paused = paused;
-    if (!paused) effects.addAll(_schedule(next, _after(next, _delay(0))));
+    if (!paused) effects.addAll(_scheduleNext(next));
     return _publish(effects);
   }
 
@@ -530,7 +567,7 @@ final class RecoveryMachine {
     if (e == null || e.entryId != entryId || e.confirming || e.mode != mode) {
       return const [];
     }
-    if (e.paused) return reset();
+    if (e.paused || (e.mode == RecoveryMode.read && e.grew)) return reset();
     e.inFlight = false;
     e.confirming = true;
     final effects = _cancel(e);
@@ -548,10 +585,7 @@ final class RecoveryMachine {
       due != null && !e.paused && _now().isAfter(due.add(_delay(e.attempt)));
 
   List<RecoveryEffect> _watch(_Episode e) {
-    final budget = giveUpAfter;
-    if (budget != null && !_now().isBefore(e.since.add(budget))) {
-      return _giveUp(e);
-    }
+    if (_spent(e)) return _giveUp(e);
     final token = e.token = ++_tokens;
     e.dueAt = _now().add(_delay(e.attempt));
     return _publish([ScheduleAttempt(_delay(e.attempt), token)]);
@@ -565,12 +599,10 @@ final class RecoveryMachine {
   }
 
   List<RecoveryEffect> _attempt(_Episode e, {bool force = false}) {
-    final budget = giveUpAfter;
-    if (!force && budget != null && !_now().isBefore(e.since.add(budget))) {
-      return _giveUp(e);
-    }
+    if (!force && _spent(e)) return _giveUp(e);
     e.attempt++;
     e.inFlight = true;
+    e.grew = false;
     final effects = _cancel(e);
     switch (e.mode) {
       case RecoveryMode.read:
@@ -614,21 +646,42 @@ final class RecoveryMachine {
       ..._cancel(e),
       ReportFailure(e.cause, e.attempt),
     ];
-    final budget = giveUpAfter;
-    if (budget != null && !_now().isBefore(e.since.add(budget))) {
-      return [...effects, ..._giveUp(e)];
-    }
+    if (_spent(e)) return [...effects, ..._giveUp(e)];
     // The server asked for a wait: it comes first.
     if (next != null && e.retryAfter == Duration.zero) {
       return [...effects, ...next(e)];
     }
-    if (!e.paused) effects.addAll(_schedule(e, _after(e, _delay(e.attempt))));
+    if (!e.paused) effects.addAll(_scheduleNext(e));
     return _publish(effects);
   }
 
-  // [delay], or the Retry-After of the last failure when it is longer.
-  static Duration _after(_Episode e, Duration delay) =>
-      e.retryAfter > delay ? e.retryAfter : delay;
+  // When the budget of [e] ends, null for never. What the cache plays is
+  // no wait: the give-up would pause it.
+  DateTime? _ends(_Episode e) {
+    final budget = giveUpAfter;
+    if (budget == null || e.mode == RecoveryMode.read) return null;
+    return e.since.add(budget);
+  }
+
+  bool _spent(_Episode e) {
+    final ends = _ends(e);
+    return ends != null && !_now().isBefore(ends);
+  }
+
+  // The next attempt after its delay, or after the Retry-After of the last
+  // failure when it is longer. One that ends past the budget leaves no
+  // attempt to make: the give-up comes when the budget ends.
+  List<RecoveryEffect> _scheduleNext(_Episode e) {
+    final delay = _delay(e.attempt);
+    if (e.retryAfter <= delay) return _schedule(e, delay);
+    final ends = _ends(e);
+    if (ends == null || _now().add(e.retryAfter).isBefore(ends)) {
+      return _schedule(e, e.retryAfter);
+    }
+    final effects = _schedule(e, ends.difference(_now()));
+    e.nextAt = null;
+    return effects;
+  }
 
   List<RecoveryEffect> _giveUp(_Episode e) {
     e.givenUp = true;

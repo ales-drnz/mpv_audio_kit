@@ -220,6 +220,7 @@ abstract class _PlayerBase {
           _reactives,
           onIdleActive: _transport.onIdle,
           onPosition: _recovery.onPosition,
+          onCached: _recovery.onCached,
           onNetworkHeld: _recovery.onHeld,
           onReadError: _recovery.onReadError,
           onAudioOutputState: _onAudioOutputState,

@@ -83,6 +83,13 @@ await player.setDemuxer(const DemuxerSettings());
 - On Android `audioMediaRole` is on by default, as mpv-android sets it:
   the output tags its content type as music. The usage stays media.
   `setAudioMediaRole(false)` turns it off.
+- The network timeout is 15 seconds, in place of mpv's 60: a read that
+  hangs fails in time for the recovery. A server that takes longer to
+  answer, as one that prepares a transcode first, needs it back:
+  `setNetworkTimeout(const Duration(seconds: 60))`.
+- `PlayerApi` has two members more, `setNetworkRecovery` and `retry`: a
+  fake that implements `PlayerApi` or `Player` adds them, unless it has a
+  `noSuchMethod`.
 
 # Migrating to 0.8.0
 

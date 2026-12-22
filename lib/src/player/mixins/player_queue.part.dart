@@ -175,14 +175,6 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
         // see [CoreCalls.settleWrites].
         await _calls.settleWrites();
         if (load.superseded) return;
-        final (posErr, posValue) = await _calls.get(
-          'playlist-pos',
-          MpvFormat.mpvFormatString,
-        );
-        if (load.superseded) return;
-        final currentPos = posErr < 0
-            ? -1
-            : (int.tryParse(posValue as String? ?? '') ?? -1);
         // mpv's index, against mpv's position: see [EntryTable.toCore].
         final at = _kept.toCore(index);
         Future<void> insertAt(int at) => _loadfile(
@@ -199,15 +191,17 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
         // stop() meant to halt, and `playlist-remove` would delete a now-stale
         // index. Bail and let the later call own the surgery, matching the
         // open() family's per-await discipline.
-        if (currentPos == at) {
-          // Currently-playing entry: insert the replacement right after
+        final advance = await _advancePast(at);
+        if (load.superseded) return;
+        if (advance != null) {
+          // The current entry: insert the replacement right after
           // the active position, then advance: with prefetch on (see
           // [setPrefetchPlaylist]) mpv has the next entry open ahead, so the
           // switch is gapless for typical music files. Finally drop the
           // original.
           await insertAt(at + 1);
           if (load.superseded) return;
-          await _calls.commandChecked(['playlist-next', 'force']);
+          await _calls.commandChecked(advance);
           if (load.superseded) return;
           await _calls.commandChecked(['playlist-remove', at.toString()]);
         } else {
@@ -221,6 +215,18 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     } finally {
       _mediaCache.entryLoads--;
     }
+  }
+
+  /// The command that moves mpv from the entry at [at], when it is the
+  /// current one, to the one inserted after it; `null` for another entry.
+  /// One that failed to open and waits for the network is the current one
+  /// too, but mpv is idle on it: the jump to the new one plays it, and its
+  /// start ends the wait.
+  Future<List<String>?> _advancePast(int at) async {
+    final current = await _readString('playlist-pos');
+    if (current == '$at') return const ['playlist-next', 'force'];
+    if (!await _recovery.holdsOpenAt(at)) return null;
+    return ['playlist-play-index', '${at + 1}'];
   }
 
   /// Clears the playlist, **including the currently-playing track**.

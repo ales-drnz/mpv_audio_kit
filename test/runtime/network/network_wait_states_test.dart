@@ -1,0 +1,219 @@
+// Copyright © 2026 & onwards, Alessandro Di Ronza <ales.drnz@gmail.com>.
+// All rights reserved.
+// Use of this source code is governed by BSD 3-Clause license that can be
+// found in the LICENSE file.
+
+// How a wait for the network ends, and what the user does meanwhile, on the
+// real core and in real time: the order of its events is what these tests
+// are about (the position it drops while an entry opens, the duration of a
+// live stream it raises as it reads, the cache end it reports late).
+//
+// FFmpeg's own retries are off, as in network_recovery_test.dart.
+
+@TestOn('mac-os || linux || windows')
+library;
+
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+
+import '../../_helpers/range_http_server.dart';
+import '../../_helpers/setter_test_helpers.dart';
+import '../../_helpers/wav_builder.dart';
+
+void main() {
+  final dir = '${Directory.current.path}/test/fixtures';
+  final flacPath = '$dir/sine_5s.flac';
+  final aacPath = '$dir/codec/aac_adts_44100.aac';
+  const noRetry = {'reconnect': '0', 'reconnect_on_network_error': '0'};
+  const bytesPerSecond = 16000;
+
+  runtimeSuite(fixturePath: flacPath, extraFixtures: [aacPath], () {
+    late RangeHttpServer server;
+    late Player player;
+    late List<PlayerError> errors;
+
+    setUp(() async {
+      final adts = File(aacPath).readAsBytesSync();
+      final live = BytesBuilder();
+      for (var n = 0; n < 60; n++) {
+        live.add(adts);
+      }
+      // Two minutes, 16000 bytes a second.
+      final track = wav(
+        [List.filled(120 * 8000, 0)],
+        rate: 8000,
+        bits: 16,
+        isFloat: false,
+      );
+      server = await RangeHttpServer.start({
+        'a.wav': track,
+        'b.wav': track,
+        'live.aac': live.takeBytes(),
+      });
+      player = await buildPlayer(configuration: const PlayerConfiguration());
+      errors = [];
+      final sub = player.stream.error.listen((e) {
+        if (e is! LogError) errors.add(e);
+      });
+      addTearDown(() async {
+        await sub.cancel();
+        await player.dispose();
+        await server.close();
+      });
+    });
+
+    String describe() =>
+        '${server.describeTimeline()}\nerrors: $errors\n'
+        'wait: ${player.state.network.wait}\n'
+        'position ${player.state.playback.position}, cache '
+        '${player.state.network.buffer}, duration '
+        '${player.state.playback.duration}, playing '
+        '${player.state.playback.playing}, playWhenReady '
+        '${player.state.playback.playWhenReady}';
+
+    Future<void> until(bool Function() done, {int seconds = 20}) => waitUntil(
+      done,
+      timeout: Duration(seconds: seconds),
+      reason: describe(),
+    );
+
+    Media media(String name) =>
+        Media(server.url(name), streamLavfOptions: noRetry);
+
+    bool waiting() =>
+        player.state.network.wait.phase == NetworkWaitPhase.waiting;
+
+    // Plays on past [position], or stops trying to: well past the budget.
+    Future<void> playsPast(Duration position) => until(
+      () =>
+          player.state.playback.position > position ||
+          !player.state.playback.playWhenReady,
+    );
+
+    test('a cut mended while the cache plays never pauses the track', () async {
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration(seconds: 3)),
+      );
+      server.cutAtOffset = 60 * bytesPerSecond;
+      await player.open(media('a.wav'), play: true);
+      await until(
+        () => player.state.network.wait.phase == NetworkWaitPhase.reading,
+      );
+      await playsPast(const Duration(seconds: 8));
+      expect(player.state.playback.playWhenReady, isTrue, reason: describe());
+      expect(player.state.playback.playing, isTrue, reason: describe());
+      expect(player.state.network.wait, NetworkWait.none, reason: describe());
+      expect(errors, isEmpty, reason: describe());
+    });
+
+    test('an outage the cache covers does not pause what it plays', () async {
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration(seconds: 3)),
+      );
+      server
+        ..cutAtOffset = 60 * bytesPerSecond
+        ..outageAfterDrop = true;
+      await player.open(media('a.wav'), play: true);
+      await until(() => server.refused > 0);
+      await playsPast(const Duration(seconds: 8));
+      expect(player.state.playback.playWhenReady, isTrue, reason: describe());
+      expect(player.state.playback.playing, isTrue, reason: describe());
+    });
+
+    test('a refused entry whose open again fails too goes on from where it '
+        'stopped, once the server takes it', () async {
+      server
+        ..bytesPerSecond = 2 * bytesPerSecond
+        ..cutAtOffset = 3 * bytesPerSecond
+        ..statusAfterDrop = 403;
+      await player.open(media('a.wav'), play: true);
+      await until(() => errors.length >= 2);
+      expect(waiting(), isTrue, reason: describe());
+      final played = <Duration>[];
+      final sub = player.stream.position.listen(played.add);
+      addTearDown(sub.cancel);
+      server.comeBack();
+      await until(
+        () => player.state.playback.position > const Duration(seconds: 3),
+      );
+      expect(
+        played.where(
+          (p) => p > Duration.zero && p < const Duration(milliseconds: 2500),
+        ),
+        isEmpty,
+        reason: 'its start never plays again\n${describe()}',
+      );
+      await until(() => player.state.network.wait == NetworkWait.none);
+    });
+
+    test('a live stream that drops opens again', () async {
+      server
+        ..mode = ServeMode.chunked
+        ..bytesPerSecond = 40000
+        ..cutAtOffset = 80000
+        ..outageAfterDrop = true;
+      await player.open(media('live.aac'), play: true);
+      await until(waiting);
+      await until(() => errors.isNotEmpty);
+      expect(waiting(), isTrue, reason: describe());
+      server.comeBack();
+      await until(() => server.gets('/live.aac').length >= 2);
+      await until(() => player.state.network.wait == NetworkWait.none);
+      expect(player.state.playback.playWhenReady, isTrue, reason: describe());
+    });
+
+    test(
+      'playing is true again after a hold with the cache pause off',
+      () async {
+        await player.setCache(const CacheSettings(pause: false));
+        server
+          ..bytesPerSecond = 2 * bytesPerSecond
+          ..cutAtOffset = 3 * bytesPerSecond
+          ..outageAfterDrop = true;
+        await player.open(media('a.wav'), play: true);
+        await until(waiting);
+        expect(player.state.playback.playing, isFalse, reason: describe());
+        server.comeBack();
+        await until(() => player.state.network.wait == NetworkWait.none);
+        await until(() => player.state.playback.playing, seconds: 5);
+      },
+    );
+
+    test(
+      'replace() of an entry that waits to open plays the new one',
+      () async {
+        server.statuses['a.wav'] = List.filled(20, 503, growable: true);
+        await player.openAll([media('a.wav'), media('live.aac')], play: true);
+        await until(waiting);
+        await player.replace(0, media('b.wav'));
+        await until(
+          () => player.state.playback.position > const Duration(seconds: 1),
+        );
+        expect(server.gets('/b.wav'), isNotEmpty, reason: describe());
+        expect(player.state.playback.playlist.index, 0, reason: describe());
+        expect(player.state.playback.playlist.items, hasLength(2));
+        expect(player.state.playback.playWhenReady, isTrue, reason: describe());
+        expect(player.state.network.wait, NetworkWait.none, reason: describe());
+      },
+    );
+
+    test('a seek as the attempt starts is where the entry opens', () async {
+      server.statuses['a.wav'] = [503];
+      final attempt = player.stream.networkWait.firstWhere(
+        (w) => w.attempt == 1,
+      );
+      await player.open(media('a.wav'), play: true);
+      await attempt;
+      await player.seek(const Duration(seconds: 90));
+      await until(() => player.state.playback.position > Duration.zero);
+      expect(
+        player.state.playback.position,
+        greaterThan(const Duration(seconds: 89)),
+        reason: describe(),
+      );
+    });
+  });
+}
