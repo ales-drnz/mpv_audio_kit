@@ -171,6 +171,74 @@ expect_eq "a test skipped on the parent: a notice" 1 \
 cp "$scratch/flutter.pass" "$fake/flutter"
 git reset -q --hard HEAD~1
 
+# Once libmpv-rN is published, the parents pinned to an earlier Build of the
+# same rN name a library that was never published: the hook would refuse the
+# published one by its SHA-256. They run on the published library, the one
+# the checkout pins, checked against its manifest.
+asset="libmpv_linux-$(uname -m).so"
+manifest() { # sha run
+  printf '{"release": "r27", "source": {"run": "%s"}, "assets": {"%s": "%s"}}\n' "$2" "$asset" "$1"
+}
+published="$(printf 'published' | sha256sum | cut -d' ' -f1)"
+mkdir -p tool/codegen hook
+printf "// 'https://github.com/o/kit/releases/download/x';\n" > hook/build.dart
+manifest "$(printf 'a Build' | sha256sum | cut -d' ' -f1)" 111 > tool/codegen/libmpv_manifest.json
+git add -A
+git commit -qm "the pin of a Build"
+printf '// lib, fixed on the Build\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek of the Build\n\nRed: seek_test.dart -1.\nGreen: seek_test +1.')"
+fix="$(git rev-parse HEAD)"
+printf '// lib, fixed with the core of the Build\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek with the Build\n\nRed: seek_test.dart failed against the library of Build 111.\nGreen: seek_test +1.')"
+core="$(git rev-parse HEAD)"
+manifest "$published" 222 > tool/codegen/libmpv_manifest.json
+git commit -qam "the pin of the release"
+# The fake download: the published library, and the URLs it was asked for.
+printf '#!/usr/bin/env bash\nwhile (($#)); do case "$1" in -o) out="$2"; shift ;; http*) echo "$1" >> %q ;; esac; shift; done\n[[ -n "${FAKE_CURL_FAILS:-}" ]] && exit 22\nprintf "${FAKE_CURL_BODY:-published}" > "$out"\n' \
+  "$scratch/urls" > "$fake/curl"
+chmod +x "$fake/curl"
+
+: > "$scratch/defines"
+: > "$scratch/urls"
+out="$(PATH="$fake:$PATH" bash "$script" --runtime "$fix~1..$fix" 2>&1)" || true
+expect_eq "a parent of an unpublished Build runs on the published library" 1 \
+  "$(grep -c "libmpv: .*/$asset" "$scratch/defines" || true)"
+expect_eq "a parent of an unpublished Build: the release of the pin" \
+  "https://github.com/o/kit/releases/download/libmpv-r27/$asset" "$(cat "$scratch/urls")"
+expect_eq "a parent of an unpublished Build: checked" 1 \
+  "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
+
+# Its red was seen on Build 111, and the published library is Build 222.
+status=0
+out="$(PATH="$fake:$PATH" bash "$script" --runtime "$core~1..$core" 2>&1)" || status=$?
+expect_eq "a red of a Build that is not the published one: exit 0" 0 "$status"
+expect_eq "a red of a Build that is not the published one: skipped" 1 \
+  "$(grep -c 'red against the library of Build 111, not the run.s 222' <<<"$out" || true)"
+
+# The run's library still comes first, and nothing is downloaded.
+: > "$scratch/defines"
+: > "$scratch/urls"
+out="$(PATH="$fake:$PATH" VERIFY_RED_LIBMPV=/opt/run/libmpv.so MAK_LIBMPV_RELEASE=r27 bash "$script" --runtime "$fix~1..$fix" 2>&1)" || true
+expect_eq "the run's library comes before the published one" \
+  "libmpv: /opt/run/libmpv.so" "$(cat "$scratch/defines")"
+expect_eq "the run's library: no download" "" "$(cat "$scratch/urls")"
+
+# Another file than the manifest's is never run.
+: > "$scratch/defines"
+status=0
+out="$(PATH="$fake:$PATH" FAKE_CURL_BODY=other bash "$script" --runtime "$fix~1..$fix" 2>&1)" || status=$?
+expect_eq "a download with another SHA-256: exit 1" 1 "$status"
+expect_eq "a download with another SHA-256: said so" 1 \
+  "$(grep -c "$asset of libmpv-r27 is not the one of the manifest" <<<"$out" || true)"
+expect_eq "a download with another SHA-256: not run" "" "$(cat "$scratch/defines")"
+
+# Not published yet, and no run: the parent's own pin, as before.
+: > "$scratch/defines"
+out="$(PATH="$fake:$PATH" FAKE_CURL_FAILS=1 bash "$script" --runtime "$fix~1..$fix" 2>&1)" || true
+expect_eq "no published library: the parent's own pin" "libmpv: none" "$(cat "$scratch/defines")"
+rm "$fake/curl"
+git reset -q --hard "$fix~2"
+
 # A unit test still runs on the stub, with --runtime too.
 : > "$scratch/defines"
 out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~3..HEAD~2" 2>&1)" || true

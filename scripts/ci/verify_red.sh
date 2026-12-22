@@ -10,7 +10,9 @@
 # stub libmpv. With --runtime the tests that need libmpv run too (the
 # folders in $runtime_dirs), against the libmpv the parent pins, or the one
 # in VERIFY_RED_LIBMPV (a build of a libmpv-scripts run before its
-# release); without it their red stays the one the commit reports. A Red
+# release); without it their red stays the one the commit reports. A parent
+# that pins an earlier Build of the release the checkout pins, a library
+# nobody published, takes the published one. A Red
 # seen on another platform (Test (Windows), "on macOS") is skipped: on
 # Linux the test may pass on the parent too. A test file that skips all its
 # tests on the parent (the network lab without MAK_NETLAB) is skipped too.
@@ -57,6 +59,49 @@ paragraph() {
 printf 'int mak_stub;\n' > "$work/stub.c"
 cc -shared -fPIC -o "$work/libmpv_stub.so" "$work/stub.c"
 
+manifest=tool/codegen/libmpv_manifest.json
+asset="libmpv_linux-$(uname -m).so"
+
+# The release that commit $1 pins, or nothing.
+pin_of() {
+  git -C "$root" show "$1:lib/src/internals/libmpv_release.dart" 2>/dev/null |
+    sed -n "s/^const String libmpvRelease = '\(.*\)';$/\1/p" || true
+}
+
+# Field $2 of the manifest of commit $1, or nothing.
+manifest_of() {
+  git -C "$root" show "$1:$manifest" 2>/dev/null |
+    jq -r --arg asset "$asset" "$2 // empty" 2>/dev/null || true
+}
+
+# The release, the library and the Build of the checkout's pin.
+pin="$(pin_of HEAD)"
+pin_sha="$(manifest_of HEAD '.assets[$asset]')"
+pin_build="$(manifest_of HEAD .source.run)"
+
+# Whether commit $1 pins an earlier Build of the checkout's release.
+pins_unpublished() {
+  local sha
+  [[ -n "$pin" && -n "$pin_sha" && "$(pin_of "$1")" == "$pin" ]] || return 1
+  sha="$(manifest_of "$1" '.assets[$asset]')"
+  [[ -n "$sha" && "$sha" != "$pin_sha" ]]
+}
+
+# Downloads the published library of the checkout's pin once, to
+# $work/$asset. Returns 1 when there is none to download, 2 when it is not
+# the one of the manifest.
+published() {
+  local repo
+  if [[ ! -f "$work/$asset" ]]; then
+    repo="$(sed -n 's#.*https://github\.com/\([^/]*/[^/]*\)/releases/download/.*#\1#p' \
+      "$root/hook/build.dart" | head -n 1)"
+    curl -fsSL --retry 3 -o "$work/$asset.part" \
+      "https://github.com/$repo/releases/download/libmpv-$pin/$asset" || return 1
+    mv "$work/$asset.part" "$work/$asset"
+  fi
+  [[ "$(sha256sum "$work/$asset" | cut -d' ' -f1)" == "$pin_sha" ]] || return 2
+}
+
 failures=0
 checked=0
 while read -r sha; do
@@ -95,14 +140,18 @@ while read -r sha; do
   # A runtime red seen against the library of one Build (its Red says
   # "against the library of Build N") holds for that library: a later Build
   # of the release may carry the core's half of the fix, and the parent then
-  # passes with it. Checked only on that Build (VERIFY_RED_BUILD, the run's).
+  # passes with it. Checked only on that Build (VERIFY_RED_BUILD, the run's,
+  # or the published one for a parent that takes the published library).
+  build="${VERIFY_RED_BUILD:-}"
+  if [[ -z "$build" && -z "${VERIFY_RED_LIBMPV:-}" ]] && pins_unpublished "$sha^"; then
+    build="$pin_build"
+  fi
   built="$(tr -s '[:space:]' ' ' <<<"$red" | grep -Eo 'against the library of Build [0-9]+' | grep -Eo '[0-9]+$' | sort -u || true)"
-  if [[ -n "$built" && -n "${VERIFY_RED_BUILD:-}" ]] &&
-    ! grep -qx "$VERIFY_RED_BUILD" <<<"$built"; then
+  if [[ -n "$built" && -n "$build" ]] && ! grep -qx "$build" <<<"$built"; then
     kept=()
     for t in "${tests[@]}"; do
       if [[ "$t" =~ $runtime_dirs ]]; then
-        echo "::notice title=Red by machine::${sha:0:7} \"$subject\": $t red against the library of Build $(head -1 <<<"$built"), not the run's $VERIFY_RED_BUILD, skipped"
+        echo "::notice title=Red by machine::${sha:0:7} \"$subject\": $t red against the library of Build $(head -1 <<<"$built"), not the run's $build, skipped"
       else
         kept+=("$t")
       fi
@@ -127,12 +176,23 @@ while read -r sha; do
   libmpv="$work/libmpv_stub.so"
   if printf '%s\n' "${tests[@]}" | grep -qE "$runtime_dirs"; then
     libmpv="${VERIFY_RED_LIBMPV:-}"
-    pin="$(sed -n "s/^const String libmpvRelease = '\(.*\)';$/\1/p" \
-      "$work/tree/lib/src/internals/libmpv_release.dart" 2>/dev/null || true)"
-    if [[ -n "$libmpv" && -n "$pin" && -n "${MAK_LIBMPV_RELEASE:-}" &&
-      "$pin" != "$MAK_LIBMPV_RELEASE" ]]; then
-      echo "Red by machine: ${sha:0:7} parent pinned to $pin, not the run's $MAK_LIBMPV_RELEASE: its own pin"
+    parent_pin="$(pin_of "$sha^")"
+    if [[ -n "$libmpv" && -n "$parent_pin" && -n "${MAK_LIBMPV_RELEASE:-}" &&
+      "$parent_pin" != "$MAK_LIBMPV_RELEASE" ]]; then
+      echo "Red by machine: ${sha:0:7} parent pinned to $parent_pin, not the run's $MAK_LIBMPV_RELEASE: its own pin"
       libmpv=""
+    fi
+    # Its own pin is a Build of the release that was never published: the
+    # hook would refuse the published library by its SHA-256.
+    if [[ -z "$libmpv" ]] && pins_unpublished "$sha^"; then
+      got=0
+      published || got=$?
+      if ((got == 2)); then
+        echo "::error title=Red by machine::$asset of libmpv-$pin is not the one of the manifest"
+        failures=$((failures + 1))
+        continue
+      fi
+      ((got)) || libmpv="$work/$asset"
     fi
   fi
   if [[ -n "$libmpv" ]]; then
