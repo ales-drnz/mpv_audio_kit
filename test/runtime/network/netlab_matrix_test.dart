@@ -586,15 +586,20 @@ void main() {
           a.goDown(const Duration(hours: 1));
           if (!alive) await a.closeOpenConnections();
           await player.seek(target);
-          // Past FFmpeg's own tries (1, 3 and 7 s), and into the player's.
-          await Future<void>.delayed(const Duration(seconds: 14));
+          // Past FFmpeg's own tries (1, 3 and 7 s) and into the player's,
+          // unless the old connection carries the track to the place.
+          bool played() =>
+              player.state.playback.position >
+              target + const Duration(seconds: 1);
+          await lab.until(
+            () => lab.netErrors.isNotEmpty || lab.index != 0 || played(),
+            '$name: a failed attempt, or the seek played',
+            seconds: 30,
+          );
           lab.expectHeld();
           a.comeBack();
           await lab.until(
-            () =>
-                lab.wait.phase == NetworkWaitPhase.none &&
-                player.state.playback.position >
-                    target + const Duration(seconds: 1),
+            () => lab.wait.phase == NetworkWaitPhase.none && played(),
             '$name plays from the seek',
             seconds: 30,
           );
