@@ -186,7 +186,8 @@ def hook(t):
     X = {'app': 200, 'pl': 520, 'mpv': 840}
     ys = {1: 126, 2: 176, 3: 262, 4: 312, 5: 362, 6: 412, 7: 462, 8: 504}
     wy0, wy1 = ys[3] - 14, ys[7] + 4
-    gaps = {'pl': [(ys[5] - 30, ys[5] - 6)]}   # where a label crosses a lifeline
+    # where a label crosses a lifeline, and where mpv's bar stands on its own
+    gaps = {'pl': [(ys[5] - 30, ys[5] - 6)], 'mpv': [(wy0, wy1)]}
     for k, n, role in (('app', 'Your code', 'app'), ('pl', 'Player', 'lib'), ('mpv', 'mpv', 'lib')):
         x = X[k]
         d.node(x, 40, 180, 48, n, role=role, mono=n == 'Player')
@@ -232,10 +233,12 @@ def hook(t):
 
 
 def resolver(t):
-    d = D('source_resolver', 426, t, 'Source resolver: an expired URL is refreshed once, on on_load_fail')
-    r1, r2, r3 = 96, 236, 344
-    cx = [95, 300, 575, 850]
-    hw = [75, 90, 118, 85]   # half widths
+    d = D('source_resolver', 508, t, 'Source resolver: an expired URL is refreshed once, on on_load_fail, and an entry that '
+          'fails again waits for the network or ends with an error')
+    r1, r2, bus, r3 = 96, 236, 306, 406
+    cx = [108, 305, 578, 850]
+    hw = [66, 90, 118, 85]   # half widths
+    back = 22                # the way back to a new open, along the left margin
     d.heading(M, 30, 'every open, prefetch included')
 
     def row(y, hook, hook_sub, retry, url, tag, tag_col, end_sub, end_role):
@@ -255,11 +258,22 @@ def resolver(t):
     d.text((cx[0] + cx[3]) / 2, r1 + 61, 'the open failed', color='fail')
     row(r2, 'on_load_fail', 'after the failure', 'true', 'cdn.example/42?token=B', 'fresh token, one retry', 'main',
         'plays, or fails again', 'lib')
-    # dead ends
-    d.node(cx[3], r3, 2 * hw[3], 56, 'stream.error', 'EndFileError', role='fail')
-    d.arrow(f'M{cx[1]},{r2 + 30} L{cx[1]},{r3} L{cx[3] - hw[3] - 4},{r3}', kind='fail', dash=True)
-    d.text(cx[1] + 14, r3 - 9, 'null or the same URL: no retry', anchor='start', color='fail')
-    d.arrow(f'M{cx[3]},{r2 + 30} L{cx[3]},{r3 - 32}', kind='fail', dash=True)
-    d.text(cx[3] + 12, (r2 + r3) / 2 + 4, 'fails again', anchor='start', color='fail')
-    d.caption('At most one retry per load. With your own Hook.load, the resolver runs first.')
+    # failed for good: by its cause the entry waits, or the next one plays
+    wait, end = 330, 745
+    d.arrow(f'M{cx[1]},{r2 + 30} L{cx[1]},{bus} L{end},{bus}', kind='fail', dash=True, head=False)
+    d.arrow(f'M{cx[3]},{r2 + 30} L{cx[3]},{bus} L{end},{bus}', kind='fail', dash=True, head=False)
+    d.text(cx[1] + 14, bus - 9, 'null or the same URL: no retry', anchor='start', color='fail')
+    d.text(cx[3] - 12, bus - 9, 'fails again', anchor='end', color='fail')
+    for x, why in ((wait, 'no network, or the server refuses: 401, 403, 429, 5xx'), (end, 'the content: 404, no such file, not audio')):
+        d.arrow(f'M{x},{bus} L{x},{r3 - 60}', kind='fail', dash=True)
+        d.text(x, r3 - 42, why, color='label')
+    d.node(wait, r3, 330, 56, 'the entry waits', 'tries again after 1, 2, 4, then every 5 s', role='lib', mono=False)
+    d.node(end, r3, 270, 56, 'EndFileError', 'the next entry plays', role='fail')
+    # each new attempt starts over, from on_load
+    d.arrow(f'M{wait - 168},{r3} L{back},{r3} L{back},{r1} L{cx[0] - hw[0] - 4},{r1}')
+    d.text((back + wait - 165) / 2 + 4, r3 - 9, 'a new open')
+    d.arrow(f'M{wait + 168},{r3} L{end - 139},{r3}', kind='fail', dash=True)
+    d.text((wait + 165 + end - 135) / 2, r3 - 9, 'refused 3 times', color='fail')
+    d.text(d.w / 2, 464, 'Each attempt that fails is a NetworkError. When the next entry is refused too, or none comes after it, the player waits.')
+    d.caption('At most one retry per open. With your own Hook.load, the resolver runs first.')
     return d

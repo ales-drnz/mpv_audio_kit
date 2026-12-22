@@ -11,8 +11,9 @@ view, it is painted out with the same pixels from a frame where it is
 elsewhere (DONOR, PATCH).
 
 The SVG is drawn in a temporary directory and exported at 3x with
-rsvg-convert, so the text uses Fira Sans from the system. Pillow reads
-the GIF frame.
+rsvg-convert, so the text uses Fira Sans from the system: without it the
+script stops, as the renderer would take another font and say nothing.
+Pillow reads the GIF frame.
 
 Run from the repository root: python3 tool/diagrams/banner.py
 """
@@ -21,6 +22,7 @@ from PIL import Image, ImageChops
 
 OUT = os.path.join('imgs', 'header', 'banner.png')
 GIF = os.path.join('imgs', 'playback.gif')
+FONT = 'Fira Sans'
 NAVY = '#0D2A75'
 GLYPH = '#FFFFFF'       # the icon's bars, white as in imgs/mpv_audio_kit.png
 GROUND = '#EEF8FC'      # light blue tint behind the lockup
@@ -40,7 +42,7 @@ def esc(t):
 
 def text(x, y, t, size, color, weight=400, tracking=0.0):
     ls = f' letter-spacing="{tracking * size:.2f}"' if tracking else ''
-    return (f'<text x="{x:.2f}" y="{y:.2f}" font-family="Fira Sans" font-size="{size}" font-weight="{weight}" '
+    return (f'<text x="{x:.2f}" y="{y:.2f}" font-family="{FONT}" font-size="{size}" font-weight="{weight}" '
             f'fill="{color}"{ls}>{esc(t)}</text>')
 
 
@@ -115,6 +117,9 @@ def banner_svg():
             + '\n'.join(b) + '\n</svg>\n')
 
 
+family = subprocess.run(['fc-match', '-f', '%{family}', FONT], check=True, capture_output=True, text=True).stdout
+if FONT not in family:
+    raise SystemExit(f'The banner needs {FONT}, and fontconfig gives {family} in its place')
 os.makedirs(os.path.dirname(OUT), exist_ok=True)
 with tempfile.TemporaryDirectory() as tmp:
     svg = os.path.join(tmp, 'banner.svg')

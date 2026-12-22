@@ -28,7 +28,7 @@ The resolver gets the entry's original `Media`, with its `extras` and `httpHeade
 
 After a failed open it runs once more with `request.isRetry` set. Return a fresh URL, such as one with a new token, and libmpv tries again. This happens at most once per load, and only when the new URL differs.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/source_resolver.png" width="100%" alt="The resolver asked again with isRetry after a failed open">
+<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/source_resolver.png" width="100%" alt="The resolver asked again with isRetry after a failed open. An entry that fails again waits for the network and opens again, or ends with an EndFileError">
 
 | The resolver | The result |
 | :--- | :--- |

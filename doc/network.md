@@ -172,7 +172,7 @@ The player tries the entry again after 1, 2, 4 and then every 5 seconds, from th
 - A server that asks for a wait with `Retry-After` (a 503 or a 429) gets it, at the open and in the middle of a track: the next attempt comes no sooner. A wait longer than what is left of `giveUpAfter` gives up when that time ends. On the web the player does not see the header.
 - A file or a transcode whose size the server hides goes on after a cut too, when the server takes ranges.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/network_wait.png" width="100%" alt="Waiting for the network: the phase goes from reading to waiting, each failed attempt is a NetworkError, and the wait ends when an attempt reads or after giveUpAfter, when retry() tries again">
+<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/network_wait.png" width="100%" alt="Waiting for the network: the phase goes from reading to waiting, each failed attempt is a NetworkError, and the wait ends when an attempt reads, after giveUpAfter, when retry() tries again, or when the server refuses the third attempt and the next entry plays">
 
 ```dart
 await player.setNetworkRecovery(const NetworkRecovery(giveUpAfter: Duration(minutes: 30)));
