@@ -22,6 +22,7 @@ import '../types/sealed/channels.dart';
 import '../types/sealed/track.dart';
 import '../types/settings/cache_settings.dart';
 import '../types/settings/demuxer_settings.dart';
+import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import 'player_configuration.dart';
@@ -400,6 +401,14 @@ abstract interface class PlayerApi {
   /// Sets the network I/O timeout, capped at about 36 minutes, the most
   /// FFmpeg takes.
   Future<void> setNetworkTimeout(Duration timeout);
+
+  /// Sets how the player recovers an entry from a network error. See
+  /// [Player.setNetworkRecovery].
+  Future<void> setNetworkRecovery(NetworkRecovery recovery);
+
+  /// Tries the entry that waits for the network again at once, with a new
+  /// budget. See [Player.retry].
+  Future<void> retry();
 
   /// Enables or disables TLS server-certificate verification.
   Future<void> setTlsVerify(bool enable);

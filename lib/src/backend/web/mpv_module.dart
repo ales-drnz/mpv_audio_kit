@@ -147,6 +147,7 @@ extension type MpvExports._(JSObject _) implements JSObject {
   @JS('_mpv_command_string')
   external int mpvCommandString(int ctx, int args);
   @JS('_mak_webio_live_streams')
+  @visibleForTesting
   external int webioLiveStreams();
   @JS('UTF8ToString')
   external JSString utf8ToString(int pointer);

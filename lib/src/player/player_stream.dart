@@ -37,10 +37,12 @@ import '../types/sealed/channels.dart';
 import '../types/sealed/media_session_command.dart';
 import '../types/settings/cache_settings.dart';
 import '../types/settings/demuxer_settings.dart';
+import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
 import '../types/state/mpv_playback_state.dart';
+import '../types/state/network_wait.dart';
 import '../types/state/prefetch_state.dart';
 import 'mpv_playback_state_derive.dart';
 
@@ -131,6 +133,8 @@ interface class PlayerStream {
        cache = reactives.cache.stream,
        demuxer = reactives.demuxer.stream,
        networkTimeout = reactives.networkTimeout.stream,
+       networkRecovery = reactives.networkRecovery.stream,
+       networkWait = reactives.networkWait.stream,
        tlsVerify = reactives.tlsVerify.stream,
        hlsBitrate = reactives.hlsBitrate.stream,
        cookies = reactives.cookies.stream,
@@ -215,6 +219,7 @@ interface class PlayerStream {
       completed: completedProp.value,
       pausedForCache: r.pausedForCache.value,
       fileLoaded: r.path.value.isNotEmpty,
+      givenUp: r.networkWait.value.phase == NetworkWaitPhase.givenUp,
     );
 
     return aggregateStream<MpvPlaybackState>(snapshot, [
@@ -223,6 +228,7 @@ interface class PlayerStream {
       completedProp.changes,
       r.pausedForCache.changes,
       r.path.changes,
+      r.networkWait.changes,
     ]);
   }
 
@@ -275,10 +281,10 @@ interface class PlayerStream {
   /// Emits the current pitch multiplier.
   final Stream<double> pitch;
 
-  /// Emits `true` while a file opens, from start-file to file-loaded, and
-  /// `false` once it is loaded, ends or fails. A network stall during
-  /// playback shows on [pausedForCache], not here; [playbackState] folds
-  /// both into one value.
+  /// Emits `true` while a file opens, from start-file to file-loaded, or the
+  /// entry waits for the network, and `false` once it is loaded, ends, fails
+  /// or is given up. A stall with no error shows on [pausedForCache], not
+  /// here; [playbackState] folds both into one value.
   final Stream<bool> buffering;
 
   /// Emits the absolute timestamp the demuxer has buffered up to
@@ -367,6 +373,15 @@ interface class PlayerStream {
 
   /// Emits the network timeout duration.
   final Stream<Duration> networkTimeout;
+
+  /// Emits how the player recovers an entry from a network error. Set with
+  /// [Player.setNetworkRecovery].
+  final Stream<NetworkRecovery> networkRecovery;
+
+  /// Emits the recovery of the current entry from a network error
+  /// ([NetworkState.wait]): its phase, the attempts made, and when the
+  /// next is due.
+  final Stream<NetworkWait> networkWait;
 
   /// Emits whether TLS verification is enabled.
   final Stream<bool> tlsVerify;
@@ -463,12 +478,12 @@ interface class PlayerStream {
   /// the entry that ended.
   ///
   /// [MpvFileEndedEventX.reachedNaturalEnd] is `true` for any EOF, and mpv
-  /// also reports EOF when a network stream drops. To tell the two apart,
-  /// compare [MpvFileEndedEvent.position] with
-  /// [MpvFileEndedEvent.duration], not the state: when the event arrives
-  /// the state can already describe the next entry. The last entry parks
-  /// on its end instead ([PlaybackState.completed]) and emits here only
-  /// when it is stopped or replaced.
+  /// also reports EOF when a network stream drops. To tell the two apart
+  /// read [MpvFileEndedEvent.readError] and
+  /// [MpvFileEndedEvent.skippedSegments], not the state: when the event
+  /// arrives the state can already describe the next entry. The last entry
+  /// parks on its end instead ([PlaybackState.completed]) and emits here
+  /// only when it is stopped or replaced.
   final Stream<MpvFileEndedEvent> endFile;
 
   /// Emits typed error events from the mpv engine.

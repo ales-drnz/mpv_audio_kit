@@ -2,6 +2,8 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import 'package:meta/meta.dart';
+
 import '../player/player_state.dart';
 import 'mpv_property_spec.dart';
 
@@ -38,6 +40,7 @@ class PropertyRegistry {
   /// Registers a single spec. A later call with the same
   /// [MpvPropertySpec.name] overwrites the earlier one, which tests use to
   /// shadow a default spec.
+  @visibleForTesting
   void register(MpvPropertySpec<Object?> spec) {
     _byName[spec.name] = spec;
   }

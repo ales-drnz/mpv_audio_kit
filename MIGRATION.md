@@ -1,3 +1,115 @@
+# Migrating to 0.9.0
+
+0.9.0 runs on libmpv-r30, which the build hook bundles, and on no other
+libmpv. An app that bundles its own needs a build of libmpv-scripts at
+libmpv-r30. A network error no longer ends the entry.
+
+## A network error keeps the entry
+
+Up to 0.8 a connection that dropped in the middle of a track ended it,
+and a host that did not answer at the open failed the entry: in both
+cases the queue went on to the next one. The player now keeps the entry
+where it stopped and tries it again after 1, 2, 4 and then every 5
+seconds, until it plays again or 5 minutes passed. Then it pauses, on the
+entry.
+
+While the entry waits, `state.playback.playWhenReady` stays `true`,
+`state.network.buffering` is `true`, the playlist index does not move,
+and `state.network.wait` (`player.stream.networkWait`) tells the attempts
+and when the next one is due. A pause stops the attempts; `play()` or
+`retry()` tries at once, and after the give-up `retry()` plays again,
+unless the user paused since. A `seek()` or `seekToPercent()`
+of an entry that stopped while it played reads it again from the target.
+A seek of an entry that failed to open opens it at once from the target,
+also paused or after the give-up. A paused player stays paused. A stop,
+an open or a jump ends the wait.
+
+An entry whose server refuses to open it (a 401, a 403, a 429 or a 5xx)
+gets three attempts, about 7 seconds, and then the next one plays, as in
+0.8. When that one is refused too, or none comes after it, the player
+waits.
+
+An error of the content (a file that is not there, a 404, a file that is
+not audio) moves to the next entry as before.
+
+- To keep the 0.8 behavior: `setNetworkRecovery(NetworkRecovery.off)`.
+- To try for longer, or for ever:
+  `setNetworkRecovery(const NetworkRecovery(giveUpAfter: null))`.
+
+## NetworkError is a new PlayerError
+
+`player.stream.error` carries a `NetworkError` for each attempt that
+fails, and one with `givenUp: true` when the player gives up. The first
+error is not reported, so a blip the first attempt mends stays silent. A
+`switch` over `PlayerError` needs a case for it:
+
+```dart
+player.stream.error.listen((error) {
+  switch (error) {
+    case EndFileError():
+      print('Playback ended: ${error.message}');
+    case NetworkError():
+      print('Network: ${error.cause}, attempt ${error.attempt}');
+    case LogError():
+      print(error.message);
+  }
+});
+```
+
+A file that failed to open on the network is no `EndFileError` any more.
+Each attempt to open that fails still ends with an event on
+`player.stream.endFile` (`MpvEndFileReason.error`). Read
+`state.network.wait` before counting one as a failed entry or moving on.
+
+## FFmpeg no longer retries a failed open
+
+`reconnect_on_network_error` left the defaults of the global
+`stream-lavf-o` (now `reconnect=1,reconnect_delay_max=7,seg_max_retry=4`)
+and the keys `Media.httpChunkSize` adds. A connection that fails to open
+reaches the player at once, which waits for the network itself.
+`setNetworkRecovery(NetworkRecovery.off)` puts the key back, so a failed
+open is tried four more times, as in 0.8. With the recovery on, an app
+that wants FFmpeg's retries sets the key in `Media.streamLavfOptions`.
+`reconnect_on_network_error=0` no longer makes a dead server fail fast.
+
+## Flutter 3.41
+
+The package needs Flutter 3.41 or later, as up to 0.6. 0.7 lowered it to
+3.38.10 for flutter-webos, which now builds with Flutter 3.47.9 and webOS
+NDK 11.4.0 or later.
+
+## A smaller demuxer cache on phones and TVs
+
+On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache
+starts at 64 MiB ahead and 16 MiB behind, in place of 150 and 50, as on
+the web. An Android app in the background holds about half the memory
+with it. The desktop keeps 150 and 50. To keep the 0.8 sizes:
+
+```dart
+await player.setDemuxer(const DemuxerSettings());
+```
+
+`const DemuxerSettings(...)` has the desktop sizes. To change one field
+and keep those of the platform, start from the state:
+`player.state.settings.demuxer.copyWith(...)`.
+
+## Other changes
+
+- On Android `audioMediaRole` is on by default, as mpv-android sets it:
+  the output tags its content type as music. The usage stays media.
+  `setAudioMediaRole(false)` turns it off.
+- The network timeout is 15 seconds, in place of mpv's 60: a read that
+  hangs fails in time for the recovery. A server that takes longer to
+  answer, as one that prepares a transcode first, needs it back:
+  `setNetworkTimeout(const Duration(seconds: 60))`.
+- `seek()` while a file opens no longer throws `MpvCommandException`: the
+  playback starts at the target. An app that waited for the duration to
+  seek can stop waiting.
+- `PlayerApi` has two members more, `setNetworkRecovery` and `retry`, and
+  `PlayerStream` two streams more, `networkRecovery` and `networkWait`: a
+  fake that implements one of them adds its own, unless it has a
+  `noSuchMethod`.
+
 # Migrating to 0.8.0
 
 0.8.0 runs on libmpv-r27, which the build hook bundles, and on no other
@@ -192,7 +304,8 @@ session over.
 
 The player retries a dropped HTTP connection through mpv's global
 `stream-lavf-o` (`reconnect=1,reconnect_delay_max=7,`
-`reconnect_on_network_error=1,seg_max_retry=4`). Setting `stream-lavf-o`
+`reconnect_on_network_error=1,seg_max_retry=4` in 0.6.0, without
+`reconnect_on_network_error` since 0.9.0). Setting `stream-lavf-o`
 with `setRawProperty` replaces them. To add a key and keep them:
 
 ```dart

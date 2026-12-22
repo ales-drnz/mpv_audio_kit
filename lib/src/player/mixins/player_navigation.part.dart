@@ -16,14 +16,14 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     await _gate();
     await _keptStopping;
     if (_kept.stopped != null) {
-      final moved = await _moveKeptStop(1);
+      final moved = await _moveFromKept(1);
       if (moved != null) return moved;
     }
     // Execute in-flight transport writes (e.g. an un-awaited seek) before
     // the track change, so they apply to the OLD entry; see
     // [CoreCalls.settleWrites].
     await _calls.settleWrites();
-    return _calls.navigate(['playlist-next', force ? 'force' : 'weak']);
+    return _navigated(['playlist-next', force ? 'force' : 'weak']);
   }
 
   /// Skips to the previous track and returns `true`, or `false` when there
@@ -35,12 +35,12 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     await _gate();
     await _keptStopping;
     if (_kept.stopped != null) {
-      final moved = await _moveKeptStop(-1);
+      final moved = await _moveFromKept(-1);
       if (moved != null) return moved;
     }
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
-    return _calls.navigate(['playlist-prev', force ? 'force' : 'weak']);
+    return _navigated(['playlist-prev', force ? 'force' : 'weak']);
   }
 
   /// Jumps to the next entry whose source playlist (`playlist-path`) differs
@@ -68,10 +68,33 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     return _calls.navigate(['playlist-prev-playlist']);
   }
 
+  /// [CoreCalls.navigate], and the entry that waited for the network
+  /// waits no more once it moved: an attempt due before the START_FILE of
+  /// the move would open or seek it again.
+  Future<bool> _navigated(List<String> args) async {
+    final moved = await _calls.navigate(args);
+    if (moved) _recovery.reset();
+    return moved;
+  }
+
   /// Whether mpv has a current entry. Without one (idle after
   /// `stop(keepPlaylist: true)`, or entries never started) mpv 0.42's
   /// `playlist-next-playlist` and `playlist-prev-playlist` read the source
   /// playlist of that missing entry and end the process.
+  /// A next or previous with no file loaded: it moves the kept entry. From
+  /// an entry that waits for the network, which the core keeps idle, the
+  /// wait ends, and the entry it moved to plays if the player plays.
+  Future<bool?> _moveFromKept(int delta) async {
+    final waiting = _recovery.holdsOpen;
+    final moved = await _moveKeptStop(delta);
+    if (moved != true || !waiting) return moved;
+    _recovery.reset();
+    if (_state.playback.playWhenReady) {
+      await _resumeKeptStop(_transport.claimIntent(true));
+    }
+    return moved;
+  }
+
   Future<bool> _hasCurrentEntry() async =>
       await _readString('playlist-pos') != '-1';
 
@@ -117,6 +140,9 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
       'playlist-play-index',
       _kept.toCore(index).toString(),
     ]);
+    // The entry that waited for the network waits no more: an attempt
+    // due before the START_FILE of the jump would open it again.
+    _recovery.reset();
     // The jump leaves the park, as the seek of [play] does: its START_FILE
     // is queued behind this reply. A read of the park that spent the
     // intent since the call began is undone; an entry that parks at once

@@ -38,11 +38,24 @@ final class _Transport {
 
   /// mpv entered its idle loop ([idle]) or left it
   /// ([TransportMachine.idleActive]).
-  void onIdle(bool idle) => _apply(_machine.idleActive(idle));
+  void onIdle(bool idle) {
+    // An entry that failed to open on the network waits: the core is idle
+    // on it, and the play intent and the buffering it shows stay
+    // ([_RecoveryDriver]).
+    if (idle && _player._recovery.holdsOpen) {
+      _player._updateLifecycle(playing: false);
+      return;
+    }
+    _apply(_machine.idleActive(idle));
+  }
 
   /// Claims the load epoch for a content-replacing call: every earlier
-  /// load in flight is superseded from now on.
-  _LoadTicket claimLoad() => _LoadTicket(_player, _machine.claimLoad());
+  /// load in flight is superseded from now on. An entry that waits for the
+  /// network waits on until mpv took the new content: the load may fail
+  /// first ([_RecoveryDriver.leave]).
+  _LoadTicket claimLoad() {
+    return _LoadTicket(_player, _machine.claimLoad());
+  }
 
   /// Snapshots the load epoch for a call that adds to the content (an
   /// append): superseded if a content-replacing call lands meanwhile.

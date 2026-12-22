@@ -50,7 +50,10 @@ void main() {
           '${server.describe()}\nlog:\n  ${log.join('\n  ')}\n'
           'ended: $ended\nstate: position ${player.state.playback.position}, '
           'duration ${player.state.playback.duration}, readError '
-          '${player.state.network.readError}, skipped ${player.state.network.skippedSegments}';
+          '${player.state.network.readError}, skipped '
+          '${player.state.network.skippedSegments}, completed '
+          '${player.state.playback.completed}, playing '
+          '${player.state.playback.playing}';
 
       setUpAll(() => flac = File(flacPath).readAsBytesSync());
 
@@ -60,6 +63,9 @@ void main() {
         player = await buildPlayer(configuration: const PlayerConfiguration());
         // The tests wait on the network, not on playback: decode at once.
         await player.setAudioNullUntimed(true);
+        // How an entry cut short ends: with the recovery of 0.9.0 off, as
+        // up to 0.8 (network_recovery_test covers the recovery).
+        await player.setNetworkRecovery(NetworkRecovery.off);
         log = [];
         ended = [];
         final subs = [
@@ -253,7 +259,7 @@ void main() {
               () =>
                   completions.contains(false) &&
                   player.state.playback.completed,
-              reason: 'parked again (${describe()})',
+              reason: 'parked again, completions $completions (${describe()})',
             );
             expect(player.state.network.readError, isTrue, reason: describe());
           }
@@ -346,8 +352,13 @@ void main() {
           // and 7 s.
           test('reads on when the server is back during the retries of '
               'the open', () async {
+            // FFmpeg tries a refused open again only when asked to, since
+            // 0.9.0.
             await parkAndSeek(
-              cutOnce(server.url('a.flac')),
+              Media(
+                server.url('a.flac'),
+                streamLavfOptions: {...once, 'reconnect_on_network_error': '1'},
+              ),
               const Duration(seconds: 3),
             );
             await player.play();
@@ -423,6 +434,7 @@ void main() {
             expect(player.state.network.readError, isFalse, reason: describe());
           }, timeout: const Timeout(Duration(seconds: 40)));
 
+          // With the recovery off, as here. On, the reading waits for it.
           test('counts a segment whose read breaks off', () async {
             await serve();
             server.cutOnce['s5.aac'] = aac.length ~/ 2;

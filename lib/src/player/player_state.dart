@@ -19,10 +19,12 @@ import '../types/enums/spdif.dart';
 import '../types/sealed/channels.dart';
 import '../types/settings/cache_settings.dart';
 import '../types/settings/demuxer_settings.dart';
+import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
 import '../types/state/mpv_playback_state.dart';
+import '../types/state/network_wait.dart';
 import 'mpv_playback_state_derive.dart';
 import 'state/file_state.dart';
 import 'state/library_versions.dart';
@@ -86,6 +88,7 @@ final class PlayerState with _$PlayerState {
     completed: playback.completed,
     pausedForCache: network.pausedForCache,
     fileLoaded: file.path.isNotEmpty,
+    givenUp: network.wait.phase == NetworkWaitPhase.givenUp,
   );
 
   @override

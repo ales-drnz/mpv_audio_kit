@@ -5,8 +5,8 @@
 //
 // Test-only libmpv interposer. Forwards the exact client-API subset
 // mpv_audio_kit binds (see lib/src/mpv_bindings.dart) to the real libmpv,
-// inserting a configurable sleep in front of the synchronous property /
-// command entry points. The libmpv client API is synchronous: every
+// inserting a configurable sleep in front of the synchronous property
+// reads. The libmpv client API is synchronous: every
 // set/get/command queues on the core's dispatch and waits for the playloop
 // to serve it, so while the playloop is busy (e.g. CoreAudio waking a
 // Bluetooth/AirPlay device for seconds during AO init) every one of these
@@ -28,7 +28,6 @@
 
 static void *real_lib;
 static int get_delay_us; // sleep before mpv_get_property / _string
-static int set_delay_us; // sleep before sync set-property / command calls
 
 static void *(*real_mpv_create)(void);
 static int (*real_mpv_initialize)(void *);
@@ -69,7 +68,7 @@ static int (*real_mpv_command_async)(void *, uint64_t, const char **);
 // Called once from the test (via FFI on the shim's own handle) BEFORE any
 // Player is created. dlopen of the same shim path in other isolates maps
 // the same image, so this configuration is process-wide.
-void mak_shim_configure(const char *real_path, int get_us, int set_us) {
+void mak_shim_configure(const char *real_path, int get_us) {
   if (!real_lib) {
     real_lib = dlopen(real_path, RTLD_NOW | RTLD_LOCAL);
     if (!real_lib) {
@@ -101,7 +100,6 @@ void mak_shim_configure(const char *real_path, int get_us, int set_us) {
     RESOLVE(mpv_command_async);
   }
   get_delay_us = get_us;
-  set_delay_us = set_us;
 }
 
 // Probes for the teardown and end-of-content tests, read and set through
@@ -604,7 +602,6 @@ int mpv_set_option_string(void *h, const char *n, const char *v) {
 }
 
 int mpv_set_property_string(void *h, const char *n, const char *v) {
-  stall(set_delay_us);
   return real_mpv_set_property_string(h, n, v);
 }
 
@@ -680,17 +677,14 @@ int mpv_get_property(void *h, const char *n, int fmt, void *out) {
 }
 
 int mpv_set_property(void *h, const char *n, int fmt, void *data) {
-  stall(set_delay_us);
   return real_mpv_set_property(h, n, fmt, data);
 }
 
 int mpv_command(void *h, const char **args) {
-  stall(set_delay_us);
   return real_mpv_command(h, args);
 }
 
 int mpv_command_string(void *h, const char *args) {
-  stall(set_delay_us);
   return real_mpv_command_string(h, args);
 }
 

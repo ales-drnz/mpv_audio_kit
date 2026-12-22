@@ -886,6 +886,38 @@ void main() {
       expect(snap.artist, 'B');
       expect(snap.duration, const Duration(seconds: 5));
     });
+
+    test('the metadata of an entry that waits for the network to open is '
+        'pushed while it waits', () async {
+      final rig = _Rig();
+      final ch = _RecordingChannel();
+      addTearDown(rig.dispose);
+      addTearDown(ch.close);
+      rig.state = const PlayerState(
+        file: FileState(metadata: {'title': 'Old'}),
+        settings: PlayerSettings(mediaSession: MediaSession()),
+      );
+      final controller = await _buildController(rig: rig, channel: ch);
+      addTearDown(controller.dispose);
+      ch.calls.clear();
+
+      rig.state = const PlayerState(
+        network: NetworkState(
+          buffering: true,
+          wait: NetworkWait(phase: NetworkWaitPhase.waiting),
+        ),
+        file: FileState(metadata: {'title': 'New'}),
+        settings: PlayerSettings(mediaSession: MediaSession()),
+      );
+      rig.metadata.add(const {'title': 'New'});
+      rig.buffering.add(true);
+      await _settle();
+      final pushes = ch.callsOfType('updateMetadata');
+      expect(pushes, hasLength(1));
+      final snap =
+          pushes.single.args['metadata']! as MediaSessionMetadataSnapshot;
+      expect(snap.title, 'New');
+    });
   });
 
   group('MediaSessionController — rich metadata', () {

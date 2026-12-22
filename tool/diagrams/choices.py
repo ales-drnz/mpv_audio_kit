@@ -25,9 +25,9 @@ def tls_trust(t):
     d = D('tls_trust', 470, t, 'Which servers open with each TLS setting: the built-in roots, an extra CA file, '
           'a CA file in place of the roots, and verification off')
     LX = M + 160                                  # center of the settings column
-    cols = [(560, 'https://radio.example', 'a public CA signed it'),
-            (735, 'https://nas.local', 'self-signed, in nas.pem'),
-            (890, 'http://nas.local', 'no TLS')]
+    cols = [(545, 'https://radio.example', 'a public CA signed it'),
+            (715, 'https://nas.local', 'self-signed, in nas.pem'),
+            (866, 'http://nas.local', 'no TLS')]
     for x, a, b in cols:
         d.text(x, 40, a, mono=True, size=12, color='label', weight=600)
         d.text(x, 58, b)

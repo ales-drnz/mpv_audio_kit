@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from base import NAVY  # noqa: E402
 from flows import cover, errors, hook, lifecycle, prefetch, resolver  # noqa: E402
 from signals import cache, effects, spectrum  # noqa: E402
-from system import architecture, cache_feed, media, timeline  # noqa: E402
+from system import architecture, cache_feed, media, network_wait, timeline  # noqa: E402
 from choices import libmpv_bundling, stop_keep_playlist, tls_trust, web_pipeline  # noqa: E402
 
 OUT = os.path.join('imgs', 'diagrams')
@@ -38,7 +38,7 @@ ICON = os.path.join('imgs', 'mpv_audio_kit.png')
 GLYPH = '#FFFFFF'
 
 ALL = [architecture, lifecycle, effects, timeline, prefetch, cover, errors, hook, resolver, spectrum, media,
-       cache_feed, cache, tls_trust, web_pipeline, libmpv_bundling, stop_keep_playlist]
+       cache_feed, cache, network_wait, tls_trust, web_pipeline, libmpv_bundling, stop_keep_playlist]
 
 
 def icon_svg():

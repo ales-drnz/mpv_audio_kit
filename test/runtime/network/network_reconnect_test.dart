@@ -46,6 +46,10 @@ void main() {
       player = await buildPlayer(configuration: const PlayerConfiguration());
       // The tests wait on reconnects, not on playback: decode at once.
       await player.setAudioNullUntimed(true);
+      // FFmpeg's own retries, and the end of the entry once they failed:
+      // with the recovery of 0.9.0 off, as up to 0.8
+      // (network_recovery_test covers the recovery).
+      await player.setNetworkRecovery(NetworkRecovery.off);
       log = [];
       final sub = player.stream.log.listen(
         (e) => log.add('${e.level.name} [${e.prefix}] ${e.text.trim()}'),
@@ -95,7 +99,9 @@ void main() {
       );
 
       test('a server down at the open is tried again', () async {
-        // Refused for 1.5 s: FFmpeg tries at 0, 0, 1 and 4 s.
+        // Refused for 1.5 s: since 0.9.0 the recovery of the player tries
+        // the open again, after 1 and 2 s, not FFmpeg.
+        await player.setNetworkRecovery(const NetworkRecovery());
         server.goDown(const Duration(milliseconds: 1500));
         final errors = <PlayerError>[];
         final sub = player.stream.error.listen(errors.add);
@@ -106,6 +112,7 @@ void main() {
         expect(player, playedToEnd(), reason: describe());
       }, timeout: const Timeout(Duration(seconds: 40)));
 
+      // With the recovery off FFmpeg tries the open again, as up to 0.8.
       test(
         'a server that stays down fails the entry after the retries',
         () async {
@@ -159,22 +166,6 @@ void main() {
           reason: 'log:\n  ${log.join('\n  ')}',
         );
       }, timeout: const Timeout(Duration(seconds: 60)));
-
-      test('an app can turn a default off', () async {
-        server.goDown(const Duration(seconds: 30));
-        final failed = player.stream.error
-            .firstWhere((e) => e is EndFileError)
-            .timeout(const Duration(seconds: 5));
-        await player.open(
-          Media(
-            server.url('a.flac'),
-            streamLavfOptions: const {'reconnect_on_network_error': '0'},
-          ),
-          play: true,
-        );
-        await failed;
-        expect(server.refused, 1, reason: describe());
-      }, timeout: const Timeout(Duration(seconds: 40)));
 
       test('on a server without ranges a cut ends it, without replaying the '
           'start', () async {

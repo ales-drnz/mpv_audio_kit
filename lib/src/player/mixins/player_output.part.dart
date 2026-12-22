@@ -54,7 +54,8 @@ mixin _OutputModule on _PlayerBase, _PropertiesModule {
   /// lets the server apply the right routing and volume profile for music.
   /// On Android the `audiotrack` driver, and `aaudio` from API 28, only tag
   /// the content type as music: the usage stays media, so routing and
-  /// volume do not change. Other drivers ignore it.
+  /// volume do not change. Other drivers ignore it. On by default on
+  /// Android, off elsewhere.
   Future<void> setAudioMediaRole(bool enable) async {
     await _write(
       'audio-set-media-role',

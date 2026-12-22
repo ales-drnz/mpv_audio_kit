@@ -8,17 +8,21 @@
 import '../models/media.dart';
 import '../mpv_constants.dart' hide MpvEndFileReason;
 import '../types/enums/log_level.dart';
+import '../types/state/network_wait.dart';
 
 /// Typed error events delivered on [PlayerStream.error]. A sealed union
-/// over [EndFileError] (playback failures) and [LogError]
-/// (`error` or `fatal` log lines from an mpv subsystem). Pattern-match on
-/// the variant to distinguish them.
+/// over [EndFileError] (playback failures), [NetworkError] (an entry that
+/// waits for the network) and [LogError] (`error` or `fatal` log lines
+/// from an mpv subsystem). Pattern-match on the variant to distinguish
+/// them.
 ///
 /// ```dart
 /// player.stream.error.listen((error) {
 ///   switch (error) {
 ///     case EndFileError():
 ///       print('Playback ended: reason=${error.reason}, code=${error.code}');
+///     case NetworkError():
+///       print('Network: ${error.cause}, attempt ${error.attempt}');
 ///     case LogError():
 ///       print(error.message);
 ///   }
@@ -32,7 +36,8 @@ sealed class PlayerError {
   /// Human-readable error description.
   ///
   /// For [EndFileError] this is the mpv-supplied error string; for
-  /// [LogError] it is `'[prefix] level: text'`.
+  /// [NetworkError] it tells the cause and the attempt; for [LogError] it
+  /// is `'[prefix] level: text'`.
   String get message;
 }
 
@@ -40,10 +45,12 @@ sealed class PlayerError {
 ///
 /// Emitted when mpv fires `MPV_EVENT_END_FILE` with a non-zero error code.
 ///
-/// **Network note:** a network disconnection mid-stream reports as
+/// **Network note:** a network error is no [EndFileError]: the entry waits
+/// for the network ([NetworkError], `Player.setNetworkRecovery`). With the
+/// recovery off, a network disconnection mid-stream reports as
 /// [MpvEndFileReason.eof] rather than [MpvEndFileReason.error], with no
-/// error. `Player.stream.endFile` carries the position and duration of the
-/// entry that ended, to tell such an end apart ([MpvFileEndedEvent]).
+/// error, and `Player.stream.endFile` tells such an end apart
+/// ([MpvFileEndedEvent.readError]).
 final class EndFileError extends PlayerError {
   /// Why the file ended.
   final MpvEndFileReason reason;
@@ -64,7 +71,8 @@ final class EndFileError extends PlayerError {
     required this.message,
   });
 
-  /// Whether this is likely a loading or network failure.
+  /// Whether the file failed to load: it is not there, or, with the recovery
+  /// off, the network failed.
   bool get isLoadingError => code == MpvError.mpvErrorLoadingFailed;
 
   /// Whether the audio output failed to initialize.
@@ -130,6 +138,68 @@ final class LogError extends PlayerError {
 
   @override
   String toString() => 'LogError(prefix: $prefix, level: $level, text: $text)';
+}
+
+/// An entry waits for the network, and an attempt to play it again failed,
+/// or the player gave up ([givenUp]).
+///
+/// With [NetworkRecovery] on (the default) a network error keeps the entry:
+/// the error itself is not reported, so a blip the first attempt mends
+/// stays silent. Each attempt that fails is, and so is the end of the
+/// recovery after [NetworkRecovery.giveUpAfter]: the entry stays the
+/// current one, paused, and [Player.retry] or [Player.play] tries again.
+/// [NetworkState.wait] tells where the recovery stands.
+final class NetworkError extends PlayerError {
+  /// Why the entry waits.
+  final NetworkCause cause;
+
+  /// The attempts made so far for this error.
+  final int attempt;
+
+  /// Whether the player gave up on the entry.
+  final bool givenUp;
+
+  /// The entry that waits, when the player loaded it.
+  final Media? media;
+
+  /// Creates a network error.
+  const NetworkError({
+    required this.cause,
+    required this.attempt,
+    this.givenUp = false,
+    this.media,
+  });
+
+  @override
+  String get message => switch ((givenUp, attempt)) {
+    (true, 0) => 'Gave up with no attempt: ${_causes[cause]}',
+    (true, 1) => 'Gave up after 1 attempt: ${_causes[cause]}',
+    (true, _) => 'Gave up after $attempt attempts: ${_causes[cause]}',
+    (false, _) => 'Attempt $attempt failed: ${_causes[cause]}',
+  };
+
+  static const _causes = {
+    NetworkCause.network: 'the connection failed',
+    NetworkCause.blocked: 'the request was refused',
+    NetworkCause.server: 'the server failed',
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is NetworkError &&
+          other.cause == cause &&
+          other.attempt == attempt &&
+          other.givenUp == givenUp &&
+          other.media == media);
+
+  @override
+  int get hashCode => Object.hash(cause, attempt, givenUp, media);
+
+  @override
+  String toString() =>
+      'NetworkError(cause: ${cause.name}, attempt: $attempt, '
+      'givenUp: $givenUp, media: $media)';
 }
 
 /// The predicates of [EndFileError], which are members of the class now.
@@ -211,7 +281,7 @@ final class MpvFileEndedEvent {
   ///
   /// A local file always reads to its end. A response with neither a
   /// length nor chunks, from a server without range support, ends where the
-  /// connection closes, and reads as an error even when it was whole.
+  /// connection closes, and reads as a normal end even when it was cut.
   ///
   /// Always set for an event of the player; `null` only in an event built
   /// by hand.

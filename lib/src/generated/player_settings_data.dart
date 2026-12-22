@@ -29,6 +29,7 @@ mixin _$PlayerSettings {
     CacheSettings? cache,
     DemuxerSettings? demuxer,
     Duration? networkTimeout,
+    NetworkRecovery? networkRecovery,
     bool? tlsVerify,
     String? tlsCaFile,
     String? tlsExtraCaFile,
@@ -67,6 +68,7 @@ mixin _$PlayerSettings {
     cache: cache ?? _self.cache,
     demuxer: demuxer ?? _self.demuxer,
     networkTimeout: networkTimeout ?? _self.networkTimeout,
+    networkRecovery: networkRecovery ?? _self.networkRecovery,
     tlsVerify: tlsVerify ?? _self.tlsVerify,
     tlsCaFile: tlsCaFile ?? _self.tlsCaFile,
     tlsExtraCaFile: tlsExtraCaFile ?? _self.tlsExtraCaFile,
@@ -112,6 +114,7 @@ mixin _$PlayerSettings {
           other.cache == _self.cache &&
           other.demuxer == _self.demuxer &&
           other.networkTimeout == _self.networkTimeout &&
+          other.networkRecovery == _self.networkRecovery &&
           other.tlsVerify == _self.tlsVerify &&
           other.tlsCaFile == _self.tlsCaFile &&
           other.tlsExtraCaFile == _self.tlsExtraCaFile &&
@@ -152,6 +155,7 @@ mixin _$PlayerSettings {
     _self.cache,
     _self.demuxer,
     _self.networkTimeout,
+    _self.networkRecovery,
     _self.tlsVerify,
     _self.tlsCaFile,
     _self.tlsExtraCaFile,

@@ -48,8 +48,10 @@ void main() {
       );
       expect(
         s.settings.networkTimeout,
-        const Duration(seconds: 60),
-        reason: 'matches mpv `--network-timeout=60`',
+        const Duration(seconds: 15),
+        reason:
+            'the 15 s the player sets, not the 60 of mpv: a read that '
+            'hangs fails in time for the recovery',
       );
       expect(
         s.settings.audioBuffer,

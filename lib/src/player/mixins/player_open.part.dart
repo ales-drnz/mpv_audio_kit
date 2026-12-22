@@ -106,6 +106,9 @@ mixin _OpenModule on _PlayerBase, _LoadfileModule {
       // ends. A park of the old file reached while this load ran keeps the
       // intent (see [TransportMachine.park]).
       _transport.takePark();
+      // As in [jump]: an attempt due before the START_FILE would open the
+      // entry that waited again.
+      if (!load.superseded) _recovery.leave();
       // Asked again, not reused: a pause() called while the command was in
       // flight has the last word.
       if (parkedAtEof && _transport.intendedPlay(intent, shouldPlay)) {

@@ -14,10 +14,12 @@ enum MpvPlaybackState {
   /// No file loaded. UI should hide transport controls.
   idle,
 
-  /// File is opening: demuxer and decoder init, before the first audio frame.
+  /// A file opens, before its first audio frame, or an entry that failed to
+  /// open waits for the network.
   loading,
 
-  /// Mid-playback network stall (`paused-for-cache=true`). Distinct from
+  /// The playback waits for data: a stall (`paused-for-cache=true`), or an
+  /// entry held by a network error. Distinct from
   /// `loading` (initial open) and `paused` (user-initiated).
   buffering,
 

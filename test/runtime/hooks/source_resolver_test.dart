@@ -228,6 +228,8 @@ void main() {
       test('a result that arrives after the hook timed out is dropped, not '
           'written into the next entry', () async {
         final player = await buildPlayer();
+        // On, A would wait for the network and the resolver run again.
+        await player.setNetworkRecovery(NetworkRecovery.off);
         final logs = <String>[];
         final loads = <int>[];
         var errors = 0;

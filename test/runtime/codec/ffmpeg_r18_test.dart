@@ -213,6 +213,8 @@ void main() {
           final player = await buildPlayer();
           addTearDown(player.dispose);
           await player.setNetworkTimeout(const Duration(seconds: 60));
+          // How fast the protocol fails, not the recovery that would wait.
+          await player.setNetworkRecovery(NetworkRecovery.off);
           final clock = Stopwatch()..start();
           final failed = player.stream.error
               .firstWhere((e) => e is EndFileError)

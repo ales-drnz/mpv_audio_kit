@@ -93,17 +93,18 @@ final class Media {
   /// - `reconnect=1` and `reconnect_delay_max=7`, mpv's own values for a
   ///   file, also for the segments of an HLS stream: a body cut short is
   ///   requested again from where it stopped, on a server that accepts
-  ///   range requests, after 0, 1, 3 and 7 s;
-  /// - `reconnect_on_network_error=1`: a connection that fails to open
-  ///   (refused, reset, a name that does not resolve, a TLS error) is tried
-  ///   again on the same schedule, so an unreachable server fails the
-  ///   entry after about 11 s;
+  ///   range requests, after 0, 1, 3 and 7 s; a connection that fails to
+  ///   open is left to the recovery of the player
+  ///   ([Player.setNetworkRecovery]), which tries it again for 5 minutes
+  ///   by default;
   /// - `seg_max_retry=4`: the HLS demuxer requests a segment that fails to
-  ///   open four more times before it skips it.
+  ///   open four more times. One the server does not have is then skipped;
+  ///   one lost to the network keeps the entry waiting.
   ///
   /// A key set here wins over them, and over what [httpChunkSize] adds.
-  /// For a live stream (a radio) add `'reconnect_streamed': '1'`, so a
-  /// stream that drops is opened again:
+  /// The recovery of the player opens again a live stream (a radio) cut by
+  /// the network. Add `'reconnect_streamed': '1'` for one the server closes
+  /// cleanly, or with the recovery off:
   ///
   /// ```dart
   /// Media(radioUrl, streamLavfOptions: {'reconnect_streamed': '1'})
@@ -366,22 +367,21 @@ final RegExp _userInfo = RegExp(r'^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@');
 
 /// [uri] with the user info of its authority, a name and often a
 /// password, replaced by `<redacted>`, for a log. Anything else is kept.
-@internal
-String redactUserInfo(String uri) =>
+String _redactUserInfo(String uri) =>
     uri.replaceFirstMapped(_userInfo, (m) => '${m[1]}<redacted>@');
 
 final RegExp _scheme = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*:');
 final RegExp _hasAuthority = RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*://');
 
 /// [uri] for a log: without the user info of its authority, as
-/// [redactUserInfo] gives it, and with each value of its query replaced
+/// [_redactUserInfo] gives it, and with each value of its query replaced
 /// by `<redacted>`. The names of the query stay, since they tell what
 /// the URL asks for, and the values are where a music server's
 /// credentials sit (`api_key`, `X-Plex-Token`, Subsonic's `u`, `t` and
 /// `s`). A string with no scheme, a path, is kept as it is.
 @internal
 String redactUrl(String uri) {
-  final url = redactUserInfo(uri);
+  final url = _redactUserInfo(uri);
   final query = url.indexOf('?') + 1;
   if (query == 0 || !_scheme.hasMatch(url)) return url;
   final fragment = url.indexOf('#', query);

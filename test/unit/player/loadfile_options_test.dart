@@ -220,8 +220,7 @@ void main() {
     test('httpChunkSize adds its keys', () {
       expect(
         streamOptions(const Media('https://h/a.mp3', httpChunkSize: 1024)),
-        'initial_request_size=1024,request_size=1024,'
-        'reconnect_streamed=1,reconnect_on_network_error=1',
+        'initial_request_size=1024,request_size=1024,reconnect_streamed=1',
       );
     });
 

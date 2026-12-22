@@ -12,12 +12,15 @@ List<MpvPropertySpec<Object?>> _playbackSpecs(
   DefaultPropertyReactives r,
   DurationHint hint,
   void Function(bool idle) onIdleActive,
+  void Function(Duration position)? onPosition,
+  void Function(Duration end)? onCached,
 ) => [
   MpvPropertySpec<Duration>.double(
     name: 'time-pos',
     reactive: r.position,
     parse: _toDuration,
     reduce: (v, s) => s.copyWith(position: v),
+    onChange: onPosition,
   ),
   MpvPropertySpec<Duration>.double(
     name: 'duration',
@@ -45,6 +48,7 @@ List<MpvPropertySpec<Object?>> _playbackSpecs(
     name: 'demuxer-cache-time',
     reactive: r.buffer,
     parse: _toDuration,
+    onChange: onCached,
     reduce: (v, s) => s.copyWith(buffer: v),
   ),
   // `state.playback.playing = !core-idle`: `pause` stays `no` from idle into

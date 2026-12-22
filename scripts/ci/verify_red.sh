@@ -12,7 +12,8 @@
 # in VERIFY_RED_LIBMPV (a build of a libmpv-scripts run before its
 # release); without it their red stays the one the commit reports. A Red
 # seen on another platform (Test (Windows), "on macOS") is skipped: on
-# Linux the test may pass on the parent too.
+# Linux the test may pass on the parent too. A test file that skips all its
+# tests on the parent (the network lab without MAK_NETLAB) is skipped too.
 # A fix commit that names no test it runs, or changes nothing in lib and hook
 # (a CI script), is skipped with a notice. Red means a test ran and failed:
 # a test that only fails to compile on the parent (it calls what the fix
@@ -91,6 +92,24 @@ while read -r sha; do
     continue
   fi
   mapfile -t tests < <(printf '%s\n' "${tests[@]}" | sort -u)
+  # A runtime red seen against the library of one Build (its Red says
+  # "against the library of Build N") holds for that library: a later Build
+  # of the release may carry the core's half of the fix, and the parent then
+  # passes with it. Checked only on that Build (VERIFY_RED_BUILD, the run's).
+  built="$(tr -s '[:space:]' ' ' <<<"$red" | grep -Eo 'against the library of Build [0-9]+' | grep -Eo '[0-9]+$' | sort -u || true)"
+  if [[ -n "$built" && -n "${VERIFY_RED_BUILD:-}" ]] &&
+    ! grep -qx "$VERIFY_RED_BUILD" <<<"$built"; then
+    kept=()
+    for t in "${tests[@]}"; do
+      if [[ "$t" =~ $runtime_dirs ]]; then
+        echo "::notice title=Red by machine::${sha:0:7} \"$subject\": $t red against the library of Build $(head -1 <<<"$built"), not the run's $VERIFY_RED_BUILD, skipped"
+      else
+        kept+=("$t")
+      fi
+    done
+    [[ ${#kept[@]} -gt 0 ]] || continue
+    tests=("${kept[@]}")
+  fi
   checked=$((checked + 1))
 
   # The parent, with the test files of the commit.
@@ -144,6 +163,13 @@ while read -r sha; do
     fi
     if grep -qE 'HTTP 404 for .*/libmpv-r[0-9]+/' "$work/log"; then
       echo "::notice title=Red by machine::${sha:0:7} \"$subject\": the parent's libmpv release is not published, $t skipped"
+      continue
+    fi
+    # A test that skips itself where its setup is missing (the network lab
+    # without MAK_NETLAB) ran nothing: its red stays the one the commit
+    # reports, as without --runtime.
+    if [[ $status -eq 0 ]] && grep -qE '~[0-9]+: All tests skipped\.' "$work/log"; then
+      echo "::notice title=Red by machine::${sha:0:7} \"$subject\": $t skipped all its tests on the parent, its red is the one the commit reports"
       continue
     fi
     if [[ $status -eq 0 ]]; then

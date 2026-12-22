@@ -52,6 +52,7 @@ mixin _$PlayerState {
     int? cacheBufferingState,
     Object? readError = unset,
     Object? skippedSegments = unset,
+    NetworkWait? wait,
     Map<String, String>? metadata,
     Map<String, String>? chapterMetadata,
     List<Chapter>? chapters,
@@ -96,6 +97,7 @@ mixin _$PlayerState {
     CacheSettings? cache,
     DemuxerSettings? demuxer,
     Duration? networkTimeout,
+    NetworkRecovery? networkRecovery,
     bool? tlsVerify,
     String? tlsCaFile,
     String? tlsExtraCaFile,
@@ -177,7 +179,8 @@ mixin _$PlayerState {
             cacheSpeed == null &&
             cacheBufferingState == null &&
             identical(readError, unset) &&
-            identical(skippedSegments, unset)
+            identical(skippedSegments, unset) &&
+            wait == null
         ? (network ?? _self.network)
         : (network ?? _self.network).copyWith(
             buffering: buffering,
@@ -192,6 +195,7 @@ mixin _$PlayerState {
             cacheBufferingState: cacheBufferingState,
             readError: readError,
             skippedSegments: skippedSegments,
+            wait: wait,
           ),
     file:
         metadata == null &&
@@ -271,6 +275,7 @@ mixin _$PlayerState {
             cache == null &&
             demuxer == null &&
             networkTimeout == null &&
+            networkRecovery == null &&
             tlsVerify == null &&
             tlsCaFile == null &&
             tlsExtraCaFile == null &&
@@ -310,6 +315,7 @@ mixin _$PlayerState {
             cache: cache,
             demuxer: demuxer,
             networkTimeout: networkTimeout,
+            networkRecovery: networkRecovery,
             tlsVerify: tlsVerify,
             tlsCaFile: tlsCaFile,
             tlsExtraCaFile: tlsExtraCaFile,

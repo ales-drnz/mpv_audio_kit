@@ -1,5 +1,5 @@
 group = "com.alesdrnz.mpv_audio_kit"
-version = "0.8.4"
+version = "0.9.0"
 
 // AGP and the Kotlin Gradle Plugin are supplied by the consuming app's build
 // (and by flutter_tools), so this module declares no buildscript classpath of
@@ -76,13 +76,15 @@ dependencies {
     // lock-screen / Android-11+ media controls, hardware & Bluetooth
     // media keys). The custom SimpleBasePlayer adapter is a controller
     // only — libmpv decodes in-process; Media3 never touches audio.
+    // 1.11.1 is the latest stable: 1.12.0 is at rc01 (19-12-2026).
     val media3Version = "1.11.1"
     implementation("androidx.media3:media3-session:$media3Version")
     implementation("androidx.media3:media3-common:$media3Version")
 
     testImplementation("org.jetbrains.kotlin:kotlin-test")
-    testImplementation("org.mockito:mockito-core:5.24.0")
-    // JUnit Jupiter engine for the `useJUnitPlatform()` runner above.
+    testImplementation("org.mockito:mockito-core:5.25.0")
+    // JUnit Jupiter engine for the `useJUnitPlatform()` runner above. 6.1.3
+    // is the latest stable: 6.2.0 is at M1 (19-12-2026).
     testImplementation("org.junit.jupiter:junit-jupiter:6.1.3")
     // Gradle 9 no longer brings its own JUnit Platform launcher: the test
     // run needs it on its classpath, at the platform version of Jupiter.

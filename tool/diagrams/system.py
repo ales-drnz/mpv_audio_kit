@@ -34,7 +34,7 @@ def architecture(t):
     d.node(MS, yc[2], 180, 64, 'Platform plugin', 'Kotlin, Swift, C++, ArkTS', role='neutral', mono=False)
     d.outline(MS, yc[2], 180, 64)
     # OS
-    d.node(PL, yc[3], 250, 60, 'Audio driver', 'WASAPI, CoreAudio, AAudio,', sub2='PipeWire and others', role='neutral', mono=False)
+    d.node(PL, yc[3], 250, 60, 'Audio driver', 'WASAPI, CoreAudio, AudioTrack,', sub2='PipeWire and others', role='neutral', mono=False)
     d.node(MS, yc[3], 180, 60, 'Media controls', 'lock screen, notification,', sub2='flyout, MPRIS applet', role='neutral', mono=False)
     d.outline(PL, yc[3], 250, 60); d.outline(MS, yc[3], 180, 60)
 
@@ -264,7 +264,7 @@ def _web(d, cx, y):
 
 
 def media(t):
-    d = D('media_session_flow', 470, t, 'OS media session')
+    d = D('media_session_flow', 496, t, 'OS media session')
     c = d.c
     yt = 66
     AP, PL, MS = 150, 465, 800
@@ -277,14 +277,16 @@ def media(t):
     d.arrow(f'M{PL - 107},{yt} L{AP + 132},{yt}', kind='sec'); d.text((PL + AP) / 2 + 9, yt - 9, 'emits')
     # channels down to the bus
     yb = 176
-    d.arrow(f'M{MS - 16},{yt + 34} L{MS - 16},{yb - 4}', kind='sec', head=False)
+    d.arrow(f'M{MS - 16},{yt + 34} L{MS - 16},{yb - 4}', kind='sec')
     d.arrow(f'M{MS + 16},{yb - 4} L{MS + 16},{yt + 34}', kind='sec')
-    d.add(f'<path d="M{MS - 16},{yb - 22} l-5,-9 h10 z" fill="{c["line"]}"/>')
     d.text(MS - 26, yb - 33, 'MethodChannel', anchor='end', mono=True, color='label')
     d.text(MS - 26, yb - 17, 'updates', anchor='end')
     d.text(MS + 26, yb - 33, 'EventChannel', anchor='start', mono=True, color='label')
     d.text(MS + 26, yb - 17, 'OS commands', anchor='start')
-    xs = [74 + i * 136 for i in range(7)]
+    # three phones and four windows, margin to margin with even gaps
+    widths = [88] * 3 + [126] * 4
+    gap = (d.w - 2 * M - sum(widths)) / (len(widths) - 1)
+    xs = [round(M + sum(widths[:i]) + gap * i + w / 2, 1) for i, w in enumerate(widths)]
     d.add(f'<path d="M{xs[0]},{yb} H{xs[-1]}" fill="none" stroke="{c["line"]}" stroke-width="1.7"/>')
     for x in (MS - 16, MS + 16):
         d.add(f'<circle cx="{x}" cy="{yb}" r="2.6" fill="{c["line"]}"/>')
@@ -299,6 +301,7 @@ def media(t):
     for x, (fn, os_, sub) in zip(xs, surfaces):
         fn(d, x, gy)
         d.heading(x, gy + 186, os_, sub=sub, anchor='middle')
+    d.text(d.w / 2, d.h - 46, 'tvOS uses the same session as iOS, Android TV and Wear OS the one of Android. Tizen and webOS have none.')
     d.caption([('Each surface draws only some of the actions in ', 'text'), ('MediaSession.actions', 'code'),
                ('. On the web the session is ', 'text'), ('navigator.mediaSession', 'code'), ('.', 'text')])
     return d
@@ -351,4 +354,73 @@ def timeline(t):
     d.legend(d.w / 2, 372, 'playWhenReady is true, playing waits: a load, a resume, a seek, a network stall', kind='area',
              anchor='middle')
     d.caption('At the end of content playWhenReady drops and completed rises, until a new track or a seek back.')
+    return d
+
+
+# ── network_wait: the phase of the recovery, three endings ───────────────────
+def network_wait(t):
+    d = D('network_wait', 806, t, 'Waiting for the network: the phase, the attempts and the errors, when the network '
+          'comes back, when the player gives up and when the server refuses the entry')
+    x0, x1 = 150, d.w - M
+    H = 34
+
+    def tick(x, y):
+        d.add(f'<path d="M{x - 6},{y - 10} L{x + 6},{y - 10} L{x},{y} z" fill="{d.c["main"]}"/>')
+
+    def case(top, title, segs, events, ticks, gaps, errs, ok):
+        """One ending: events above, the phase strip, the delays, the errors."""
+        d.heading(M, top, title)
+        sy, ey = top + 82, top + 168
+        for x, lab in events:
+            d.guide(x, top + 30, ey + 12)
+            d.text(x, top + 24, lab, mono=lab.endswith(')'), color='label')
+        d.heading(M, sy + 5, 'wait.phase', mono=True)
+        for a, b, lab, role, st in segs:
+            d.seg(a, b, sy, H, lab, role=role, stripes=st, size=12)
+        for x in ticks:   # the attempts, a notch over the strip
+            tick(x, sy - H / 2 - 4)
+        for a, b, lab in gaps:
+            d.bracket(a, b, sy + H / 2 + 14, lab, up=True)
+        d.heading(M, ey + 5, 'stream.error', mono=True)
+        d.add(f'<line x1="{x0}" y1="{ey}" x2="{x1}" y2="{ey}" stroke="{d.c["line"]}" stroke-opacity="0.35"/>')
+        for x in errs:
+            d.dot(x, ey, kind='fail', r=6)
+        if ok:
+            d.dot(ok, ey, kind='main', r=6)
+
+    # the network comes back: an attempt reads, and the wait ends
+    T = [262, 318, 388, 478, 598, 758]
+    case(30, 'The network comes back',
+         [(x0, 200, 'none', 'ghost', False), (200, 276, 'reading', 'lib', False),
+          (276, T[-1], 'waiting', 'lib', True), (T[-1], x1, 'none', 'ghost', False)],
+         [(200, 'the connection drops'), (T[-1], 'an attempt reads')],
+         T, [(200, T[0], '1 s'), (T[0], T[1], '2 s'), (T[1], T[2], '4 s'), (T[2], T[3], '5 s'),
+             (T[3], T[4], '5 s'), (T[4], T[5], '5 s')],
+         T[:-1], T[-1])
+    d.rule(258)
+    # the network stays down: the player gives up, retry() tries at once
+    U = [262, 318, 388, 478, 598]
+    G, R = 690, 830
+    case(290, 'The network stays down',
+         [(x0, 200, 'none', 'ghost', False), (200, G, 'waiting', 'lib', True), (G, R, 'givenUp', 'fail', False),
+          (R, x1, 'none', 'ghost', False)],
+         [(200, 'an open fails'), (G, 'giveUpAfter: 5 min'), (R, 'retry()')],
+         U + [R], [(200, U[0], '1 s'), (U[-1], G, 'every 5 s')],
+         U + [G], R)
+    d.text((U[-1] + G) / 2, 290 + 82 + 5, '…', color='#FFFFFF', size=16, weight=700)
+    d.rule(518)
+    # the server refuses: three attempts, then the entry after it
+    V = [262, 318, 388]
+    case(550, 'The server refuses: 401, 403, 429, 5xx',
+         [(x0, 200, 'none', 'ghost', False), (200, V[-1], 'waiting', 'lib', True), (V[-1], x1, 'none', 'ghost', False)],
+         [(200, 'an open is refused'), (V[-1], 'refused 3 times more: the next entry plays')],
+         V, [(200, V[0], '1 s'), (V[0], V[1], '2 s'), (V[1], V[2], '4 s')], V, None)
+    d.text(V[-1] + 14, 550 + 158, 'and an EndFileError', anchor='start', color='fail')
+    tick(d.w / 2 - 172, d.h - 44)
+    d.text(d.w / 2 - 158, d.h - 46, 'an attempt', anchor='start')
+    d.dot(d.w / 2 - 20, d.h - 50, kind='fail', r=6)
+    d.text(d.w / 2 - 8, d.h - 46, 'NetworkError', anchor='start', mono=True)
+    d.dot(d.w / 2 + 120, d.h - 50, kind='main', r=6)
+    d.text(d.w / 2 + 132, d.h - 46, 'it plays again', anchor='start')
+    d.caption('Not to scale. A pause stops the attempts, play() and retry() try at once.')
     return d

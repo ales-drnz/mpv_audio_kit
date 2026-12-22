@@ -26,6 +26,9 @@ mixin _TeardownModule on _PlayerBase, _MediaSessionModule {
     for (final (mpvId, name) in _hooks.takeAll()) {
       _continueMpvHook(mpvId, name);
     }
+    // An attempt of the recovery would only find the player gone; its
+    // timer goes now.
+    _recovery.dispose();
     // Before the quit: an ended source wakes a reader blocked on it.
     _entries.endLive();
     // Release the OS media session BEFORE tearing libmpv down. After
@@ -142,8 +145,8 @@ mixin _TeardownModule on _PlayerBase, _MediaSessionModule {
   Future<void> _destroyOnceStopped() async {
     try {
       for (var tries = 0; tries < 30; tries++) {
-        if (await _session.stop() &&
-            await _session.settleHookAdds(const Duration(seconds: 2))) {
+        if (!await _session.stop()) continue;
+        if (await _session.settleHookAdds(const Duration(seconds: 2))) {
           await _session.terminateDestroy();
           for (final release in _entries.takeAll()) {
             await release();

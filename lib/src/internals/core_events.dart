@@ -161,9 +161,23 @@ class MpvEventEndFile extends MpvIsolateEvent {
   /// `null` as for [readError].
   final int? skippedSegments;
 
+  /// Why the file failed to open (patch open_error): 0 when it opened or
+  /// the open was cancelled, 1 the network, 2 the content, 3 blocked, 4
+  /// the server. `null` as for [readError].
+  final int? openCause;
+
+  /// The FFmpeg code the open failed with, 0 when it has none; `null` as
+  /// for [readError].
+  final int? openError;
+
+  /// The seconds the server that refused the open asked to wait
+  /// (`Retry-After`), 0 for none; `null` as for [readError].
+  final int? openRetryAfter;
+
   /// Carries the end-of-file [reason] and [error] codes of entry [entryId],
-  /// with its last [position] and [duration], and the [readError] and
-  /// [skippedSegments] of the event.
+  /// with its last [position] and [duration], and the [readError],
+  /// [skippedSegments], [openCause], [openError] and [openRetryAfter] of the
+  /// event.
   MpvEventEndFile(
     this.entryId,
     this.reason,
@@ -173,6 +187,9 @@ class MpvEventEndFile extends MpvIsolateEvent {
     this.duration,
     this.readError,
     this.skippedSegments,
+    this.openCause,
+    this.openError,
+    this.openRetryAfter,
   });
 }
 

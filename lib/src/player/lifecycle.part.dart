@@ -31,7 +31,7 @@ extension _Lifecycle on _PlayerBase {
   ///
   /// The reads are statements, not the sides of `&&`: compiled to
   /// WebAssembly, an await there traps once the left side is false (see
-  /// `_sendEndOfContent`).
+  /// `_EndOfContent.send` in event_end_of_content.dart).
   Future<bool> _parkedPaused() async {
     if (await _readString('keep-open-parked') == 'yes') return true;
     if (await _readString('keep-open-pause') != 'no') return false;
@@ -168,6 +168,9 @@ extension _Lifecycle on _PlayerBase {
     // keeps the call's intent; landed at the end again, the read after the
     // move belongs to a new park and spends. A park reached while a load
     // runs waits for the load, which leaves it (see [TransportMachine.park]).
-    if (end) _transport.onEndOfContent();
+    if (end) {
+      _transport.onEndOfContent();
+      _recovery.onEndOfContent();
+    }
   }
 }

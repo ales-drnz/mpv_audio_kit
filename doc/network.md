@@ -28,8 +28,8 @@ The demuxer reads the container and buffers its packets. `setDemuxer` sets how m
 
 ```dart
 await player.setDemuxer(const DemuxerSettings(
-  maxBytes: 50 * 1024 * 1024,      // ahead of the playhead, default 150 MiB, 64 MiB on the web
-  maxBackBytes: 20 * 1024 * 1024,  // behind the playhead, default 50 MiB, 16 MiB on the web
+  maxBytes: 50 * 1024 * 1024,      // ahead of the playhead, default 150 MiB, 64 MiB on phones, TVs and the web
+  maxBackBytes: 20 * 1024 * 1024,  // behind the playhead, default 50 MiB, 16 MiB on phones, TVs and the web
   readahead: Duration(seconds: 5), // default 1 s
 ));
 ```
@@ -37,6 +37,8 @@ await player.setDemuxer(const DemuxerSettings(
 <img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/demuxer_cache.png" width="100%" alt="The demuxer cache around the playhead: maxBackBytes behind it, maxBytes and CacheSettings.secs ahead of it">
 
 `maxBytes` bounds the cache in practice, because the default `CacheSettings.secs` is 1000 hours.
+
+On Android, iOS, tvOS, HarmonyOS, Tizen and webOS a player starts at 64 MiB ahead and 16 MiB behind. An Android app playing a long network file in the background holds about 176 MB with them, and about 326 MB with the 150 and 50 MiB of the desktop, where the system stops it sooner.
 
 ## Offline listening
 
@@ -102,7 +104,7 @@ It applies to that entry only. Leave it `null` for servers that do not throttle,
 ## Connection settings
 
 ```dart
-await player.setNetworkTimeout(const Duration(seconds: 10)); // default 60 s
+await player.setNetworkTimeout(const Duration(seconds: 10)); // default 15 s
 
 await player.setTlsVerify(false);                    // on by default
 await player.setTlsCaFile('/path/to/company-ca.pem'); // replaces the built-in roots, '' for them
@@ -112,6 +114,7 @@ await player.setHttpProxy('http://proxy.example:8080'); // '' clears it
 await player.setCookies(true);                          // off by default
 ```
 
+- The default is 15 s, in place of mpv's 60: a read that hangs, as when the phone moves from Wi-Fi to mobile data, fails in time for the recovery.
 - `Duration.zero` uses FFmpeg's default timeout for each protocol. For `smb2://` it gives the connection 30 s and no limit on the reads.
 - The longest timeout is about 36 minutes, and a longer one is capped there.
 <img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/tls_trust.png" width="100%" alt="Which servers open with each TLS setting: the built-in roots, setTlsExtraCaFile, setTlsCaFile and verification off">
@@ -140,25 +143,59 @@ player.stream.pausedForCache.listen((waiting) {
 
 ## Dropped connections
 
-The player retries an HTTP connection that drops or fails to open:
+FFmpeg first retries an HTTP download cut short:
 
 - A cut download resumes where it stopped, after 0, 1, 3 and 7 s, on a server that accepts range requests. Files and HLS segments both resume.
-- A connection that fails to open is retried on the same schedule, five tries in all. A server that refuses the connection fails the entry after about 11 s. A host that never answers costs the network timeout on every try: about 5 minutes with the default of 60 s, and about 1 minute with 10 s.
-- A cut download that resumes runs the same five tries on each of its reconnects.
-- An HLS segment that fails to open gets four more tries before the player skips it, each with the tries above.
+- An HLS segment that fails to open gets four more tries. One the server does not have (a 404) is then skipped. One lost to the network keeps the entry waiting, and so does a DASH fragment.
 
-Protocols other than HTTP, such as `smb2://`, do not retry.
+Protocols other than HTTP, such as `smb2://`, do not retry there.
+
+## Waiting for the network
+
+When those retries fail, or a connection fails to open, the player keeps the entry (`NetworkRecovery`, on by default):
+
+- A connection that drops in the middle of an entry: it plays on from the cache, then holds where the reading stopped.
+- A host that does not answer, a name that does not resolve, a refused connection, a certificate the system refuses: the entry stays the current one, and nothing opens the next.
+- A server that refuses the open (an HTTP 401, 403, 429 or 5xx): the entry gets three attempts, about 7 seconds, and then the next one plays. When that one is refused too, or none comes after it, the player waits.
+- A `SourceResolver` that throws because its server does not answer, or that gives nothing by its timeout: the entry waits, and the resolver runs again at the next attempt.
+
+The player tries the entry again after 1, 2, 4 and then every 5 seconds, from the point it stopped, with any protocol. It gives up after 5 minutes and pauses, on the entry. The time counts from where the playback stopped: while the cache plays, it tries on and pauses nothing. Meanwhile:
+
+- `state.playback.playWhenReady` stays `true` and `state.network.buffering` is `true`.
+- `state.network.wait` (`player.stream.networkWait`) tells the phase (`reading` while the cache still plays, `waiting`, `givenUp`), the attempts and when the next one is due.
+- Each attempt that fails is a `NetworkError` on `player.stream.error`, with its cause, and so is the give-up. The first error is not reported.
+- An app back in the foreground tries the entry that waits at once, unless it is paused or the server asked for a wait. An app that slept (in the background, or a phone in Doze) tries once when it wakes, also past `giveUpAfter`, and gives up only if that attempt fails. A given up entry waits for `retry()`.
+- A pause stops the attempts. `play()` and `retry()` try at once, with a new budget. After the give-up `retry()` also plays again, unless the user paused since. A `seek()` or `seekToPercent()` of an entry that stopped while it played reads it again from the target. A seek of an entry that failed to open opens it at once from the target, also paused or after the give-up. A paused player stays paused. A stop, an open, a jump, `next()` or `previous()` ends the wait, also a jump to the entry that waits. `replace()` of an entry that failed to open loads the new one in its place, playing if the player was; `remove()` of it stops the player.
+- Each attempt to open runs the `SourceResolver` and the load hooks again. Keep the result of a request that costs the server.
+- Paused, the wait ends as soon as the entry reads again. Playing, it ends once the playback passes where the entry stopped.
+- A server that answers a resume with 401 or 403 (a signed URL that expired) makes the entry open again from its URL, through the `SourceResolver` when one is set, and the playback goes on from where it stopped.
+- A server that asks for a wait with `Retry-After` (a 503 or a 429) gets it, at the open and in the middle of a track: the next attempt comes no sooner. A wait longer than what is left of `giveUpAfter` gives up when that time ends. On the web the player does not see the header.
+- A file or a transcode whose size the server hides goes on after a cut too, when the server takes ranges.
+
+<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/network_wait.png" width="100%" alt="Waiting for the network: the phase goes from reading to waiting, each failed attempt is a NetworkError, and the wait ends when an attempt reads, after giveUpAfter, when retry() tries again, or when the server refuses the third attempt and the next entry plays">
+
+```dart
+await player.setNetworkRecovery(const NetworkRecovery(giveUpAfter: Duration(minutes: 30)));
+
+player.stream.networkWait.listen((wait) {
+  if (wait.phase == NetworkWaitPhase.givenUp) showRetryButton(); // calls player.retry()
+});
+```
+
+An error of the content (a 404, a missing file, a file that is not audio) moves to the next entry, also in the middle of a track. A source that cannot seek and stopped past its first second cannot resume where it stopped, so the player gives up on it at once. One whose length nobody tells, as a live stream, opens again from its start. The player cannot tell a live stream from a transcode sent with no length and no ranges: that one starts over too. `NetworkRecovery.off` ends the entry on any error, as up to 0.8: FFmpeg then tries a connection that fails to open four more times, for 11 s, and an entry cut in the middle ends after about 55 s.
+
+On the web a request the browser blocks (CORS) waits as `blocked`. Under `Cross-Origin-Embedder-Policy: require-corp` the browser hides the cause, and such a block looks like a network error: serve the page with `credentialless`, as the [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html) topic recommends.
 
 The retries come from the global `stream-lavf-o` option. Setting it with `setRawProperty` replaces them, so add a key with `change-list` instead. This one allows longer waits between retries, up to 30 s:
 
 ```dart
 await player.sendRawCommand(['change-list', 'stream-lavf-o', 'add', 'reconnect_delay_max=30']);
 
-// Fail at once on an unreachable server, for one entry
-Media(url, streamLavfOptions: {'reconnect_on_network_error': '0'});
+// Let FFmpeg retry a connection that fails to open too, for one entry
+Media(url, streamLavfOptions: {'reconnect_on_network_error': '1'});
 ```
 
-`Media.streamLavfOptions` wins over the global value. A live stream that drops stays closed by default. Reopen it with `reconnect_streamed`:
+`Media.streamLavfOptions` wins over the global value. A live stream cut by the network opens again from its start. One the server closes cleanly, with no length, ends as a finished file. `reconnect_streamed` makes FFmpeg open it again in both cases:
 
 ```dart
 await player.open(Media(

@@ -165,19 +165,52 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     'load-scripts': 'no',
     'input-builtin-bindings': 'no',
     'audio-client-name': 'mpv_audio_kit',
+    // On Android the output tags its content type as music, as mpv-android
+    // sets it. The usage stays media, so routing, volume and audio focus
+    // do not change (see setAudioMediaRole).
+    if (hostIsAndroid) 'audio-set-media-role': 'yes',
+    // A phone, a tablet or a TV keeps a demuxer cache of 64 MiB ahead and
+    // 16 MiB behind, as the web, in place of mpv's 150 and 50: an Android
+    // app in the background holds about 176 MB of memory with it, 326 with
+    // mpv's. The system stops apps that hold too much. The desktop keeps
+    // mpv's. setDemuxer changes it as everywhere.
+    if (hostIsPhoneOrTv) ...{
+      'demuxer-max-bytes': '${_kPhoneOrTvDemuxer.maxBytes}',
+      'demuxer-max-back-bytes': '${_kPhoneOrTvDemuxer.maxBackBytes}',
+    },
     // On by default, as in mpv 0.42 and FFmpeg 9 (0.7 kept it off).
     'tls-verify': configuration.tlsVerify ? 'yes' : 'no',
     'stream-lavf-o': _kStreamLavfDefaults,
+    // 15 s in place of mpv's 60: a connection or a read that hangs (a
+    // network that went away with no reset, as from Wi-Fi to mobile data)
+    // fails in time for the recovery, whose attempts then run every few
+    // seconds. setNetworkTimeout changes it.
+    'network-timeout': '15',
   };
 
   Map<String, String> _buildPostInitOptions() => {
     'volume': canonicalFloat(configuration.initialVolume).toString(),
+    // Patch network_hold: a network error keeps the entry for the recovery
+    // ([NetworkRecovery], on by default) instead of ending it. A property
+    // of the core, not an option: mpv takes it only once initialized.
+    'network-hold': 'yes',
   };
 
   /// Specs for `mpv_observe_property`: registry props plus the small
   /// out-of-registry set kept here for cross-reference clarity.
   List<MpvObserveSpec> _buildObserveSpecs() {
     final specs = <MpvObserveSpec>[];
+    var extraReplyId = PropertyRegistry.registryReplyIdMax + 1;
+    // Why the reading stopped, and the Retry-After of the server (patch
+    // network_hold, r30), observed first: mpv sends the changes of one
+    // update in the order they were observed, so the recovery has them
+    // when network-held and demuxer-read-error come.
+    for (final (name, format) in const [
+      ('demuxer-read-cause', MpvFormat.mpvFormatString),
+      ('demuxer-retry-after', MpvFormat.mpvFormatDouble),
+    ]) {
+      specs.add(MpvObserveSpec(name, format, extraReplyId++));
+    }
     var replyId = 1;
     for (final spec in _registry.specs) {
       specs.add(MpvObserveSpec(spec.name, spec.format, replyId++));
@@ -194,13 +227,19 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
       ('loop-file', MpvFormat.mpvFormatString),
       ('loop-playlist', MpvFormat.mpvFormatString),
     ];
-    var extraReplyId = PropertyRegistry.registryReplyIdMax + 1;
     for (final (name, format) in extras) {
       specs.add(MpvObserveSpec(name, format, extraReplyId++));
     }
     return specs;
   }
 }
+
+/// The demuxer cache a player starts with on a phone, a tablet or a TV, as
+/// on the web (web_session.dart): 64 MiB ahead and 16 MiB behind.
+const DemuxerSettings _kPhoneOrTvDemuxer = DemuxerSettings(
+  maxBytes: 64 * 1024 * 1024,
+  maxBackBytes: 16 * 1024 * 1024,
+);
 
 /// mpv's global `stream-lavf-o`, the options of every stream FFmpeg opens,
 /// so a dropped connection does not end a track early (verified against
@@ -216,9 +255,6 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
 ///   FFmpeg then requests a body cut short again from where it stopped, on
 ///   a server that accepts ranges (http.c, http_read_stream), after 0, 1,
 ///   3 and 7 s.
-/// - `reconnect_on_network_error` tries a connection that fails to open
-///   (refused, reset, DNS, TLS) again on the same schedule (http.c,
-///   http_open_cnx), for the open and for each of those reconnects.
 /// - `seg_max_retry` is an option of the HLS demuxer, which takes the
 ///   network options as its own (demux_lavf.c sets them on a demuxer that
 ///   opens its URL itself). With FFmpeg's 0 a segment that fails to open
@@ -230,6 +266,10 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
 /// support FFmpeg reconnects from the first byte, so a file cut short
 /// plays again from its start, and one sent with no length plays over and
 /// over. A live stream asks for it with `Media.streamLavfOptions`.
+/// `reconnect_on_network_error` is not among them either: it would try a
+/// connection that fails to open again for 7 s inside FFmpeg, hiding the
+/// error from the recovery ([NetworkRecovery]), which waits for the network
+/// as long as it takes and shows it in the state. FFmpeg does not try a
+/// name that does not resolve or a certificate it refuses again anyway.
 const String _kStreamLavfDefaults =
-    'reconnect=1,reconnect_delay_max=7,'
-    'reconnect_on_network_error=1,seg_max_retry=4';
+    'reconnect=1,reconnect_delay_max=7,seg_max_retry=4';

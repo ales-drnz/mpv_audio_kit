@@ -58,6 +58,7 @@ final class EventSequencer {
 
   /// Whether the reads of an event are in flight: nothing is taken until
   /// they complete.
+  @visibleForTesting
   bool get stepping => _stepping;
 
   /// Whether [stop] was called or the last event was taken.

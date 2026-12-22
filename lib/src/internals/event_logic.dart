@@ -141,9 +141,8 @@ final class EventLogic {
     if (name == 'time-pos' && _cache.timePosRead) {
       return _properties.forwardFreshTimePos();
     }
-    if (name == 'pause') {
-      _cache.sentPause = value is int ? value : null;
-    } else if (name != 'keep-open-parked') {
+    _noteSent(name, value);
+    if (name != 'pause' && name != 'keep-open-parked') {
       _properties.dispatch(name, format, value);
       if (identical(value, kPropertyUnavailable)) {
         final late = _properties.rereadLate(name);
@@ -158,6 +157,14 @@ final class EventLogic {
       return _endOfContent.send();
     }
     return null;
+  }
+
+  /// Keeps what mpv last sent for `pause` and `eof-reached`: it sends the
+  /// next change only for a value that differs from it.
+  void _noteSent(String name, Object? value) {
+    final sent = value is int ? value : null;
+    if (name == 'pause') _cache.sentPause = sent;
+    if (name == 'eof-reached') _cache.sentEof = sent;
   }
 
   /// mpv sent AUDIO_RECONFIG: the audio chain was rebuilt, for a track
@@ -247,6 +254,9 @@ final class EventLogic {
       duration: ended.duration ?? entry?.duration,
       readError: ended.readError,
       skippedSegments: ended.skippedSegments,
+      openCause: ended.openCause,
+      openError: ended.openError,
+      openRetryAfter: ended.openRetryAfter,
     );
   }
 

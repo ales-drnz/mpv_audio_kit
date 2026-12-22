@@ -630,6 +630,8 @@ void main() {
         'demuxer-max-back-bytes', 'network-timeout', 'tls-verify',
         'hls-bitrate', 'cookies', 'http-proxy',
         'paused-for-cache', 'demuxer-via-network',
+        // Patch network_hold and read_error, for the recovery driver
+        'network-held', 'demuxer-read-error',
         // Audio output / driver
         'audio-buffer', 'audio-exclusive', 'audio-set-media-role',
         'audio-stream-silence',

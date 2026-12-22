@@ -1,6 +1,6 @@
 name: mpv_audio_kit
 description: Audio player on mpv v0.42.0 with filters, equalizer, visualizer and waveform, for Android, iOS, macOS, Windows, Linux, web, Android TV, tvOS, Wear OS, Tizen, webOS and HarmonyOS.
-version: 0.8.4
+version: 0.9.0
 homepage: https://github.com/ales-drnz/mpv_audio_kit
 repository: https://github.com/ales-drnz/mpv_audio_kit
 issue_tracker: https://github.com/ales-drnz/mpv_audio_kit/issues
@@ -31,11 +31,12 @@ screenshots:
 
 environment:
   sdk: ^3.10.0
-  # 3.38.10 is the Flutter of flutter-webOS. Before 3.41 the web/ assets
-  # below ship on every platform, as `platforms` is not read there.
-  flutter: '>=3.38.10'
+  # 3.41 reads `platforms` of the web/ assets below, which an older
+  # Flutter ships on every platform.
+  flutter: '>=3.41.0'
 
 dependencies:
+  # 1.x is the code_assets of Flutter 3.41, 2.x of the later ones.
   code_assets: '>=1.1.0 <3.0.0'
   crypto: ^3.0.7
   ffi: ^2.1.3
@@ -52,6 +53,8 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   kiri_check: ^1.4.0
+  # flutter_test pins test_api, so the test a Flutter resolves stays
+  # behind the latest (1.31.1 on Flutter 3.47.9, 1.34.0 out).
   test: ^1.25.0
 
 flutter:

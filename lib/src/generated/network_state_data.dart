@@ -22,6 +22,7 @@ mixin _$NetworkState {
     int? cacheBufferingState,
     Object? readError = unset,
     Object? skippedSegments = unset,
+    NetworkWait? wait,
   }) => NetworkState(
     buffering: buffering ?? _self.buffering,
     buffer: buffer ?? _self.buffer,
@@ -39,6 +40,7 @@ mixin _$NetworkState {
     skippedSegments: identical(skippedSegments, unset)
         ? _self.skippedSegments
         : skippedSegments as int?,
+    wait: wait ?? _self.wait,
   );
 
   @override
@@ -56,7 +58,8 @@ mixin _$NetworkState {
           other.cacheSpeed == _self.cacheSpeed &&
           other.cacheBufferingState == _self.cacheBufferingState &&
           other.readError == _self.readError &&
-          other.skippedSegments == _self.skippedSegments);
+          other.skippedSegments == _self.skippedSegments &&
+          other.wait == _self.wait);
 
   @override
   int get hashCode => Object.hashAll([
@@ -72,5 +75,6 @@ mixin _$NetworkState {
     _self.cacheBufferingState,
     _self.readError,
     _self.skippedSegments,
+    _self.wait,
   ]);
 }

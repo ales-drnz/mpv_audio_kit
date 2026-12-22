@@ -278,6 +278,7 @@ jobs:
       - name: Red by machine
         env:
           VERIFY_RED_LIBMPV: ${{ steps.libmpv.outputs.dir }}
+          VERIFY_RED_BUILD: ${{ needs.changes.outputs.libmpv_run }}
         run: scripts/ci/verify_red.sh --runtime "${{ steps.trailers.outputs.range }}"
       # A break of the API against the latest version on pub.dev needs a
       # **Breaking** part in the CHANGELOG entry of this version.
@@ -343,6 +344,44 @@ jobs:
           name: coverage-linux
           path: coverage/lcov.info
           if-no-files-found: ignore
+      - name: Native backtraces of crashed test processes
+        if: failure()
+        run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
+
+  # The recovery against real faults on the libmpv of the run: each fault, at
+  # the open and in the middle of a track, and the samples of a track cut
+  # and resumed in nine formats. The native suites of libmpv-scripts test
+  # mpv on the FFmpeg of the system, so this is where the patches of the two
+  # meet. The other jobs skip these files, which need the long fixtures.
+  network-lab:
+    name: Test (network lab)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/flutter
+        with:
+          cache: true
+      - uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ needs.changes.outputs.libmpv_run }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: pubspec.yaml
+      - name: Install libmpv runtime dependencies and ffmpeg
+        run: scripts/ci/apt_install.sh libasound2t64 ffmpeg
+      - name: Long fixtures
+        run: bash tool/netlab/fixtures.sh "$RUNNER_TEMP/netlab"
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
+      - name: Network lab
+        env:
+          MAK_NETLAB: ${{ runner.temp }}/netlab
+        run: |
+          ulimit -c unlimited
+          flutter test -r expanded test/runtime/network/netlab_test.dart \
+            test/runtime/network/netlab_matrix_test.dart
       - name: Native backtraces of crashed test processes
         if: failure()
         run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"

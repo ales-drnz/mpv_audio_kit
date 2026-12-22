@@ -47,7 +47,12 @@ abstract class _PlayerBase {
         'auto-continuing to unblock mpv',
         level: LogLevel.warn,
       );
-      if (!_disposed) _continueMpvHook(mpvId, name);
+      if (_disposed) return;
+      unawaited(
+        _resolver.expire(name).then((_) {
+          if (!_disposed) _continueMpvHook(mpvId, name);
+        }),
+      );
     },
   );
 
@@ -63,6 +68,9 @@ abstract class _PlayerBase {
 
   /// The source resolver, with what it keeps across the hooks of a load.
   late final _SourceResolverDriver _resolver = _SourceResolverDriver(this);
+
+  /// The recovery of an entry from a network error.
+  late final _RecoveryDriver _recovery = _RecoveryDriver(this);
 
   PlayerState _state = const PlayerState();
 
@@ -193,10 +201,22 @@ abstract class _PlayerBase {
            createMpvSession(wakeupCounterAddress: wakeupCounterAddress),
        _clock = clock ?? stopwatchClock() {
     // Pure-Dart setup runs on the main isolate (microseconds).
-    _reactives = DefaultPropertyReactives(tlsVerify: configuration.tlsVerify);
-    // The state starts with the value mpv starts with, before it reports.
+    // The state starts with the values mpv starts with, before it
+    // reports: a copyWith of it at once keeps them.
+    final demuxer = kIsWeb || hostIsPhoneOrTv
+        ? _kPhoneOrTvDemuxer
+        : const DemuxerSettings();
+    _reactives = DefaultPropertyReactives(
+      tlsVerify: configuration.tlsVerify,
+      demuxer: demuxer,
+      audioMediaRole: hostIsAndroid,
+    );
     _state = PlayerState(
-      settings: PlayerSettings(tlsVerify: configuration.tlsVerify),
+      settings: PlayerSettings(
+        tlsVerify: configuration.tlsVerify,
+        demuxer: demuxer,
+        audioMediaRole: hostIsAndroid,
+      ),
     );
     _durationHint = DurationHint(_reactives);
     _registry = PropertyRegistry()
@@ -204,6 +224,11 @@ abstract class _PlayerBase {
         buildDefaultSpecs(
           _reactives,
           onIdleActive: _transport.onIdle,
+          onPosition: _recovery.onPosition,
+          onCached: _recovery.onCached,
+          onNetworkHeld: _recovery.onHeld,
+          onReadError: _recovery.onReadError,
+          onStarved: _recovery.onStarved,
           onAudioOutputState: _onAudioOutputState,
           durationHint: _durationHint,
         ),
@@ -438,6 +463,8 @@ abstract class _PlayerBase {
         _reactives.tlsCaFile.close(),
         _reactives.tlsExtraCaFile.close(),
         _reactives.spectrum.close(),
+        _reactives.networkRecovery.close(),
+        _reactives.networkWait.close(),
         // Set by the duration specs, outside their own cells.
         _reactives.durationEstimated.close(),
       ]),

@@ -187,7 +187,8 @@ abstract final class MpvEventId {
 // ---------------------------------------------------------------------------
 // mpv_end_file_reason
 // ---------------------------------------------------------------------------
-/// Mirror of libmpv's `mpv_end_file_reason`, carried in [MpvEventEndFile].
+/// Mirror of libmpv's `mpv_end_file_reason`, carried in [MpvEventEndFile]
+/// (the values this package uses).
 abstract final class MpvEndFileReason {
   /// The file reached its natural end (`MPV_END_FILE_REASON_EOF`).
   static const int mpvEndFileReasonEof = 0;
@@ -195,12 +196,6 @@ abstract final class MpvEndFileReason {
   /// Playback was stopped by command (`MPV_END_FILE_REASON_STOP`).
   static const int mpvEndFileReasonStop = 2;
 
-  /// The player is quitting (`MPV_END_FILE_REASON_QUIT`).
-  static const int mpvEndFileReasonQuit = 3;
-
   /// Playback ended due to an error (`MPV_END_FILE_REASON_ERROR`).
   static const int mpvEndFileReasonError = 4;
-
-  /// Playback was redirected to another file (`MPV_END_FILE_REASON_REDIRECT`).
-  static const int mpvEndFileReasonRedirect = 5;
 }

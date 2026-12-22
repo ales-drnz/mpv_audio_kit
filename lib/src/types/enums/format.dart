@@ -56,5 +56,5 @@ enum Format {
 
   /// Maps a raw mpv-side value back to the enum. Unknown or empty → [auto].
   static Format fromMpv(String raw) =>
-      raw.isEmpty ? auto : byMpvValue(values, raw, (v) => v.mpvValue) ?? auto;
+      byMpvValue(values, raw, (v) => v.mpvValue) ?? auto;
 }

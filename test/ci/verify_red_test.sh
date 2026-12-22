@@ -125,6 +125,52 @@ expect_eq "a red on Linux and macOS: checked" 1 \
   "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
 git reset -q --hard HEAD~1
 
+# A runtime red seen against the library of one Build of the release
+# cannot be checked on another: a later Build may carry the other half of
+# the fix, and the parent then passes. Skipped, unless the run's Build is
+# that one.
+printf '// lib, fixed with the core\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek with the core\n\nRed: seek_test.dart failed against the library of Build 111.\nGreen: seek_test +1.')"
+status=0
+out="$(PATH="$fake:$PATH" VERIFY_RED_BUILD=222 bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of another Build: exit 0" 0 "$status"
+expect_eq "a red of another Build: skipped with a notice" 1 \
+  "$(grep -c 'red against the library of Build 111, not the run.s 222' <<<"$out" || true)"
+status=0
+out="$(PATH="$fake:$PATH" VERIFY_RED_BUILD=111 bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of the run's Build: checked" 1 \
+  "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
+status=0
+out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of a Build, no run Build: checked" 1 \
+  "$(grep -c 'seek_test.dart passes on the parent' <<<"$out" || true)"
+git reset -q --hard HEAD~1
+# The same said across two lines, as a wrapped body has it.
+printf '// lib, fixed with the core\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek with the core\n\nRed: seek_test.dart failed against\nthe library of Build 111.\nGreen: seek_test +1.')"
+status=0
+out="$(PATH="$fake:$PATH" VERIFY_RED_BUILD=222 bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a red of another Build, wrapped: exit 0" 0 "$status"
+expect_eq "a red of another Build, wrapped: skipped with a notice" 1 \
+  "$(grep -c 'red against the library of Build 111, not the run.s 222' <<<"$out" || true)"
+git reset -q --hard HEAD~1
+
+# A runtime test that skips itself where its setup is missing (the
+# network lab without MAK_NETLAB) runs nothing on the parent: no red to
+# check, and not one that passes.
+printf '// lib, fixed in the lab\n' > lib/a.dart
+git commit -qam "$(printf 'fix: a seek in the lab\n\nRed: seek_test.dart -1.\nGreen: seek_test +1.')"
+printf '#!/usr/bin/env bash\necho "00:00 +0: seek lands"\necho "  Skip: set MAK_NETLAB to the fixtures folder"\necho "00:00 +0 ~1: All tests skipped."\n' > "$fake/flutter"
+status=0
+out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || status=$?
+expect_eq "a test skipped on the parent: exit 0" 0 "$status"
+expect_eq "a test skipped on the parent: not never red" 0 \
+  "$(grep -c 'so it was never red' <<<"$out" || true)"
+expect_eq "a test skipped on the parent: a notice" 1 \
+  "$(grep -c 'seek_test.dart skipped all its tests on the parent' <<<"$out" || true)"
+cp "$scratch/flutter.pass" "$fake/flutter"
+git reset -q --hard HEAD~1
+
 # A unit test still runs on the stub, with --runtime too.
 : > "$scratch/defines"
 out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~3..HEAD~2" 2>&1)" || true

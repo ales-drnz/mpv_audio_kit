@@ -27,7 +27,6 @@ final class FakePcmNative implements PcmNative {
   // process: a fake id never names a real source.
   static const int firstId = 1 << 40;
   int _next = firstId - 1;
-  int releaseAllCalls = 0;
 
   /// How many times [state] was read: once per poll of a live source.
   int stateCalls = 0;
@@ -111,7 +110,6 @@ final class FakePcmNative implements PcmNative {
 
   @override
   void releaseAll() {
-    releaseAllCalls++;
     for (final id in sources.keys) {
       abort(id);
       release(id);

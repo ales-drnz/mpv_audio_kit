@@ -1,3 +1,56 @@
+## [0.9.0] - 22-12-2026
+
+### libmpv-r30
+**All platforms**
+- The libraries say `mpv v0.42.0+r30`, on the mpv 0.42.0 and FFmpeg 9.0.3 of r28.
+- The property `network-hold`: a network error keeps the entry where its reading stopped, with its decoder, and a file that failed to open for the network leaves the player idle on it, with the playlist kept. `network-held` says the entry waits.
+- The property `demuxer-read-retry` reads again from the end of the cache, also once the entry waits, and the playback goes on sample for sample.
+- A seek that failed on the network is a read error, also in a WAV as it opens.
+- END_FILE says why a file failed to open: the network, the content, a block or the server.
+- `demuxer-read-cause` says why a read stopped, and `demuxer-retry-after` the wait the server asked for.
+- A file gone or a 404 in the middle of a track ends it, as before.
+- A body cut short ends with the HTTP error of its last resume, and no longer with EIO for every error.
+- The resume of a read waits the `Retry-After` of the server.
+- A file or a transcode whose size the server hides goes on after a cut, as in FFmpeg 9.1.
+- HLS and DASH streams lose no segment to the network: the reading waits and asks for it again, also in a live stream.
+- The property `network-unresolved` tells that the URL of an entry could not be learnt, so its failed open counts as the network.
+- A hostile SMB server can no longer crash the app when a file opens.
+- The read again after a read error no longer gives the decoder a frame cut short.
+- libsmb2 6.3.2, OpenSSL 4.1.1, HarfBuzz 15.2.0, fontconfig 2.18.4, xz 5.8.5 and expat 2.11.0.
+
+**Linux**
+- libunibreak 8.0.1.
+
+### All platforms
+**Breaking**
+- A network error keeps the entry instead of moving to the next one: see MIGRATION.md.
+- `NetworkError` is a new `PlayerError`, so a `switch` over `PlayerError` needs a case for it.
+- A file that failed to open on the network is no `EndFileError` any more.
+- With the recovery on, FFmpeg no longer retries a failed open: `reconnect_on_network_error` left the default `stream-lavf-o`.
+
+**Added**
+- The player tries an entry stopped by the network again after 1, 2, 4 and then every 5 seconds, and pauses on it after 5 minutes.
+- An entry its server refuses to open (a 403, a 503) gives way to the next one after three attempts.
+- An entry whose source resolver could not reach its server waits for the network too.
+- `setNetworkRecovery` sets how long the player tries, or turns the recovery off, as up to 0.8.
+- `state.network.wait` and `player.stream.networkWait` tell the attempts and when the next one is due.
+- `retry` tries the entry that waits at once, also paused or after the give-up, and after the give-up plays again.
+- `NetworkError` on `player.stream.error` reports each attempt that fails, with its cause, and the give-up.
+
+**Changed**
+- Flutter 3.41 is the minimum, raised from 3.38.10. flutter-webos builds with Flutter 3.47.9.
+- On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache starts at 64 MiB ahead and 16 MiB behind, in place of 150 and 50.
+- On Android `audioMediaRole` is on by default, as in mpv-android.
+- The network timeout is 15 seconds, in place of 60.
+- A `seek` while a file opens no longer throws, and the playback starts from there.
+- An app back in the foreground, or one that slept past the budget, tries the entry that waits once.
+- A server that refuses a resume with 401 or 403 makes the entry open again from its URL, and it goes on from where it stopped.
+- The recovery waits at least as long as the `Retry-After` of the server.
+
+### Web
+**Fixed**
+- The error of a live PCM source made before the module loaded names `player.initialized`.
+
 ## [0.8.4] - 21-12-2026
 
 ### Contributions

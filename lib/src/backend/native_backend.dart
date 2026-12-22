@@ -4,6 +4,7 @@
 
 import 'dart:async';
 import 'dart:ffi';
+import 'dart:io' show Platform;
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
@@ -62,6 +63,29 @@ Future<void>? setOutputSampleRate(int rate) => null;
 /// No autoplay policy holds the sound.
 @internal
 bool get outputNeedsGesture => false;
+
+/// Whether the host runs Android. From dart:io, not from
+/// defaultTargetPlatform, which a Flutter test sets to Android on every
+/// host; [debugHostIsAndroidOverride] stands in for it in a test.
+@internal
+bool get hostIsAndroid => debugHostIsAndroidOverride ?? Platform.isAndroid;
+
+/// Stands in for [hostIsAndroid] when set.
+@visibleForTesting
+bool? debugHostIsAndroidOverride;
+
+/// Whether the host is a phone, a tablet or a TV (Android, iOS, tvOS,
+/// OHOS, Tizen, webOS), where a player starts with a demuxer cache of 64
+/// MiB ahead and 16 MiB behind. Read once; [debugHostIsPhoneOrTvOverride]
+/// stands in for it in a test.
+@internal
+bool get hostIsPhoneOrTv =>
+    debugHostIsPhoneOrTvOverride ?? (_hostIsPhoneOrTv ??= hostPhoneOrTv());
+bool? _hostIsPhoneOrTv;
+
+/// Stands in for [hostIsPhoneOrTv] when set.
+@visibleForTesting
+bool? debugHostIsPhoneOrTvOverride;
 
 /// A native platform has what libmpv needs; a missing library fails the
 /// player itself.

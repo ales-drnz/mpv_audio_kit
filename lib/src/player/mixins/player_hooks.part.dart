@@ -172,7 +172,12 @@ mixin _HooksModule on _PlayerBase {
   /// [SourceResolveRequest.uri] unchanged) to leave the source alone:
   /// the default no-resolver behaviour is unaffected for entries the
   /// resolver doesn't care about. A thrown error is logged on
-  /// [PlayerStream.internalLog] and treated as "keep the current URL".
+  /// [PlayerStream.internalLog] and treated as "keep the current URL". When
+  /// that URL then fails to open, the entry waits for the network
+  /// ([Player.setNetworkRecovery]) and the resolver runs again at the next
+  /// attempt; after an error other than the network's (a
+  /// [TimeoutException], or a `SocketException` of `dart:io`) it counts as
+  /// refused by its server.
   /// A `file://` URL goes to mpv as its path, as the URL of a [Media]
   /// does, so a retry sees that path in [SourceResolveRequest.uri].
   ///

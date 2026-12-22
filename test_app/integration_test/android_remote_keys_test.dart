@@ -8,7 +8,7 @@
 // play-pause, next and previous. Android hands them to the active
 // MediaSession, and the package's Media3 session forwards them.
 //
-// Needs a host that presses the keys: diag/android_emulator.sh relays each
+// Needs a host that presses the keys: scripts/ci/android_emulator.sh relays each
 // "[key] KEYCODE_..." line this test prints with `adb shell input
 // keyevent`, as a remote does. Skipped off Android.
 
@@ -52,7 +52,7 @@ void main() {
           if (DateTime.now().isAfter(deadline)) {
             fail(
               '$key never $what: run this test through '
-              'diag/android_emulator.sh',
+              'scripts/ci/android_emulator.sh',
             );
           }
           await Future<void>.delayed(const Duration(milliseconds: 50));

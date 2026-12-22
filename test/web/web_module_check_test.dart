@@ -3,9 +3,10 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 //
-// The web module is checked before any other call into it: the r21 module
-// of test/web/module passes and keeps the four fields of END_FILE at 28,
-// 32, 40 and 48, and a module of another ABI, or one older than the ABI, is
+// The web module is checked before any other call into it: the module of
+// the pin in test/web/module passes and keeps the six fields of END_FILE at
+// 28, 32, 40, 48, 56 and 60, and a module of another ABI, or one older than
+// the ABI, is
 // refused with a message that names it (flutter test --platform chrome
 // --wasm).
 
@@ -17,6 +18,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
+import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
 
 import 'web_module_helper.dart';
 
@@ -42,7 +44,7 @@ void main() {
         isA<StateError>().having(
           (e) => e.message,
           'message',
-          allOf(contains('has ABI 1'), contains('needs ABI 2')),
+          allOf(contains('has ABI 1'), contains('needs ABI $webModuleAbi')),
         ),
       ),
     );

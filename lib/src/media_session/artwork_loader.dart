@@ -50,12 +50,7 @@ class ArtworkLoader {
   /// aborts its fetch.
   factory ArtworkLoader.platform({
     Duration timeLimit = const Duration(seconds: 60),
-  }) {
-    const Function fetch = loadArtwork;
-    return fetch is CancellableArtworkFetcher
-        ? ArtworkLoader(fetch, timeLimit: timeLimit)
-        : ArtworkLoader.uncancellable(loadArtwork, timeLimit: timeLimit);
-  }
+  }) => ArtworkLoader(loadArtwork, timeLimit: timeLimit);
 
   final CancellableArtworkFetcher _fetch;
 

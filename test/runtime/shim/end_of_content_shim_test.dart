@@ -198,6 +198,9 @@ void main() {
           server
             ..dropAfterBytes = flac.length ~/ 2
             ..outageAfterDrop = true;
+          // The park of an entry cut short: with the recovery of 0.9.0 off,
+          // which would hold it instead.
+          await player.setNetworkRecovery(NetworkRecovery.off);
           await player.setAudioNullUntimed(true);
           final parked = player.stream.completed
               .firstWhere((c) => c)
@@ -632,6 +635,9 @@ void main() {
           server
             ..dropAfterBytes = flac.length ~/ 2
             ..outageAfterDrop = true;
+          // The park of an entry cut short: with the recovery of 0.9.0 off,
+          // which would hold it instead.
+          await player.setNetworkRecovery(NetworkRecovery.off);
           await player.setAudioNullUntimed(true);
           final parked = player.stream.completed
               .firstWhere((c) => c)

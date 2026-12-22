@@ -10,7 +10,7 @@ const _kMaxNetworkTimeout = Duration(microseconds: 2147483647);
 
 /// Network setters: cache configuration, demuxer limits, network
 /// timeouts, TLS verification, and audio-output buffering.
-mixin _NetworkModule on _PlayerBase {
+mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// Sets the cache configuration atomically.
   ///
   /// Writes the six backing mpv properties (`cache`, `cache-secs`,
@@ -104,7 +104,8 @@ mixin _NetworkModule on _PlayerBase {
 
   /// Sets the network connection timeout.
   ///
-  /// Default 60 seconds. Pass [Duration.zero] to fall back to FFmpeg's
+  /// Default 15 seconds, in place of mpv's 60: a read that hangs fails in
+  /// time for the network recovery. Pass [Duration.zero] to fall back to FFmpeg's
   /// own protocol-specific defaults. Applied to every connection attempt
   /// mpv makes (HTTP, HTTPS, …). Sub-second precision is honoured
   /// down to the microsecond.
@@ -138,6 +139,79 @@ mixin _NetworkModule on _PlayerBase {
       timeout,
       (s) => s.copyWith(networkTimeout: timeout),
     );
+  }
+
+  /// Sets how the player recovers an entry from a network error.
+  ///
+  /// On by default ([NetworkRecovery]): a connection that drops in the
+  /// middle of an entry, or a host that does not answer when it opens,
+  /// keeps the entry where it stopped. The player tries it again after 1,
+  /// 2, 4 and then every 5 seconds, until it plays or
+  /// [NetworkRecovery.giveUpAfter] passed; then it pauses, on the entry.
+  /// Meanwhile [PlaybackState.playWhenReady] stays `true` and
+  /// [NetworkState.buffering] is `true`, [NetworkState.wait] tells the
+  /// attempts and when the next is due, and each attempt that fails comes
+  /// on [PlayerStream.error] as a [NetworkError]. A pause stops the
+  /// attempts, and [play] or [retry] tries at once. A [seek] of an entry
+  /// that stopped while it played reads it again from the target; one of
+  /// an entry that failed to open opens it at once from there, paused or
+  /// not. A stop, a load or a jump ends the wait.
+  ///
+  /// An entry that its server refuses to open (an HTTP 401, 403, 429 or
+  /// 5xx) gets three attempts, then the next one plays and it ends with an
+  /// [EndFileError]. When that one is refused too, or none comes after it,
+  /// the player waits.
+  ///
+  /// Not network errors: a file that is not there (HTTP 404), or is not
+  /// audio, ends the entry as before. An HTTP 401 or 403, a certificate
+  /// the system refuses, and an HTTP 5xx do wait ([NetworkCause]): a
+  /// captive portal, a token that the app renews, or a server that
+  /// restarts mend them.
+  ///
+  /// [NetworkRecovery.off] ends the entry on a network error, as up to
+  /// 0.8, and ends a wait in course. FFmpeg then tries a connection that
+  /// fails to open four more times itself
+  /// (`reconnect_on_network_error` in `stream-lavf-o`).
+  Future<void> setNetworkRecovery(NetworkRecovery recovery) async {
+    await _write(
+      'network-hold',
+      recovery.enabled ? 'yes' : 'no',
+      _reactives.networkRecovery,
+      recovery,
+      (s) => s.copyWith(networkRecovery: recovery),
+    );
+    _recovery.configure(recovery);
+    if (_ffmpegReconnects == !recovery.enabled) return;
+    _ffmpegReconnects = !recovery.enabled;
+    await _calls.command([
+      'change-list',
+      'stream-lavf-o',
+      if (_ffmpegReconnects) ...[
+        'add',
+        'reconnect_on_network_error=1',
+      ] else ...[
+        'remove',
+        'reconnect_on_network_error',
+      ],
+    ]);
+  }
+
+  /// Whether `stream-lavf-o` has `reconnect_on_network_error`, as up to 0.8:
+  /// with the recovery off, FFmpeg tries a connection that fails to open
+  /// again ([_kStreamLavfDefaults]).
+  bool _ffmpegReconnects = false;
+
+  /// Tries the entry that waits for the network ([NetworkState.wait]) again
+  /// at once, with a new budget, paused or given up as well. Given up while
+  /// it played, the player plays again, as [play] does: the pause was the
+  /// give-up's. Otherwise the play intent stays as it is: a player the user
+  /// paused that reads again stays paused, and the wait ends once the core
+  /// reads the entry again (playing, once the playback passes where the
+  /// entry stopped). Does nothing when no entry waits.
+  Future<void> retry() async {
+    await _gate();
+    if (_recovery.resumesOnRetry) return play();
+    _recovery.retry();
   }
 
   /// Whether to verify TLS (SSL) certificates for network streams.

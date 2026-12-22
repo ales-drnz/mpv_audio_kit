@@ -157,6 +157,7 @@ final class _OpenAllRun {
     ]);
     // The jump leaves the park, as the replace of [Player.open] does.
     _player._transport.takePark();
+    if (!_load.superseded) _player._recovery.leave();
 
     // ── Phase 4: drop the retained old entry ──────────────────────────
     // Non-current by now (the jump moved current to the target), so the

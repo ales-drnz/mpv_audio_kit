@@ -13,6 +13,7 @@ import '../../types/enums/spdif.dart';
 import '../../types/sealed/channels.dart';
 import '../../types/settings/cache_settings.dart';
 import '../../types/settings/demuxer_settings.dart';
+import '../../types/settings/network_recovery.dart';
 import '../../types/settings/replay_gain_settings.dart';
 import '../../types/settings/spectrum_settings.dart';
 
@@ -103,9 +104,15 @@ final class PlayerSettings with _$PlayerSettings {
   /// snapshot.
   final DemuxerSettings demuxer;
 
-  /// Network connection timeout. Default 60s mirrors mpv's
-  /// `--network-timeout=60`.
+  /// Network timeout (`network-timeout`): how long a connection or a read
+  /// waits for the server before it fails. 15 s, in place of mpv's 60, so
+  /// that a read that hangs (a network that went away with no reset of
+  /// the connection) fails in time for the recovery.
   final Duration networkTimeout;
+
+  /// How the player recovers an entry from a network error. See
+  /// [Player.setNetworkRecovery].
+  final NetworkRecovery networkRecovery;
 
   /// Whether to verify TLS/SSL certificates on `https://` streams.
   ///
@@ -149,7 +156,8 @@ final class PlayerSettings with _$PlayerSettings {
 
   /// Whether mpv tags the stream's media role as "music" on the OS audio
   /// server (`audio-set-media-role`): a role on PulseAudio and PipeWire, a
-  /// content type on Android. Set via [Player.setAudioMediaRole].
+  /// content type on Android. On by default on Android, off elsewhere. Set
+  /// via [Player.setAudioMediaRole].
   final bool audioMediaRole;
 
   /// Audio buffer size.
@@ -193,8 +201,10 @@ final class PlayerSettings with _$PlayerSettings {
   /// disable. See [MediaSession] for the full field semantics.
   final MediaSession? mediaSession;
 
-  /// Creates a [PlayerSettings]; each value defaults to the one of a player
-  /// that has loaded nothing.
+  /// Creates a [PlayerSettings]; each value defaults to the one of a desktop
+  /// player that has loaded nothing. On phones and TVs [demuxer] starts
+  /// smaller, and on Android [audioMediaRole] starts on: read the start
+  /// values from [Player.state].
   const PlayerSettings({
     this.volume = 100.0,
     this.mute = false,
@@ -214,7 +224,8 @@ final class PlayerSettings with _$PlayerSettings {
     this.prefetchPlaylist = false,
     this.cache = const CacheSettings(),
     this.demuxer = const DemuxerSettings(),
-    this.networkTimeout = const Duration(seconds: 60),
+    this.networkTimeout = const Duration(seconds: 15),
+    this.networkRecovery = const NetworkRecovery(),
     this.tlsVerify = true,
     this.tlsCaFile = '',
     this.tlsExtraCaFile = '',

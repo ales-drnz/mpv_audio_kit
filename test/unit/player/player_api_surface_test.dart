@@ -277,6 +277,13 @@ class _ApiProbe implements PlayerApi {
       _record('setNetworkTimeout');
 
   @override
+  Future<void> setNetworkRecovery(NetworkRecovery recovery) =>
+      _record('setNetworkRecovery');
+
+  @override
+  Future<void> retry() => _record('retry');
+
+  @override
   Future<void> setTlsVerify(bool enable) => _record('setTlsVerify');
 
   @override
@@ -362,6 +369,8 @@ void main() {
       await typed.setTlsVerify(true);
       await typed.setTlsCaFile('/path');
       await typed.setNetworkTimeout(const Duration(seconds: 5));
+      await typed.setNetworkRecovery(NetworkRecovery.off);
+      await typed.retry();
       await typed.setHlsBitrate(HlsBitrate.min);
       await typed.setCookies(true);
       await typed.setHttpProxy('http://proxy:3128');
@@ -374,6 +383,8 @@ void main() {
         'setTlsVerify',
         'setTlsCaFile',
         'setNetworkTimeout',
+        'setNetworkRecovery',
+        'retry',
         'setHlsBitrate',
         'setCookies',
         'setHttpProxy',

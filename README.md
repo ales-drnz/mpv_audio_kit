@@ -42,7 +42,7 @@ The package is an audio player for Flutter apps that play a media library, from 
 </tr>
 <tr>
 <td valign="middle"><img src="https://raw.githubusercontent.com/ales-drnz/svg-icons/main/png/wrench.png" width="32" alt=""></td>
-<td valign="middle"><b>Tuning and analysis</b><br>Tune the cache and the network, shape the sound with <a href="https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html">a chain of FFmpeg effects</a>, and follow it with a live spectrum, a waveform and a loudness meter.</td>
+<td valign="middle"><b>Tuning and analysis</b><br>Tune the cache and the network, keep a track that lost the connection until it comes back, shape the sound with <a href="https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html">a chain of FFmpeg effects</a>, and follow it with a live spectrum, a waveform and a loudness meter.</td>
 </tr>
 </table>
 
@@ -56,7 +56,7 @@ The package is an audio player for Flutter apps that play a media library, from 
 
 ```yaml
 dependencies:
-  mpv_audio_kit: ^0.8.4
+  mpv_audio_kit: ^0.9.0
 ```
 
 The build downloads the libmpv binary for each native target and checks its SHA-256, so the first build needs network access. On the web the module ships with the package.
@@ -65,8 +65,8 @@ The build downloads the libmpv binary for each native target and checks its SHA-
 | :--- | :--- | :--- | :---: |
 | Android | 7.0 (SDK 24) | arm64-v8a, armeabi-v7a, x86_64 | 8.1 to 8.5 MB per ABI |
 | iOS | 15.0 | arm64, simulator arm64 and x86_64 | 7.7 MB |
-| macOS | 12.0 | arm64, x86_64 | 15.8 MB universal |
-| tvOS | 15.0 | arm64, simulator arm64 and x86_64 | 7.6 MB |
+| macOS | 12.0 | arm64, x86_64 | 15.9 MB universal |
+| tvOS | 15.0 | arm64, simulator arm64 and x86_64 | 7.7 MB |
 | Tizen | 6.0 | armv7l, emulator x86_64 | 6.4 MB, 9.1 MB on the emulator |
 | webOS | 26 | armv7l | 6.2 MB |
 | HarmonyOS | 5.0 (API 12) | arm64-v8a, emulator x86_64 | 8.7 MB, 9.1 MB on the emulator |
@@ -74,7 +74,7 @@ The build downloads the libmpv binary for each native target and checks its SHA-
 | Linux | glibc 2.31 | aarch64, x86_64 | 8.8 to 9.0 MB |
 | Web | Chrome 92, Firefox 114, Safari 15.2 | wasm32 | 4.5 MB, 2.1 MB zipped |
 
-The package needs Flutter 3.38.10 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
+The package needs Flutter 3.41 or later, and Flutter 3.47.4 to build for iOS. Linux needs ALSA, and uses PipeWire or PulseAudio when they are installed.
 
 ### Play a file
 
@@ -143,6 +143,8 @@ player.stream.error.listen((error) {
   switch (error) {
     case EndFileError():
       print('The file stopped: ${error.message}');
+    case NetworkError():
+      print('Waiting for the network: attempt ${error.attempt}');
     case LogError():
       print('mpv reported: ${error.message}');
   }
@@ -282,7 +284,7 @@ Inside a container the `alsa` driver cannot reach the sound card. Use `pipewire`
   - [Playback](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Playback-topic.html): sources, the queue, controls and resume points
   - [Effects](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html): the FFmpeg effects chain, ReplayGain and gapless
   - [Output](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Output-topic.html): drivers, devices, formats and exclusive mode
-  - [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html): the cache, timeouts, TLS, proxies and reconnects
+  - [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html): the cache, timeouts, TLS, proxies and waiting for the network
   - [Metadata](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Metadata-topic.html): tags and cover art
   - [State and streams](https://pub.dev/documentation/mpv_audio_kit/latest/topics/State%20and%20streams-topic.html): reading and following the player
   - [Errors and logs](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Errors%20and%20logs-topic.html): typed errors, end of file and logs

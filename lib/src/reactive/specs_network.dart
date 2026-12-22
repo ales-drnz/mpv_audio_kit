@@ -7,7 +7,29 @@ part of 'default_specs.dart';
 // The specs of the cache, the demuxer and the network.
 
 /// The cache, the demuxer and the network options.
-List<MpvPropertySpec<Object?>> _networkSpecs(DefaultPropertyReactives r) => [
+List<MpvPropertySpec<Object?>> _networkSpecs(
+  DefaultPropertyReactives r,
+  void Function(bool held)? onNetworkHeld,
+  void Function(bool error)? onReadError,
+  void Function(bool starved)? onStarved,
+) => [
+  // Patch network_hold and read_error of libmpv-scripts: the core holds an
+  // entry whose reading failed, and its reading stopped on an error. No
+  // state field: the recovery driver reads them. The cells dedup.
+  MpvPropertySpec<bool>.flag(
+    name: 'network-held',
+    reactive: ReactiveProperty<bool>(false),
+    parse: _identityBool,
+    reduce: (_, s) => s,
+    onChange: onNetworkHeld,
+  ),
+  MpvPropertySpec<bool>.flag(
+    name: 'demuxer-read-error',
+    reactive: ReactiveProperty<bool>(false),
+    parse: _identityBool,
+    reduce: (_, s) => s,
+    onChange: onReadError,
+  ),
   // Aggregate cell: six specs share one reactive that dedups on the
   // full [CacheSettings].
   MpvPropertySpec<CacheSettings>.string(
@@ -111,6 +133,7 @@ List<MpvPropertySpec<Object?>> _networkSpecs(DefaultPropertyReactives r) => [
     reactive: r.pausedForCache,
     parse: _identityBool,
     reduce: (v, s) => s.copyWith(pausedForCache: v),
+    onChange: onStarved,
   ),
   MpvPropertySpec<bool>.flag(
     name: 'demuxer-via-network',

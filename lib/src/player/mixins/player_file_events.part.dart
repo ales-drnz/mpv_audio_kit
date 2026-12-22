@@ -55,6 +55,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     _resolver.onStartFile();
     _entries.onStartFile(entryId);
     _kept.onStartFile();
+    _recovery.onStartFile(entryId);
     _updateLifecycle(buffering: true, completed: false);
   }
 
@@ -76,6 +77,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     // parked at its end here.
     _updateLifecycle(buffering: false);
     _entries.onFileLoaded();
+    _recovery.onFileLoaded();
     _effects.reassert();
     _applyPolledPosition(timePos);
     // mpv exposes -1, -2 etc. as "no chapter active"; surface as
@@ -141,6 +143,8 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       :duration,
       :readError,
       :skippedSegments,
+      :openCause,
+      :openRetryAfter,
     ) = ended;
     final media = _entries.onEndFile(entryId);
     _releaseSettled();
@@ -151,6 +155,16 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       loop: _state.playback.loop,
     );
     final typedReason = outcome.reason;
+    // A file that failed to open on the network waits as the current entry
+    // (see [_RecoveryDriver]): no error of the entry, no end of the
+    // playlist, and the play intent stays.
+    final waits = _recovery.onEndFile(
+      entryId,
+      reason: typedReason,
+      openCause: openCause,
+      retryAfter: Duration(seconds: openRetryAfter ?? 0),
+    );
+    if (waits) _reapplyPlaylist();
     _streams.endFile.add(
       MpvFileEndedEvent(
         reason: typedReason,
@@ -162,7 +176,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
         skippedSegments: skippedSegments,
       ),
     );
-    if (outcome.error) {
+    if (outcome.error && !waits) {
       _streams.errors.add(
         EndFileError(
           reason: typedReason,
@@ -191,8 +205,9 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     // reads `core-idle` again: mpv may report no change for it.
     _updateLifecycle(
       playing: false,
-      buffering: false,
-      completed: outcome.completed,
+      // Not when the failure of this open gave the entry up.
+      buffering: waits && _state.network.wait.phase == NetworkWaitPhase.waiting,
+      completed: !waits && outcome.completed,
       readError: readError,
       skippedSegments: skippedSegments,
     );

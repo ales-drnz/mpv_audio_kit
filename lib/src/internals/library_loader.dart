@@ -135,6 +135,34 @@ String? defaultNativeLibmpv() => pluginLibmpv(
   exists: (path) => File(path).existsSync(),
 );
 
+/// Whether the host is a phone, a tablet or a TV, which start with a
+/// smaller demuxer cache than the desktop. Android and iOS (tvOS too) say
+/// so through [operatingSystem], as Flutter-OH's `ohos` does for
+/// OpenHarmony and HarmonyOS. Tizen and webOS say `linux`: their TVs are
+/// 32-bit arm ([abi]), for which the kit bundles only their libmpv, the
+/// Tizen emulator is x86_64 with /etc/tizen-release ([exists]), and webOS
+/// has the plugin's libmpv ([webosPlugin], see [pluginLibmpv]).
+@internal
+bool isPhoneOrTv({
+  required String operatingSystem,
+  required Abi abi,
+  required bool webosPlugin,
+  required bool Function(String path) exists,
+}) => switch (operatingSystem) {
+  'android' || 'ios' || 'tvos' || 'ohos' => true,
+  'linux' => abi == Abi.linuxArm || webosPlugin || exists('/etc/tizen-release'),
+  _ => false,
+};
+
+/// [isPhoneOrTv] of this process.
+@internal
+bool hostPhoneOrTv() => isPhoneOrTv(
+  operatingSystem: Platform.operatingSystem,
+  abi: Abi.current(),
+  webosPlugin: defaultNativeLibmpv() != null,
+  exists: (path) => File(path).existsSync(),
+);
+
 /// The native steps of [MpvAudioKit.ensureInitialized] before the kit
 /// counts as initialized: the platform quirks, and with
 /// [hotRestartCleanup] the orphan tracker, whose reap of the cores a

@@ -19,7 +19,8 @@ final class CacheSettings {
   /// Target cache duration ahead of the playhead. Matches mpv's
   /// `--cache-secs` default (~1000 h, effectively unbounded by time):
   /// actual memory is bounded by [DemuxerSettings.maxBytes] (150 MiB by
-  /// default), which is what governs in practice.
+  /// default, 64 MiB on a phone, a tablet, a TV or the web), which is what
+  /// governs in practice.
   final Duration secs;
 
   /// Whether to spill cache to disk instead of holding it in memory.

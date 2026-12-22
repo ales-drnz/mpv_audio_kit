@@ -1,12 +1,13 @@
 Catch failed loads, cut streams, a silent output and failed calls, and read the logs.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/error_streams.png" width="100%" alt="Error streams: file ends, log messages and output changes each reach a stream, and errors also reach stream.error">
+<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/error_streams.png" width="100%" alt="Error streams: file ends, network waits, log messages and output changes each reach a stream, and errors also reach stream.error">
 
 ## Error stream
 
-`stream.error` emits a `PlayerError` with two subtypes:
+`stream.error` emits a `PlayerError` with three subtypes:
 
 - `EndFileError` means a file stopped because of an error.
+- `NetworkError` means an entry waits for the network and an attempt to play it again failed, or the player gave up (`givenUp`). See [Waiting for the network](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html).
 - `LogError` means libmpv logged an error or a fatal message, or the package reported a silent output. Playback can go on.
 
 ```dart
@@ -14,7 +15,10 @@ player.stream.error.listen((error) {
   switch (error) {
     case EndFileError():
       print('File failed: ${error.reason}, code ${error.code}');
-      if (error.isLoadingError) print('network or file not found');
+      if (error.isLoadingError) print('file not found');
+      if (error.isFormatError) print('not audio');
+    case NetworkError():
+      print('Waiting for the network: ${error.cause}, attempt ${error.attempt}');
     case LogError():
       print('libmpv error: ${error.message}');
   }
@@ -31,7 +35,7 @@ The event carries the `Media` of the entry, its last `position` and its `duratio
 
 ### Cut streams
 
-A dropped connection ends the file with a normal `eof`. Check `readError` and `skippedSegments` to tell a cut from the real end:
+The player keeps an entry whose connection dropped and plays it on once the network is back. With `NetworkRecovery.off` a dropped connection ends the file with a normal `eof`. So do, with the recovery on, a 404 in the middle of a track and a cut in its last second. An entry the app leaves after the give-up ends with `stop`. Check `readError` and `skippedSegments` to tell a cut from the real end:
 
 ```dart
 player.stream.endFile.listen((event) {
@@ -41,7 +45,7 @@ player.stream.endFile.listen((event) {
 });
 ```
 
-`skippedSegments` counts the HLS and DASH segments lost to errors.
+`skippedSegments` counts the HLS and DASH segments skipped: those the server did not have, and with `NetworkRecovery.off` those lost to the network too.
 
 The last entry of the playlist stays open at its end. `state.playback.completed` turns true, and `state.network.readError` tells how it ended:
 
@@ -61,7 +65,9 @@ Its `endFile` event comes later, with `reason: stop`, when the entry is stopped 
 
 ### The next entry after an error
 
-An entry that fails to open, and one cut short by a read error, does not stop the playlist: the player goes on to the next entry, as mpv does, also when the network is down. The failed entry ends with an `EndFileError` on `stream.error` and with its `endFile` event, which name the entry.
+An entry whose content fails (a 404, a missing file, a file that is not audio) does not stop the playlist: the player goes on to the next entry. The failed entry ends with an `EndFileError` on `stream.error` and with its `endFile` event, which name the entry.
+
+A network error does not move on: the entry waits for the network, and stays the current one. An entry that fails to open on the network ends with an `endFile` event (`reason: error`) at each attempt, but with no `EndFileError`. One its server refuses gives way to the next after three attempts, with an `EndFileError`. With `NetworkRecovery.off` it goes on to the next entry, as up to 0.8.
 
 ## Silent output
 

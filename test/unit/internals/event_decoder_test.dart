@@ -284,6 +284,9 @@ Object? _describe(DecodedEvent? d) => switch (d) {
       'skippedSegments': e.skippedSegments,
       'duration': e.duration,
       'position': e.position,
+      'openCause': e.openCause,
+      'openError': e.openError,
+      'openRetryAfter': e.openRetryAfter,
     },
     MpvEventReply(:final userdata, :final error, :final result) => {
       'reply': userdata,
@@ -461,8 +464,11 @@ void main() {
       double position = 179.25,
       int reason = MpvEndFileReason.mpvEndFileReasonEof,
       int error = 0,
+      int openCause = 0,
+      int openError = 0,
+      int openRetryAfter = 0,
     }) {
-      final d = h.alloc(56);
+      final d = h.alloc(72);
       h.i32(d, reason);
       h.i32(d + 4, error);
       h.i64(d + 8, 8);
@@ -470,10 +476,13 @@ void main() {
       h.i64(d + 32, 2);
       h.f64(d + 40, duration);
       h.f64(d + 48, position);
+      h.i32(d + 56, openCause);
+      h.i32(d + 60, openError);
+      h.i64(d + 64, openRetryAfter);
       return _event(h, MpvEventId.mpvEventEndFile, data: d);
     }
 
-    _same('END_FILE with the four fields of read_error', endFile, {
+    _same('END_FILE with the fields of read_error and open_error', endFile, {
       'end-file': 8,
       'reason': MpvEndFileReason.mpvEndFileReasonEof,
       'error': 0,
@@ -481,6 +490,9 @@ void main() {
       'skippedSegments': 2,
       'duration': 180.5,
       'position': 179.25,
+      'openCause': 0,
+      'openError': 0,
+      'openRetryAfter': 0,
     });
     _same(
       'a duration or position mpv did not know is null',
@@ -493,6 +505,9 @@ void main() {
         'skippedSegments': 2,
         'duration': null,
         'position': null,
+        'openCause': 0,
+        'openError': 0,
+        'openRetryAfter': 0,
       },
     );
     // The error code sits past the reason: a read at the reason's offset
@@ -512,6 +527,9 @@ void main() {
         'skippedSegments': 2,
         'duration': 180.5,
         'position': 179.25,
+        'openCause': 0,
+        'openError': 0,
+        'openRetryAfter': 0,
       },
     );
     // 0 is a duration and a position mpv knows: an entry that ended at once.
@@ -526,6 +544,34 @@ void main() {
         'skippedSegments': 2,
         'duration': 0.0,
         'position': 0.0,
+        'openCause': 0,
+        'openError': 0,
+        'openRetryAfter': 0,
+      },
+    );
+    // libmpv-r30 (open_error): why a file failed to open, its cause (1 the
+    // network) and the FFmpeg code.
+    _same(
+      'the open cause and error of a file that failed to open',
+      (h) => endFile(
+        h,
+        reason: MpvEndFileReason.mpvEndFileReasonError,
+        error: -13,
+        openCause: 1,
+        openError: -111,
+        openRetryAfter: 9,
+      ),
+      {
+        'end-file': 8,
+        'reason': MpvEndFileReason.mpvEndFileReasonError,
+        'error': -13,
+        'readError': true,
+        'skippedSegments': 2,
+        'duration': 180.5,
+        'position': 179.25,
+        'openCause': 1,
+        'openError': -111,
+        'openRetryAfter': 9,
       },
     );
     _same(

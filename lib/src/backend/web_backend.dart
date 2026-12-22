@@ -214,6 +214,15 @@ Future<void>? setOutputSampleRate(int rate) async =>
 @internal
 bool get outputNeedsGesture => _loaded?.output.needsGesture ?? false;
 
+/// A browser is never the Android host, whatever it runs on.
+@internal
+bool get hostIsAndroid => false;
+
+/// A browser starts every player with the small cache itself
+/// (web_session.dart), whatever it runs on.
+@internal
+bool get hostIsPhoneOrTv => false;
+
 /// [outputNeedsGesture] at each change.
 @internal
 Stream<bool> get outputNeedsGestureChanges => _gestureChanges.stream;
@@ -232,8 +241,9 @@ PcmNative openPcmNative(String? path) {
       _failure != null
           ? 'mpv_audio_kit: the web module failed to load: $_failure'
           : 'mpv_audio_kit: the web module is still loading. Create a '
-                'PcmSource once a Player is ready (await player.ready), or '
-                'with Player.openPcmStream, which waits for it.',
+                'PcmSource once a Player is ready (await '
+                'player.initialized), or with Player.openPcmStream, which '
+                'waits for it.',
     );
   }
   return WebPcmNative(loaded.module);

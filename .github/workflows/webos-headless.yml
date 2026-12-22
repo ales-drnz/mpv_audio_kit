@@ -45,12 +45,15 @@ env:
   # release when it is published, else the latest Build of its release
   # branch, as ci.yml does (scripts/ci/resolve_libmpv_run.sh).
   LIBMPV_SCRIPTS_RUN: ${{ inputs.libmpv_scripts_run || vars.LIBMPV_SCRIPTS_RUN }}
-  FLUTTER_WEBOS_REF: 950398131830e9bd5dc91e588c3db8f5c42322be
-  WEBOS_NDK_VERSION: '11.2.0'
-  WEBOS_NDK_SHA256: 3c93af87505a8771d5662cc4a15b596d46791e3c7d8a0cb9113fa8e846e15a42
-  # Flutter's embedder.h at the framework revision of flutter-webos 3.38.10.
-  FLUTTER_REV: c6f67dede3d4aa1aa7a69dd56a3494a5cde6cc80
-  EMBEDDER_H_SHA256: 6a517e6e2746d1018d238ddf84a11eb91b73ce16c715c40fa0e6f9c501c4218b
+  # flutter-webos 3.47.9 (main d24ac238), with the NDK its README gives for
+  # webOS 26, 11.4.0. libmpv-scripts builds the library with 11.2.0, of the
+  # same webOS 26 sysroot.
+  FLUTTER_WEBOS_REF: d24ac2386a7b9676cd2e07b26b2062f8a576037c
+  WEBOS_NDK_VERSION: '11.4.0'
+  WEBOS_NDK_SHA256: d64cf51ddea6f2e1ef1d56b163d7bfc03850b2516600555a90e05e1352176ca2
+  # Flutter's embedder.h at the framework revision of flutter-webos 3.47.9.
+  FLUTTER_REV: c197ca5199e9ee5661e865596c9c07294dfab51c
+  EMBEDDER_H_SHA256: 94122469b254a932394bb5bb5c625317426eefd6e23d4366e32372c70ac5be37
   # fontconfig, which the engine links and the NDK lacks: Debian bookworm's
   # armel packages (the soft-float calling convention, glibc 2.36).
   DEBIAN_IMAGE: debian@sha256:268fb24c39bca92d326dd83ea3abebe4a3f7751c804ffef23bb6d857dd343ff8
@@ -64,7 +67,7 @@ jobs:
         with:
           path: kit
       # ares 3.2.6, which packs the IPK, asks for Node 20.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '20'
       - name: Packages of LG's getting-started guide, and qemu-user
