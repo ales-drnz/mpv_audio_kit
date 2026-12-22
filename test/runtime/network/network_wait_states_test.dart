@@ -152,6 +152,45 @@ void main() {
       expect(player.state.playback.playWhenReady, isFalse, reason: describe());
     });
 
+    // As the player is out of the box, on a server that tells the length and
+    // takes no ranges.
+    for (final (at, keeps) in [(0.5, true), (0.9, false)]) {
+      test('a server without ranges, cut at ${(at * 100).round()} %: '
+          '${keeps ? 'the player gives up on the entry at once' : 'in its '
+                    'last second the entry ends'}', () async {
+        final flac = File(flacPath).readAsBytesSync();
+        await server.close();
+        server = await RangeHttpServer.start({
+          'a.flac': flac,
+        }, mode: ServeMode.noRanges);
+        server.dropAfterBytes = (flac.length * at).round();
+        await player.openAll([
+          Media(server.url('a.flac')),
+          Media('$dir/sine_440hz_1s.wav'),
+        ], play: true);
+        await until(
+          () => keeps
+              ? player.state.network.wait.phase == NetworkWaitPhase.givenUp
+              : player.state.playback.completed,
+        );
+        expect(
+          player.state.playback.playlist.index,
+          keeps ? 0 : 1,
+          reason: describe(),
+        );
+        expect(
+          player.state.playback.playWhenReady,
+          isFalse,
+          reason: describe(),
+        );
+        expect(
+          errors.whereType<NetworkError>().where((e) => e.givenUp),
+          hasLength(keeps ? 1 : 0),
+          reason: describe(),
+        );
+      });
+    }
+
     test('an entry whose source resolver has no server waits, and plays '
         'once it has', () async {
       var up = false;

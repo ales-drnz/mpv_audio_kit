@@ -1837,6 +1837,34 @@ void main() {
     });
   });
 
+  group('a command while an attempt reads the playlist: the entry that '
+      'waited does not open', () {
+    for (final (name, call) in <(String, Future<void> Function(Player))>[
+      ('stop()', (p) => p.stop()),
+      ('stop(keepPlaylist: true)', (p) => p.stop(keepPlaylist: true)),
+      ('open()', (p) => p.open(const Media('http://host/z.flac'))),
+    ]) {
+      test(name, () async {
+        session.reads['playlist'] = (0, _playlist([5, 6]));
+        session.reads['playlist-count'] = (0, 2);
+        await openFails(5, _causeNetwork);
+        session.commands.clear();
+        session.hold();
+        timers.fire();
+        await settle();
+        final done = call(player);
+        await settle();
+        session.release();
+        await done.timeout(const Duration(seconds: 5), onTimeout: () {});
+        await settle();
+        expect(
+          session.commands.where((c) => c.first == 'playlist-play-index'),
+          isEmpty,
+        );
+      });
+    }
+  });
+
   test('with the recovery off FFmpeg tries a failed connection again, as '
       'before 0.9', () async {
     session.commands.clear();

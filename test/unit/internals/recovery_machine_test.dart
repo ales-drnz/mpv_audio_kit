@@ -1200,6 +1200,26 @@ void main() {
     expect(r.m.wait.nextRetryAt, isNull);
   });
 
+  test('a deadline that fires long after a pause (the app slept) tries '
+      'nothing', () {
+    final r = _Rig();
+    r.run(r.m.held(7, at: _s * 20));
+    expect(r.fire(), [TryHeld.effect]);
+    r.run(r.m.pause());
+    r.clock = r.clock.add(const Duration(hours: 1));
+    expect(r.fire().whereType<TryHeld>(), isEmpty);
+    expect(r.timer, isNull);
+  });
+
+  test('the cache that grows does not end the wait of a held entry', () {
+    final r = _Rig();
+    r.run(r.m.held(7, at: _s * 20));
+    r.fire();
+    r.run(r.m.released(7));
+    r.run(r.m.cached(7, _s * 40));
+    expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+  });
+
   group('paused and played again during an attempt that then fails', () {
     test('another attempt comes', () {
       final r = _Rig();
