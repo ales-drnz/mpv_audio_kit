@@ -555,6 +555,83 @@ void main() {
       );
     });
 
+    // A seek past what was read is a new request. Some demuxers make it in
+    // the seek, MP4 in its next read, some read on to the place: whichever
+    // it is, the entry is kept, and plays from there once the server is
+    // back. The old connection closes with the network, or looks alive, as
+    // on a phone: then the request fails at once.
+    group('a seek past what was read, with the server away', () {
+      const target = Duration(seconds: 45);
+
+      Future<void> seekAway(String name, {required bool alive}) async {
+        final bytes = File('$_lab/$name').readAsBytesSync();
+        final a = await RangeHttpServer.start({
+          name: bytes,
+        }, bytesPerSecond: bytes.length ~/ 10);
+        final b = await RangeHttpServer.start({'b.flac': flac});
+        final player = await buildPlayer(
+          configuration: const PlayerConfiguration(),
+        );
+        final lab = _Lab(a, b, player)..listen();
+        try {
+          await player.setAudioNullUntimed(false);
+          await player.openAll([
+            Media(a.url(name)),
+            Media(b.url('b.flac')),
+          ], play: true);
+          await lab.until(
+            () => player.state.playback.position > const Duration(seconds: 1),
+            '$name plays',
+          );
+          a.goDown(const Duration(hours: 1));
+          if (!alive) await a.closeOpenConnections();
+          await player.seek(target);
+          // Past FFmpeg's own tries (1, 3 and 7 s), and into the player's.
+          await Future<void>.delayed(const Duration(seconds: 14));
+          lab.expectHeld();
+          a.comeBack();
+          await lab.until(
+            () =>
+                lab.wait.phase == NetworkWaitPhase.none &&
+                player.state.playback.position >
+                    target + const Duration(seconds: 1),
+            '$name plays from the seek',
+            seconds: 30,
+          );
+          lab.expectHeld();
+        } finally {
+          await lab.close();
+        }
+      }
+
+      const names = [
+        'n.aac',
+        'n.flac',
+        'n.m4a',
+        'n_frag.m4a',
+        'n.mka',
+        'n.mp3',
+        'n.ogg',
+        'n.opus',
+        'n.wav',
+        'n.webm',
+      ];
+      for (final alive in [false, true]) {
+        test('the old connection ${alive ? 'looks alive' : 'closed'}, '
+            'each format', () async {
+          // At the same time: they wait most of it.
+          final failed = <String>[];
+          await Future.wait([
+            for (final name in names)
+              seekAway(name, alive: alive).catchError((Object e) {
+                failed.add('$name: $e');
+              }),
+          ]);
+          expect(failed, isEmpty);
+        }, timeout: const Timeout(Duration(minutes: 2)));
+      }
+    });
+
     group('at the open', () {
       Future<void> heldThenBack(
         _Lab lab,
