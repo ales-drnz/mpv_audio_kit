@@ -608,7 +608,12 @@ final class RecoveryMachine {
       return const [];
     }
     e.playedTo = position;
-    if (!e.inFlight && position > e.resumeAt) e.resumeAt = position;
+    if (!e.inFlight) {
+      // Back from the point with no seek of the user: a loop, whose seek to
+      // its start failed. The core stands there, and goes on from there.
+      if (position < e.resumeAt) e.farthest = position;
+      e.resumeAt = position;
+    }
     if (position > e.farthest) e.farthest = position;
     return const [];
   }

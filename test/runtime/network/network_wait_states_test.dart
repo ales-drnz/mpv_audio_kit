@@ -356,6 +356,40 @@ void main() {
       },
     );
 
+    // The loop goes back to a start that is no longer cached, and its seek
+    // fails: the core stands at zero, and the last position the player had
+    // is the end of the track.
+    test('a loop whose way back fails waits, and the wait ends when the '
+        'track plays from its start', () async {
+      await player.setDemuxer(
+        player.state.settings.demuxer.copyWith(
+          maxBytes: 128 * 1024,
+          maxBackBytes: 0,
+        ),
+      );
+      await player.setLoop(Loop.file);
+      await player.open(media('a.wav'), play: true);
+      await until(() => player.state.playback.position > Duration.zero);
+      await player.seek(const Duration(seconds: 117));
+      await until(
+        () => player.state.playback.position > const Duration(seconds: 118),
+      );
+      server.goDown(const Duration(hours: 1));
+      await server.closeOpenConnections();
+      await until(waiting);
+      server.comeBack();
+      await until(
+        () => player.state.network.wait == NetworkWait.none,
+        seconds: 8,
+      );
+      expect(
+        player.state.playback.position,
+        lessThan(const Duration(seconds: 10)),
+        reason: describe(),
+      );
+      expect(player.state.playback.playing, isTrue, reason: describe());
+    });
+
     test('a seek as the attempt starts is where the entry opens', () async {
       server.statuses['a.wav'] = [503];
       final attempt = player.stream.networkWait.firstWhere(

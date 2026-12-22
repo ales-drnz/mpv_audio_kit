@@ -89,6 +89,31 @@ void main() {
       expect(r.m.wait, NetworkWait.none);
     });
 
+    test('a hold on the seek of a loop back to the start waits for the '
+        'start: the position that says so comes after the hold', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 100));
+      r.run(r.m.progress(7, Duration.zero));
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.fire(), [TryHeld.effect]);
+      r.run(r.m.released(7));
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.run(r.m.progress(7, _s ~/ 20)), isEmpty);
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('a position told late, before a seek of the user back, moves no '
+        'point', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.run(r.m.seek(_s * 60));
+      r.run(r.m.progress(7, _s * 20));
+      r.run(r.m.released(7));
+      r.run(r.m.progress(7, _s * 21));
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.m.resumeAt, _s * 60);
+    });
+
     test('a seek of the user back from near the point does not end the '
         'wait', () {
       final r = _Rig();
