@@ -19,7 +19,7 @@ cmake_minimum_required(VERSION 3.10)
 project(mpv_audio_kit LANGUAGES NONE)
 
 set(MAK_LIBMPV_RELEASE "libmpv-r30")
-set(MAK_LIBMPV_SHA256 "60238f50335f1e24cc32da25e436a181daece942d5e8bb821a2ad4b5c15a9a97")
+set(MAK_LIBMPV_SHA256 "21dde5e77143b5c64c89715ea38f2baebbe292c13f6a948f70dff42fcbb2922a")
 
 # flutter-webos names its target here: arm, the TVs, or arm64 with
 # --target-arch arm64, which has no libmpv. Failing now beats an app that
