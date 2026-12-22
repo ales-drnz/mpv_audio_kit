@@ -31,8 +31,10 @@ MpvPlaybackState deriveMpvPlaybackState({
   required bool completed,
   required bool pausedForCache,
   required bool fileLoaded,
+  bool givenUp = false,
 }) {
   if (completed) return MpvPlaybackState.completed;
+  if (givenUp) return MpvPlaybackState.paused;
   if (pausedForCache) return MpvPlaybackState.buffering;
   if (buffering) return MpvPlaybackState.loading;
   if (playing) return MpvPlaybackState.playing;

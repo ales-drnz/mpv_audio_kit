@@ -88,6 +88,7 @@ final class PlayerState with _$PlayerState {
     completed: playback.completed,
     pausedForCache: network.pausedForCache,
     fileLoaded: file.path.isNotEmpty,
+    givenUp: network.wait.phase == NetworkWaitPhase.givenUp,
   );
 
   @override

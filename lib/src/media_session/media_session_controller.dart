@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import '../models/cover_art.dart';
 import '../player/player_state.dart';
 import '../types/sealed/media_session_command.dart';
+import '../types/state/network_wait.dart';
 import 'artwork_fetcher.dart';
 import 'artwork_loader.dart';
 import 'media_session_channel.dart';
@@ -358,7 +359,10 @@ class MediaSessionController {
       _playbackSeek = false;
       return;
     }
-    if (_metadataDirty && !_stateSnapshot().network.buffering) {
+    final network = _stateSnapshot().network;
+    if (_metadataDirty &&
+        (!network.buffering ||
+            network.wait.phase == NetworkWaitPhase.waiting)) {
       _metadataDirty = false;
       final snap = _computeMetadata();
       if (_lastMetadata == null || snap != _lastMetadata) {

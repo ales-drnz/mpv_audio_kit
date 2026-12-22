@@ -83,5 +83,19 @@ void main() {
       // turn between the end of loading and its first duration report.
       expect(_derive(fileLoaded: true), MpvPlaybackState.paused);
     });
+
+    test('an entry given up is paused, whatever it waited for', () {
+      expect(
+        deriveMpvPlaybackState(
+          playing: false,
+          buffering: false,
+          completed: false,
+          pausedForCache: true,
+          fileLoaded: true,
+          givenUp: true,
+        ),
+        MpvPlaybackState.paused,
+      );
+    });
   });
 }

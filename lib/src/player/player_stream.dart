@@ -219,6 +219,7 @@ interface class PlayerStream {
       completed: completedProp.value,
       pausedForCache: r.pausedForCache.value,
       fileLoaded: r.path.value.isNotEmpty,
+      givenUp: r.networkWait.value.phase == NetworkWaitPhase.givenUp,
     );
 
     return aggregateStream<MpvPlaybackState>(snapshot, [
@@ -227,6 +228,7 @@ interface class PlayerStream {
       completedProp.changes,
       r.pausedForCache.changes,
       r.path.changes,
+      r.networkWait.changes,
     ]);
   }
 
