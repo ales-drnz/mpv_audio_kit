@@ -6,6 +6,10 @@ name: Network
 # week and by hand. Reads, never gates: a host that is down is not a
 # regression of the package, so the job does not fail the run, and its
 # result is read in the log.
+#
+# The other job runs the chaos and the soak of the network recovery
+# (chaos_test.dart, soak_test.dart) against local servers, too long for each
+# push. Nothing outside can fail it, so its red is one of the package.
 
 on:
   schedule:
@@ -64,6 +68,57 @@ jobs:
         run: |
           ulimit -c unlimited
           flutter test -t network -r expanded
+      - name: Native backtraces of crashed test processes
+        if: failure()
+        run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
+
+  recovery:
+    name: Chaos and soak of the recovery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/flutter
+        with:
+          cache: true
+      - name: libmpv-scripts run
+        id: libmpv
+        env:
+          LIBMPV_SCRIPTS_RUN: ${{ inputs.libmpv_scripts_run || vars.LIBMPV_SCRIPTS_RUN }}
+          GH_TOKEN: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          RELEASE_TOKEN: ${{ github.token }}
+        run: |
+          run="$(scripts/ci/resolve_libmpv_run.sh)"
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+      - uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ steps.libmpv.outputs.run }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: pubspec.yaml
+      - name: Install libmpv runtime dependencies and ffmpeg
+        run: scripts/ci/apt_install.sh libasound2t64 ffmpeg
+      - name: Long fixtures
+        run: bash tool/netlab/fixtures.sh "$RUNNER_TEMP/netlab"
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
+      # The two files run at the same time. The seed of the chaos is random
+      # and printed: MAK_CHAOS_SEED repeats it.
+      - name: Chaos and soak
+        env:
+          MAK_NETLAB: ${{ runner.temp }}/netlab
+          MAK_NETLAB_LOG: ${{ runner.temp }}/recovery
+          MAK_CHAOS: '900'
+          MAK_SOAK: '60'
+        run: |
+          ulimit -c unlimited
+          flutter test -r expanded test/runtime/network/chaos_test.dart \
+            test/runtime/network/soak_test.dart
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: recovery-logs
+          path: ${{ runner.temp }}/recovery*
+          if-no-files-found: ignore
       - name: Native backtraces of crashed test processes
         if: failure()
         run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
