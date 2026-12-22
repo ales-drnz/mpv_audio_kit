@@ -295,6 +295,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     // still resolving its URI aborts instead of resuming after this call
     // and restarting playback (see [Player.open]).
     _transport.claimLoad();
+    _recovery.reset();
     await _gate();
     // Stop unloads the file; intent returns to "not playing" so the OS
     // button settles on play. mpv may not emit `pause` here, so set it.
@@ -365,15 +366,22 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     final mode = relative ? 'relative' : 'absolute';
     // An entry that waits for the network reads again from the target; one
     // that waits to open has no file to seek in, and opens from there.
-    final recovered = _recovery.onSeek(
-      relative ? _recovery.seekOrigin + position : secondsToDuration(secs),
-    );
-    if (recovered) return;
-    await _calls.commandChecked([
-      'seek',
-      secs.toStringAsFixed(6),
-      exact ? '$mode+exact' : mode,
-    ]);
+    final target = relative
+        ? _recovery.seekOrigin + position
+        : secondsToDuration(secs);
+    if (_recovery.onSeek(target)) return;
+    try {
+      await _calls.commandChecked([
+        'seek',
+        secs.toStringAsFixed(6),
+        exact ? '$mode+exact' : mode,
+      ]);
+    } on MpvCommandException {
+      // The open failed on the network while the command was on its way: the
+      // entry waits, and opens from there.
+      if (!_recovery.holdsOpen) rethrow;
+    }
+    _recovery.seekSent(target);
   }
 
   /// Seeks by percentage of the file duration (0 to 100; past 100 the file

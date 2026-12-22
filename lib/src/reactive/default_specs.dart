@@ -42,9 +42,9 @@ part 'specs_playback.dart';
 /// - [onIdleActive]: fires every time mpv toggles `idle-active`; used by the
 ///   player to clear its lifecycle (`playing=false, buffering=false`) when
 ///   mpv has nothing left to do.
-/// - [onPosition], [onNetworkHeld], [onReadError]: `time-pos`,
-///   `network-held` and `demuxer-read-error` for the recovery of an entry
-///   from a network error.
+/// - [onPosition], [onNetworkHeld], [onReadError], [onStarved]: `time-pos`,
+///   `network-held`, `demuxer-read-error` and `paused-for-cache` for the
+///   recovery of an entry from a network error.
 /// - [onAudioOutputState]: fires on every transition of
 ///   `audio-output-state`; the player uses it to surface a typed
 ///   error when the AO fails to initialise.
@@ -56,6 +56,7 @@ List<MpvPropertySpec<Object?>> buildDefaultSpecs(
   void Function(Duration end)? onCached,
   void Function(bool held)? onNetworkHeld,
   void Function(bool error)? onReadError,
+  void Function(bool starved)? onStarved,
   DurationHint? durationHint,
 }) {
   // mpv's duration and its flag, combined with the entry's hint; the
@@ -65,7 +66,7 @@ List<MpvPropertySpec<Object?>> buildDefaultSpecs(
     ..._playbackSpecs(r, hint, onIdleActive, onPosition, onCached),
     ..._audioParamsSpecs(r),
     ..._gainSpecs(r),
-    ..._networkSpecs(r, onNetworkHeld, onReadError),
+    ..._networkSpecs(r, onNetworkHeld, onReadError, onStarved),
     ..._outputSpecs(r, onAudioOutputState),
     ..._playbackExtraSpecs(r),
     ..._fileSpecs(r),

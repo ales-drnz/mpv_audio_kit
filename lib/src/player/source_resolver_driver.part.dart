@@ -45,7 +45,52 @@ final class _SourceResolverDriver {
 
   /// A new load attempt (START_FILE) re-arms the single retry: see
   /// [_retried].
-  void onStartFile() => _retried = false;
+  void onStartFile() {
+    _retried = false;
+    _running = false;
+    _failed = null;
+  }
+
+  // Whether the resolver runs for the load in course.
+  bool _running = false;
+
+  // The entry whose load the resolver failed, and whether the network did:
+  // `null` when it gave a URL.
+  ({int? entry, bool network})? _failed;
+
+  /// Whether the resolver failed for the load of entry [entryId], and not
+  /// for the network: a server of the app that refuses, or a bug.
+  bool refused(int entryId) {
+    final failed = _failed;
+    return failed != null && failed.entry == entryId && !failed.network;
+  }
+
+  /// The deadline of a hook [name] ran out: a resolver that still runs for
+  /// the load did not get an answer.
+  Future<void> expire(String name) async {
+    if (!_running || name == Hook.prefetch.mpvValue) return;
+    await _unresolved(_player._entries.loading, network: true);
+  }
+
+  // The resolver gave a URL for the load: a failure before it is over.
+  Future<void> _resolved() async {
+    _running = false;
+    if (_failed == null) return;
+    _failed = null;
+    await _player._calls.propRc('network-unresolved', 'no');
+  }
+
+  // The resolver gave no URL for the load of [entry]. mpv opens the one of
+  // the entry, which can be a name only the app knows (`resolve://1`): when
+  // that fails, the entry waits as for the network, instead of the whole
+  // playlist failing in an instant (patch network_hold of libmpv-scripts,
+  // `network-unresolved`).
+  Future<void> _unresolved(int? entry, {required bool network}) async {
+    _running = false;
+    if (_player._disposed) return;
+    _failed = (entry: entry, network: network);
+    await _player._calls.propRc('network-unresolved', 'yes');
+  }
 
   /// One resolver pass: read the URL mpv is about to open, look up the
   /// original [Media] of the entry, invoke the consumer callback, and
@@ -65,8 +110,12 @@ final class _SourceResolverDriver {
     Hook hook,
     bool Function() pending,
   ) async {
+    final isRetry = hook == Hook.loadFail;
+    // mpv runs `on_prefetch` for the prefetch of the next entry.
+    final early = hook == Hook.prefetch;
+    // The entry mpv is loading, `null` outside a START_FILE.
+    final loading = _player._entries.loading;
     try {
-      final isRetry = hook == Hook.loadFail;
       // One resolver-driven retry per load attempt: see
       // [_retried] for the loop hazard this caps. The flag is
       // cleared on START_FILE only, NOT on `on_load`: after an
@@ -74,10 +123,6 @@ final class _SourceResolverDriver {
       // `on_load` for the same attempt, and re-arming there would
       // reopen the infinite loop the flag exists to prevent.
       if (isRetry && _retried) return;
-      // The entry mpv is loading, `null` outside a START_FILE.
-      final loading = _player._entries.loading;
-      // mpv runs `on_prefetch` for the prefetch of the next entry.
-      final early = hook == Hook.prefetch;
       // The load epoch mpv asked in: an open, stop or clear while the
       // resolver runs supersedes the URL it gives for the prefetch.
       final asked = _player._transport.snapshotLoad();
@@ -95,6 +140,7 @@ final class _SourceResolverDriver {
           _player._entries.mediaOf(entry) ??
           _cachedMedia(current) ??
           Media(current);
+      _running = !early || _running;
       final target = await _targetUrl(
         resolver,
         SourceResolveRequest(media: media, uri: current, isRetry: isRetry),
@@ -102,6 +148,7 @@ final class _SourceResolverDriver {
         loading: loading,
       );
       if (target == null) return;
+      if (!early && pending()) await _resolved();
       if (early) {
         await _settlePrefetch(current, target, media, asked, pending, entry);
         return;
@@ -133,6 +180,8 @@ final class _SourceResolverDriver {
         'Source resolver threw for ${hook.mpvValue}: $e\n$st',
         level: LogLevel.warn,
       );
+      if (early || !pending()) return;
+      await _unresolved(loading, network: isNetworkException(e));
     }
   }
 

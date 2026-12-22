@@ -123,6 +123,35 @@ void main() {
       expect(player.state.playback.playing, isTrue, reason: describe());
     });
 
+    test('the cache that runs out while the host does not answer an attempt '
+        'is a wait, with its budget', () async {
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration(seconds: 2)),
+      );
+      // The attempt of the first second hangs well past the end of the cache.
+      await player.setNetworkTimeout(const Duration(seconds: 12));
+      server
+        ..cutAtOffset = 4 * bytesPerSecond
+        ..outageAfterDrop = true;
+      await player.open(media('a.wav'), play: true);
+      await until(
+        () => player.state.network.wait.phase == NetworkWaitPhase.reading,
+      );
+      server
+        ..comeBack()
+        ..blackhole = true;
+      await until(() => player.state.network.pausedForCache);
+      final dry = Stopwatch()..start();
+      await until(waiting);
+      expect(dry.elapsed, lessThan(const Duration(seconds: 1)));
+      expect(player.state.network.buffering, isTrue, reason: describe());
+      await until(
+        () => player.state.network.wait.phase == NetworkWaitPhase.givenUp,
+      );
+      expect(dry.elapsed, lessThan(const Duration(seconds: 6)));
+      expect(player.state.playback.playWhenReady, isFalse, reason: describe());
+    });
+
     test('a refused entry whose open again fails too goes on from where it '
         'stopped, once the server takes it', () async {
       server

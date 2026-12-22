@@ -242,11 +242,8 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     _checkNotDisposed();
     // Claim the load epoch synchronously so an in-flight open()/add()
     // can't repopulate the queue this call is clearing (see [Player.open]).
-    // A held entry kept stays held, and waits on. One that failed to open
-    // is no current entry of the core, so the clear empties the playlist.
-    final load = _transport.claimLoad(
-      keepWait: keepCurrent && !_recovery.holdsOpen,
-    );
+    // An entry that waits for the network, kept, waits on.
+    final load = _transport.claimLoad();
     await _gate();
     // The kept entry keeps its Media, under every URI it is cached by: the
     // source resolver looks it up there when the entry loads again (a
@@ -262,8 +259,13 @@ mixin _QueueModule on _PlayerBase, _LoadfileModule {
     // mpv's `playlist-clear` alone keeps the active entry; the
     // explicit `playlist-remove current` makes the call match the
     // method name.
+    var kept = keepCurrent;
+    if (kept) kept = await _recovery.clearOthers();
+    if (kept) return;
+    if (load.superseded) return;
     await _calls.commandChecked(['playlist-clear']);
     if (load.superseded || keepCurrent) return;
+    _recovery.leave(idle: true);
     // Fails when nothing is current (an idle player): nothing to clear then.
     await _calls.command(['playlist-remove', 'current']);
   }

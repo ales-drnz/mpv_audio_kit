@@ -1083,4 +1083,147 @@ void main() {
     expect(r.m.wait.phase, NetworkWaitPhase.waiting);
     expect(r.all.whereType<GiveUp>(), isEmpty);
   });
+
+  group('the budget of an entry that stops again at the same place', () {
+    // Opens, plays from [from] to [to] and is held there again, until the
+    // machine gives up; returns how long it took.
+    Duration breaksAt(_Rig r, void Function() again) {
+      final start = r.clock;
+      r.m.giveUpAfter = const Duration(seconds: 40);
+      r.run(r.m.held(7, at: _s * 3, cause: NetworkCause.blocked));
+      for (var n = 0; n < 200; n++) {
+        if (r.m.wait.phase == NetworkWaitPhase.givenUp) break;
+        if (!r.fire().any((e) => e is TryOpen)) continue;
+        r.run(r.m.opened(7));
+        again();
+      }
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      return r.clock.difference(start);
+    }
+
+    void plays(_Rig r, int from, int to) {
+      for (var ms = from; ms <= to; ms += 100) {
+        r.run(r.m.progress(7, Duration(milliseconds: ms)));
+        r.clock = r.clock.add(const Duration(milliseconds: 100));
+      }
+    }
+
+    test('is one, however often it opens', () {
+      final r = _Rig();
+      final took = breaksAt(r, () {
+        plays(r, 2700, 3000);
+        r.run(
+          r.m.held(
+            7,
+            at: const Duration(milliseconds: 2980),
+            cause: NetworkCause.blocked,
+          ),
+        );
+      });
+      expect(took, lessThan(const Duration(seconds: 46)));
+    });
+
+    test('is one also when the read stops before the playback', () {
+      final r = _Rig();
+      final took = breaksAt(r, () {
+        r.run(
+          r.m.readError(
+            7,
+            resumeAt: const Duration(milliseconds: 2950),
+            cause: NetworkCause.blocked,
+          ),
+        );
+        plays(r, 2700, 2900);
+        r.run(
+          r.m.held(
+            7,
+            at: const Duration(milliseconds: 2980),
+            cause: NetworkCause.blocked,
+          ),
+        );
+      });
+      expect(took, lessThan(const Duration(seconds: 46)));
+    });
+
+    test('is one for a wait that began while the cache played', () {
+      final r = _Rig()..m.giveUpAfter = const Duration(seconds: 40);
+      final start = r.clock;
+      // The read stops first, and the hold comes where the cache ends.
+      void stops() {
+        r.run(r.m.readError(7, resumeAt: _s * 3, cause: NetworkCause.blocked));
+        plays(r, 2700, 2900);
+        r.run(r.m.held(7, at: _s * 3, cause: NetworkCause.blocked));
+      }
+
+      stops();
+      for (var n = 0; n < 200; n++) {
+        if (r.m.wait.phase == NetworkWaitPhase.givenUp) break;
+        if (!r.fire().any((e) => e is TryOpen)) continue;
+        r.run(r.m.opened(7));
+        stops();
+      }
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      expect(r.clock.difference(start), lessThan(const Duration(seconds: 47)));
+    });
+
+    test('is given back once it played on for half a minute', () {
+      final r = _Rig()..m.giveUpAfter = const Duration(seconds: 40);
+      // A radio that drops every 35 s, and starts over from zero.
+      for (var n = 0; n < 20; n++) {
+        r.run(r.m.held(7, at: _s * 35));
+        while (!r.fire().any((e) => e is TryHeld)) {}
+        r.run(r.m.unseekable(canReopen: true));
+        r.run(r.m.opened(7));
+        plays(r, 0, 35000);
+        expect(r.m.wait, NetworkWait.none, reason: 'drop $n');
+      }
+      expect(r.all.whereType<GiveUp>(), isEmpty);
+    });
+  });
+
+  test('a Retry-After counts for one attempt', () {
+    final r = _Rig();
+    r.run(r.m.held(7, at: _s * 42, retryAfter: _s * 60));
+    expect(r.delay, _s * 60);
+    expect(r.fire(), [TryHeld.effect]);
+    // No answer by the deadline: the next one goes out at once, with the
+    // deadline of its own delay.
+    expect(r.fire(), contains(TryHeld.effect));
+    expect(r.delay, lessThanOrEqualTo(_s * 5));
+  });
+
+  test('no next attempt is told while one is in flight', () {
+    final r = _Rig();
+    r.run(r.m.held(7, at: _s * 42));
+    expect(r.m.wait.nextRetryAt, isNotNull);
+    r.fire();
+    expect(r.m.wait.nextRetryAt, isNull);
+  });
+
+  group('paused and played again during an attempt that then fails', () {
+    test('another attempt comes', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      r.fire();
+      r.run(r.m.pause());
+      r.run(r.m.play());
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      expect(r.timer, isNotNull);
+      expect(r.fire(), [const TryOpen(7)]);
+    });
+
+    test('also after the give-up', () {
+      final r = _Rig()..m.giveUpAfter = Duration.zero;
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      r.fire();
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      r.m.giveUpAfter = const Duration(minutes: 5);
+      expect(r.run(r.m.play()), [const TryOpen(7)]);
+      r.run(r.m.pause());
+      r.run(r.m.play());
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.fire(), [const TryOpen(7)]);
+    });
+  });
 }

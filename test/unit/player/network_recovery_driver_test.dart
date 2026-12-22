@@ -49,6 +49,7 @@ const _error = 4;
 // patch open_error: why a file failed to open.
 const _causeNetwork = 1;
 const _causeContent = 2;
+const _causeBlocked = 3;
 const _causeServer = 4;
 
 List<Map<String, Object?>> _playlist(List<int> ids, {int? current}) => [
@@ -1209,7 +1210,11 @@ void main() {
     session.emit(MpvEventPropertyDouble('time-pos', 30));
     await settle();
     expect(player.state.network.wait.phase, NetworkWaitPhase.reading);
-    session.emit(MpvEventPropertyDouble('time-pos', 40.5));
+    // mpv tells the end of the cache a bit short of what it plays.
+    session.emit(MpvEventPropertyDouble('time-pos', 40.2));
+    await settle();
+    expect(player.state.network.wait.phase, NetworkWaitPhase.reading);
+    session.emit(MpvEventPropertyDouble('time-pos', 41));
     await settle();
     expect(player.state.network.wait, NetworkWait.none);
     expect(errors, isEmpty);
@@ -1465,5 +1470,386 @@ void main() {
     await player.dispose();
     expect(timers.live, isEmpty);
     // A second dispose in tearDown is a no-op.
+  });
+
+  // Entry 7 of a playlist with entry 8 after it, held at 42 s.
+  Future<void> heldWith({String cause = 'network'}) async {
+    session.reads['seekable'] = (0, 'yes');
+    session.reads['playlist'] = (0, _playlist([7, 8], current: 7));
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('duration', 300));
+    session.emit(MpvEventPropertyDouble('time-pos', 42));
+    session.emit(MpvEventPropertyString('demuxer-read-cause', cause));
+    session.emit(MpvEventPropertyInt('network-held', 1));
+    await settle();
+  }
+
+  group('a load that fails leaves the entry that waits its attempts', () {
+    test('openPlaylistFile() that mpv refuses, the entry held', () async {
+      await heldWith();
+      session.commandReply = (a) => a.first == 'loadlist'
+          ? (MpvError.mpvErrorCommand, null)
+          : (MpvError.mpvErrorSuccess, null);
+      await expectLater(
+        player.openPlaylistFile(const Media('http://host/x.m3u'), play: true),
+        throwsA(anything),
+      );
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(timers.live, isNotEmpty);
+    });
+
+    test('open() of an asset that is not there, the entry held', () async {
+      await heldWith();
+      await expectLater(
+        player.open(const Media('asset://missing.flac'), play: true),
+        throwsA(anything),
+      );
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(timers.live, isNotEmpty);
+    });
+
+    test('open() of an asset that is not there, the entry waiting to '
+        'open', () async {
+      session.reads['playlist'] = (0, _playlist([5, 6]));
+      session.reads['idle-active'] = (0, 'yes');
+      await openFails(5, _causeNetwork);
+      await expectLater(
+        player.open(const Media('asset://missing.flac'), play: true),
+        throwsA(anything),
+      );
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(timers.live, isNotEmpty);
+      expect(player.state.playback.playWhenReady, isTrue);
+    });
+  });
+
+  test('clearPlaylist(keepCurrent: true) keeps the entry that waits to '
+      'open, and removes the others', () async {
+    session.reads['playlist'] = (0, _playlist([4, 5, 6]));
+    await openFails(5, _causeNetwork);
+    session.commands.clear();
+    await player.clearPlaylist(keepCurrent: true);
+    await settle();
+    expect(session.commands, [
+      ['playlist-remove', '2'],
+      ['playlist-remove', '0'],
+    ]);
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    expect(timers.live, isNotEmpty);
+  });
+
+  test('a seek while an entry opens is kept when that open fails: the '
+      'next one goes on from there', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    session.startFile(5);
+    await settle();
+    await player.seek(const Duration(seconds: 90));
+    session.endFile(5, reason: _error, error: -13, openCause: _causeNetwork);
+    session.emit(MpvEventPropertyInt('idle-active', 1));
+    await settle();
+    timers.fire();
+    await settle();
+    session.commands.clear();
+    session.startFile(5);
+    await settle();
+    expect(session.commands, [
+      ['seek', '90.000000', 'absolute'],
+    ]);
+  });
+
+  test('a seek right after an entry that waited opened only seeks', () async {
+    session.reads['playlist'] = (0, _playlist([5]));
+    await openFails(5, _causeNetwork);
+    timers.fire();
+    await settle();
+    session.startFile(5);
+    session.emit(MpvEventFileLoaded());
+    await settle();
+    session.commands.clear();
+    await player.seek(const Duration(seconds: 30));
+    await settle();
+    expect(session.commands, [
+      ['seek', '30.000000', 'absolute'],
+    ]);
+  });
+
+  test('a refused stream that cannot seek ends its wait once it plays '
+      'again, from its start', () async {
+    await heldWith(cause: 'blocked');
+    session.reads['seekable'] = (0, 'no');
+    timers.fire();
+    await settle();
+    session.endFile(7, reason: 2);
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    await settle();
+    for (var n = 1; n < 4; n++) {
+      session.emit(MpvEventPropertyDouble('time-pos', n.toDouble()));
+      await settle();
+    }
+    expect(player.state.network.wait, NetworkWait.none);
+  });
+
+  test('a held live HLS asks for its segment again before it opens '
+      'again', () async {
+    await heldWith();
+    session.reads['seekable'] = (0, 'no');
+    session.reads['file-format'] = (0, 'hls');
+    session.commands.clear();
+    timers.fire();
+    await settle();
+    expect(session.properties['demuxer-read-retry'], 'yes');
+    expect(session.commands, isEmpty, reason: 'not opened again');
+  });
+
+  test('an attempt that comes while the core still waits for the one '
+      'before does not seek', () async {
+    await heldWith();
+    session.writeRc = (name, _) => name == 'demuxer-read-retry'
+        ? MpvError.mpvErrorPropertyError
+        : MpvError.mpvErrorSuccess;
+    session.reads['demuxer-read-retry'] = (0, 'yes');
+    session.commands.clear();
+    timers.fire();
+    await settle();
+    expect(session.requests, contains('set demuxer-read-retry'));
+    expect(session.commands, isEmpty);
+  });
+
+  test('back in the foreground while paused, no attempt goes out', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await openFails(5, _causeNetwork);
+    await player.pause();
+    session.commands.clear();
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(state);
+    }
+    await settle();
+    expect(session.commands, isEmpty);
+  });
+
+  test('back in the foreground before the Retry-After of the server, no '
+      'attempt goes out', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    session.startFile(5);
+    session.endFile(
+      5,
+      reason: _error,
+      error: -13,
+      openCause: _causeServer,
+      openRetryAfter: 60,
+    );
+    session.emit(MpvEventPropertyInt('idle-active', 1));
+    await settle();
+    session.commands.clear();
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(state);
+    }
+    await settle();
+    expect(session.commands, isEmpty);
+  });
+
+  test('given up by the failure of an open, the player is paused and not '
+      'buffering', () async {
+    session.reads['playlist'] = (0, _playlist([5]));
+    await openFails(5, _causeNetwork);
+    timers.fire();
+    await settle();
+    await player.setNetworkRecovery(
+      const NetworkRecovery(giveUpAfter: Duration.zero),
+    );
+    await openFails(5, _causeNetwork);
+    expect(player.state.network.wait.phase, NetworkWaitPhase.givenUp);
+    expect(player.state.network.buffering, isFalse);
+    expect(player.state.playbackState, MpvPlaybackState.paused);
+  });
+
+  group('the cache runs out while the read is tried again', () {
+    // The core answers at the start of an attempt, and holds the entry only
+    // once the attempt failed: up to the network timeout later.
+    Future<void> dry() async {
+      await playsWithCache();
+      session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+      await settle();
+      timers.fire();
+      await settle();
+      session.emit(MpvEventPropertyInt('demuxer-read-error', 0));
+      session.emit(MpvEventPropertyDouble('time-pos', 40));
+      session.emit(MpvEventPropertyInt('paused-for-cache', 1));
+      await settle();
+    }
+
+    test('the entry waits, and reads again once the cache is back', () async {
+      await dry();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      session.emit(MpvEventPropertyInt('paused-for-cache', 0));
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.reading);
+      session.emit(MpvEventPropertyDouble('demuxer-cache-time', 60));
+      await settle();
+      expect(player.state.network.wait, NetworkWait.none);
+    });
+
+    test('dry already when the read stops, the entry waits too', () async {
+      await playsWithCache();
+      session.emit(MpvEventPropertyInt('paused-for-cache', 1));
+      session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    });
+  });
+
+  group('an entry its server refuses', () {
+    Future<void> refused(int id, {int attempts = 3}) async {
+      await openFails(id, _causeBlocked);
+      for (var n = 0; n < attempts; n++) {
+        timers.fire();
+        await settle();
+        await openFails(id, _causeBlocked);
+      }
+    }
+
+    void queue(List<int> ids) {
+      session.reads['playlist'] = (0, _playlist(ids));
+      session.emit(MpvEventPropertyNode('playlist', _playlist(ids)));
+    }
+
+    test('gets three attempts, then the next one plays', () async {
+      queue([5, 6, 7]);
+      await refused(5, attempts: 2);
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(errors.whereType<EndFileError>(), isEmpty);
+      timers.fire();
+      await settle();
+      session.commands.clear();
+      await openFails(5, _causeBlocked);
+      expect(session.commands, [
+        ['playlist-play-index', '1'],
+      ]);
+      expect(player.state.network.wait, NetworkWait.none);
+      expect(player.state.playback.playWhenReady, isTrue);
+      expect(errors.last, isA<EndFileError>());
+    });
+
+    test('refused too, the next one waits: a server down does not run '
+        'through the playlist', () async {
+      queue([5, 6, 7]);
+      await refused(5);
+      session.commands.clear();
+      await refused(6);
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(session.commands, everyElement(['playlist-play-index', '1']));
+      // One that plays in between gives the next one its turn again.
+      session.startFile(6);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyDouble('time-pos', 3));
+      await settle();
+      session.commands.clear();
+      await refused(6);
+      expect(session.commands.last, ['playlist-play-index', '2']);
+    });
+
+    test('waits when none comes after it', () async {
+      queue([4, 5]);
+      await refused(5, attempts: 6);
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(errors.whereType<EndFileError>(), isEmpty);
+    });
+
+    test('waits when it is the network that fails', () async {
+      queue([5, 6]);
+      await openFails(5, _causeNetwork);
+      for (var n = 0; n < 6; n++) {
+        timers.fire();
+        await settle();
+        await openFails(5, _causeNetwork);
+      }
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    });
+  });
+
+  group('a source resolver that gives no URL', () {
+    Future<void> resolves(SourceResolver resolver, {Duration? timeout}) async {
+      session.reads['stream-open-filename'] = (0, 'resolve://5');
+      await player.setSourceResolver(
+        resolver,
+        timeout: timeout ?? const Duration(seconds: 15),
+      );
+      session.startFile(5);
+      session.emit(MpvEventHookFired(1, 'on_load'));
+      await settle();
+    }
+
+    int at(String request) => session.requests.lastIndexOf(request);
+
+    test('for the network: the core is told before the load goes on, and '
+        'the entry waits', () async {
+      session.reads['playlist'] = (0, _playlist([5, 6]));
+      await resolves((_) => throw TimeoutException('no answer'));
+      expect(session.properties['network-unresolved'], 'yes');
+      expect(at('set network-unresolved'), lessThan(at('continue 1')));
+      session.endFile(5, reason: _error, error: -13, openCause: _causeNetwork);
+      session.emit(MpvEventPropertyInt('idle-active', 1));
+      await settle();
+      expect(player.state.network.wait.cause, NetworkCause.network);
+    });
+
+    test('for another reason: the entry is refused', () async {
+      session.reads['playlist'] = (0, _playlist([5, 6]));
+      await resolves((_) => throw StateError('no such track'));
+      session.endFile(5, reason: _error, error: -13, openCause: _causeNetwork);
+      session.emit(MpvEventPropertyInt('idle-active', 1));
+      await settle();
+      expect(player.state.network.wait.cause, NetworkCause.server);
+    });
+
+    test('by its deadline: the core is told too', () async {
+      final never = Completer<String?>();
+      addTearDown(() => never.complete(null));
+      await resolves((_) => never.future, timeout: Duration.zero);
+      await settle();
+      expect(session.properties['network-unresolved'], 'yes');
+      expect(at('set network-unresolved'), lessThan(at('continue 1')));
+    });
+
+    test('and gives one after the open failed: the core is told no', () async {
+      var asked = 0;
+      await resolves(
+        (_) => asked++ == 0
+            ? throw TimeoutException('no answer')
+            : 'http://host/5.flac',
+      );
+      session.emit(MpvEventHookFired(2, 'on_load_fail'));
+      await settle();
+      expect(session.properties['network-unresolved'], 'no');
+      expect(session.properties['stream-open-filename'], 'http://host/5.flac');
+      expect(at('set network-unresolved'), lessThan(at('continue 2')));
+    });
+  });
+
+  test('with the recovery off FFmpeg tries a failed connection again, as '
+      'before 0.9', () async {
+    session.commands.clear();
+    await player.setNetworkRecovery(NetworkRecovery.off);
+    expect(session.commands, [
+      ['change-list', 'stream-lavf-o', 'add', 'reconnect_on_network_error=1'],
+    ]);
+    session.commands.clear();
+    await player.setNetworkRecovery(NetworkRecovery.off);
+    expect(session.commands, isEmpty);
+    await player.setNetworkRecovery(const NetworkRecovery());
+    expect(session.commands, [
+      ['change-list', 'stream-lavf-o', 'remove', 'reconnect_on_network_error'],
+    ]);
   });
 }

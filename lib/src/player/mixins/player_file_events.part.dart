@@ -205,7 +205,8 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
     // reads `core-idle` again: mpv may report no change for it.
     _updateLifecycle(
       playing: false,
-      buffering: waits,
+      // Not when the failure of this open gave the entry up.
+      buffering: waits && _state.network.wait.phase == NetworkWaitPhase.waiting,
       completed: !waits && outcome.completed,
       readError: readError,
       skippedSegments: skippedSegments,

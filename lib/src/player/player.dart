@@ -33,6 +33,7 @@ import '../internals/kept_stop.dart';
 import '../internals/mono_clock.dart';
 import '../internals/mpv_audio_kit.dart';
 import '../internals/mpv_float.dart';
+import '../internals/network_exception.dart';
 import '../internals/owned_source.dart';
 import '../internals/recovery_machine.dart';
 import '../internals/transport_machine.dart';

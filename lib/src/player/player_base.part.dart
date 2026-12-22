@@ -47,7 +47,12 @@ abstract class _PlayerBase {
         'auto-continuing to unblock mpv',
         level: LogLevel.warn,
       );
-      if (!_disposed) _continueMpvHook(mpvId, name);
+      if (_disposed) return;
+      unawaited(
+        _resolver.expire(name).then((_) {
+          if (!_disposed) _continueMpvHook(mpvId, name);
+        }),
+      );
     },
   );
 
@@ -223,6 +228,7 @@ abstract class _PlayerBase {
           onCached: _recovery.onCached,
           onNetworkHeld: _recovery.onHeld,
           onReadError: _recovery.onReadError,
+          onStarved: _recovery.onStarved,
           onAudioOutputState: _onAudioOutputState,
           durationHint: _durationHint,
         ),

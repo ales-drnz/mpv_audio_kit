@@ -53,6 +53,7 @@ final class _RecoveryDriver {
   /// The last values of the core's flags, so a repeat does nothing.
   bool _held = false;
   bool _readError = false;
+  bool _starved = false;
 
   /// Why the reading stopped (`demuxer-read-cause`: network, server,
   /// blocked, content), null when the core does not tell (the network),
@@ -64,6 +65,22 @@ final class _RecoveryDriver {
   /// Where the entry the driver opens again goes on once it opened: the
   /// point a server refused to read on from ([TryOpen.at]).
   Duration? _reopenAt;
+
+  /// The last seek accepted while the entry that starts now opens, with no
+  /// wait in course: an open that then fails goes on from there.
+  Duration? _openingSeek;
+
+  /// Whether the current entry started and has not opened yet.
+  bool _loading = false;
+
+  /// The ids of the playlist, in its order.
+  List<int> _playlist = const [];
+
+  /// Whether the driver left the last entry it could not open for the next
+  /// one ([_skip]), and nothing played since: the next one refused waits.
+  /// One entry its server refuses costs the playlist that entry only; a
+  /// server down, or a captive portal, does not run through it.
+  bool _skipped = false;
 
   /// Whether the driver shows the entry buffering ([_publish]).
   bool _buffering = false;
@@ -126,16 +143,35 @@ final class _RecoveryDriver {
     _idleKept = null;
     _held = false;
     _readError = false;
-    final waiting = _machine.entryId;
-    if (waiting != null && (waiting != entryId || !own)) {
+    _loading = true;
+    _openingSeek = null;
+    if (_machine.entryId != entryId || !own) {
       _run(_machine.reset());
     }
   }
 
   /// The current entry opened.
   void onFileLoaded() {
+    _loading = false;
+    _openingSeek = null;
     final id = _current;
-    if (id != null) _run(_machine.opened(id));
+    if (id == null) return;
+    if (_machine.mode == RecoveryMode.open &&
+        _machine.resumeAt > Duration.zero) {
+      unawaited(_checkSeekable(id, _epoch));
+    }
+    _run(_machine.opened(id));
+  }
+
+  /// Whether the entry that opened again to go on from a point can seek
+  /// there: a live stream or a server with no ranges plays from its start.
+  Future<void> _checkSeekable(int id, int epoch) async {
+    var seekable = await _player._readString('seekable') == 'yes';
+    if (seekable) {
+      seekable = await _player._readString('partially-seekable') != 'yes';
+    }
+    if (seekable || epoch != _epoch || _player._disposed) return;
+    if (_current == id) _machine.startsOver(id);
   }
 
   /// `demuxer-read-cause`: why the reading of the current entry stopped,
@@ -173,20 +209,29 @@ final class _RecoveryDriver {
     Duration retryAfter = Duration.zero,
   }) {
     final waiting = _machine.entryId == entryId;
+    final from = _current == entryId ? _openingSeek : null;
+    if (_current == entryId) {
+      _loading = false;
+      _openingSeek = null;
+    }
     if (reason == MpvEndFileReason.error) {
-      final cause = _enabled ? _networkCause(openCause) : null;
+      final cause = _enabled ? _openCause(entryId, openCause) : null;
       if (cause != null) {
         _idleKept = entryId;
         _player._kept.keep(entryId);
+        final at = _playlist.indexOf(entryId);
         _run(
           _machine.openFailed(
             entryId,
             cause,
+            canSkip: !_skipped && at >= 0 && at + 1 < _playlist.length,
             paused: _paused,
             retryAfter: retryAfter,
+            resumeAt: from ?? Duration.zero,
           ),
         );
-        return true;
+        // Left for the next one, it failed as content does.
+        return active;
       }
       if (waiting) _run(_machine.reset());
     } else if (waiting && _opening != entryId) {
@@ -197,6 +242,16 @@ final class _RecoveryDriver {
 
   /// Whether the player is paused: the attempts wait for play().
   bool get _paused => !_player._state.playback.playWhenReady;
+
+  /// Why entry [entryId] failed to open. The core tells the network for one
+  /// whose URL the source resolver could not give; when it failed for
+  /// another reason than the network, the entry is refused.
+  NetworkCause? _openCause(int entryId, int? openCause) {
+    final cause = _networkCause(openCause);
+    return cause == NetworkCause.network && _player._resolver.refused(entryId)
+        ? NetworkCause.server
+        : cause;
+  }
 
   static NetworkCause? _networkCause(int? openCause) => switch (openCause) {
     1 => NetworkCause.network,
@@ -253,6 +308,7 @@ final class _RecoveryDriver {
         retryAfter: _retryAfter,
       ),
     );
+    if (_starved) _run(_machine.starved(id, true));
   }
 
   /// `demuxer-cache-time`: the cache that grows again ends a read error.
@@ -262,10 +318,18 @@ final class _RecoveryDriver {
     _run(_machine.cached(id, end));
   }
 
+  /// `paused-for-cache`: the cache of the entry ran out, or plays again.
+  void onStarved(bool starved) {
+    _starved = starved;
+    final id = _current;
+    if (id != null) _run(_machine.starved(id, starved));
+  }
+
   /// `time-pos`: the playback past where the entry stopped ends the wait.
   void onPosition(Duration position) {
+    if (position > Duration.zero) _skipped = false;
     final id = _current;
-    if (id == null || _machine.entryId != id) return;
+    if (id == null || !_machine.follows(id)) return;
     final held = _machine.mode == RecoveryMode.held;
     _run(_machine.progress(id, position));
     if (held && !active) unawaited(_readPlaying(_epoch));
@@ -285,6 +349,8 @@ final class _RecoveryDriver {
   /// goes on once it opened, when it waits to open and has none.
   Duration get seekOrigin => _machine.mode == RecoveryMode.open
       ? _machine.resumeAt
+      : _loading && !active
+      ? _openingSeek ?? Duration.zero
       : _player._state.playback.position;
 
   /// Whether the entry at [index] of the core's playlist failed to open
@@ -295,6 +361,22 @@ final class _RecoveryDriver {
     final node = await _player._readPlaylist();
     final entry = node?.elementAtOrNull(index);
     return entry is Map && entry['id'] == id && _idleKept == id;
+  }
+
+  /// Removes every entry but the one that failed to open and waits, which
+  /// is no current entry of the core: its `playlist-clear` would remove it
+  /// too. Returns whether there is one.
+  Future<bool> clearOthers() async {
+    final id = _idleKept;
+    if (id == null) return false;
+    final node = await _player._readPlaylist();
+    if (node == null || _idleKept != id) return false;
+    for (var i = node.length - 1; i >= 0; i--) {
+      final entry = node[i];
+      if (entry is Map && entry['id'] == id) continue;
+      await _player._calls.command(['playlist-remove', '$i']);
+    }
+    return true;
   }
 
   /// The entry parked at its end: whatever it waited for is over.
@@ -331,25 +413,45 @@ final class _RecoveryDriver {
     return idle;
   }
 
+  /// The core answered the seek to [to] that [onSeek] left to it. While the
+  /// entry opens, it is lost if the open fails on the network: the entry
+  /// then opens from there. Failed meanwhile, it opens from there now.
+  void seekSent(Duration to) {
+    if (holdsOpen) {
+      _run(_machine.seek(to));
+    } else if (_loading && !active) {
+      _openingSeek = to;
+    }
+  }
+
   /// [Player.retry]: an attempt at once, paused or not.
   void retry() => _run(_machine.retry());
 
   /// The player moved away from the entry: no wait.
   void reset() {
+    _skipped = false;
     _idleKept = null;
     _opening = null;
     _reopenAt = null;
     _run(_machine.reset());
   }
 
+  /// The content was replaced, or the playlist cleared: mpv took it. The
+  /// wait ends, and with no entry left to play an idle core spends the
+  /// play intent ([idle]).
+  void leave({bool idle = false}) => idle ? _gone() : reset();
+
   /// `playlist`: the entry that waits is no longer in it (removed,
   /// replaced, the playlist cleared). The wait ends at once, also paused
   /// or given up, when no attempt would come to find it gone.
   void onPlaylist(Object? node) {
+    if (node is! List) return;
+    _playlist = [
+      for (final e in node)
+        if (e case {'id': final int id}) id,
+    ];
     final id = _machine.entryId;
-    if (id == null || node is! List) return;
-    if (node.any((e) => e is Map && e['id'] == id)) return;
-    _gone();
+    if (id != null && !_playlist.contains(id)) _gone();
   }
 
   // The entry that waited is gone: the wait ends, and one that failed to
@@ -376,7 +478,7 @@ final class _RecoveryDriver {
   /// entry that waits is tried at once; one given up waits for [retry].
   void _onResume() {
     if (_machine.wait.phase != NetworkWaitPhase.waiting) return;
-    retry();
+    _run(_machine.wake());
   }
 
   /// Listens for the app back in the foreground, when there is a Flutter
@@ -407,7 +509,7 @@ final class _RecoveryDriver {
           _cancelTimer?.call();
           _cancelTimer = null;
         case TryRead():
-          unawaited(_tryRead());
+          unawaited(_tryRead(_epoch));
         case TryHeld():
           unawaited(_tryHeld(_epoch));
         case TryOpen(:final entryId):
@@ -421,6 +523,8 @@ final class _RecoveryDriver {
               media: _player._entries.mediaOf(_machine.entryId),
             ),
           );
+        case SkipEntry(:final entryId):
+          unawaited(_skip(entryId));
         case GiveUp():
           _pausedByGiveUp = _player._state.playback.playWhenReady;
           _player._transport.claimIntent(false);
@@ -472,6 +576,18 @@ final class _RecoveryDriver {
       seekable = await _player._readString('partially-seekable') != 'yes';
     }
     if (stale()) return;
+    // A live HLS or DASH cannot seek, but its demuxer asks for the segment
+    // that failed again: opened again, it would start over.
+    var segments = false;
+    if (!seekable) {
+      final format = await _player._readString('file-format');
+      if (stale()) return;
+      segments = format == 'hls' || format == 'dash';
+    }
+    if (seekable || segments) {
+      final retried = await _retryRead();
+      if (retried || stale()) return;
+    }
     if (!seekable) {
       // With no length known, mpv raises the duration to the end of what it
       // read. A file whose length it knows is held only when more than its
@@ -486,13 +602,7 @@ final class _RecoveryDriver {
       );
       return;
     }
-    try {
-      await _player._calls.prop('demuxer-read-retry', 'yes');
-      return;
-    } on MpvCommandException {
-      // Nothing to resume from: the seek below.
-    }
-    if (stale()) return;
+    // Nothing to resume from: a seek.
     await _player._calls.command([
       'seek',
       durationToSeconds(position).toStringAsFixed(6),
@@ -504,12 +614,53 @@ final class _RecoveryDriver {
   /// core refuses it when it cannot: the hold that follows reads it again,
   /// and the end of the entry ends the wait. Neither in time, the deadline
   /// of the attempt reports it failed.
-  Future<void> _tryRead() async {
+  Future<void> _tryRead(int epoch) async {
+    // The core may hold the entry with no notification: held as the one
+    // before it, an entry that opened again and stopped at once reads as no
+    // change. Read on it stays held, and its budget would never run.
+    if (!_held) {
+      final held = await _player._readString('network-held') == 'yes';
+      if (epoch != _epoch || _player._disposed) return;
+      if (held && _machine.mode == RecoveryMode.read) {
+        onHeld(true);
+        return;
+      }
+    }
+    await _retryRead();
+  }
+
+  /// Asks the core to read on from the end of the cache. Returns whether it
+  /// does, or still waits for the answer to the attempt before: it takes one
+  /// at a time.
+  Future<bool> _retryRead() async {
     try {
       await _player._calls.prop('demuxer-read-retry', 'yes');
+      return true;
     } on MpvCommandException {
-      // Refused: see above.
+      return await _player._readString('demuxer-read-retry') == 'yes';
     }
+  }
+
+  /// Leaves entry [entryId], which its server keeps refusing, for the one
+  /// after it. The idle core keeps the playlist, and [holdsOpen] the play
+  /// intent, until that one starts.
+  Future<void> _skip(int entryId) async {
+    _skipped = true;
+    final epoch = _epoch;
+    bool stale() =>
+        epoch != _epoch || _player._disposed || _idleKept != entryId;
+    final node = await _player._readPlaylist();
+    if (stale()) return;
+    final index = node?.indexWhere((e) => e is Map && e['id'] == entryId) ?? -1;
+    if (index >= 0 && index + 1 < node!.length) {
+      final rc = await _player._calls.command([
+        'playlist-play-index',
+        '${index + 1}',
+      ]);
+      if (rc >= 0 || stale()) return;
+    }
+    _idleKept = null;
+    _player._transport.onIdle(true);
   }
 
   /// Opens entry [entryId] again, found by its id: the playlist may have

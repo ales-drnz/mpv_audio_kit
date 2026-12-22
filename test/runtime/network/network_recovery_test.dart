@@ -315,7 +315,11 @@ void main() {
             .firstWhere((c) => c)
             .timeout(const Duration(seconds: 40));
         await completed;
-        expect(indexes.last, 1, reason: describe());
+        // The index and the end come on two streams.
+        await waitUntil(
+          () => indexes.isNotEmpty && indexes.last == 1,
+          reason: describe(),
+        );
         expect(
           waitingIndexes.where((i) => i != 0),
           isEmpty,
@@ -484,7 +488,11 @@ void main() {
             .timeout(const Duration(seconds: 20));
         await player.next();
         await completed;
-        expect(indexes.last, 1, reason: describe());
+        // The index and the end come on two streams.
+        await waitUntil(
+          () => indexes.isNotEmpty && indexes.last == 1,
+          reason: describe(),
+        );
         expect(player.state.network.wait, NetworkWait.none);
         // The entry left is not tried again.
         final refused = server.refused;
@@ -524,7 +532,11 @@ void main() {
           Media(shortPath),
         ], play: true);
         await completed;
-        expect(indexes.last, 1, reason: describe());
+        // The index and the end come on two streams.
+        await waitUntil(
+          () => indexes.isNotEmpty && indexes.last == 1,
+          reason: describe(),
+        );
         expect(ended.first.reason, MpvEndFileReason.error, reason: describe());
       }
 

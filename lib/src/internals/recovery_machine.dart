@@ -167,6 +167,26 @@ final class GiveUp extends RecoveryEffect {
   String toString() => 'GiveUp';
 }
 
+/// Go on with the entry after [entryId], which its server keeps refusing
+/// while the network works: the entry failed as content does.
+@internal
+final class SkipEntry extends RecoveryEffect {
+  const SkipEntry(this.entryId);
+
+  /// The `playlist_entry_id` of the refused entry.
+  final int entryId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SkipEntry && other.entryId == entryId;
+
+  @override
+  int get hashCode => entryId.hashCode;
+
+  @override
+  String toString() => 'SkipEntry($entryId)';
+}
+
 /// Write [wait] into the state.
 @internal
 final class PublishWait extends RecoveryEffect {
@@ -192,7 +212,8 @@ enum RecoveryMode { read, held, open }
 
 final class _Episode {
   _Episode(this.entryId, this.mode, this.cause, this.since, this.resumeAt)
-    : cachedTo = resumeAt;
+    : cachedTo = resumeAt,
+      farthest = resumeAt;
 
   final int entryId;
   RecoveryMode mode;
@@ -205,6 +226,15 @@ final class _Episode {
 
   /// Playback past this position is the way out: the entry plays again.
   Duration resumeAt;
+
+  /// How far the entry ever played, or was read to when it stopped. Only
+  /// the playback past it gives the budget back: one that opens again a bit
+  /// before, or from its start, plays again what it had played.
+  Duration farthest;
+
+  /// The held source cannot seek and was given up: the next attempt opens
+  /// it from its start.
+  bool fromStart = false;
 
   /// The end of the cache before the core read again: past it, the read
   /// goes on ([RecoveryMachine.cached]).
@@ -227,6 +257,21 @@ final class _Episode {
   /// playback to pass [resumeAt], and tries nothing meanwhile.
   bool confirming = false;
 
+  /// The entry opened again in this episode.
+  bool reopened = false;
+
+  /// The playback stopped at the farthest point, so the budget runs: a new
+  /// open that stops there again does not start it anew.
+  bool stopped = false;
+
+  /// The cache ran out while the read was tried again
+  /// ([RecoveryMachine.starved]): the entry waits, as when it is held.
+  bool starved = false;
+
+  /// When the playback last moved on: the budget of a read that the core
+  /// answered counts from there while the cache plays.
+  DateTime? movedAt;
+
   int? token;
 
   /// When the next attempt may go out, also past the end of the budget;
@@ -242,6 +287,21 @@ final class _Episode {
   /// next attempt ([nextAt] null): a timer that fires much later tells
   /// that the app slept.
   DateTime? dueAt;
+}
+
+/// What an entry that plays again still owes its budget: see
+/// [RecoveryMachine._debt].
+final class _Debt {
+  _Debt(this.entryId, this.farthest, this.since, this.attempt, this.last);
+
+  final int entryId;
+  final Duration farthest;
+  final DateTime since;
+  final int attempt;
+
+  /// The last position, and how long it played since it opened.
+  Duration last;
+  Duration played = Duration.zero;
 }
 
 /// The recovery of an entry from a network error: see the inputs.
@@ -266,6 +326,9 @@ final class RecoveryMachine {
 
   final DateTime Function() _now;
 
+  /// How much two stops at the same place differ (a packet, a read ahead).
+  static const _slack = Duration(milliseconds: 500);
+
   /// The delays before each attempt; the last one repeats. The network
   /// that comes back is found by the next attempt, so the last delay is
   /// also the longest the user waits for it once back: 5 s, as ExoPlayer.
@@ -280,6 +343,11 @@ final class RecoveryMachine {
   Duration? giveUpAfter = const Duration(minutes: 5);
 
   _Episode? _e;
+
+  /// The budget of an entry that opened again and plays, short of the
+  /// farthest it had played to: its wait is over in the state, but one that
+  /// stops again there goes on with the same budget.
+  _Debt? _debt;
   int _tokens = 0;
   NetworkWait _published = NetworkWait.none;
 
@@ -288,6 +356,11 @@ final class RecoveryMachine {
 
   /// The entry an episode is about, `null` without one.
   int? get entryId => _e?.entryId;
+
+  /// Whether the machine follows the playback of entry [entryId]: it waits,
+  /// or its budget still counts.
+  bool follows(int entryId) =>
+      _e?.entryId == entryId || _debt?.entryId == entryId;
 
   /// Where the playback of the entry goes on, zero without an episode.
   Duration get resumeAt => _e?.resumeAt ?? Duration.zero;
@@ -336,8 +409,13 @@ final class RecoveryMachine {
     if (e == null || e.entryId != entryId || e.mode != RecoveryMode.read) {
       return const [];
     }
+    // A seek out of the cache started another one, which grows from there.
+    if (end < e.cachedTo - _slack) {
+      e.cachedTo = end;
+      return const [];
+    }
     if (end <= e.cachedTo) return const [];
-    if (e.confirming) return reset();
+    if (e.confirming) return _goesOn(e);
     // Before an attempt it is a value told late, of what was read before
     // the error. During one it is the read that goes on, told ahead of the
     // answer.
@@ -346,25 +424,76 @@ final class RecoveryMachine {
     return const [];
   }
 
+  /// The cache of entry [entryId] ran out, or plays again
+  /// (`paused-for-cache`). An attempt to read again can last as long as the
+  /// timeout of the network, and the core holds the entry only once it
+  /// failed: the entry waits from here, and so does its budget.
+  List<RecoveryEffect> starved(int entryId, bool starved) {
+    final e = _e;
+    if (e == null || e.entryId != entryId || e.mode != RecoveryMode.read) {
+      return const [];
+    }
+    if (e.starved == starved) return const [];
+    e.starved = starved;
+    if (starved) _stops(e);
+    return e.attemptAt == null ? _publish(const []) : rebudget();
+  }
+
+  // The playback stopped: the budget runs from here, but only the first
+  // time it stops at this place.
+  void _stops(_Episode e) {
+    if (!e.stopped) e.since = _now();
+    e.stopped = true;
+  }
+
   /// The hold of entry [entryId] ended: a seek reads it again.
   List<RecoveryEffect> released(int entryId) =>
       _answered(entryId, RecoveryMode.held);
 
   /// Entry [entryId] failed to open for [cause], and the core kept the
-  /// playlist where it is.
+  /// playlist where it is. With [canSkip] an entry that never played and
+  /// that its server keeps refusing is left for the next one ([SkipEntry])
+  /// after [refusals] attempts.
   List<RecoveryEffect> openFailed(
     int entryId,
     NetworkCause cause, {
     bool paused = false,
     Duration retryAfter = Duration.zero,
-  }) => _failure(
-    entryId,
-    RecoveryMode.open,
-    cause,
-    Duration.zero,
-    paused,
-    retryAfter,
-  );
+    Duration resumeAt = Duration.zero,
+    bool canSkip = false,
+  }) {
+    final e = _e;
+    if (canSkip &&
+        e != null &&
+        e.entryId == entryId &&
+        retryAfter == Duration.zero &&
+        cause != NetworkCause.network &&
+        _refusedForGood(e)) {
+      final attempt = e.attempt;
+      return [ReportFailure(cause, attempt), ...reset(), SkipEntry(entryId)];
+    }
+    return _failure(
+      entryId,
+      RecoveryMode.open,
+      cause,
+      resumeAt,
+      paused,
+      retryAfter,
+    );
+  }
+
+  // Refused again at the last attempt it gets, and never played: the entry
+  // after it plays.
+  bool _refusedForGood(_Episode e) =>
+      e.mode == RecoveryMode.open &&
+      e.inFlight &&
+      !e.paused &&
+      e.attempt >= refusals &&
+      e.farthest == Duration.zero;
+
+  /// How many attempts an entry that its server refuses to open gets, when
+  /// another one comes after it ([openFailed]).
+  static const refusals = 3;
 
   /// Entry [entryId] opened (MPV_EVENT_FILE_LOADED).
   List<RecoveryEffect> opened(int entryId) =>
@@ -381,18 +510,93 @@ final class RecoveryMachine {
   /// the point, and the next ones are all before it.
   List<RecoveryEffect> progress(int entryId, Duration position) {
     final e = _e;
-    if (e == null || e.entryId != entryId) return const [];
+    if (e == null || e.entryId != entryId) {
+      _repay(entryId, position);
+      return const [];
+    }
     if (e.mode != RecoveryMode.read && !e.confirming) {
       return _drained(e, position);
     }
     final last = e.playedTo ?? position;
     e.playedTo = position;
-    if (position > last) e.since = _now();
-    if (position > e.resumeAt) return reset();
-    const near = Duration(seconds: 2);
-    final looped = last >= e.resumeAt - near && position < last - near;
-    return looped ? reset() : const [];
+    final point = _point(e);
+    _moved(e, last, position, point);
+    if (position > point) return _plays(e);
+    return _looped(e, last, position) ? reset() : const [];
   }
+
+  // The position past which the entry plays what it waited for. The core
+  // tells the end of the cache a bit short of the last position it plays:
+  // only past it by more is it what it read since.
+  Duration _point(_Episode e) => e.mode != RecoveryMode.read
+      ? e.resumeAt
+      : (e.cachedTo > e.resumeAt ? e.cachedTo : e.resumeAt) + _slack;
+
+  // The playback moved from [last] to [position]: while the cache plays the
+  // budget has not started, it does where the playback stops.
+  void _moved(_Episode e, Duration last, Duration position, Duration point) {
+    if (position > last) {
+      e.movedAt = _now();
+      if (position > e.farthest || !e.stopped) e.since = _now();
+    }
+    if (position <= e.farthest) return;
+    if (e.mode == RecoveryMode.read && position <= point) return;
+    e.farthest = position;
+    e.stopped = false;
+  }
+
+  // Whether the playback started over with a loop. Opened again, the
+  // position starts over with none.
+  bool _looped(_Episode e, Duration last, Duration position) {
+    const near = Duration(seconds: 2);
+    return e.confirming &&
+        !e.reopened &&
+        last >= e.resumeAt - near &&
+        position < last - near;
+  }
+
+  /// Entry [entryId], opened again to go on from [resumeAt], cannot seek
+  /// there: it plays from its start, and its playback ends the wait. The
+  /// budget goes on short of the farthest it had played to.
+  void startsOver(int entryId) {
+    final e = _e;
+    if (e == null || e.entryId != entryId || !e.reopened) return;
+    e.resumeAt = Duration.zero;
+    e.playedTo = null;
+  }
+
+  // The entry plays: no wait to show. Short of the farthest it had played
+  // to, the budget goes on counting.
+  List<RecoveryEffect> _plays(_Episode e) {
+    final effects = reset();
+    final at = e.playedTo ?? Duration.zero;
+    if (at <= e.farthest + _slack) {
+      _debt = _Debt(e.entryId, e.farthest, e.since, e.attempt, at);
+    }
+    return effects;
+  }
+
+  // The read goes on while the cache plays: the same, once the budget runs.
+  List<RecoveryEffect> _goesOn(_Episode e) => e.stopped ? _plays(e) : reset();
+
+  // The playback of an entry whose budget still counts. Past the farthest,
+  // the budget is given back; so is it after [healthy] of playback, for a
+  // live stream, which starts over from zero each time it opens.
+  void _repay(int entryId, Duration position) {
+    final d = _debt;
+    if (d == null || d.entryId != entryId) return;
+    final step = position - d.last;
+    d.last = position;
+    if (step > Duration.zero && step < const Duration(seconds: 2)) {
+      d.played += step;
+    }
+    if (position > d.farthest + _slack || d.played >= healthy) _debt = null;
+  }
+
+  /// How long an entry that opened again has to play before its next stop
+  /// starts a new budget, though it did not pass the farthest it had played
+  /// to.
+  static const healthy = Duration(seconds: 30);
 
   // A position of an entry that does not play. While it opens the core has
   // none, which reads as zero: no loop, and no place it played to. Held, the
@@ -405,6 +609,7 @@ final class RecoveryMachine {
     }
     e.playedTo = position;
     if (!e.inFlight && position > e.resumeAt) e.resumeAt = position;
+    if (position > e.farthest) e.farthest = position;
     return const [];
   }
 
@@ -449,6 +654,7 @@ final class RecoveryMachine {
   /// stopped at: the answer ends the wait. An attempt in course keeps its
   /// deadline, so one the core never answers still fails.
   List<RecoveryEffect> pause() {
+    _debt = null;
     final e = _e;
     if (e == null || e.paused) return const [];
     if (e.confirming) return reset();
@@ -472,17 +678,40 @@ final class RecoveryMachine {
     return _again(e);
   }
 
+  /// The app is back in the foreground: the network may be back with it. An
+  /// attempt at once, on the same budget; none while the player is paused,
+  /// given up, or while the server asked to wait.
+  List<RecoveryEffect> wake() {
+    final e = _e;
+    if (e == null || e.paused || e.givenUp || e.inFlight || e.confirming) {
+      return const [];
+    }
+    final at = e.attemptAt;
+    if (e.retryAfter > Duration.zero && at != null && _now().isBefore(at)) {
+      return const [];
+    }
+    return _attempt(e, force: true);
+  }
+
   /// The user seeks the entry to [to]: the seek is an attempt (it reads
   /// again from there), and the playback has to pass [to]. An entry that
   /// waits to open has no file to seek in: it opens at once from [to],
   /// paused or not; one that opens now opens there.
   List<RecoveryEffect> seek(Duration to) {
+    _debt = null;
     final e = _e;
     if (e == null) return const [];
+    e.farthest = to;
+    e.stopped = false;
     if (e.mode == RecoveryMode.open) {
       e.resumeAt = to;
       e.playedTo = null;
       if (e.inFlight) return const [];
+      // Opened, it has a file to seek in: the core makes the seek.
+      if (e.confirming) {
+        e.since = _now();
+        return const [];
+      }
       e.givenUp = false;
       e.since = _now();
       return _attempt(e, force: true);
@@ -505,9 +734,15 @@ final class RecoveryMachine {
   List<RecoveryEffect> unseekable({required bool canReopen}) {
     final e = _e;
     if (e == null || e.mode != RecoveryMode.held) return const [];
-    if (!canReopen) return _giveUp(e);
+    if (!canReopen) {
+      // To wait mends nothing; play() and retry() open it from its start.
+      e.fromStart = true;
+      return _giveUp(e);
+    }
     e.mode = RecoveryMode.open;
     e.resumeAt = Duration.zero;
+    e.reopened = true;
+    e.playedTo = null;
     // The open ends with END_FILE: no deadline, as for any open.
     return _publish([..._cancel(e), TryOpen(e.entryId)]);
   }
@@ -521,10 +756,7 @@ final class RecoveryMachine {
     if (e == null || !e.inFlight) return const [];
     e.inFlight = false;
     e.attempt--;
-    return _publish([
-      ..._cancel(e),
-      if (!e.paused) ..._schedule(e, _delay(e.attempt)),
-    ]);
+    return _publish([..._cancel(e), if (!e.paused) ..._scheduleNext(e)]);
   }
 
   /// The player moved away from the entry, or the recovery was turned
@@ -532,6 +764,7 @@ final class RecoveryMachine {
   List<RecoveryEffect> reset() {
     final e = _e;
     _e = null;
+    _debt = null;
     return _publish(e == null ? [] : _cancel(e));
   }
 
@@ -548,11 +781,22 @@ final class RecoveryMachine {
   ) {
     final e = _e;
     if (e == null || e.entryId != entryId) {
-      return _begin(
-        _Episode(entryId, mode, cause, _now(), resumeAt)
-          ..retryAfter = retryAfter,
-        paused,
-      );
+      final next = _Episode(entryId, mode, cause, _now(), resumeAt)
+        ..retryAfter = retryAfter;
+      final debt = _debt;
+      _debt = null;
+      // Stopped again no farther than before: the same budget goes on.
+      if (debt != null &&
+          debt.entryId == entryId &&
+          resumeAt <= debt.farthest + _slack) {
+        next
+          ..stopped = true
+          ..reopened = true
+          ..since = debt.since
+          ..attempt = debt.attempt
+          ..farthest = debt.farthest;
+      }
+      return _begin(next, paused);
     }
     e.retryAfter = retryAfter;
     // The cache ran dry while the read was tried again: the core holds the
@@ -561,9 +805,12 @@ final class RecoveryMachine {
     // would not wake a decoder that reached its end; a seek does.
     if (mode != e.mode &&
         !(e.mode == RecoveryMode.held && mode == RecoveryMode.read)) {
-      if (e.mode == RecoveryMode.read) e.since = _now();
+      if (mode != RecoveryMode.read) _stops(e);
       e.mode = mode;
-      e.resumeAt = resumeAt;
+      e.starved = false;
+      if (mode != RecoveryMode.open || resumeAt > Duration.zero) {
+        e.resumeAt = resumeAt;
+      }
     }
     e.cause = cause;
     if (e.givenUp) return _publish(const []);
@@ -577,6 +824,7 @@ final class RecoveryMachine {
   List<RecoveryEffect> _begin(_Episode next, bool paused) {
     final e = _e;
     final effects = e == null ? <RecoveryEffect>[] : _cancel(e);
+    if (next.mode != RecoveryMode.read) next.stopped = true;
     _e = next..paused = paused;
     if (!paused) effects.addAll(_scheduleNext(next));
     return _publish(effects);
@@ -592,7 +840,8 @@ final class RecoveryMachine {
     if (e == null || e.entryId != entryId || e.confirming || e.mode != mode) {
       return const [];
     }
-    if (e.paused || (e.mode == RecoveryMode.read && e.grew)) return reset();
+    if (e.paused) return reset();
+    if (e.mode == RecoveryMode.read && e.grew) return _goesOn(e);
     e.inFlight = false;
     e.confirming = true;
     final effects = _cancel(e);
@@ -628,7 +877,18 @@ final class RecoveryMachine {
     e.attempt++;
     e.inFlight = true;
     e.grew = false;
+    // Waited: it counts for this attempt only.
+    e.retryAfter = Duration.zero;
+    if (e.fromStart && e.mode == RecoveryMode.held) {
+      e.fromStart = false;
+      e.mode = RecoveryMode.open;
+      e.resumeAt = Duration.zero;
+    }
     final effects = _cancel(e);
+    if (e.mode == RecoveryMode.open || e.cause == NetworkCause.blocked) {
+      e.reopened = e.reopened || e.mode != RecoveryMode.read;
+      if (e.mode != RecoveryMode.read) e.playedTo = null;
+    }
     switch (e.mode) {
       case RecoveryMode.read:
         effects.add(TryRead.effect);
@@ -687,8 +947,9 @@ final class RecoveryMachine {
   // played ([progress]).
   DateTime? _ends(_Episode e) {
     final budget = giveUpAfter;
-    if (budget == null || (e.mode == RecoveryMode.read && !e.confirming)) {
-      return null;
+    if (budget == null) return null;
+    if (e.mode == RecoveryMode.read && !e.starved) {
+      return e.confirming ? (e.movedAt ?? e.since).add(budget) : null;
     }
     return e.since.add(budget);
   }
@@ -713,7 +974,13 @@ final class RecoveryMachine {
     final at = e.attemptAt!;
     final ends = _ends(e);
     final capped = ends != null && ends.isBefore(at);
-    final due = capped ? ends : at;
+    // A budget spent while the entry played again short of the farthest is
+    // due now: in the past, the timer would read as one of an app that slept.
+    final due = !capped
+        ? at
+        : ends.isBefore(now)
+        ? now
+        : ends;
     if (e.token != null && e.dueAt == due) return [];
     final cancel = _cancelTimer(e);
     final token = e.token = ++_tokens;
@@ -741,7 +1008,7 @@ final class RecoveryMachine {
 
   List<RecoveryEffect> _schedule(_Episode e, Duration delay) {
     final token = e.token = ++_tokens;
-    e.nextAt = e.dueAt = _now().add(delay);
+    e.dueAt = _now().add(delay);
     return [ScheduleAttempt(delay, token)];
   }
 
@@ -775,7 +1042,7 @@ final class RecoveryMachine {
       );
     }
     return NetworkWait(
-      phase: e.mode == RecoveryMode.read
+      phase: e.mode == RecoveryMode.read && !e.starved
           ? NetworkWaitPhase.reading
           : NetworkWaitPhase.waiting,
       attempt: e.attempt,

@@ -11,6 +11,7 @@ List<MpvPropertySpec<Object?>> _networkSpecs(
   DefaultPropertyReactives r,
   void Function(bool held)? onNetworkHeld,
   void Function(bool error)? onReadError,
+  void Function(bool starved)? onStarved,
 ) => [
   // Patch network_hold and read_error of libmpv-scripts: the core holds an
   // entry whose reading failed, and its reading stopped on an error. No
@@ -132,6 +133,7 @@ List<MpvPropertySpec<Object?>> _networkSpecs(
     reactive: r.pausedForCache,
     parse: _identityBool,
     reduce: (v, s) => s.copyWith(pausedForCache: v),
+    onChange: onStarved,
   ),
   MpvPropertySpec<bool>.flag(
     name: 'demuxer-via-network',
