@@ -1,3 +1,12 @@
+## [0.9.3] - 23-12-2026
+
+**Deprecated**
+- `AiirEffect.response`, `AnequalizerEffect.curves` and `Ebur128Effect.video` do nothing now and will be removed in 0.10.0.
+
+**Fixed**
+- `stream.tap` misses no samples of audio above 96 kHz, up to 384 kHz.
+- Setting one of the three deprecated options no longer makes mpv refuse the whole effects chain.
+
 ## [0.9.2] - 23-12-2026
 
 - New README, guides, images and logo.

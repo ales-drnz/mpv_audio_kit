@@ -15,7 +15,7 @@
 # Edit this variable, then run the script:
 # =============================================================================
 
-LIB_VERSION="0.9.2"
+LIB_VERSION="0.9.3"
 
 # =============================================================================
 
@@ -54,6 +54,8 @@ echo "  android/build.gradle.kts    -> $LIB_VERSION"
 
 # README install snippet (`mpv_audio_kit: ^X.Y.Z`)
 sedi "s|mpv_audio_kit: \^[0-9][0-9.+-]*|mpv_audio_kit: ^$LIB_VERSION|" "$ROOT/README.md"
+# And what the version badge says in place of its picture.
+sedi "s/alt=\"pub [0-9][^\"]*\"/alt=\"pub $LIB_VERSION\"/" "$ROOT/README.md"
 echo "  README.md install snippet   -> $LIB_VERSION"
 
 echo ""
