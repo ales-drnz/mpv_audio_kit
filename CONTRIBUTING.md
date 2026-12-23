@@ -41,6 +41,10 @@ flutter analyze
 flutter test -x network
 ```
 
+`scripts/test_parallel.sh` runs the same suite in parts, on several cores,
+with its temporary files on the disk: `flutter test` hangs with no error
+when a `/tmp` in memory fills up.
+
 The unit tests need no libmpv. The runtime tests load the libmpv the hook
 installs, the one of the pin in `lib/src/internals/libmpv_release.dart`. To
 try a libmpv of your own, point the hook at it in your local `pubspec.yaml`:
