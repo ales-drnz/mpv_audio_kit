@@ -177,7 +177,9 @@ A release of the package with a new libmpv:
    package and asks the release gate, moves `main` forward to the commit,
    publishes, waits for pub.dev to have the version, and puts the tag
    `vX.Y.Z` on the commit. `--check` only checks, and `--tag X.Y.Z`
-   finishes a release that stopped after it was published. It needs a
+   finishes a release that stopped after it was published. When the upload
+   fails, wait for the CI of `main` before `--publish` again: the push of
+   `main` started a new one, and the gate wants it green. It needs a
    checkout of libmpv-scripts, `../libmpv-scripts` or the one
    `LIBMPV_SCRIPTS` names.
 

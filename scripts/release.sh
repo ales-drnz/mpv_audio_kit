@@ -82,7 +82,7 @@ on_pub_dev() {
 }
 
 checks() {
-  local main build gate
+  local main build gate said check
   git fetch -q "$remote" main || stop "could not fetch main from $remote"
   main="$(on_remote refs/heads/main)"
   [[ -n "$main" ]] || stop "$remote has no main"
@@ -96,7 +96,13 @@ checks() {
   [[ -n "$build" ]] || stop "tool/codegen/libmpv_manifest.json does not name the Build of its libraries"
   gate="${LIBMPV_SCRIPTS:-../libmpv-scripts}/.github/ci/release_gate.sh"
   [[ -f "$gate" ]] || stop "no release gate at $gate: set LIBMPV_SCRIPTS to a checkout of libmpv-scripts"
-  bash "$gate" "$build" "$commit" || stop "the release gate says no"
+  said="$(bash "$gate" "$build" "$commit")" || stop "the release gate says no"
+  echo "$said"
+  # The gate of an older checkout ignores the commit it is given.
+  for check in "Complete check of Build $build" "CI"; do
+    grep -qE "^$check (on|of) the kit at ${commit:0:8}: green" <<<"$said" ||
+      stop "the release gate did not check ${commit:0:8}: update the checkout of libmpv-scripts"
+  done
   [[ "$(git rev-parse HEAD)" == "$commit" ]] || stop "the checkout moved from ${commit:0:8} during the checks"
 }
 
@@ -136,7 +142,11 @@ main="$(on_remote refs/heads/main)"
 step "main is at ${commit:0:8}"
 
 [[ "$(git rev-parse HEAD)" == "$commit" ]] || stop "the checkout moved from ${commit:0:8}: nothing was published"
-bash scripts/publish.sh || stop "not published, and not tagged; main is already at ${commit:0:8}"
+if ! bash scripts/publish.sh; then
+  # The command can fail after pub.dev took the package.
+  on_pub_dev && stop "the upload ended in an error, and pub.dev has it: run scripts/release.sh --tag $version"
+  stop "the upload ended in an error, and pub.dev does not show $version; nothing is tagged. main is at ${commit:0:8}: wait for the CI of main, which the gate asks for, look at pub.dev again, then run scripts/release.sh --publish $version, or --tag $version if it is there by then"
+fi
 
 for try in $(seq 1 30); do
   if on_pub_dev; then break; fi

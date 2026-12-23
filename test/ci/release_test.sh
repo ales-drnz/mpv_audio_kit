@@ -41,11 +41,16 @@ new() {
   cat > "$pkg/scripts/publish.sh" <<'PUB'
 echo "publish ${1:-now} main=$(git ls-remote origin refs/heads/main | cut -c1-40)" >> "$state/log"
 [[ "$(cat "$state/fails" 2> /dev/null)" != "${1:-now}" ]] || exit 1
+if [[ -z "${1:-}" && -f "$state/cut" ]]; then echo 1.2.3 >> "$state/pub"; exit 1; fi
 [[ -n "${1:-}" || -f "$state/slow" ]] || echo 1.2.3 >> "$state/pub"
 PUB
   cat > "$state/libs/.github/ci/release_gate.sh" <<'GATE'
 echo "gate $1 $2" >> "$state/log"
-[[ ! -f "$state/gate_no" ]]
+[[ ! -f "$state/gate_no" ]] || exit 1
+kit="${2:0:8}"
+[[ ! -f "$state/gate_old" ]] || kit=main
+echo "Complete check of Build $1 on the kit at $kit: green, https://example.com/1"
+echo "CI of the kit at ${2:0:8}: green, https://example.com/2"
 GATE
   cd "$pkg"
   printf 'name: kit\nversion: 1.2.2\n' > pubspec.yaml
@@ -103,6 +108,8 @@ new; echo --dry-run > "$state/fails"; run --publish 1.2.3
 stopped "a dry run that fails" "dry run failed" "$before" 0
 new; touch "$state/gate_no"; run --publish 1.2.3
 stopped "the gate says no" "release gate says no" "$before" 0
+new; touch "$state/gate_old"; run --publish 1.2.3
+stopped "a gate that does not look at the commit" "did not check" "$before" 0
 new; LIBMPV_SCRIPTS="$state/none" run --publish 1.2.3
 stopped "no gate to ask" "set LIBMPV_SCRIPTS" "$before" 0
 new; echo '{}' > tool/codegen/libmpv_manifest.json; run --publish 1.2.3
@@ -123,7 +130,14 @@ run --publish 1.2.3
 stopped "a push of main refused" "main did not move" "$before" 0
 
 new; echo now > "$state/fails"; run --publish 1.2.3
-stopped "an upload that fails" "not published, and not tagged" "$commit" 1
+stopped "an upload that fails" "wait for the CI of main" "$commit" 1
+expect_eq "an upload that fails: how to go on" yes "$(says "--publish 1.2.3")"
+
+# pub.dev took the package and the command failed after it.
+new; touch "$state/cut"; run --publish 1.2.3
+stopped "an upload that fails once it is there" "pub.dev has it: run scripts/release.sh --tag 1.2.3" "$commit" 1
+run --tag 1.2.3
+expect_eq "--tag finishes it" "0 1" "$code $(( $(tags) > 0 ))"
 
 new; touch "$state/slow"; run --publish 1.2.3
 stopped "pub.dev does not show it" "release.sh --tag 1.2.3" "$commit" 1
