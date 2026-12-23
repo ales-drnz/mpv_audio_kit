@@ -136,6 +136,125 @@ void main() {
     expect(gets, 0, reason: 'idle, it read $gets times');
   });
 
+  group('the poll keeps up with the rate of the stage', () {
+    // A read returns the latest 4096 samples per channel, 21 ms at
+    // 192 kHz: what plays between two reads further apart than that is
+    // never seen. The timers are the test's own: each tick lets the period
+    // the pipeline asked for go by, and the slice ends at that time.
+    var now = Duration.zero;
+    var period = Duration.zero;
+    void Function()? tick;
+    var rates = <String, int>{};
+    late List<Duration> stamps;
+
+    Future<void> settle() => pumpEventQueue();
+
+    Future<void> listening(Future<void> Function() body) async {
+      now = const Duration(seconds: 1);
+      tick = null;
+      stamps = [];
+      await runZoned(
+        () async {
+          final p = FilterTapPipeline(
+            asyncGet: (name, format) async => (
+              0,
+              {
+                for (final MapEntry(key: label, value: rate) in rates.entries)
+                  label: {
+                    'pre': {
+                      'seq': 7,
+                      'pts_ns': now.inMicroseconds * 1000,
+                      'sample_rate': rate,
+                      'channels': 2,
+                      'samples': Uint8List(64),
+                    },
+                  },
+              },
+            ),
+            asyncSet: (name, value) async => 0,
+          );
+          final subs = [
+            for (final label in ['aek_equalizer_0', 'aek_volume_0'])
+              p
+                  .tapPre(label)
+                  .listen(
+                    label == 'aek_equalizer_0'
+                        ? (f) => stamps.add(f.timestamp)
+                        : (_) {},
+                  ),
+          ];
+          // The labels are a static of the isolate: a failure must not
+          // leave these to the tests that follow.
+          addTearDown(() async {
+            for (final sub in subs) {
+              await sub.cancel();
+            }
+            await p.dispose();
+          });
+          await settle();
+          await body();
+          for (final sub in subs) {
+            await sub.cancel();
+          }
+          expect(tick, isNull, reason: 'the timer outlives its listeners');
+        },
+        zoneSpecification: ZoneSpecification(
+          createPeriodicTimer: (self, parent, zone, every, f) {
+            period = every;
+            final timer = _HandTimer(() => tick = null);
+            tick = () => f(timer);
+            return timer;
+          },
+        ),
+      );
+    }
+
+    Future<void> ticks(int n) async {
+      for (var i = 0; i < n; i++) {
+        now += period;
+        tick!();
+        await settle();
+      }
+    }
+
+    for (final rate in [44100, 96000, 176400, 192000, 352800, 384000]) {
+      test('$rate Hz: each slice meets the one before', () async {
+        rates = {'aek_equalizer_0': rate};
+        await listening(() => ticks(20));
+        expect(stamps, hasLength(21));
+        final slice = Duration(microseconds: 4096 * 1000000 ~/ rate);
+        for (var i = 1; i < stamps.length; i++) {
+          expect(stamps[i] - stamps[i - 1], lessThan(slice), reason: '$i');
+        }
+        // And no more reads than that takes.
+        expect(period, greaterThan(slice * (rate <= 48000 ? 0.3 : 0.6)));
+      });
+    }
+
+    test('the highest rate of the tapped stages counts', () async {
+      rates = {'aek_equalizer_0': 192000, 'aek_volume_0': 48000};
+      await listening(() => ticks(3));
+      expect(period, const Duration(milliseconds: 16));
+    });
+
+    test('a lower rate slows the reads down again', () async {
+      rates = {'aek_equalizer_0': 192000};
+      await listening(() async {
+        await ticks(3);
+        expect(period, const Duration(milliseconds: 16));
+        rates = {'aek_equalizer_0': 44100};
+        await ticks(3);
+        expect(period, const Duration(milliseconds: 33));
+      });
+    });
+
+    test('a rate out of any sense does not poll without a pause', () async {
+      rates = {'aek_equalizer_0': 100000000};
+      await listening(() => ticks(3));
+      expect(period, const Duration(milliseconds: 8));
+    });
+  });
+
   group('two players', () {
     // analyzer-taps is a static of the libmpv process: each player writes
     // it through its own core, and a write replaces the whole list.
@@ -231,4 +350,23 @@ void main() {
       expect(sets.last, 'A ');
     });
   });
+}
+
+/// A periodic timer the test ticks by hand.
+class _HandTimer implements Timer {
+  _HandTimer(this._onCancel);
+
+  final void Function() _onCancel;
+
+  @override
+  bool isActive = true;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() {
+    if (isActive) _onCancel();
+    isActive = false;
+  }
 }
