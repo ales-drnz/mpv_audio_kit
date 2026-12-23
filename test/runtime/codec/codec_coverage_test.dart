@@ -102,10 +102,16 @@ void main() {
             reason:
                 'channel count must match the fixture for ${expected.label}',
           );
+          // Zero was seen twice in the CI for the raw TrueHD fixture, whose
+          // duration grows with the packets mpv reads, and never on a
+          // desktop: whether mpv or the state lacks it is not known.
+          final raw = result.duration > Duration.zero
+              ? null
+              : await player.getRawProperty('duration');
           expect(
             result.duration.inMilliseconds,
             greaterThan(0),
-            reason: 'duration must be reported by the demuxer',
+            reason: 'duration must be reported by the demuxer, mpv has $raw',
           );
 
           // Codec id varies between mpv builds (mp3 vs mp3float, aac vs aac_lc,
