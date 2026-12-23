@@ -297,8 +297,12 @@ void main() {
           .firstWhere((p) => p)
           .timeout(const Duration(seconds: 10));
 
+      // The title and the duration come in pushes of their own.
       final np = await pumpUntil(
-        (s) => s['title'] == 'Tagged Title',
+        (s) =>
+            s['title'] == 'Tagged Title' &&
+            ((s['durationMs'] as num?) ?? 0) > 1500 &&
+            s['playbackState'] == 'playing',
         reader: readMediaSession,
       );
       expect(
