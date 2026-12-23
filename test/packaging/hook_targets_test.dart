@@ -17,6 +17,8 @@ import 'package:test/test.dart';
 import '../_helpers/package_dart.dart';
 
 void main() {
+  useCompiledScripts();
+
   for (final (os, arch, asset, bundled) in [
     (
       OS.android,
@@ -92,7 +94,7 @@ void main() {
         )..createSync()).uri.toFilePath();
       final input = File('${tmp.path}/input.json')
         ..writeAsStringSync(jsonEncode(json));
-      final run = await runOutsidePackage(
+      final run = await runCompiled(
         'hook/build.dart',
         args: ['--config=${input.path}'],
       );

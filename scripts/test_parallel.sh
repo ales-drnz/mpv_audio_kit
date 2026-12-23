@@ -53,7 +53,15 @@ trap 'exit 130' INT TERM
 cores="$(getconf _NPROCESSORS_ONLN)"
 jobs=$((cores * 3 / 4 / parts))
 [ $jobs -ge 1 ] || jobs=1
-mapfile -t files < <(find test -name '*_test.dart' | LC_ALL=C sort)
+# No mapfile: the bash of macOS (3.2) has none, and with no file every part
+# was skipped and the run was green.
+files=()
+while IFS= read -r file; do files+=("$file"); done \
+  < <(find test -name '*_test.dart' | LC_ALL=C sort)
+if [ ${#files[@]} -eq 0 ]; then
+  echo "no test file under test: nothing was run" >&2
+  exit 1
+fi
 echo "${#files[@]} files in $parts parts, $jobs at a time in each; logs in $work"
 
 # One pub get, before the parts would each start their own.

@@ -60,11 +60,18 @@ void main() {
           await player.stop();
           await opening;
 
-          // Settling window: give mpv time to act on any `loadfile` that
-          // (incorrectly) landed after the `stop`.
+          // Both calls are over: a `loadfile` sent after the `stop` has put
+          // its entry in the playlist by now.
+          expect(await player.getRawProperty('playlist-count'), '0');
+          expect(await player.getRawProperty('idle-active'), 'yes');
+
+          // A load that came later still would start within this window.
           final loadedAfterStop = await restarted.future
               .then((_) => true)
-              .timeout(const Duration(seconds: 3), onTimeout: () => false);
+              .timeout(
+                const Duration(milliseconds: 500),
+                onTimeout: () => false,
+              );
 
           expect(
             loadedAfterStop,

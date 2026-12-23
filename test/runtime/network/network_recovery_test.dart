@@ -111,8 +111,13 @@ void main() {
           timeout: const Duration(seconds: 15),
           reason: () => describe(),
         );
-        // Longer than the read and the drain of what was buffered.
-        await Future<void>.delayed(const Duration(seconds: 3));
+        // What was buffered has played, and the entry waits.
+        await waitUntil(
+          () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
+          timeout: const Duration(seconds: 15),
+          reason: () => describe(),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 500));
         expect(
           player.state.playback.playlist.index,
           0,
@@ -327,8 +332,13 @@ void main() {
           () => server.gets('/a.flac').isNotEmpty,
           reason: () => describe(),
         );
-        // Past the network timeout of the first open.
-        await Future<void>.delayed(const Duration(seconds: 4));
+        // The first open has timed out, and the entry waits.
+        await waitUntil(
+          () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
+          timeout: const Duration(seconds: 15),
+          reason: () => describe(),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 500));
         expect(
           player.state.playback.playlist.index,
           0,

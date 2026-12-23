@@ -111,11 +111,15 @@ void main() {
       await player.stream.playing
           .firstWhere((p) => p)
           .timeout(const Duration(seconds: 10));
-      // Let the incremental metadata pushes (title / duration / cover)
-      // settle through the channel.
-      await Future<void>.delayed(const Duration(seconds: 1));
-
-      final np = await readNowPlaying();
+      // The title, the duration and the cover come in pushes of their own.
+      final np = await pumpUntil(
+        (s) =>
+            s['title'] == 'Tagged Title' &&
+            ((s['duration'] as num?) ?? 0) > 1.5 &&
+            s['playbackState'] == 'playing' &&
+            (!Platform.isMacOS || s['hasArtwork'] == true),
+        timeout: const Duration(seconds: 10),
+      );
       expect(np['title'], 'Tagged Title', reason: 'snapshot=$np');
       expect(
         (np['duration'] as num?)?.toDouble() ?? 0,

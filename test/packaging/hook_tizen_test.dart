@@ -64,8 +64,8 @@ Future<(ProcessResult, BuildOutput?)> _runHook(
     ..writeAsStringSync(jsonEncode(json));
   final config = '--config=${input.path}';
   final run = releasePort == null
-      ? await runOutsidePackage('hook/build.dart', args: [config])
-      : await runOutsidePackage(
+      ? await runCompiled('hook/build.dart', args: [config])
+      : await runCompiled(
           'test/_helpers/hook_release_probe.dart',
           args: ['$releasePort', config],
         );
@@ -79,6 +79,8 @@ Future<(ProcessResult, BuildOutput?)> _runHook(
 }
 
 void main() {
+  useCompiledScripts();
+
   // A directory of release assets, each file naming itself.
   Directory assets(Directory tmp) {
     final dir = Directory('${tmp.path}/release')..createSync();

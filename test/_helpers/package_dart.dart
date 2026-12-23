@@ -16,6 +16,8 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:test/test.dart' show setUpAll, tearDownAll;
+
 import 'dart_probe.dart' show dartExecutable;
 
 /// The package root, which the tests run in.
@@ -42,6 +44,51 @@ Future<ProcessResult> runOutsidePackage(
     stdoutEncoding: utf8,
     stderrEncoding: utf8,
   );
+}
+
+/// [runOutsidePackage] of [script] compiled to a kernel file first, once
+/// for each script of a test file: from its source, every start compiles it
+/// again, about a second each. hook_ios_version_test runs the hook from
+/// its source, as the build does.
+Future<ProcessResult> runCompiled(
+  String script, {
+  List<String> args = const [],
+  Map<String, String>? environment,
+}) async => runOutsidePackage(
+  await (_kernels[script] ??= _compile(script)),
+  args: args,
+  environment: environment,
+);
+
+final Map<String, Future<String>> _kernels = {};
+Directory? _kernelDir;
+
+/// The directory of the kernels of [runCompiled], for the tests of the file:
+/// call it first in its `main`.
+void useCompiledScripts() {
+  setUpAll(
+    () => _kernelDir = Directory.systemTemp.createTempSync(
+      'mpv_audio_kit_kernel_',
+    ),
+  );
+  tearDownAll(() => _kernelDir?.deleteSync(recursive: true));
+}
+
+Future<String> _compile(String script) async {
+  final kernel = '${_kernelDir!.path}/${script.split('/').last}.dill';
+  final dart = dartExecutable();
+  final run = await Process.run(dart, [
+    'compile',
+    'kernel',
+    '--packages=$packageRoot/.dart_tool/package_config.json',
+    '-o',
+    kernel,
+    '$packageRoot/$script',
+  ], runInShell: Platform.isWindows && dart == 'dart');
+  if (run.exitCode != 0) {
+    throw StateError('$script does not compile:\n${run.stdout}${run.stderr}');
+  }
+  return kernel;
 }
 
 /// Runs [body] while no other test process runs a `dart` of the package

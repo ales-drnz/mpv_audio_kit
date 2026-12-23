@@ -17,6 +17,8 @@ import 'package:test/test.dart';
 import '../_helpers/package_dart.dart';
 
 void main() {
+  useCompiledScripts();
+
   test('the hook bundles nothing for a tvos target', () async {
     final tmp = await Directory.systemTemp.createTemp('mak_hook_tvos');
     addTearDown(() => tmp.delete(recursive: true));
@@ -47,7 +49,7 @@ void main() {
       ..writeAsStringSync(jsonEncode(json));
 
     // In a process of its own: the hook's main returns before it writes.
-    final run = await runOutsidePackage(
+    final run = await runCompiled(
       'hook/build.dart',
       args: ['--config=${input.path}'],
     );
