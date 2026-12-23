@@ -81,6 +81,11 @@ void main() {
       print(
         'ios session: the output opened in ${clock.elapsedMilliseconds} ms',
       );
+      // 2 to 14 s on the simulators of six checks: where a slow one waited.
+      if (clock.elapsed > const Duration(seconds: 5)) {
+        // ignore: avoid_print
+        print(said.join('\n'));
+      }
       final raw = await _probe.invokeMethod<Map<Object?, Object?>>(
         'debugNowPlayingInfo',
       );
