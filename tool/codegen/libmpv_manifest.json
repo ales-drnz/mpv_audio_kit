@@ -1,5 +1,5 @@
 {
-  "release": "r30",
+  "release": "r31",
   "mpv": "0.42.0",
   "ffmpeg": "9.0.3",
   "license": "LGPL-3.0-or-later",
@@ -649,30 +649,30 @@
     ]
   },
   "source": {
-    "commit": "806ef8c2b8091b6843f8c3cac11070587f8ff634",
-    "run": "51148040968"
+    "commit": "0b31906de4af1f45c4de082c1db43b6685c5371a",
+    "run": "51198024658"
   },
   "assets": {
-    "libmpv_android-arm64-v8a.so": "a00b559fe4c222db96afa6b3e593440308e095c77ddfad1bbc4dedd9b45af792",
-    "libmpv_android-armeabi-v7a.so": "b70229bfc0af342a543a4f569522f1da2d69b6f74fb4c493c16493f62309f8a7",
-    "libmpv_android-x86_64.so": "a1517fbf867e8c419cecc4254c765f5e1902dd5a5664501f4340f0875f95c65a",
-    "libmpv_ios.xcframework.zip": "226c6194aa53c83cce41fcb32fae6360eef2fbedfe2a08f805802aa4c455df81",
-    "libmpv_linux-aarch64.so": "1940c0754d68c1ae13e4e03b00ab1201e702fbb30df0ed4622aea4b96b17548b",
-    "libmpv_linux-x86_64.so": "483f858266d6676ac21a69ab3a6f73242ccbffccc26d40874426527ece03cae0",
-    "libmpv_macos.xcframework.zip": "0dac85179e4f9906d099b61989cace7715fc72a61dde703a2c43c1ae668ea0cf",
-    "libmpv_ohos-arm64-v8a.so": "ae3057996b0c84370d0cbb165d9d7419954456a75744cb81d4cf2e31e7840082",
-    "libmpv_ohos-x86_64.so": "eafdae3e8033372b5c87fda1bd902c165c2015f0f960107770351f6554c30e2c",
-    "libmpv_tizen-armv7l.so": "abecf34db3030396bdbbc71888717d965a187571275d7c6718cf0e2115b57f8b",
-    "libmpv_tizen-x86_64.so": "6a310731bce4f60ad0a458fe79ad6eaf91664a4da51aa13ee9305b376726b53c",
-    "libmpv_tvos.xcframework.zip": "8b00003de807b0829914f03cec982763845bdc83873ed9d6586a9d6195a53810",
-    "libmpv_web.zip": "9b7cb8b8c24f3cfeab57f926ee6bca0a718feda29781e29f1d5bf81cab74ca6f",
-    "libmpv_webos-armv7l.so": "21dde5e77143b5c64c89715ea38f2baebbe292c13f6a948f70dff42fcbb2922a",
-    "libmpv_windows-arm64.dll": "bd211d088cc2e660ae6dc49cdefe24b9b1605af953fd941023227f78c1e44d6b",
-    "libmpv_windows-x86_64.dll": "0edd01946789f5b95aed1ad060fcb64fcfd3b5aefc91523dee520ebbee1a7a1a"
+    "libmpv_android-arm64-v8a.so": "a6d17ea53d149f1b5a6e754c6a16ccb6a2362d67965640aee37d1c6235298f0e",
+    "libmpv_android-armeabi-v7a.so": "9bb807c6f1d758e842e20c7309f9fa61fb86fe476996c7345fd24b341e126bab",
+    "libmpv_android-x86_64.so": "03e6e0d62e7f8031aceb4afb0ebbf46664e5333e669f92fba6b92cb71e275ab5",
+    "libmpv_ios.xcframework.zip": "037b4ed11205e1119c1082c038ec581f1e54b676b908d3001f43d0cc2b713937",
+    "libmpv_linux-aarch64.so": "62196e97f25c5d253ceb7431f8e3dd408861ca3e286cf14a40608ecc72fd5eb2",
+    "libmpv_linux-x86_64.so": "46898871c4a9677ab979b2c35e1fc06b8f56025288dd58319288702ecabf2d8a",
+    "libmpv_macos.xcframework.zip": "44c0891f0bfbe8ca6c67075a38ac5e618e942810b1b643a3b20075284603621c",
+    "libmpv_ohos-arm64-v8a.so": "23228e5f9a779627b54cc82eba5bff1eeb1abff3e0a854faae255b0c25583a76",
+    "libmpv_ohos-x86_64.so": "5a85122a56d5f5001ffa8befc5bf0d86a9f760b4807eb9ff9dade817c2b13b9e",
+    "libmpv_tizen-armv7l.so": "be5c2fcea1b55486c6a416861c75d729160a63b19813ffa7ab6b622150e926ee",
+    "libmpv_tizen-x86_64.so": "974a2575a99e0eaa0ba91f97a5121e58cbb03a25fecff94dad21f265701d3ba7",
+    "libmpv_tvos.xcframework.zip": "c581da16c677150a94b852236367838205c1e2b02405c1c80acf6e31cc72a772",
+    "libmpv_web.zip": "e20fa7b447805f68541f1eb8aee8e52eefde75334ada6388a24f7381e8998bf5",
+    "libmpv_webos-armv7l.so": "e910ccbbed7daa2702274d926269ab2855a06e6b4b231b389a644140c5fb6f02",
+    "libmpv_windows-arm64.dll": "823deca9c7aed82e08b69e0b84cf1aee9ff8782967b60944a8d958ea450927e9",
+    "libmpv_windows-x86_64.dll": "c8d3e3aa610a309414d62600648246b0fe2c33c863e3c10e1c50d153c4ef09fb"
   },
   "licenses": {
     "asset": "licenses.zip",
-    "sha256": "33da6d686c9b79cf72d0957f68f77532782626a053c55cca5c756aed4b7660f8"
+    "sha256": "6453c94c47c65e8c7e63df569d9da521f9d09221e8f6b8591377b93f0fb81b55"
   },
   "components": {
     "android-arm64-v8a": {
@@ -998,7 +998,7 @@
     "emscripten": "7.0.0",
     "files": {
       "libmpv.mjs": "13461ccf78122facc0c30f7089de2e7e2bb71692d1cc061a0f1ccc60311ff116",
-      "libmpv.wasm": "564dd3519c2cdbff1b0bba07eefcaa31767962326c1b241f9f389176c84eda89",
+      "libmpv.wasm": "6d207b5f736592ae6e10d39602464636416ff37b542a48a783a376b4866c98f4",
       "mak_webaudio_processor.js": "253e3882e772051e749292e518768c75e2d61a807355d45d00ad7215f7c7bee4"
     }
   },
