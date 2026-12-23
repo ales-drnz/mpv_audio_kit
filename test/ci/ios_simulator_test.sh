@@ -22,7 +22,8 @@ n=$(grep -cx "$name" "$FAKE/tries")
 what=$(sed -n "${n}p" "$FAKE/$name" 2> /dev/null)
 echo "00:00 +0: loading $2"
 echo '[ +99 ms] Waiting for VM Service port to be available...'
-[ "$what" = never-attached ] && exec sleep 20
+[ "$what" = crash ] && touch "$FAKE/reports/Runner-$n.ips"
+case $what in never-attached | crash) exec sleep 20 ;; esac
 echo '[+1900 ms] VM Service URL on device: http://127.0.0.1:1/'
 case ${what:-pass} in
   pass) echo '00:00 +0: a test'; echo '00:01 +1: All tests passed!' ;;
@@ -38,13 +39,15 @@ simulator() {
   export FAKE
   : > "$FAKE/tries"
   : > "$FAKE/xcrun"
-  mkdir -p "$FAKE/app/integration_test"
+  mkdir -p "$FAKE/app/integration_test" "$FAKE/reports"
+  touch "$FAKE/reports/Runner-old.ips"
   touch "$FAKE/app/integration_test/a_test.dart" "$FAKE/app/integration_test/b_test.dart"
   for spec in "$@"; do tr , '\n' <<< "${spec#*=}" > "$FAKE/${spec%%=*}"; done
   ${extra:-true}
   exit=0
   (cd "$FAKE/app" && env -u GITHUB_STEP_SUMMARY PATH="$bin:$PATH" UDID=sim MAK_LIBMPV_RELEASE=31 \
     MAK_ATTACH_DEADLINE=1 MAK_ATTACH_GRACE=0.1 MAK_ATTACH_POLL=0.1 \
+    MAK_CRASH_REPORTS="$FAKE/reports" \
     bash "$repo_root/scripts/ci/ios_simulator.sh" > "$FAKE/log" 2>&1) || exit=$?
 }
 line() { sed -n "s|^--- integration_test/$1.dart: ||p" "$FAKE/logs/summary.txt"; }
@@ -57,6 +60,14 @@ expect_eq 'green' 0 "$exit"
 simulator a_test=never-attached,pass
 expect_eq 'never attached: tried again' 'pass 2' "$(line a_test) $(tries a_test)"
 expect_eq 'green after it' 0 "$exit"
+
+simulator a_test=crash,pass
+expect_eq 'an app that crashed at its launch is a failure' 'fail 1' "$(line a_test) $(tries a_test)"
+expect_eq 'its report is kept' 1 "$(find "$FAKE/logs" -name '*.ips' | wc -l | tr -d ' ')"
+expect_eq 'red for it' 1 "$exit"
+
+simulator a_test=crash b_test=never-attached,pass
+expect_eq 'the crash of one file is not of the next' 'pass 2' "$(line b_test) $(tries b_test)"
 
 simulator a_test=fail,pass
 expect_eq 'a test that failed stays a failure' 'fail 1' "$(line a_test) $(tries a_test)"

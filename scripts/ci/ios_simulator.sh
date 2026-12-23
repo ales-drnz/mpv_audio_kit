@@ -12,7 +12,8 @@
 # Each file gets 10 minutes and its full verbose output in logs/. A try
 # whose app never attaches ends a minute after the launch (attach_wait), and
 # one that ends before any test started is made again, twice at most. A test
-# that fails, or a timeout once tests are running, fails the job. A file
+# that fails, a timeout once tests are running, or a crash of the app before
+# them, fails the job. A file
 # that never started in three tries gets a second pass on a simulator
 # erased and booted again; still nothing, it is infrastructure, not a
 # result: a line of the summary, which the Summary job of both workflows
@@ -54,14 +55,21 @@ attach_wait() { # file, log, pid of flutter test
     sleep "${MAK_ATTACH_POLL:-3}"
   done
 }
+# The crash reports of the app that are newer than $1. macOS writes the ones
+# of a simulator's process with its own.
+crash_reports() {
+  find "${MAK_CRASH_REPORTS:-$HOME/Library/Logs/DiagnosticReports}" \
+    -name 'Runner*.ips' -newer "$1" 2> /dev/null || true
+}
 # One file, three tries at most: sets result.
 run_file() { # file, tag of its logs
-  local f=$1 tag=$2 name attempt log rc
+  local f=$1 tag=$2 name attempt log rc crash
   name=$(basename "$f" .dart)
   result=fail
   for attempt in 1 2 3; do
     log="../logs/$name.$attempt$tag.log"
     echo "=== $f attempt $attempt$tag $(date -u +%T)"
+    touch ../logs/.began
     set +e
     perl -e 'alarm shift; exec @ARGV' 600 flutter test "$f" -d "$UDID" -r expanded -v \
       --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" > "$log" 2>&1 &
@@ -87,6 +95,12 @@ run_file() { # file, tag of its logs
       # Tests running: a progress line past the loading of the file.
       if grep -E '[0-9]+:[0-9]+ \+[0-9]+[^:]*: ' "$log" | grep -qv ': loading '; then
         echo "::error::$f timed out with tests running"; result=fail; break
+      fi
+      # An app that crashed never attaches either, and that is a result.
+      crash=$(crash_reports ../logs/.began)
+      if [ -n "$crash" ]; then
+        while read -r report; do cp "$report" "../logs/$name.$attempt$tag.$(basename "$report")"; done <<< "$crash"
+        echo "::error::$f: the app crashed before its tests started"; result=fail; break
       fi
       echo "::warning::$f timed out before any test started (attempt $attempt)"
       result=launch-timeout
