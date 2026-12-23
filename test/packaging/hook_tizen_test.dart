@@ -14,20 +14,22 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
-import 'package:crypto/crypto.dart';
 import 'package:hooks/hooks.dart';
+import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
 import 'package:test/test.dart';
 
 import '../_helpers/package_dart.dart';
 
 /// Runs hook/build.dart for linux on [arch], with the libmpv user define
 /// at [libmpvDir] when given and the tizen one when [tizen] is not false,
-/// and returns its exit and its output.
+/// and returns its exit and its output. With [releasePort] its requests go
+/// to that port of this machine.
 Future<(ProcessResult, BuildOutput?)> _runHook(
   Directory tmp,
   Architecture arch, {
   Directory? libmpvDir,
   Object tizen = false,
+  int? releasePort,
 }) async {
   final shared = Directory('${tmp.path}/shared')..createSync();
   final out = Directory('${tmp.path}/out')..createSync();
@@ -60,10 +62,13 @@ Future<(ProcessResult, BuildOutput?)> _runHook(
   final json = builder.build().json..['out_dir'] = out.uri.toFilePath();
   final input = File('${tmp.path}/input.json')
     ..writeAsStringSync(jsonEncode(json));
-  final run = await runOutsidePackage(
-    'hook/build.dart',
-    args: ['--config=${input.path}'],
-  );
+  final config = '--config=${input.path}';
+  final run = releasePort == null
+      ? await runOutsidePackage('hook/build.dart', args: [config])
+      : await runOutsidePackage(
+          'test/_helpers/hook_release_probe.dart',
+          args: ['$releasePort', config],
+        );
   if (run.exitCode != 0 || !outputFile.existsSync()) return (run, null);
   return (
     run,
@@ -128,33 +133,66 @@ void main() {
     });
   }
 
+  // The release host answers from here, through a hook started by
+  // hook_release_probe.dart: which asset the hook asks for, and the SHA it
+  // holds it to, without the network. What a download does with a slow or
+  // a broken host is hook_download_test.dart, and what lands in the cache
+  // hook_cache_test.dart.
   test(
-    'a Tizen build without the user define downloads its own asset',
+    'a Tizen build without the user define asks for its own asset',
+    () async {
+      final tmp = await Directory.systemTemp.createTemp('mak_hook_tizen');
+      addTearDown(() => tmp.delete(recursive: true));
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final asked = <String>[];
+      server.listen((request) async {
+        asked.add(request.uri.path);
+        request.response.write('not the library');
+        await request.response.close();
+      });
+      final (run, output) = await _runHook(
+        tmp,
+        Architecture.arm,
+        releasePort: server.port,
+      );
+      final said = '${run.stdout}${run.stderr}';
+      expect(asked, [
+        '/ales-drnz/mpv_audio_kit/releases/download/'
+            'libmpv-$libmpvRelease/libmpv_tizen-armv7l.so',
+      ], reason: said);
+      final pinned = RegExp(
+        r"'libmpv_tizen-armv7l\.so':\s*'([0-9a-f]{64})'",
+      ).firstMatch(File('hook/build.dart').readAsStringSync())!.group(1);
+      expect(run.exitCode, isNot(0));
+      expect(output, isNull);
+      expect(said, contains('SHA-256 mismatch for libmpv_tizen-armv7l.so'));
+      expect(said, contains('expected $pinned'));
+    },
+  );
+
+  // The one check against GitHub: the published asset is the one the hook
+  // pins. A host out of reach, or a pin whose release is not out yet, says
+  // nothing about that. The hook ends by itself after its last attempt, so
+  // the limit of the test is past the attempts of the hook.
+  test(
+    'the published Tizen asset is the one the hook pins',
     () async {
       final tmp = await Directory.systemTemp.createTemp('mak_hook_tizen');
       addTearDown(() => tmp.delete(recursive: true));
       final (run, output) = await _runHook(tmp, Architecture.arm);
       final said = '${run.stdout}${run.stderr}';
-      if (output == null) {
-        // The pinned release is not published yet, or the network is
-        // down: the failure names the asset, never the arch as
-        // unsupported.
-        expect(run.exitCode, isNot(0));
-        expect(said, contains('libmpv_tizen-armv7l.so'));
-        expect(said, isNot(contains('no libmpv for')));
+      if (said.contains('could not download libmpv_tizen-armv7l.so') ||
+          said.contains('may not be published yet')) {
+        markTestSkipped(said);
         return;
       }
-      // Published: what it bundled is the Tizen asset the hook pins.
-      final code = output.assets.code.single;
+      expect(run.exitCode, 0, reason: said);
+      final code = output!.assets.code.single;
       expect(code.file!.pathSegments.last, 'libmpv_audio_kit.so');
-      final pinned = RegExp(
-        r"'libmpv_tizen-armv7l\.so':\s*'([0-9a-f]{64})'",
-      ).firstMatch(File('hook/build.dart').readAsStringSync())!.group(1);
-      expect(
-        sha256.convert(File.fromUri(code.file!).readAsBytesSync()).toString(),
-        pinned,
-      );
     },
+    tags: 'network',
+    timeout: const Timeout(Duration(minutes: 10)),
   );
 
   // A string or a yes from YAML is not the bool the hook reads: an emulator
