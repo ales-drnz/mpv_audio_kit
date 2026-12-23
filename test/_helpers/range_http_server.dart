@@ -252,6 +252,12 @@ final class RangeHttpServer {
   /// many body bytes; the GETs after it are served in full.
   final Map<String, int> cutOnce = {};
 
+  /// The cut of the path here (a key of [cutOnce]) waits until a GET of the
+  /// path it maps to was answered in full: the segment a client reads ahead
+  /// is then always there before the server goes, not when the two happen to
+  /// fall in that order.
+  final Map<String, String> cutAfterGet = {};
+
   /// The next GETs of each path here are answered with these statuses, one
   /// each, in order, and an empty body; the GETs after them are served.
   final Map<String, List<int>> statuses = {};
@@ -719,6 +725,12 @@ final class RangeHttpServer {
         sentSinceClock += n;
       }
       if (drop != null && req.bytesSent >= drop) {
+        final ahead = cutAfterGet[name];
+        while (ahead != null &&
+            !gone() &&
+            !gets('/$ahead').any((r) => r.completed)) {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+        }
         req.dropped = true;
         if (refuseResume) _cutAt = from + req.bytesSent;
         final downFor = downAfterDrop;

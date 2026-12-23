@@ -202,61 +202,85 @@ void main() {
     });
 
     group('an HLS stream whose server goes away during a segment', () {
-      test('is held on the segment and read on from it when the server is '
-          'back, losing none', () async {
-        // Eight packed AAC segments, each the same ADTS file: the HLS
-        // demuxer reads them as one stream.
-        const segments = 8;
-        final aac = File(aacPath).readAsBytesSync();
-        final playlist = StringBuffer(
-          '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n'
-          '#EXT-X-MEDIA-SEQUENCE:0\n',
-        );
-        for (var i = 0; i < segments; i++) {
-          playlist.write('#EXTINF:1.044900,\ns$i.aac\n');
-        }
-        playlist.write('#EXT-X-ENDLIST\n');
-        await server.close();
-        server = await RangeHttpServer.start({
-          'a.m3u8': Uint8List.fromList(playlist.toString().codeUnits),
-          for (var i = 0; i < segments; i++) 's$i.aac': aac,
-        });
-        server.cutOnce['s5.aac'] = aac.length ~/ 2;
-        server.outageAfterDrop = true;
-        await player.openAll([
-          Media(server.url('a.m3u8')),
-          Media(shortPath),
-        ], play: true);
-        await waitUntil(
-          () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
-          timeout: const Duration(seconds: 30),
-          reason: describe(),
-        );
-        expect(player.state.playback.playlist.index, 0, reason: describe());
-        expect(
-          server.gets('/s6.aac'),
-          isEmpty,
-          reason: 'the segment after the cut is not read\n${describe()}',
-        );
-        server.comeBack();
-        await waitUntil(
-          () => player.state.playback.playlist.index == 1,
-          timeout: const Duration(seconds: 30),
-          reason: describe(),
-        );
-        final first = ended.firstWhere(
-          (e) => e.media?.uri == server.url('a.m3u8'),
-        );
-        expect(first.reason, MpvEndFileReason.eof, reason: describe());
-        expect(first.readError, isFalse, reason: describe());
-        expect(first.skippedSegments, 0, reason: describe());
-        expect(
-          server.gets('/s7.aac').where((r) => r.completed),
-          isNotEmpty,
-          reason: 'read to the last segment\n${describe()}',
-        );
-        expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());
-      }, timeout: const Timeout(Duration(seconds: 90)));
+      // FFmpeg asks for the next segment while it reads one: whether that
+      // request comes before the server goes is a matter of a millisecond, so
+      // each order is a case of its own.
+      for (final ahead in [true, false]) {
+        test('is held on the segment and read on from it when the server is '
+            'back, losing none, the next one ${ahead ? 'already' : 'not yet'} '
+            'asked for', () async {
+          // Eight packed AAC segments, each the same ADTS file: the HLS
+          // demuxer reads them as one stream.
+          const segments = 8;
+          final aac = File(aacPath).readAsBytesSync();
+          final playlist = StringBuffer(
+            '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n'
+            '#EXT-X-MEDIA-SEQUENCE:0\n',
+          );
+          for (var i = 0; i < segments; i++) {
+            playlist.write('#EXTINF:1.044900,\ns$i.aac\n');
+          }
+          playlist.write('#EXT-X-ENDLIST\n');
+          await server.close();
+          server = await RangeHttpServer.start({
+            'a.m3u8': Uint8List.fromList(playlist.toString().codeUnits),
+            for (var i = 0; i < segments; i++) 's$i.aac': aac,
+          });
+          server.cutOnce['s5.aac'] = aac.length ~/ 2;
+          server.outageAfterDrop = true;
+          if (ahead) {
+            server.cutAfterGet['s5.aac'] = 's6.aac';
+          } else {
+            await player.sendRawCommand([
+              'change-list',
+              'demuxer-lavf-o',
+              'append',
+              'http_multiple=0',
+            ]);
+          }
+          await player.openAll([
+            Media(server.url('a.m3u8')),
+            Media(shortPath),
+          ], play: true);
+          await waitUntil(
+            () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
+            timeout: const Duration(seconds: 30),
+            reason: describe(),
+          );
+          expect(player.state.playback.playlist.index, 0, reason: describe());
+          expect(
+            server.gets('/s6.aac'),
+            ahead ? hasLength(1) : isEmpty,
+            reason: 'the segment after the cut\n${describe()}',
+          );
+          server.comeBack();
+          await waitUntil(
+            () => player.state.playback.playlist.index == 1,
+            timeout: const Duration(seconds: 30),
+            reason: describe(),
+          );
+          final first = ended.firstWhere(
+            (e) => e.media?.uri == server.url('a.m3u8'),
+          );
+          expect(first.reason, MpvEndFileReason.eof, reason: describe());
+          expect(first.readError, isFalse, reason: describe());
+          expect(first.skippedSegments, 0, reason: describe());
+          expect(
+            server.gets('/s7.aac').where((r) => r.completed),
+            isNotEmpty,
+            reason: 'read to the last segment\n${describe()}',
+          );
+          // The cut segment is read again, before the reading goes further.
+          final again = server.gets('/s5.aac').where((r) => r.completed);
+          expect(again, hasLength(1), reason: describe());
+          expect(
+            server.gets('/s7.aac').first.at.isBefore(again.single.at),
+            isFalse,
+            reason: 'read past the cut\n${describe()}',
+          );
+          expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());
+        }, timeout: const Timeout(Duration(seconds: 90)));
+      }
     });
 
     group('turned off while the core holds an entry', () {
