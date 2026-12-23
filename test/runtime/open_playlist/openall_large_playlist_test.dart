@@ -38,7 +38,10 @@ void main() {
       watch.stop();
 
       expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
-      expect(emits, lessThan(200), reason: 'one playlist report per append');
+      // How often mpv reports the playlist depends on the speed of the
+      // machine: 73 times on a desktop, 252 on a slow macOS runner. With
+      // the appends awaited 5 at a time it is 697, and 1609 with 2.
+      expect(emits, lessThan(500), reason: 'one playlist report per append');
       final items = player.state.playback.playlist.items;
       for (var i = 0; i < n; i += 499) {
         expect(items[i].extras?['i'], i, reason: 'entry $i lost its Media');

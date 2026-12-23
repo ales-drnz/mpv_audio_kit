@@ -58,7 +58,9 @@ void main() {
             // ignore: avoid_print
             print('[first-play] ${opened.elapsedMilliseconds} ms');
           }
-          await Future<void>.delayed(const Duration(milliseconds: 100));
+          // The first cycle holds for 500 ms, so that the output is really
+          // taking frames when the player goes away.
+          await Future<void>.delayed(Duration(milliseconds: first ? 500 : 100));
           await logs.cancel();
           await player.dispose().timeout(const Duration(seconds: 3));
         }

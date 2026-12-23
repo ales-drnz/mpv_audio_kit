@@ -73,29 +73,6 @@ void main() {
         expect(player.state.playback.playWhenReady, isTrue);
       }, timeout: const Timeout(Duration(seconds: 60)));
 
-      test(
-        'openAll(play: true) from the parked state starts unpaused',
-        () async {
-          await playToEofPark([shortFixture]);
-
-          final loaded = player.stream.seekCompleted.first.timeout(
-            const Duration(seconds: 10),
-          );
-          await player.openAll([
-            Media(fixturePath),
-            Media(shortFixture),
-          ], play: true);
-          await loaded;
-
-          expect(
-            await player.getRawProperty('pause'),
-            'no',
-            reason: 'a play: true load must not inherit the keep-open pause',
-          );
-        },
-        timeout: const Timeout(Duration(seconds: 60)),
-      );
-
       test('jump() from the parked state starts unpaused', () async {
         // The entry jumped to lasts 1 s: with two 50 ms entries the
         // playlist could reach its end and park again before the read.

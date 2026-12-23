@@ -15,7 +15,7 @@ void main() {
   final fixturePath = defaultFixturePath();
 
   runtimeSuite(fixturePath: fixturePath, () {
-    test('follows the stream through open, pause and stop', () async {
+    test('follows the stream through open, play, pause and stop', () async {
       final player = await buildPlayer();
       addTearDown(player.dispose);
       MpvPlaybackState? last;
@@ -24,7 +24,11 @@ void main() {
 
       expect(player.state.playbackState, MpvPlaybackState.idle);
 
-      await player.open(Media(fixturePath), play: true);
+      await player.open(Media(fixturePath), play: false);
+      await waitUntil(() => last == MpvPlaybackState.paused);
+      expect(player.state.playbackState, MpvPlaybackState.paused);
+
+      await player.play();
       await waitUntil(() => last == MpvPlaybackState.playing);
       expect(player.state.playbackState, MpvPlaybackState.playing);
 

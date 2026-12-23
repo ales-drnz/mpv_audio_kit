@@ -3,14 +3,15 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 //
-// Schema-vs-reality runtime gate. The companion to the bare-name
-// `audio_effects_chain_runtime_test.dart`: instead of loading each
-// filter as `lavfi-<name>` (no params), this test feeds each typed
-// typed effect corner-case (min / default / max for every numeric
-// param) to a live mpv instance via `setAudioEffects` and captures
-// any AVOption-rejection errors.
+// Schema-vs-reality runtime gate. The companion to the generated
+// `audio_effects_runtime_coverage_test.dart`: instead of loading each
+// filter at its defaults, this test feeds each typed effect
+// corner-case (min / max for every numeric param) to a live mpv
+// instance via `setAudioEffects` and captures any AVOption-rejection
+// errors. A corner whose value is the default sends the bare filter,
+// which that test opens already: it is left out.
 //
-// What this catches that the bare-name test misses:
+// What this catches that the other test misses:
 //   * Codegen parser bugs that make `*Min` / `*Max` constants land
 //     outside ffmpeg's actual AVOption range (the canonical regression:
 //     `drmeter.length` got `min=10, max=None` for months because the
@@ -86,9 +87,14 @@ void main() {
     // under its filter, and a native crash stops in the test of the filter
     // that caused it, whose name the runner prints before it starts.
     final byFilter = <String, List<ChainCase>>{};
+    var bare = 0;
     for (final corner in kFilterParamCorners) {
       if (kFiltersNeedingParams.contains(corner.filter) ||
           skipCorners.contains('${corner.filter}.${corner.label}')) {
+        continue;
+      }
+      if (corner.bundle.single.toFilterString() == 'lavfi-${corner.filter}') {
+        bare++;
         continue;
       }
       (byFilter[corner.filter] ??= []).add((
@@ -99,6 +105,9 @@ void main() {
 
     test('the manifest has corners to check', () {
       expect(byFilter, isNotEmpty);
+      // Most corners are not the default: more left out than this means
+      // that toFilterString drops values it should send.
+      expect(bare, lessThan(kFilterParamCorners.length ~/ 4));
     });
 
     for (final MapEntry(key: filter, value: cases) in byFilter.entries) {
@@ -126,5 +135,17 @@ void main() {
         fail(buf.toString());
       });
     }
+
+    test('durations under a millisecond reach mpv', () async {
+      // av_parse_time refuses an exponent, which these once carried.
+      const us500 = Duration(microseconds: 500);
+      final errors = await captureChainErrors(player, const [
+        AfadeEffect(startTime: us500, duration: us500),
+        SilenceremoveEffect(window: us500, startDuration: us500),
+        ApadEffect(padDur: us500),
+      ]);
+      await player.setAudioEffects(const []);
+      expect(errors.map((e) => e.text.trim()), isEmpty);
+    }, timeout: const Timeout(Duration(seconds: 30)));
   });
 }

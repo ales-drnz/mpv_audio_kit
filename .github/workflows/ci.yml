@@ -801,7 +801,7 @@ jobs:
       # The playback through the running app, which ran on the phones
       # alone: libmpv loads from the bundle, a file opens, plays and seeks
       # (smoke_test), and each codec of the fixtures decodes
-      # (codec_coverage_test). dispose_mid_playback_test is for macOS.
+      # (codec_coverage_test). dispose_mid_playback_stress_test is for macOS.
       - name: Playback integration tests
         if: matrix.name == 'Linux'
         timeout-minutes: 15

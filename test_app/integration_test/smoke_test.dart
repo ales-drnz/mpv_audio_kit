@@ -13,12 +13,47 @@
 // shallow and focuses only on what changes between platforms.
 
 import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
 import '_helpers/asset_fixture.dart';
+
+/// A stereo response of 256 decaying samples as a 48 kHz float WAV.
+Uint8List _hrirWav(int seed) {
+  const frames = 256;
+  final r = math.Random(seed);
+  final b = ByteData(44 + frames * 8);
+  void tag(int at, String s) {
+    for (var i = 0; i < 4; i++) {
+      b.setUint8(at + i, s.codeUnitAt(i));
+    }
+  }
+
+  tag(0, 'RIFF');
+  b.setUint32(4, 36 + frames * 8, Endian.little);
+  tag(8, 'WAVE');
+  tag(12, 'fmt ');
+  b
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 3, Endian.little)
+    ..setUint16(22, 2, Endian.little)
+    ..setUint32(24, 48000, Endian.little)
+    ..setUint32(28, 48000 * 8, Endian.little)
+    ..setUint16(32, 8, Endian.little)
+    ..setUint16(34, 32, Endian.little);
+  tag(36, 'data');
+  b.setUint32(40, frames * 8, Endian.little);
+  for (var i = 0; i < frames * 2; i++) {
+    final v = (r.nextDouble() - 0.5) * math.exp(-i / 80);
+    b.setFloat32(44 + i * 4, v, Endian.little);
+  }
+  return b.buffer.asUint8List();
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -193,6 +228,49 @@ void main() {
       await player.play();
       await played;
       expect(player.state.settings.audioEffects, hasLength(1));
+
+      // A seek rebuilds the graph, which opens the file again.
+      final landed = player.stream.seekCompleted.first.timeout(
+        const Duration(seconds: 10),
+      );
+      await player.setLoop(Loop.file);
+      await player.seek(const Duration(milliseconds: 100));
+      await landed;
+      await player.stream.position
+          .firstWhere((p) => p.inMilliseconds >= 300)
+          .timeout(const Duration(seconds: 10));
+    });
+
+    testWidgets('a headphone stage plays with responses from files', (_) async {
+      final dir = await Directory.systemTemp.createTemp('mak_hrir');
+      addTearDown(() => dir.delete(recursive: true));
+      Future<ImpulseResponse> hrir(int seed) async {
+        final f = File('${dir.path}/h$seed.wav');
+        await f.writeAsBytes(_hrirWav(seed), flush: true);
+        return ImpulseResponse.load(f.path);
+      }
+
+      await player.setAudioEffects([
+        HeadphoneEffect(
+          map: const [HeadphoneSpeaker.frontLeft, HeadphoneSpeaker.frontRight],
+          hrirs: [await hrir(1), await hrir(2)],
+        ),
+      ]);
+      final played = player.stream.position
+          .firstWhere((p) => p.inMilliseconds >= 300)
+          .timeout(const Duration(seconds: 10));
+      await player.setLoop(Loop.file);
+      await player.open(Media(shortFixture), play: true);
+      await played;
+    });
+
+    testWidgets('the spectrum emits frames while playing', (_) async {
+      await player.setLoop(Loop.file);
+      final frame = player.stream.fft.first.timeout(
+        const Duration(seconds: 10),
+      );
+      await player.open(Media(shortFixture), play: true);
+      await frame;
     });
   });
 }

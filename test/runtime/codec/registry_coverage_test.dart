@@ -318,8 +318,8 @@ void main() {
 
         final missing = <String>[];
 
-        // The others start from their bare name in
-        // audio_effects_chain_runtime_test, which fails on any error, a
+        // The others start from their bare name in the generated
+        // audio_effects_runtime_coverage_test, which fails on any error, a
         // missing filter included.
         for (final name in kAudioFilterNames) {
           if (!kFiltersNeedingParams.contains(name)) continue;

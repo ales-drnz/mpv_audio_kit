@@ -67,7 +67,9 @@ void main() {
       try {
         await player.stream.currentAo
             .firstWhere((ao) => ao == 'audiounit')
-            .timeout(const Duration(seconds: 10));
+            // The first open of the output in a cold app: a sound one took
+            // 10.4 s on a simulator, so 30 s as in the dispose test.
+            .timeout(const Duration(seconds: 30));
       } on Exception {
         fail(
           'audiounit never took the stream (current output '

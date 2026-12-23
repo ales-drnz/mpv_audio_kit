@@ -4,7 +4,7 @@
 // found in the LICENSE file.
 //
 // Per-extension runtime gate. Sibling of
-// `audio_effects_chain_runtime_test.dart` — that one applies every
+// `audio_effects_runtime_coverage_test.dart`: that one applies every
 // typed filter with DEFAULT settings to catch "filter doesn't compile
 // in this build". This one applies every filter that owns a typed
 // extension (`*BandsX`, `*TapsX`, `*VoicesX`, …) with NON-DEFAULT
