@@ -41,11 +41,29 @@ void main() {
         await player.dispose();
       });
       if (await skipBeforeRelease(player, 18)) return;
+      // What the output did and when, for a failure: on a slow simulator it
+      // took more than 10 s once.
+      final clock = Stopwatch()..start();
+      final said = <String>[];
+      void note(String line) =>
+          said.add('${clock.elapsedMilliseconds} ms $line');
+      player.setLogLevel(LogLevel.v);
+      final subs = [
+        player.stream.log.listen((l) {
+          if (l.prefix.startsWith('ao') || l.prefix == 'cplayer') {
+            note('[${l.prefix}] ${l.text.trim()}');
+          }
+        }),
+        player.stream.currentAo.listen((ao) => note("current output '$ao'")),
+      ];
+      addTearDown(() => Future.wait(subs.map((s) => s.cancel())));
       final fixture = await materializeFixture('sine_440hz_1s.wav');
       await player.setVolume(0);
       await player.setLoop(Loop.file);
       // The default output: audiounit, which configures the session.
+      note('open');
       await player.open(Media(fixture), play: true);
+      note('opened');
       try {
         await player.stream.currentAo
             .firstWhere((ao) => ao == 'audiounit')
@@ -53,9 +71,14 @@ void main() {
       } on Exception {
         fail(
           'audiounit never took the stream (current output '
-          '${player.state.output.currentAo}): the session was not configured',
+          '${player.state.output.currentAo}): the session was not configured\n'
+          '${said.join('\n')}',
         );
       }
+      // ignore: avoid_print
+      print(
+        'ios session: the output opened in ${clock.elapsedMilliseconds} ms',
+      );
       final raw = await _probe.invokeMethod<Map<Object?, Object?>>(
         'debugNowPlayingInfo',
       );
