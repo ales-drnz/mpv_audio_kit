@@ -76,21 +76,23 @@ Future<void> expectStays<T>(
 /// hands a client its queued answers first and the property changes after
 /// (`mpv_wait_event` in player/client.c), so a read of `pid` came back
 /// before the change in 28% of the calls on a loaded machine. The mark is a
-/// property change itself: the client name of the audio output, which mpv
-/// reads only when it opens one. mpv computes the changes of a client
+/// property change itself: `volume-gain-max`, which mpv reads only for the
+/// steps of `volume-gain`. An option of the audio output would open it
+/// again (`UPDATE_AUDIO` in options/m_option.h). mpv computes the changes of a client
 /// together and hands them out in turn from where it stopped, so the first
 /// mark can overtake a change computed with it, never the second one, which
-/// puts the name back.
+/// puts the value back.
 ///
 /// Use it in place of a fixed delay after a call whose effect is
 /// synchronous in the core (a property, a command); something that takes
 /// time (a file that loads, a track that ends) is a [waitUntil].
 Future<void> barrier(Player player) async {
-  final name = player.state.settings.audioClientName;
-  for (final mark in ['$name (barrier)', name]) {
-    await player.setRawProperty('audio-client-name', mark);
+  final max = player.state.settings.volumeGainMax;
+  // Within its range, 0 to 150.
+  for (final mark in [max < 1 ? max + 1 : max - 1, max]) {
+    await player.setRawProperty('volume-gain-max', '$mark');
     await waitUntil(
-      () => player.state.settings.audioClientName == mark,
+      () => player.state.settings.volumeGainMax == mark,
       interval: Duration.zero,
       reason: 'the mark of the barrier never reached the state',
     );
