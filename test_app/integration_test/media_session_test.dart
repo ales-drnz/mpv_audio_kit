@@ -103,6 +103,9 @@ void main() {
       // (no media yet), THEN open + autoplay a real tagged m4a
       // (title/artist/album tags + embedded cover + 2s).
       final tagged = await materializeFixture('tagged.m4a');
+      // The track lasts 2 s: looped, so that a slow machine does not find it
+      // ended.
+      await player.setLoop(Loop.file);
       await player.setMediaSession(const MediaSession()); // enable FIRST
       await player.open(Media(tagged), play: true); // then autoplay
       await player.stream.playing
@@ -281,6 +284,9 @@ void main() {
       _,
     ) async {
       final tagged = await materializeFixture('tagged.m4a');
+      // The track lasts 2 s: looped, so that a slow machine does not find it
+      // ended.
+      await player.setLoop(Loop.file);
       await player.setMediaSession(const MediaSession()); // enable FIRST
       await player.open(Media(tagged), play: true); // then autoplay
       await player.stream.playing
