@@ -850,7 +850,6 @@ def _emit_runtime_coverage(filters: dict, sorted_names: list[str]) -> str:
     Modeled on test/runtime/effects/audio_effects_param_ranges_test.dart
     (same libmpv_resolver + mpv_error_capture plumbing + setUpAll Player)."""
     pkg = _CONSUMER_PACKAGE
-    lp = _WIRE.label_prefix
     has_arnndn = "arnndn" in sorted_names
 
     # (name, bundle_expr) for every filter we init at runtime from a const
