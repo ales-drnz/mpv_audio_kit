@@ -38,6 +38,14 @@ void main() {
     (shim) {
       late Player player;
 
+      /// Until the event pump has handed over what mpv sent so far, and the
+      /// read of the end of content it does again after 50 ms.
+      Future<void> quiet() async {
+        await barrier(player);
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await barrier(player);
+      }
+
       setUp(() async {
         shim().reset();
         player = await buildPlayer();
@@ -220,7 +228,7 @@ void main() {
           );
           await parked;
           // The reads the park itself started are done by then.
-          await Future<void>.delayed(const Duration(milliseconds: 300));
+          await quiet();
           final completions = <bool>[];
           final sub = player.stream.completed.listen(completions.add);
           addTearDown(sub.cancel);
@@ -258,7 +266,7 @@ void main() {
             .timeout(const Duration(seconds: 30));
         await player.open(Media(longFixture), play: true);
         await parked;
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await quiet();
         expect(player.state.playback.playWhenReady, isFalse);
         final completions = <bool>[];
         final sub = player.stream.completed.skip(1).listen(completions.add);
@@ -274,7 +282,7 @@ void main() {
           timeout: const Duration(seconds: 10),
           reason: 'mpv never parked at the end again',
         );
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await quiet();
         expect(player.state.playback.completed, isTrue);
         expect(
           completions,
@@ -308,7 +316,7 @@ void main() {
           reason: 'never parked on the empty entry',
         );
         // The reads the park itself started are done by then.
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await quiet();
         expect(player.state.playback.playWhenReady, isFalse);
         expect(await player.getRawProperty('seekable'), 'yes');
         return empty.path;
@@ -331,7 +339,7 @@ void main() {
           reason: 'mpv never parked again',
         );
         // The reads keep-open's pause can still start.
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await quiet();
         expect(player.state.playback.completed, isTrue);
         expect(player.state.playback.playWhenReady, isFalse, reason: why);
         expect(player.state.playback.playing, isFalse);
@@ -464,7 +472,7 @@ void main() {
           reason: 'mpv never parked',
         );
         // The reads the park itself started are done by then.
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await quiet();
         expect(player.state.playback.playWhenReady, isFalse);
         final completions = recordCompletions();
         shim()
@@ -508,7 +516,7 @@ void main() {
           reason: 'play() at the park must play',
         );
         // The reads of the restart of play()'s seek.
-        await Future<void>.delayed(const Duration(milliseconds: 300));
+        await quiet();
         expect(player.state.playback.playing, isTrue);
         expect(
           player.state.playback.playWhenReady,

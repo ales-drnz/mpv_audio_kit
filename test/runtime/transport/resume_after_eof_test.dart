@@ -36,14 +36,19 @@ void main() {
 
       /// Plays [uris] to the end and waits until mpv is parked paused on
       /// the last frame (`keep-open: yes` + `keep-open-pause`).
-      Future<void> playToEofPark(List<String> uris) async {
+      Future<void> playToEofPark(List<String> uris, {Duration? from}) async {
         final completed = player.stream.completed
             .firstWhere((c) => c)
             .timeout(const Duration(seconds: 15));
         await player.openAll(
           uris.map(Media.new).toList(growable: false),
-          play: true,
+          play: from == null,
         );
+        if (from != null) {
+          await waitUntil(() => player.state.playback.duration > from);
+          await player.seek(from);
+          await player.play();
+        }
         await completed;
         // `completed` flips on the eof-reached edge; the keep-open pause is
         // written by mpv's playloop right after. Poll until it lands.
@@ -95,7 +100,9 @@ void main() {
         'play() from the parked state starts the last track again',
         () async {
           // Long enough to still be playing when checked.
-          await playToEofPark([longFixture]);
+          await playToEofPark([
+            longFixture,
+          ], from: const Duration(milliseconds: 4500));
 
           await player.play();
 

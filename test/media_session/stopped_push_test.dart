@@ -24,6 +24,14 @@ void main() {
   runtimeSuite(() {
     late Player player;
     late TestDefaultBinaryMessenger messenger;
+
+    /// Until the changes mpv made so far have reached the state, and the
+    /// push that follows them the channel.
+    Future<void> settle() async {
+      await barrier(player);
+      await pumpEventQueue();
+    }
+
     final pushes = <Map<Object?, Object?>>[];
 
     setUp(() async {
@@ -65,18 +73,16 @@ void main() {
     test('a stop of the app is pushed as stopped', () async {
       await player.open(Media(defaultFixturePath()), play: true);
       await waitUntil(() => player.state.playback.playing);
-      await settle();
-      expect(lastStopped(), isFalse);
+      await waitUntil(() => lastStopped() == false);
       await player.stop();
-      await settle();
-      expect(lastStopped(), isTrue);
+      await waitUntil(() => lastStopped() == true);
     });
 
     test('a stop of the session is pushed as stopped', () async {
       await player.open(Media(defaultFixturePath()), play: true);
       await waitUntil(() => player.state.playback.playing);
       await sessionCommand('stop');
-      expect(lastStopped(), isTrue);
+      await waitUntil(() => lastStopped() == true);
     });
 
     test('a play() with nothing to start leaves it stopped', () async {
@@ -94,11 +100,9 @@ void main() {
       await player.open(Media(defaultFixturePath()), play: true);
       await waitUntil(() => player.state.playback.playing);
       await player.stop();
-      await settle();
-      expect(lastStopped(), isTrue);
+      await waitUntil(() => lastStopped() == true);
       await player.open(Media(defaultFixturePath()), play: false);
-      await settle();
-      expect(lastStopped(), isFalse);
+      await waitUntil(() => lastStopped() == false);
     });
 
     test('play() after a kept stop clears it', () async {
@@ -108,17 +112,11 @@ void main() {
       ], play: true);
       await waitUntil(() => player.state.playback.playing);
       await player.stop(keepPlaylist: true);
-      await settle();
-      expect(lastStopped(), isTrue);
+      await waitUntil(() => lastStopped() == true);
       await player.play();
       await waitUntil(() => player.state.playback.playing);
-      await settle();
-      expect(lastStopped(), isFalse);
+      await waitUntil(() => lastStopped() == false);
       expect(pushes.last['playing'], isTrue);
     });
   });
 }
-
-/// Lets the microtask flush and the mpv round trips settle.
-Future<void> settle() =>
-    Future<void>.delayed(const Duration(milliseconds: 300));

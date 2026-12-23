@@ -12,6 +12,8 @@ import 'dart:typed_data';
 import 'package:mpv_audio_kit/src/dsp/filter_tap_pipeline.dart';
 import 'package:test/test.dart';
 
+import '../../_helpers/wait_until.dart';
+
 void main() {
   test('analyzer-taps follows the listened labels', () async {
     final sets = <String>[];
@@ -126,8 +128,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(gets, 1, reason: 'one read for the new listener, then none');
     p.setIdle(false);
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(gets, greaterThan(3), reason: 'it polls again');
+    await waitUntil(() => gets > 3, reason: 'it polls again');
     p.setIdle(true);
     await Future<void>.delayed(const Duration(milliseconds: 10));
     gets = 0;

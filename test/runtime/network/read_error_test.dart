@@ -440,7 +440,13 @@ void main() {
             await serve();
             server.cutOnce['s5.aac'] = aac.length ~/ 2;
             server.refuseResume = true;
-            await playToEnd([Media(server.url('a.m3u8')), Media(shortPath)]);
+            await playToEnd([
+              Media(
+                server.url('a.m3u8'),
+                streamLavfOptions: const {'reconnect_delay_max': '1'},
+              ),
+              Media(shortPath),
+            ]);
             expect(ended, hasLength(1), reason: describe());
             expect(ended.single.skippedSegments, 1, reason: describe());
             expect(ended.single.readError, isFalse, reason: describe());

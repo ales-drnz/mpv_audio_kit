@@ -231,10 +231,13 @@ void main() {
       () async {
         final player = await buildPlayer();
         try {
+          // The output takes what the server gives at once: a stream that
+          // flows passes the point in well under a second.
+          await player.setAudioNullUntimed(true);
           final advanced = await seekAdvances(
             player,
             Media(server.url('plain.wav')),
-            budget: const Duration(seconds: 15),
+            budget: const Duration(seconds: 5),
           );
           expect(
             advanced,
@@ -256,6 +259,7 @@ void main() {
       () async {
         final player = await buildPlayer();
         try {
+          await player.setAudioNullUntimed(true);
           // Small chunk forces several bounded requests on the test file.
           final advanced = await seekAdvances(
             player,

@@ -84,8 +84,10 @@ void main() {
         () async {
           // Three runs of two track changes each: the race showed up in about
           // half of the prefetched changes.
-          for (var run = 0; run < 3; run++) {
-            final seen = await playThrough(prefetch: prefetch);
+          final runs = await Future.wait([
+            for (var run = 0; run < 3; run++) playThrough(prefetch: prefetch),
+          ]);
+          for (final (run, seen) in runs.indexed) {
             // The opening null cover precedes the first file.
             final perTrack = seen.where((e) => e.$3.isNotEmpty).toList();
             for (var i = 0; i < paths.length; i++) {

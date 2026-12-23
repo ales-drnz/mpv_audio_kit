@@ -13,6 +13,8 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/dsp/spectrum_pipeline.dart';
 import 'package:test/test.dart';
 
+import '../../_helpers/wait_until.dart';
+
 void main() {
   group('spectrum', () {
     test('an emit interval under 8 ms is polled every 8 ms', () async {
@@ -144,16 +146,14 @@ void main() {
             const SpectrumSettings(emitInterval: Duration(milliseconds: 10)),
           );
       final sub = p.fftStream.listen((_) {});
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(gets, greaterThan(2), reason: 'it polls while playing');
+      await waitUntil(() => gets > 2, reason: 'it polls while playing');
       p.setIdle(true);
       await Future<void>.delayed(const Duration(milliseconds: 20));
       gets = 0;
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(gets, 0, reason: 'idle, it read $gets times');
       p.setIdle(false);
-      await Future<void>.delayed(const Duration(milliseconds: 60));
-      expect(gets, greaterThan(2), reason: 'it polls again');
+      await waitUntil(() => gets > 2, reason: 'it polls again');
       await sub.cancel();
       await p.dispose();
     });

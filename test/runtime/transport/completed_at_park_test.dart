@@ -36,7 +36,9 @@ void main() {
           .firstWhere((c) => c)
           .timeout(const Duration(seconds: 15));
 
-      await player.open(Media(fixturePath), play: true);
+      await openAndWaitForLoad(player, fixturePath);
+      await player.seek(const Duration(seconds: 3));
+      await player.play();
       await completed;
       final completedAt = DateTime.now();
       final pause = await player.getRawProperty('pause');

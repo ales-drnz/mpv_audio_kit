@@ -32,12 +32,16 @@ void main() {
           Media(longFixture, extras: const {'n': 3}),
         ],
         index: 1,
-        play: true,
+        play: false,
       );
+      // From 3 s: a play() that resumed there instead of at the start shows.
+      await waitUntil(() => player.state.playback.duration > Duration.zero);
+      await player.seek(const Duration(seconds: 3));
+      await player.play();
       await waitUntil(
         () =>
             player.state.playback.playing &&
-            player.state.playback.position > const Duration(milliseconds: 500),
+            player.state.playback.position >= const Duration(seconds: 3),
       );
       return player;
     }

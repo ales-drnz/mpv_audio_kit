@@ -41,7 +41,12 @@ void main() {
       await disposed.timeout(const Duration(seconds: 10));
       // The held isolate leaves, and the late destroy runs, before the
       // shim is reset.
-      await Future<void>.delayed(const Duration(seconds: 4));
+      await waitUntil(
+        () => shim().counter('destroys') > 0,
+        timeout: const Duration(seconds: 20),
+        reason: 'the core was never destroyed',
+      );
+      await pumpEventQueue();
       await sub.cancel();
       // The replay of the value at the listen, and nothing after it.
       expect(late, [null], reason: 'the state changed after dispose');

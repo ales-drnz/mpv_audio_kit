@@ -27,6 +27,14 @@ void main() {
   runtimeSuite(() {
     late Player player;
     late TestDefaultBinaryMessenger messenger;
+
+    /// Until the changes mpv made so far have reached the state, and the
+    /// push that follows them the channel.
+    Future<void> settle() async {
+      await barrier(player);
+      await pumpEventQueue();
+    }
+
     final pushes = <Map<Object?, Object?>>[];
 
     setUp(() async {
@@ -106,7 +114,3 @@ void main() {
     });
   });
 }
-
-/// Lets the microtask flush and the mpv round trips settle.
-Future<void> settle() =>
-    Future<void>.delayed(const Duration(milliseconds: 300));
