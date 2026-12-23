@@ -1271,4 +1271,87 @@ void main() {
       expect(r.fire(), [const TryOpen(7)]);
     });
   });
+
+  group('an entry given up for a server without ranges', () {
+    // The core holds it past its first second: no seek reads it again, and
+    // to open it from its start would lose the place.
+    _Rig givenUp() {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 42));
+      expect(r.fire(), [TryHeld.effect]);
+      expect(r.run(r.m.unseekable(canReopen: false)), contains(GiveUp.effect));
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      return r;
+    }
+
+    test('opens from its start at play()', () {
+      final r = givenUp();
+      expect(r.run(r.m.play()), [const TryOpen(7)]);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.m.mode, RecoveryMode.open);
+      expect(r.m.resumeAt, Duration.zero);
+    });
+
+    test('opens from its start at retry()', () {
+      final r = givenUp();
+      expect(r.run(r.m.retry()), [const TryOpen(7)]);
+      expect(r.m.resumeAt, Duration.zero);
+    });
+  });
+
+  test('a live stream that drops every two seconds gives up in the end', () {
+    final r = _Rig()..m.giveUpAfter = const Duration(seconds: 40);
+    final start = r.clock;
+    var drops = 0;
+    while (r.m.wait.phase != NetworkWaitPhase.givenUp && drops < 100) {
+      drops++;
+      r.run(r.m.held(7, at: _s * 2));
+      while (r.timer != null &&
+          !r.fire().any((e) => e is TryHeld) &&
+          r.m.wait.phase != NetworkWaitPhase.givenUp) {}
+      if (r.m.wait.phase == NetworkWaitPhase.givenUp) break;
+      r.run(r.m.unseekable(canReopen: true));
+      r.run(r.m.opened(7));
+      for (var ms = 0; ms <= 2000; ms += 100) {
+        r.clock = r.clock.add(const Duration(milliseconds: 100));
+        r.run(r.m.progress(7, Duration(milliseconds: ms)));
+      }
+    }
+    expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+    expect(r.clock.difference(start), lessThan(const Duration(seconds: 50)));
+  });
+
+  group('wake()', () {
+    test('tries at once an attempt that waits', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      expect(r.run(r.m.wake()), [TryHeld.effect]);
+    });
+
+    test('leaves the attempt in course alone', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: _s * 20));
+      r.fire();
+      expect(r.m.wait.attempt, 1);
+      expect(r.m.wake(), isEmpty);
+      expect(r.m.wait.attempt, 1);
+    });
+
+    test('does nothing while paused, given up, or told to wait', () {
+      final paused = _Rig();
+      paused.run(paused.m.held(7, at: _s * 20));
+      paused.run(paused.m.pause());
+      expect(paused.m.wake(), isEmpty);
+
+      final spent = _Rig()..m.giveUpAfter = Duration.zero;
+      spent.run(spent.m.openFailed(7, NetworkCause.network));
+      spent.fire();
+      expect(spent.m.wait.phase, NetworkWaitPhase.givenUp);
+      expect(spent.m.wake(), isEmpty);
+
+      final told = _Rig();
+      told.run(told.m.held(7, at: _s * 20, retryAfter: _s * 60));
+      expect(told.m.wake(), isEmpty);
+    });
+  });
 }

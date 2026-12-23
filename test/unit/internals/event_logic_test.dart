@@ -784,6 +784,120 @@ void main() {
     expect(out, ['volume=50.0']);
   });
 
+  group('a node is sent again', () {
+    Future<List<String>> send(Object? first, Object? second) async {
+      final out = <String>[];
+      final logic = EventLogic(_Reader({}), (e) => out.add(e.toString()));
+      await logic.property('playlist', MpvFormat.mpvFormatNode, first);
+      await logic.property('playlist', MpvFormat.mpvFormatNode, second);
+      return out;
+    }
+
+    final bytes = Uint8List.fromList([1, 2]);
+    for (final (what, first, second) in <(String, Object?, Object?)>[
+      ('a value', {'a': 1}, {'a': 2}),
+      ('a key', {'a': 1}, {'b': 1}),
+      ('a null for no key', {'a': null}, {'b': null}),
+      ('one more key', {'a': 1}, {'a': 1, 'b': 2}),
+      ('one key less', {'a': 1, 'b': 2}, {'a': 1}),
+      ('a map for a list', {'a': 1}, [1]),
+      ('a list for a map', [1], {'a': 1}),
+      ('an item', [1, 2], [1, 3]),
+      ('one more item', [1], [1, 2]),
+      ('one item less', [1, 2], [1]),
+      (
+        'an item deep inside',
+        [
+          {
+            'a': [1],
+          },
+        ],
+        [
+          {
+            'a': [2],
+          },
+        ],
+      ),
+      (
+        'a byte',
+        {'d': bytes},
+        {
+          'd': Uint8List.fromList([1, 3]),
+        },
+      ),
+      (
+        'one more byte',
+        {'d': bytes},
+        {
+          'd': Uint8List.fromList([1, 2, 3]),
+        },
+      ),
+      (
+        'bytes for a list',
+        {'d': bytes},
+        {
+          'd': [1, 2],
+        },
+      ),
+    ]) {
+      test('for $what', () async {
+        expect(await send(first, second), hasLength(2));
+      });
+    }
+
+    test('not for an equal tree', () async {
+      Object? tree() => [
+        {
+          'a': 1,
+          'n': null,
+          'l': [1.5, 'x'],
+          'd': Uint8List.fromList([1, 2]),
+        },
+      ];
+      expect(await send(tree(), tree()), hasLength(1));
+    });
+  });
+
+  group('the wait of the pump', () {
+    EventLogic logic(List<String> out) =>
+        EventLogic(_Reader({}), (e) => out.add(_describe(e)));
+
+    test('is the cap with nothing held', () async {
+      final l = logic([]);
+      await l.property('volume', MpvFormat.mpvFormatDouble, 50.0);
+      expect(l.waitSeconds(5), 5);
+    });
+
+    test('ends with the window of a held clock value, which then goes '
+        'out', () async {
+      final out = <String>[];
+      final l = logic(out);
+      await l.property('time-pos', MpvFormat.mpvFormatDouble, 1.0);
+      await l.property('time-pos', MpvFormat.mpvFormatDouble, 1.1);
+      expect(out, ['time-pos=1.0']);
+      final wait = l.waitSeconds(5);
+      expect(wait, inInclusiveRange(0, 0.033));
+      expect(l.waitSeconds(0.0001), lessThanOrEqualTo(0.0001));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(l.waitSeconds(5), 0);
+      await l.idle();
+      expect(out, ['time-pos=1.0', 'time-pos=1.1']);
+      expect(l.waitSeconds(5), 5);
+    });
+
+    test('ends with the window of a held group', () async {
+      final out = <String>[];
+      final l = logic(out);
+      await l.property('audio-codec', MpvFormat.mpvFormatString, 'flac');
+      expect(l.waitSeconds(5), inInclusiveRange(0, 0.033));
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+      expect(l.waitSeconds(5), 0);
+      await l.idle();
+      expect(out, ['group audio-codec=flac']);
+      expect(l.waitSeconds(5), 5);
+    });
+  });
+
   test(
     'reads answered later through the sequencer give the native order',
     () async {
