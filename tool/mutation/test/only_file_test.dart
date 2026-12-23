@@ -45,5 +45,31 @@ void main() {
     for (final f in files) {
       expect(onlyFile(real, f), contains('<file>$f</file>'), reason: f);
     }
+    expect(files, containsAll(fileTests.keys));
+  });
+
+  test('a file with tests of its own runs those alone', () {
+    final real = File('hot_files.xml').readAsStringSync();
+    for (final MapEntry(key: file, value: tests) in fileTests.entries) {
+      expect(
+        onlyFile(real, file),
+        contains('>flutter test -x network $tests</command>'),
+        reason: file,
+      );
+    }
+  });
+
+  test('every test the mutants run exists', () {
+    final real = File('hot_files.xml').readAsStringSync();
+    for (final tests in [command(real).tests, ...fileTests.values]) {
+      for (final t in tests.split(' ')) {
+        expect(
+          FileSystemEntity.typeSync('../../$t'),
+          isNot(FileSystemEntityType.notFound),
+          reason: t,
+        );
+      }
+    }
+    expect(command(real).limit, 150);
   });
 }

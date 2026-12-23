@@ -11,7 +11,11 @@
 // Writes the html report to mutation-test-report. Never fails: the score
 // is read, not gated. MAK_MUTATION_CONFIG names another configuration.
 // --only keeps one file of the configuration: the workflow runs a job per
-// file. A file the configuration does not hold exits 2.
+// file. A file the configuration does not hold exits 2. A file of
+// [fileTests] runs its own tests in place of the command's.
+//
+// --tests <file> prints the tests the mutants of that file run, and
+// --limit the timeout in seconds, for the steps that measure them first.
 //
 // --score <log> reads the output of a run and prints the mutants detected,
 // a timeout among them: a mutant that hangs the tests past the timeout of
@@ -21,6 +25,18 @@
 import 'dart:io';
 
 import 'package:mutation_test/mutation_test.dart';
+
+/// The files whose own tests pin them: a pass takes seconds, and the rest of
+/// the suite does not read them.
+const fileTests = {
+  'lib/src/internals/entry_table.dart':
+      'test/unit/internals/entry_table_test.dart',
+  'lib/src/internals/recovery_machine.dart':
+      'test/unit/internals/recovery_machine_test.dart '
+      'test/unit/player/network_recovery_driver_test.dart',
+  'lib/src/player/recovery_driver.part.dart':
+      'test/unit/player/network_recovery_driver_test.dart',
+};
 
 Future<void> main(List<String> args) async {
   final scoreAt = args.indexOf('--score');
@@ -45,6 +61,12 @@ Future<void> main(List<String> args) async {
   var config =
       Platform.environment['MAK_MUTATION_CONFIG'] ??
       'tool/mutation/hot_files.xml';
+  final testsAt = args.indexOf('--tests');
+  if (testsAt >= 0 || args.contains('--limit')) {
+    final (:tests, :limit) = command(File(config).readAsStringSync());
+    stdout.writeln(testsAt < 0 ? limit : fileTests[args[testsAt + 1]] ?? tests);
+    return;
+  }
   final only = args.indexOf('--only');
   if (only >= 0) {
     final kept = onlyFile(File(config).readAsStringSync(), args[only + 1]);
@@ -79,11 +101,22 @@ String? onlyFile(String xml, String path) {
   final files = RegExp(r'<files>.*?</files>', dotAll: true);
   final block = files.firstMatch(xml);
   if (block == null || !block[0]!.contains('<file>$path</file>')) return null;
-  return xml.replaceRange(
+  final kept = xml.replaceRange(
     block.start,
     block.end,
     '<files>\n    <file>$path</file>\n  </files>',
   );
+  final own = fileTests[path];
+  return own == null ? kept : kept.replaceFirst(command(xml).tests, own);
+}
+
+/// The test files of the command of the configuration [xml], and its
+/// timeout in seconds.
+({String tests, int limit}) command(String xml) {
+  final m = RegExp(
+    r'<command [^>]*timeout="(\d+)"[^>]*>flutter test (?:-x \S+ )?([^<]+)<',
+  ).firstMatch(xml)!;
+  return (tests: m[2]!, limit: int.parse(m[1]!));
 }
 
 /// The mutants of a run, from its output [log]: every one, the detected

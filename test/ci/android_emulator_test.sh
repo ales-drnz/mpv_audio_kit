@@ -91,6 +91,10 @@ tries() { grep -cx "$1" "$FAKE/tries" || true; }
 t=media_session_test.dart
 k=android_remote_keys_test.dart
 
+emulator
+expect_eq 'API 34 runs the playback files' 'pass pass pass' \
+  "$(line smoke_test.dart) $(line codec_coverage_test.dart) $(line tls_handshake_test.dart)"
+
 emulator "$t=vm-timeout,pass"
 expect_eq 'flutter gave up on the app: tried again' pass "$(line $t)"
 expect_eq 'two tries' 2 "$(tries $t)"

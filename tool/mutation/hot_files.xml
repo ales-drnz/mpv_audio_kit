@@ -3,11 +3,14 @@
      mutation_test. Run from the root of the package (README.md). -->
 <mutations version="1.1">
   <files>
-    <file>lib/src/player/player.dart</file>
     <file>lib/src/player/mixins/player_dispatch.part.dart</file>
     <file>lib/src/internals/event_isolate.dart</file>
     <file>lib/src/internals/event_end_of_content.dart</file>
     <file>lib/src/internals/event_decoder.dart</file>
+    <file>lib/src/internals/event_properties.dart</file>
+    <file>lib/src/internals/entry_table.dart</file>
+    <file>lib/src/internals/recovery_machine.dart</file>
+    <file>lib/src/player/recovery_driver.part.dart</file>
   </files>
   <exclude>
     <!-- Comments, and the lines of logs and messages. -->
@@ -15,10 +18,11 @@
     <regex pattern="_internalLog\([^;]*;" dotAll="true"/>
     <regex pattern="debugLog\([^;]*;" dotAll="true"/>
   </exclude>
-  <!-- A pass of the command takes about a minute on the runner: a mutant
-       that hangs it counts as a timeout after five. -->
+  <!-- A mutant that hangs the command counts as a timeout, detected. The
+       workflow fails when a pass without mutants takes over a third of the
+       timeout: a slow pass would count as one too. -->
   <commands>
-    <command group="test" expected-return="0" working-directory="." timeout="300">flutter test -x network test/unit/internals test/unit/player test/unit/reactive test/unit/generated test/unit/types test/runtime/lifecycle/locale_invariant_test.dart test/runtime/lifecycle/locale_numeric_macos_test.dart test/runtime/setters/player_runtime_test.dart test/runtime/events/dispatch_entry_test.dart test/runtime/events/event_isolate_hang_path_test.dart test/runtime/lifecycle/dispose_timing_test.dart test/runtime/lifecycle/dispose_during_init_test.dart test/runtime/lifecycle/bring_up_refusals_test.dart</command>
+    <command group="test" expected-return="0" working-directory="." timeout="150">flutter test -x network test/unit/internals test/unit/player test/unit/reactive test/unit/generated test/unit/types test/runtime/lifecycle/locale_invariant_test.dart test/runtime/lifecycle/locale_numeric_macos_test.dart test/runtime/setters/player_runtime_test.dart test/runtime/events/dispatch_entry_test.dart test/runtime/events/event_isolate_hang_path_test.dart test/runtime/lifecycle/dispose_timing_test.dart test/runtime/lifecycle/dispose_during_init_test.dart test/runtime/lifecycle/bring_up_refusals_test.dart</command>
   </commands>
   <threshold failure="0">
     <rating over="80" name="A"/>

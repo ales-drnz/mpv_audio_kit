@@ -339,6 +339,14 @@ run android_owner_exit_test.dart
 run android_engine_exit_test.dart
 run media_session_test.dart
 run android_focus_foreground_test.dart
+# The player through the bundled libmpv: a file opens, plays and seeks, each
+# codec decodes and TLS connects. One phone is enough: the binary is the
+# same on every API.
+if [ "$api" = 34 ]; then
+  run smoke_test.dart
+  run codec_coverage_test.dart
+  run tls_handshake_test.dart
+fi
 # The media keys: the test prints "[key] KEYCODE_..." and waits for the
 # player to follow. Two ways, each with the tries of run (the keys go out
 # only once the test runs, so a try that never started sent none):

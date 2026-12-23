@@ -1,9 +1,8 @@
 name: Mutation
 
 # Mutation testing of the hot files of the player (tool/mutation): each
-# mutant of player.dart, player_dispatch, event_isolate,
-# event_end_of_content and event_decoder runs the unit and runtime tests
-# that cover it. A job per file: in one they took close to five hours.
+# mutant of the event files, the entry table and the network recovery runs
+# the unit and runtime tests that cover it. A job per file: in one they took close to five hours.
 # Reads, never gates: the jobs do not fail on mutants that live, and the
 # html report of each file is an artifact.
 
@@ -36,11 +35,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: player, file: lib/src/player/player.dart }
           - { name: player_dispatch, file: lib/src/player/mixins/player_dispatch.part.dart }
           - { name: event_isolate, file: lib/src/internals/event_isolate.dart }
           - { name: event_end_of_content, file: lib/src/internals/event_end_of_content.dart }
           - { name: event_decoder, file: lib/src/internals/event_decoder.dart }
+          - { name: event_properties, file: lib/src/internals/event_properties.dart }
+          - { name: entry_table, file: lib/src/internals/entry_table.dart }
+          - { name: recovery_machine, file: lib/src/internals/recovery_machine.dart }
+          - { name: recovery_driver, file: lib/src/player/recovery_driver.part.dart }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/flutter
@@ -67,12 +69,27 @@ jobs:
           pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink sink_name=ci_null norewinds=1
           pactl set-default-sink ci_null
-      # The lines the tests reach: mutants of the others are not run.
+      # The lines the tests reach: mutants of the others are not run. The
+      # same tests as the mutants', from hot_files.xml.
       - name: Coverage of the tests the mutants run
-        run: flutter test -x network --coverage test/unit/internals test/unit/player test/unit/reactive test/unit/generated test/unit/types test/runtime/lifecycle/locale_invariant_test.dart test/runtime/lifecycle/locale_numeric_macos_test.dart test/runtime/setters/player_runtime_test.dart test/runtime/events/dispatch_entry_test.dart
-      - name: Mutation test
         run: |
           dart pub get -C tool/mutation
+          tests="$(dart tool/mutation/bin/mutation.dart --tests ${{ matrix.file }})"
+          echo "TESTS=$tests" >> "$GITHUB_ENV"
+          flutter test -x network --coverage $tests
+      # A pass near the timeout would count sound mutants as detected.
+      - name: A pass without mutants
+        run: |
+          limit="$(dart tool/mutation/bin/mutation.dart --limit)"
+          SECONDS=0
+          flutter test -x network $TESTS | tail -1
+          echo "a pass takes $SECONDS s, the limit is $limit s"
+          if [ $((SECONDS * 3)) -gt "$limit" ]; then
+            echo "::error::a pass without mutants takes $SECONDS s, over a third of the $limit s limit"
+            exit 1
+          fi
+      - name: Mutation test
+        run: |
           dart tool/mutation/bin/mutation.dart --coverage coverage/lcov.info --only ${{ matrix.file }} | tee mutation.log
       # mutation_test counts a timeout as undetected: the score counts it
       # as detected, and the mutants no test reaches apart.

@@ -41,6 +41,7 @@ simulator() {
   mkdir -p "$FAKE/app/integration_test"
   touch "$FAKE/app/integration_test/a_test.dart" "$FAKE/app/integration_test/b_test.dart"
   for spec in "$@"; do tr , '\n' <<< "${spec#*=}" > "$FAKE/${spec%%=*}"; done
+  ${extra:-true}
   exit=0
   (cd "$FAKE/app" && env -u GITHUB_STEP_SUMMARY PATH="$bin:$PATH" UDID=sim MAK_LIBMPV_RELEASE=31 \
     MAK_ATTACH_DEADLINE=1 MAK_ATTACH_GRACE=0.1 MAK_ATTACH_POLL=0.1 \
@@ -72,6 +73,10 @@ expect_eq 'on a simulator erased' 1 "$(grep -c 'simctl erase sim' "$FAKE/xcrun")
 simulator b_test=never-attached,never-attached,never-attached,fail
 expect_eq 'a failure of the second pass is one' 'fail (launch-timeout, then re-pass)' "$(line b_test)"
 expect_eq 'red after it' 1 "$exit"
+
+touch_cost() { touch "$FAKE/app/integration_test/a_cost_test.dart"; }
+extra=touch_cost simulator
+expect_eq 'a measurement is not run, nor counted' '2 0' "$(wc -l < "$FAKE/tries" | tr -d ' ') $(tries a_cost_test)"
 
 MAK_PART=1/2 simulator b_test=fail
 expect_eq 'the first part runs its file alone' 'a_test 0' "$(tr '\n' ' ' < "$FAKE/tries")$exit"

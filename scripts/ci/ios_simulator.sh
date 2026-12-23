@@ -102,6 +102,8 @@ fi
 part=${BASH_REMATCH[1]} parts=${BASH_REMATCH[2]}
 n=0
 for f in integration_test/*_test.dart; do
+  # Measurements, run by hand on a device: smoke_test checks what they play.
+  case $f in *_cost_test.dart) continue ;; esac
   n=$((n + 1))
   [ $(((n - 1) % parts + 1)) -eq "$part" ] || continue
   run_file "$f" ''
