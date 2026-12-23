@@ -49,11 +49,17 @@ void main() {
     await r.close();
   }
 
-  Future<void> fetch(File target) => download(
+  // The idle limit of the hook unless a test needs a short one: the server
+  // answers on this isolate, and a machine that stops for longer than the
+  // limit would count as a body that stalls.
+  Future<void> fetch(
+    File target, {
+    Duration idleTimeout = const Duration(seconds: 60),
+  }) => download(
     url(),
     target,
     connectTimeout: const Duration(seconds: 2),
-    idleTimeout: const Duration(milliseconds: 300),
+    idleTimeout: idleTimeout,
     backoff: const Duration(milliseconds: 10),
   );
 
@@ -94,7 +100,10 @@ void main() {
       ok,
     ];
     final target = File('${tmp.path}/out');
-    await fetch(target).timeout(const Duration(seconds: 10));
+    await fetch(
+      target,
+      idleTimeout: const Duration(milliseconds: 300),
+    ).timeout(const Duration(seconds: 10));
     expect(requests, 2);
     expect(await target.readAsBytes(), body);
     stalled.complete();

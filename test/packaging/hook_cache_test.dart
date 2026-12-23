@@ -79,7 +79,6 @@ void main() {
       sha256Hex: expected ?? sha,
       cacheDir: Uri.directory(cache().path),
       connectTimeout: const Duration(seconds: 2),
-      idleTimeout: const Duration(milliseconds: 300),
       backoff: const Duration(milliseconds: 10),
     );
 
