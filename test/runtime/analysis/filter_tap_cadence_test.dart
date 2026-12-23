@@ -26,32 +26,48 @@ void main() {
       try {
         await player.setAudioEffects(const [EqualizerEffect()]);
         await openAndWaitForLoad(player, fixturePath);
-        final stamps = <Duration>{};
-        var frames = 0;
+        final stamps = <Duration>[];
         final sub = player.stream
             .tap(AudioFilter.equalizer, side: TapSide.post)
             .listen((f) {
-              frames++;
               stamps.add(f.timestamp);
             });
         try {
           await player.play();
-          await waitUntil(() => frames > 0, reason: 'no tap frame');
-          final from = frames;
+          await waitUntil(() => stamps.isNotEmpty, reason: 'no tap frame');
+          final from = stamps.length;
           await Future<void>.delayed(const Duration(seconds: 2));
-          final played = frames - from;
+          final played = stamps.length - from;
           // ignore: avoid_print
-          print('tap cadence: $played frames in 2 s, ${stamps.length} stamps');
+          print('tap cadence: $played frames in 2 s');
           // About 60 at 30 Hz; 20 when only the chain's writes count.
           expect(played, greaterThan(35));
-          expect(stamps.length, frames, reason: 'a slice is never repeated');
+
+          // The first slices are ahead: the tap has too little audio yet to
+          // go back to the position, and libmpv gives the newest it has.
+          // The position then passes over their stamps, now and then on the
+          // very sample of one, so a stamp may come twice in all. From the
+          // step back on each slice is later than the one before.
+          final back = [
+            for (var i = 1; i < stamps.length; i++)
+              if (stamps[i] <= stamps[i - 1]) i,
+          ];
+          expect(
+            back,
+            hasLength(lessThanOrEqualTo(1)),
+            reason: 'a slice repeated, or the tap went back while it played',
+          );
+          if (back case [final at]) {
+            expect(stamps[at], lessThan(stamps[at - 1]), reason: 'repeated');
+            expect(at, lessThan(10), reason: 'ahead past the start');
+          }
 
           // Paused, the position stands: the slice is not emitted again.
           await player.pause();
           await Future<void>.delayed(const Duration(milliseconds: 300));
-          final paused = frames;
+          final paused = stamps.length;
           await expectStays(
-            () => frames,
+            () => stamps.length,
             equals(paused),
             window: const Duration(seconds: 1),
             reason: 'frames while paused',
