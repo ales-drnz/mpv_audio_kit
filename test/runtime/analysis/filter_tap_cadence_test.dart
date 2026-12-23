@@ -79,5 +79,34 @@ void main() {
         await player.dispose();
       }
     }, timeout: const Timeout(Duration(seconds: 30)));
+
+    test('at 4x the tap reads more often', () async {
+      final player = await buildPlayer();
+      try {
+        await player.setAudioEffects(const [EqualizerEffect()]);
+        await player.setLoop(Loop.file);
+        await openAndWaitForLoad(player, fixturePath);
+        await player.setRate(4);
+        var frames = 0;
+        final sub = player.stream
+            .tap(AudioFilter.equalizer, side: TapSide.post)
+            .listen((_) => frames++);
+        try {
+          await player.play();
+          await waitUntil(() => frames > 0, reason: 'no tap frame');
+          final from = frames;
+          await Future<void>.delayed(const Duration(seconds: 2));
+          // ignore: avoid_print
+          print('tap cadence at 4x: ${frames - from} frames in 2 s');
+          // About 115, a read each 17 ms. A slice is 93 ms of audio, which
+          // 4x plays in 23: at the 33 ms of 1x, 60 frames and holes between.
+          expect(frames - from, greaterThan(70));
+        } finally {
+          await sub.cancel();
+        }
+      } finally {
+        await player.dispose();
+      }
+    }, timeout: const Timeout(Duration(seconds: 30)));
   });
 }

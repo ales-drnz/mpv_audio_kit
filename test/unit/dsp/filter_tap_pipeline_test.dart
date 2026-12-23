@@ -145,13 +145,16 @@ void main() {
     var period = Duration.zero;
     void Function()? tick;
     var rates = <String, int>{};
+    var speed = 1.0;
     late List<Duration> stamps;
+    late FilterTapPipeline pipeline;
 
     Future<void> settle() => pumpEventQueue();
 
     Future<void> listening(Future<void> Function() body) async {
       now = const Duration(seconds: 1);
       tick = null;
+      addTearDown(() => speed = 1.0);
       stamps = [];
       await runZoned(
         () async {
@@ -173,6 +176,7 @@ void main() {
             ),
             asyncSet: (name, value) async => 0,
           );
+          pipeline = p..setSpeed(speed);
           final subs = [
             for (final label in ['aek_equalizer_0', 'aek_volume_0'])
               p
@@ -211,7 +215,8 @@ void main() {
 
     Future<void> ticks(int n) async {
       for (var i = 0; i < n; i++) {
-        now += period;
+        // The position moves by the speed, the timer does not.
+        now += period * speed;
         tick!();
         await settle();
       }
@@ -230,6 +235,37 @@ void main() {
         expect(period, greaterThan(slice * (rate <= 48000 ? 0.3 : 0.6)));
       });
     }
+
+    for (final (rate, times) in [
+      (44100, 4.0),
+      (48000, 3.0),
+      (96000, 2.0),
+      (192000, 2.0),
+    ]) {
+      test('$rate Hz at ${times}x: each slice meets the one before', () async {
+        rates = {'aek_equalizer_0': rate};
+        speed = times;
+        await listening(() => ticks(20));
+        expect(stamps, hasLength(21));
+        final slice = Duration(microseconds: 4096 * 1000000 ~/ rate);
+        for (var i = 1; i < stamps.length; i++) {
+          expect(stamps[i] - stamps[i - 1], lessThan(slice), reason: '$i');
+        }
+        expect(period * times, greaterThan(slice * 0.6));
+      });
+    }
+
+    test('a speed set while it plays counts at once', () async {
+      rates = {'aek_equalizer_0': 96000};
+      await listening(() async {
+        await ticks(3);
+        expect(period, const Duration(milliseconds: 32));
+        pipeline.setSpeed(2);
+        expect(period, const Duration(milliseconds: 16));
+        pipeline.setSpeed(0.5);
+        expect(period, const Duration(milliseconds: 33));
+      });
+    });
 
     test('the highest rate of the tapped stages counts', () async {
       rates = {'aek_equalizer_0': 192000, 'aek_volume_0': 48000};

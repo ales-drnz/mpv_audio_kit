@@ -97,6 +97,8 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
 
     idle(_state.playback.playing);
     _reactives.playing.changes.listen(idle);
+    _filterTapPipeline.setSpeed(_state.settings.rate);
+    _reactives.rate.changes.listen(_filterTapPipeline.setSpeed);
     _loudnessScanPipeline.stream.listen((s) {
       _streams.lastLoudnessScan = s;
       _streams.loudnessScan.add(s);

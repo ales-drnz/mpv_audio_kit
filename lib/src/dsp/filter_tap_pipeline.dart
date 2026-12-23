@@ -29,7 +29,7 @@ const int _kMaxActiveTaps = 8;
 /// position.
 const int _kMaxSliceSamples = 4096;
 
-/// The shortest poll period, enough up to 384 kHz.
+/// The shortest poll period, enough up to 384 kHz at 1x, or 48 kHz at 8x.
 const Duration _kMinPollInterval = Duration(milliseconds: 8);
 
 /// Per-filter pre and post audio tap pipeline.
@@ -44,7 +44,8 @@ const Duration _kMinPollInterval = Duration(milliseconds: 8);
 ///      [_kMaxActiveTaps] of them. The list is one per process, so it
 ///      holds the labels of every player of this isolate.
 ///   2. polls `audio-tap-frames` every 33 ms, or more often when the
-///      stages run above 96 kHz ([_followRate]), while at least one
+///      stages run above 96 kHz or play faster than 1x
+///      ([_followRate]), while at least one
 ///      stream has a listener; parses the MAP_NODE into
 ///      per-stage [PcmFrame]s and dispatches them on broadcast
 ///      controllers keyed by `(label, side)`.
@@ -111,6 +112,10 @@ class FilterTapPipeline {
   // The period of the loop: [_pollInterval], or the shorter one the rate of
   // the stages asks for.
   late Duration _period = _pollInterval;
+  // The highest rate of the stages last read, 0 before any had audio, and
+  // the playback speed: together, the samples that play in a second.
+  int _rate = 0;
+  double _speed = 1;
 
   /// Returns a broadcast stream of PCM frames captured **before** the
   /// chain stage labelled [label] (e.g. `aek_equalizer_1`, see
@@ -140,6 +145,14 @@ class FilterTapPipeline {
       );
       return ctrl;
     }).stream;
+  }
+
+  /// Takes the playback speed (mpv's `speed`): the stages run before mpv
+  /// changes it, so at 2x twice their audio goes by between two reads.
+  void setSpeed(double speed) {
+    if (_disposed || speed == _speed) return;
+    _speed = speed;
+    _followRate();
   }
 
   /// Stops the poll loop while the core is idle (mpv's `core-idle`) and
@@ -246,7 +259,9 @@ class FilterTapPipeline {
     if (_disposed) return;
     if (rc < 0 || value is! Map) return;
     _parseRoot(value);
-    _followRate(_topRate(value));
+    final rate = _topRate(value);
+    if (rate > 0) _rate = rate;
+    _followRate();
   }
 
   void _parseRoot(Map<dynamic, dynamic> root) {
@@ -297,18 +312,21 @@ class FilterTapPipeline {
   }
 
   /// Polls often enough for each slice to meet the one before it at
-  /// [rate], the highest of the stages just read (0 when none had audio,
-  /// which changes nothing).
+  /// [_rate] and [_speed].
   ///
   /// A read holds [_kMaxSliceSamples] at most: 43 ms at 96 kHz, 21 ms at
   /// 192 kHz. Read every 33 ms, a stage at 192 kHz lost a third of its
   /// audio. The period is three quarters of a slice, so a late tick still
   /// finds the audio of the one before.
-  void _followRate(int rate) {
-    if (rate <= 0) return;
-    var period = Duration(milliseconds: _kMaxSliceSamples * 750 ~/ rate);
+  void _followRate() {
+    if (_rate <= 0) return;
+    // Clamped before the Duration: at 0.01x the period is seconds long.
+    final millis = _kMaxSliceSamples * 750 / (_rate * _speed);
+    var period = _pollInterval;
+    if (millis < period.inMilliseconds) {
+      period = Duration(milliseconds: millis.floor());
+    }
     if (period < _kMinPollInterval) period = _kMinPollInterval;
-    if (period > _pollInterval) period = _pollInterval;
     if (period == _period) return;
     _period = period;
     if (_loop.isArmed) _loop.rearm(period);
