@@ -322,8 +322,13 @@ void main() {
           expect(r['liveDurationMs']! as int, lessThanOrEqualTo(2000));
           expect(r['liveDurationMs']! as int, greaterThan(1500));
           // At the end it can stay one packet short of the fed audio, below
-          // the position the playhead reached.
-          expect(r['finalDurationMs']! as int, inInclusiveRange(1900, 2000));
+          // the position the playhead reached: mpv counts to the start of the
+          // last one, and its raw audio demuxer reads up to an eighth of a
+          // second in one (demux_raw.c), when the reader is behind the feed.
+          expect(
+            r['finalDurationMs']! as int,
+            inInclusiveRange(2000 - 125, 2000),
+          );
           expect(r['errors'], 0);
         },
         timeout: t,
