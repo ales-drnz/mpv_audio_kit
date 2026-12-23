@@ -1,151 +1,87 @@
 # Migrating to 0.9.0
 
-0.9.0 runs on libmpv-r30, which the build hook bundles, and on no other
-libmpv. An app that bundles its own needs a build of libmpv-scripts at
-libmpv-r30. A network error no longer ends the entry.
+You need to change your code if it does a `switch` over `PlayerError`, or if it reconnects by itself when the network drops. Everything else keeps building. The package needs Flutter 3.41 or later.
 
-## A network error keeps the entry
+## Add a case for NetworkError
 
-Up to 0.8 a connection that dropped in the middle of a track ended it,
-and a host that did not answer at the open failed the entry: in both
-cases the queue went on to the next one. The player now keeps the entry
-where it stopped and tries it again after 1, 2, 4 and then every 5
-seconds, until it plays again or 5 minutes passed. Then it pauses, on the
-entry.
-
-While the entry waits, `state.playback.playWhenReady` stays `true`,
-`state.network.buffering` is `true`, the playlist index does not move,
-and `state.network.wait` (`player.stream.networkWait`) tells the attempts
-and when the next one is due. A pause stops the attempts; `play()` or
-`retry()` tries at once, and after the give-up `retry()` plays again,
-unless the user paused since. A `seek()` or `seekToPercent()`
-of an entry that stopped while it played reads it again from the target.
-A seek of an entry that failed to open opens it at once from the target,
-also paused or after the give-up. A paused player stays paused. A stop,
-an open or a jump ends the wait.
-
-An entry whose server refuses to open it (a 401, a 403, a 429 or a 5xx)
-gets three attempts, about 7 seconds, and then the next one plays, as in
-0.8. When that one is refused too, or none comes after it, the player
-waits.
-
-An error of the content (a file that is not there, a 404, a file that is
-not audio) moves to the next entry as before.
-
-- To keep the 0.8 behavior: `setNetworkRecovery(NetworkRecovery.off)`.
-- To try for longer, or for ever:
-  `setNetworkRecovery(const NetworkRecovery(giveUpAfter: null))`.
-
-## NetworkError is a new PlayerError
-
-`player.stream.error` carries a `NetworkError` for each attempt that
-fails, and one with `givenUp: true` when the player gives up. The first
-error is not reported, so a blip the first attempt mends stays silent. A
-`switch` over `PlayerError` needs a case for it:
+A failed attempt to reach the network now has its own error:
 
 ```dart
 player.stream.error.listen((error) {
   switch (error) {
     case EndFileError():
-      print('Playback ended: ${error.message}');
-    case NetworkError():
-      print('Network: ${error.cause}, attempt ${error.attempt}');
+      showMessage('This track could not be played');
+    case NetworkError(): // new
+      break; // trying again, unless error.givenUp
     case LogError():
-      print(error.message);
+      log(error.message);
   }
 });
 ```
 
-A file that failed to open on the network is no `EndFileError` any more.
-Each attempt to open that fails still ends with an event on
-`player.stream.endFile` (`MpvEndFileReason.error`). Read
-`state.network.wait` before counting one as a failed entry or moving on.
+A track that fails to open because of the network used to arrive as an `EndFileError`. It is a `NetworkError` now. Each failed attempt still sends an `endFile` event with the reason `error`, so check `player.state.network.wait` before you count a track as failed or move on.
 
-## FFmpeg no longer retries a failed open
+## Remove your own reconnection code
 
-`reconnect_on_network_error` left the defaults of the global
-`stream-lavf-o` (now `reconnect=1,reconnect_delay_max=7,seg_max_retry=4`)
-and the keys `Media.httpChunkSize` adds. A connection that fails to open
-reaches the player at once, which waits for the network itself.
-`setNetworkRecovery(NetworkRecovery.off)` puts the key back, so a failed
-open is tried four more times, as in 0.8. With the recovery on, an app
-that wants FFmpeg's retries sets the key in `Media.streamLavfOptions`.
-`reconnect_on_network_error=0` no longer makes a dead server fail fast.
+Before, a dropped connection ended the track and the next one started. Now the track stays where it is, and the player reconnects by itself for up to five minutes. If your app reopened the track or seeked back to its position, delete that code, because the two would get in each other's way.
 
-## Flutter 3.41
+To tell the user what is going on, listen to `stream.networkWait`. The [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html) guide has an example.
 
-The package needs Flutter 3.41 or later, as up to 0.6. 0.7 lowered it to
-3.38.10 for flutter-webos, which now builds with Flutter 3.47.9 and webOS
-NDK 11.4.0 or later.
-
-## A smaller demuxer cache on phones and TVs
-
-On Android, iOS, tvOS, HarmonyOS, Tizen and webOS the demuxer cache
-starts at 64 MiB ahead and 16 MiB behind, in place of 150 and 50, as on
-the web. An Android app in the background holds about half the memory
-with it. The desktop keeps 150 and 50. To keep the 0.8 sizes:
+If you would rather keep the old behaviour:
 
 ```dart
-await player.setDemuxer(const DemuxerSettings());
+await player.setNetworkRecovery(NetworkRecovery.off);
 ```
 
-`const DemuxerSettings(...)` has the desktop sizes. To change one field
-and keep those of the platform, start from the state:
-`player.state.settings.demuxer.copyWith(...)`.
+## What behaves differently
 
-## Other changes
+These need no change in your code. Each one can be set back.
 
-- On Android `audioMediaRole` is on by default, as mpv-android sets it:
-  the output tags its content type as music. The usage stays media.
-  `setAudioMediaRole(false)` turns it off.
-- The network timeout is 15 seconds, in place of mpv's 60: a read that
-  hangs fails in time for the recovery. A server that takes longer to
-  answer, as one that prepares a transcode first, needs it back:
-  `setNetworkTimeout(const Duration(seconds: 60))`.
-- `seek()` while a file opens no longer throws `MpvCommandException`: the
-  playback starts at the target. An app that waited for the duration to
-  seek can stop waiting.
-- `PlayerApi` has two members more, `setNetworkRecovery` and `retry`, and
-  `PlayerStream` two streams more, `networkRecovery` and `networkWait`: a
-  fake that implements one of them adds its own, unless it has a
-  `noSuchMethod`.
+| What changed | To set it back |
+| :--- | :--- |
+| Phones and TVs cache 64 MiB ahead and 16 MiB behind, instead of 150 and 50 | `setDemuxer(const DemuxerSettings())` |
+| The network timeout is 15 seconds instead of 60. A server that prepares a file before it answers may need more | `setNetworkTimeout(const Duration(seconds: 60))` |
+| On Android, the sound is marked as music for the system | `setAudioMediaRole(false)` |
+
+`seek()` also works while a track is still opening, so there is no need to wait for the duration first.
+
+If your tests have a class that implements `PlayerApi` or `PlayerStream`, add the new members: `setNetworkRecovery` and `retry` to the first, `networkRecovery` and `networkWait` to the second.
 
 # Migrating to 0.8.0
 
-0.8.0 runs on libmpv-r27, which the build hook bundles, and on no other
-libmpv. An app that bundles its own needs a build of libmpv-scripts at
-libmpv-r27. 0.8.0 removes what 0.7.0 deprecated and changes a few
-signatures and defaults. Most apps change only the reads of the state.
+You need to change your code if it reads values such as `state.position` straight from the state, or if it plays from a server with a self-signed certificate. The analyzer points out the first case, but not the second.
 
-## TLS certificates are verified
+## Trust your own server
 
-`tls-verify` is on by default, as in mpv 0.42 and FFmpeg 9: an `https://`
-source must present a certificate a trusted root signed. 0.7 kept it off.
-A home server with a self-signed certificate (a Jellyfin or a NAS) now
-fails to open, with a certificate error on `player.stream.log`. The
-waveform and the loudness scan of that server fail the same way. The
-covers of the media session were verified before 0.8.0 too. `http://`
-sources, local files and SMB are not affected.
+The player now checks the certificate of every `https://` server, and a home server with a self-signed one fails to open. Save its certificate as a PEM file and tell the player to trust it, before you open a track:
 
-- Keep verification and trust the server: pass `setTlsExtraCaFile` a PEM
-  file with its certificate, or with the CA that signed it. The file is
-  trusted on top of the built-in roots, so every other server opens as
-  before.
-- Or trust only your own servers: `setTlsCaFile` replaces the built-in
-  roots with its file, and a server its file does not vouch for fails.
-- Or turn verification off, as 0.7 had it:
-  `Player(configuration: const PlayerConfiguration(tlsVerify: false))`,
-  or `setTlsVerify(false)` later.
+```dart
+await player.setTlsExtraCaFile('/path/to/nas.pem');
+```
 
-## The flat fields of PlayerState are gone
+If you would rather turn the check off, as it was in 0.7:
 
-Each value is read from its group: `state.position` is
-`state.playback.position`. The analyzer flags every read left. The
-streams of `player.stream` do not change, and `copyWith` still takes
-every field by its name.
+```dart
+final player = Player(
+  configuration: const PlayerConfiguration(tlsVerify: false),
+);
+```
 
-| Group | Its fields, `state.<field>` before 0.8.0 |
-| --- | --- |
+The player then accepts any certificate, so keep this for tests. The [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html) guide says more. Plain `http://`, local files and SMB are not affected.
+
+## Read the state from its groups
+
+The fields that 0.7.0 marked as deprecated are gone. Each value is now in one of six groups:
+
+```dart
+player.state.position // before
+player.state.playback.position // after
+```
+
+The streams do not change, so `player.stream.position` stays as it is. `copyWith` still takes every field by its name.
+
+| Group | Fields |
+| :--- | :--- |
 | `playback` | `playlist`, `playing`, `playWhenReady`, `completed`, `position`, `duration`, `seeking`, `seekable`, `partiallySeekable`, `percentPos`, `timeRemaining`, `playtimeRemaining`, `eofReached`, `audioPts`, `currentChapter`, `loop`, `shuffle`, `abLoopA`, `abLoopB`, `abLoopCount`, `remainingAbLoops` |
 | `network` | `buffering`, `buffer`, `bufferingPercentage`, `bufferDuration`, `demuxerCacheState`, `pausedForCache`, `demuxerViaNetwork`, `demuxerIdle`, `cacheSpeed`, `cacheBufferingState`, `readError`, `skippedSegments` |
 | `file` | `metadata`, `chapterMetadata`, `chapters`, `tracks`, `currentAudioTrack`, `audioParams`, `audioBitrate`, `coverArt`, `mediaTitle`, `fileFormat`, `fileSize`, `path`, `filename`, `streamPath`, `streamOpenFilename`, `playlistPath`, `currentDemuxer`, `demuxerStartTime` |
@@ -153,451 +89,312 @@ every field by its name.
 | `settings` | `volume`, `mute`, `volumeMax`, `volumeGain`, `volumeGainMin`, `volumeGainMax`, `rate`, `pitch`, `pitchCorrection`, `audioDelay`, `gapless`, `replayGain`, `audioEffects`, `spectrum`, `coverArtAuto`, `prefetchPlaylist`, `cache`, `demuxer`, `networkTimeout`, `tlsVerify`, `tlsCaFile`, `hlsBitrate`, `cookies`, `httpProxy`, `audioExclusive`, `audioMediaRole`, `audioBuffer`, `audioStreamSilence`, `audioNullUntimed`, `audioSpdif`, `audioSampleRate`, `audioFormat`, `audioChannels`, `audioClientName`, `audioDriver`, `mediaSession` |
 | `versions` | `mpvVersion`, `ffmpegVersion` |
 
-`dart fix` cannot rewrite these reads: a data-driven fix does not turn a
-getter into a chain of two.
+## Say when live PCM should play
 
-## Other changes
+`openPcmStream` used to play at once. It now follows `PlayerConfiguration.autoPlay`, which is off by default:
 
-| 0.7 | 0.8.0 |
-| --- | --- |
-| `openPcmStream(format)` plays at once | follows `PlayerConfiguration.autoPlay` (off by default): pass `play: true` |
-| `setMediaSession` throws `StateError` | throws `MediaSessionException`, a `PlayerException` whose `reason` is `notRootIsolate`, `otherPlayer` or `otherEngine` |
-| `setVolume` above 1000, `setVolumeGain`, `setVolumeGainMin`, `setVolumeGainMax` and `setVolumeMax` out of range throw `MpvCommandException` | throw `RangeError` before anything is written |
-| `setAbLoopCount(-1)` throws `ArgumentError` | throws `RangeError` (a subtype: `on ArgumentError` still catches it) |
-| `setAudioBuffer`, `setNetworkTimeout` and `setAudioSampleRate` out of mpv's range throw `MpvCommandException` | throw `RangeError` before anything is written: outside 0 to 10 s, below 0, and outside 0 to 768000 |
-| `class CoverArt`, `FftFrame`, `Loudness`, `LoudnessScan`, `MediaSession`, `MpvHookEvent`, `MpvLogEntry`, `PcmFrame`, `PlayerConfiguration`, `BandProcessor` | `final class`: they cannot be extended or implemented outside the package |
-| `class Player`, `class PlayerStream` | `interface class`: a fake still implements them, nothing extends them |
-| A fake that implements `PlayerApi` or `Player` overrides `stop()` and `openPcmStream(format, {bool play = true, ...})` | overrides `stop({bool keepPlaylist = false})` and `openPcmStream(format, {bool? play, ...})`, and implements `initialized` unless it has a `noSuchMethod` |
+```dart
+await player.openPcmStream(format); // before
+await player.openPcmStream(format, play: true); // after
+```
 
-A `switch` over `PlayerException` that lists every case needs a
-`MediaSessionException` case. An `on PlayerException` no longer catches
-the out-of-range values above: they are programming errors, checked before
-the call reaches libmpv. NaN still throws `ArgumentError`. The settings
-objects (`setReplayGain`, `setCache`, `setDemuxer`) still leave their ranges
-to mpv, which refuses a value with `MpvCommandException`.
+## Catch the new exceptions
+
+| Call | Before | Now |
+| :--- | :--- | :--- |
+| `setMediaSession`, when it cannot take the session | `StateError` | `MediaSessionException`, with a `reason` |
+| `setVolume` above 1000, `setVolumeMax`, `setVolumeGain`, `setVolumeGainMin`, `setVolumeGainMax`, `setAudioBuffer`, `setNetworkTimeout`, `setAudioSampleRate`, out of range | `MpvCommandException` | `RangeError` |
+| `setAbLoopCount(-1)` | `ArgumentError` | `RangeError` |
+
+`MediaSessionException` is a `PlayerException`, so a `switch` over `PlayerException` needs a case for it. A `RangeError` is not one, and an `on PlayerException` no longer catches it.
+
+## Update your test doubles
+
+A class that implements `PlayerApi` or `Player` needs the new signatures `stop({bool keepPlaylist = false})` and `openPcmStream(format, {bool? play, ...})`, and the new member `initialized`.
+
+`Player` and `PlayerStream` can be implemented but no longer extended. `CoverArt`, `FftFrame`, `Loudness`, `LoudnessScan`, `MediaSession`, `MpvHookEvent`, `MpvLogEntry`, `PcmFrame`, `PlayerConfiguration` and `BandProcessor` can be neither.
+
+# Migrating to 0.7.1
+
+You need to change your code if your app runs on Linux and people use its desktop controls for stop, repeat, shuffle or speed. A few apps also have to stop editing lists that come from the state.
+
+## Declare the actions of the Linux controls
+
+On Linux every control used to reach the player. Now only the ones in `MediaSession.actions` do, as on the other platforms. The default has play, pause, next, previous and seek. If you want the others too, list them all:
+
+```dart
+await player.setMediaSession(const MediaSession(
+  actions: {
+    MediaAction.play,
+    MediaAction.pause,
+    MediaAction.playPause,
+    MediaAction.next,
+    MediaAction.previous,
+    MediaAction.seek,
+    MediaAction.stop,
+    MediaAction.setRepeatMode,
+    MediaAction.setShuffle,
+    MediaAction.setPlaybackRate,
+  },
+));
+```
+
+## Copy a list before you change it
+
+The lists, maps and sets that mpv fills in the state throw `UnsupportedError` when you change them. Work on a copy:
+
+```dart
+state.file.chapters.sort(byTitle); // before
+final chapters = [...state.file.chapters]..sort(byTitle); // after
+```
+
+## Use dispose instead of quit
+
+`sendRawCommand(['quit'])` and `quit-watch-later` throw `ArgumentError`. Call `await player.dispose()`.
+
+## What behaves differently
+
+The bands of the spectrum move more slowly with the same settings. For the motion of 0.7.0 at 30 frames per second:
+
+```dart
+player.updateSpectrum((s) => s.copyWith(
+  attackSmoothing: 0.83,
+  releaseSmoothing: 0.24,
+));
+```
 
 # Migrating to 0.7.0
 
-0.7.0 runs on libmpv-r24, which the build hook bundles, and on no other
-libmpv. An app that bundles the default libmpv changes nothing; one that
-bundles its own needs a build of libmpv-scripts at libmpv-r24.
+You need to change your code if it creates a `PlayerState`, which mostly happens in tests. Reading the state the old way still works in 0.7, but the analyzer marks it as deprecated.
 
-## PlayerState in groups
+## Read the state from its groups
 
-`PlayerState` holds its values in six groups. The flat fields of 0.6
-still read the same values, deprecated: the analyzer points at each one,
-and they go in 0.8.0.
+`PlayerState` now has six groups: `playback`, `network`, `file`, `output`, `settings` and `versions`.
 
-| Group | What it holds | Some of its fields |
-| --- | --- | --- |
-| `playback` (`PlaybackState`) | transport, position, the playlist | `playing`, `position`, `duration`, `playlist`, `loop` |
-| `network` (`NetworkState`) | buffering, cache, read health | `buffering`, `buffer`, `demuxerCacheState`, `readError` |
-| `file` (`FileState`) | what mpv read from the current file | `metadata`, `tracks`, `audioParams`, `coverArt`, `path` |
-| `output` (`OutputState`) | the audio output in use | `audioOutParams`, `audioDevice`, `audioOutputState`, `currentAo` |
-| `settings` (`PlayerSettings`) | what the app asked of the player | `volume`, `rate`, `audioEffects`, `cache`, `mediaSession` |
-| `versions` (`LibraryVersions`) | libmpv and FFmpeg | `mpvVersion`, `ffmpegVersion` |
-
-| 0.6 | 0.7.0 |
-| --- | --- |
+| Before | Now |
+| :--- | :--- |
 | `player.state.position` | `player.state.playback.position` |
-| `player.state.volume` | `player.state.settings.volume` |
+| `player.state.buffering` | `player.state.network.buffering` |
 | `player.state.metadata` | `player.state.file.metadata` |
-| `PlayerState(volume: 50)` | `PlayerState(settings: PlayerSettings(volume: 50))` |
-| `state.copyWith(volume: 50)` | unchanged: `copyWith` takes the groups and every field |
+| `player.state.audioDevice` | `player.state.output.audioDevice` |
+| `player.state.volume` | `player.state.settings.volume` |
+| `player.state.mpvVersion` | `player.state.versions.mpvVersion` |
 
-The streams of `player.stream` do not change: `player.stream.position`
-stays as it is. The deprecation message of each flat field names its
-group, so `dart fix` is not needed: the message says the new path.
+The old fields are gone in 0.8.0. The chapter on 0.8.0 lists every field with its group.
 
-A field added in 0.7.0 is in its group only: `playback.durationEstimated`
-has no flat getter.
+## Create the state from its groups
 
-## Behavior changes
+```dart
+PlayerState(volume: 50) // before
+PlayerState(settings: PlayerSettings(volume: 50)) // after
+```
 
-- `playback.duration` is the entry's `waveformDurationHint` when FFmpeg
-  estimated mpv's duration from the bitrate (an MP3 without a Xing header,
-  ADTS AAC, a length a server guessed): such an estimate can be far off.
-  An exact duration still wins over the hint, and `player.stream.duration`
-  follows. `playback.durationEstimated` tells an estimate with no hint.
-- The same file loaded again (a playlist of one entry with
-  `Loop.playlist`) keeps its waveform and loudness scan: mpv no longer
-  decodes it again, and `player.stream.waveform` and
-  `player.stream.loudnessScan` no longer emit `null` in between. Another
-  file under the same path, or a pass that had not finished, is decoded
-  again as before.
-- On the web, a pause of the media session's `<audio>` element from
-  outside the page (the browser, a call, another app) follows
-  `MediaSession.interruptionPolicy`, as on iOS and Android. With the
-  default `pauseAndResume` the player pauses, and plays again when the
-  browser plays the element again; with `pauseOnly` it stays paused. 0.6
-  played on, as `keepPlaying` still does.
+`copyWith(volume: 50)` works as before.
+
+## What behaves differently
+
+- **The duration uses your hint more often.** When FFmpeg can only guess the duration from the bitrate, the player shows `Media.waveformDurationHint` instead, if you gave one.
+- **A track that repeats keeps its waveform.** `stream.waveform` and `stream.loudnessScan` no longer give `null` between one pass and the next.
+- **On the web, a pause from outside the page pauses the player.** The browser or a call can cause it. To play on as in 0.6, set `interruptionPolicy: InterruptionPolicy.keepPlaying` in the `MediaSession`.
 
 # Migrating to 0.6.2
 
-0.6.2 runs on libmpv-r21, which the build hook bundles, and on no other
-libmpv. An app that bundles the default libmpv changes nothing.
+Your code keeps building. Read on if your app gives lists or `params` to the effects, or if it runs on the web.
 
-## A libmpv of another release fails
+## What behaves differently
 
-An app that bundles its own libmpv (the `libmpv` user define) or passes
-one to `MpvAudioKit.ensureInitialized` must give a build of libmpv-scripts
-at libmpv-r21: its `mpv-version` ends with `+r21`.
-
-| 0.6.1 | 0.6.2 |
-| --- | --- |
-| Another release, or upstream mpv, played with a warning on `internalLog` | A `Player` fails to start with a `PlayerInitException` that names the release it found |
-| A web module of another release was refused by its ABI only | It is refused by its release too |
-
-A GPL build with Rubber Band is built from the same release, with
-`LIBMPV_GPL=1`.
-
-## Behavior changes
-
-- `AechoEffect.withTaps`, `ChorusEffect.withVoices` and
-  `CompandEffect.withTransferPoints` throw `ArgumentError` on an empty
-  list, instead of returning a copy that mpv refuses. Turn the effect off
-  with `enabled: false`.
-- A key of `params` that is no option name throws `ArgumentError` before
-  the state changes. Before, the state held the new chain while mpv kept
-  the old one.
-- On the web the demuxer cache starts at 64 MiB ahead and 16 MiB behind,
-  in place of 150 and 50. `setDemuxer` sets other sizes.
-- On the web `setAudioSampleRate` throws `StateError` for a rate the
-  browser refuses, and the output stays at the rate before.
+- **Empty lists are refused.** `AechoEffect.withTaps`, `ChorusEffect.withVoices` and `CompandEffect.withTransferPoints` throw `ArgumentError`. To turn the effect off, use `enabled: false`.
+- **Unknown effect options are refused.** A key of `params` that is not the name of an option throws `ArgumentError`.
+- **On the web, the cache is smaller.** It holds 64 MiB ahead and 16 MiB behind, instead of 150 and 50. `setDemuxer` sets other sizes.
+- **On the web, a sample rate can be refused.** `setAudioSampleRate` throws `StateError` when the browser does not accept the rate, and the sound goes on at the old one.
 
 # Migrating to 0.6.0
 
-0.6.0 adds the web and needs libmpv-r20, which the build hook bundles. Most
-apps change nothing. These are the cases that need a change.
+You need to change your code if it uses `RubberbandEffect` or `Hook.load`, or if several Flutter engines of your app use the media session. The package needs Flutter 3.41 or later.
 
-## Flutter 3.41
+## Replace RubberbandEffect
 
-The package needs Flutter 3.41 or later, for the web assets it ships.
+The bundled libmpv is now LGPL, and Rubber Band is GPL. `RubberbandEffect`, its `Rubberband*` enums and `AudioFilter.rubberband` are gone.
 
-## Hook.prefetch
+| Before | Now |
+| :--- | :--- |
+| `RubberbandEffect(pitch: p)` | `player.setPitch(p)` |
+| `RubberbandEffect(tempo: t)` | `player.setRate(t)`, or `AtempoEffect(tempo: t)` among the effects |
+| `RubberbandEffect(pitch: p, tempo: t)` | `AsetrateEffect` with `AresampleEffect`, which change pitch and speed together, then `AtempoEffect` to correct the speed |
+| `formant`, `transients`, `window` and the other options | Nothing equivalent |
 
-With `setPrefetchPlaylist(true)`, mpv opens the next entry ahead of time.
-On libmpv-r20 it runs a hook of its own for that early open,
-`Hook.prefetch`, while the current entry keeps playing, and `Hook.load`
-runs once per entry, when it starts.
+If your app saves its effects by name, `AudioFilter.values.byName('rubberband')` now throws `ArgumentError`. Skip that effect, or replace it, when you read a saved list.
 
-| 0.5.x | 0.6.0 |
-| --- | --- |
-| `Hook.load` ran for the early open and again when the entry started | `Hook.prefetch` runs for the early open, `Hook.load` once at the start |
-| An exhaustive `switch` over `Hook` | Add the `Hook.prefetch` case |
-| A `Hook.load` listener that rewrites `stream-open-filename` for the prefetch | Register `Hook.prefetch` too and rewrite `prefetch-open-filename`; `prefetch-playlist-entry-id` names the entry |
+## Handle Hook.prefetch
 
-`setSourceResolver` handles both hooks: an app that resolves URLs through
-it needs no change. Its resolver now runs for the next entry while the
-current one plays; a URL it returns after the entry started, or after the
-entry left the next place, is dropped with a warning on `internalLog`.
+With `setPrefetchPlaylist(true)`, the next track opens while the current one still plays. That early open used to run `Hook.load`, and now has a hook of its own, `Hook.prefetch`. `Hook.load` runs once for each track, when it starts.
 
-## One OS media session per process
+- A `switch` over `Hook` needs the new case.
+- If you rewrite the URL in `Hook.load`, register `Hook.prefetch` as well. There the property to write is `prefetch-open-filename` instead of `stream-open-filename`.
 
-The OS media session is one per process. The first Flutter engine that
-enables it owns it until it disables it or detaches, on every platform, and
-the commands go to it. `setMediaSession` in another engine (an add-to-app
-screen, a background task) throws `StateError` instead of taking the
-session over.
+If you use `setSourceResolver`, there is nothing to change.
 
-## The reconnect defaults are mpv's global stream-lavf-o
+## Use the media session from one engine
 
-The player retries a dropped HTTP connection through mpv's global
-`stream-lavf-o` (`reconnect=1,reconnect_delay_max=7,`
-`reconnect_on_network_error=1,seg_max_retry=4` in 0.6.0, without
-`reconnect_on_network_error` since 0.9.0). Setting `stream-lavf-o`
-with `setRawProperty` replaces them. To add a key and keep them:
+The first Flutter engine that calls `setMediaSession` keeps the session until it turns it off or closes. In any other engine, such as a second screen in a native app, the call throws a `StateError`. Since 0.8.0 it is a `MediaSessionException`.
+
+## Keep the reconnect options
+
+This concerns you only if you set `stream-lavf-o` with `setRawProperty`. The options that make the player reconnect are now in that property, and writing it removes them. Add yours instead:
 
 ```dart
-await player.sendRawCommand(['change-list', 'stream-lavf-o', 'add', 'timeout=5000000']);
+await player.sendRawCommand(
+  ['change-list', 'stream-lavf-o', 'add', 'timeout=5000000'],
+);
 ```
 
-`Media.streamLavfOptions` adds options for one entry, on top of them.
+For a single track, use `Media.streamLavfOptions`.
 
-## A libmpv through the user define
+## What behaves differently
 
-An app that bundles a libmpv through the build hook's `libmpv` user
-define gets a warning on `internalLog` when it is older than libmpv-r20 or
-lacks one of its patches, naming what each missing patch costs. It still
-plays. 0.6.2 refuses such a libmpv: see Migrating to 0.6.2.
+- **Problems inside the package have their own stream.** They arrive on `stream.internalLog` instead of `stream.log` and `stream.error`.
+- **`endFile` describes the track that ended.** Read the track, position and duration from the event, because the state may already be on the next one.
 
-## RubberbandEffect
+# Migrating to 0.5.2
 
-libmpv-r20 is LGPL, version 3 or later, and leaves out Rubber Band, which
-is GPL. `RubberbandEffect`, the `Rubberband*` enums (`RubberbandPitch`,
-`RubberbandTransients` and the others) and `AudioFilter.rubberband` are
-gone.
+Most apps change nothing. Read on if your app relied on calls that failed in silence, saves resume points together with effects, or plays on Android after its activity closes.
 
-| 0.5.x | 0.6.0 |
-| --- | --- |
-| `RubberbandEffect(pitch: p)` | `setPitch(p)`: mpv resamples and corrects the tempo with `scaletempo2` |
-| `RubberbandEffect(tempo: t)` | `setRate(t)` with `setPitchCorrection(true)`, the default, or `AtempoEffect(tempo: t)` in the chain |
-| `RubberbandEffect(pitch: p, tempo: t)` in the chain | `AsetrateEffect` with `AresampleEffect` changes pitch and speed together; follow it with `AtempoEffect` to set the tempo apart |
-| `formant`, `transients`, `window` and the other options | No LGPL equivalent |
+## Handle the calls that now throw
 
-To keep Rubber Band, build libmpv yourself with libmpv-scripts' GPL option
-(`LIBMPV_GPL=1`), bundle it with the build hook's `libmpv` user define and
-write the stage as `RawAudioEffect('lavfi-rubberband=pitch=1.0594')`. That
-library is GPL, version 3 or later: an app that ships it has to be
-distributed under the GPLv3, with its source (README, Licenses).
+| Call | What it throws |
+| :--- | :--- |
+| `setSystemVolume` outside 0 to 100 | `RangeError` |
+| `addAudioTrack` and `removeAudioTrack`, when mpv refuses | `MpvCommandException` |
+| An effect value that FFmpeg cannot use safely | `ArgumentError` |
+| `setMediaSession` outside the root isolate | `StateError`, and `MediaSessionException` since 0.8.0 |
 
-### Saved effect chains
+`openAll` now fails as a whole. If mpv refuses one track, the ones already added are removed.
 
-An app that stores chains and maps them back to typed effects by filter
-name no longer finds `rubberband`: `AudioFilter.values.byName('rubberband')`
-throws `ArgumentError`. Drop the stage or map it to one of the above when
-it reads a saved chain. A `rubberband` stage that reaches mpv, as a
-`RawAudioEffect`, is an unknown filter on the bundled libmpv: with a
-file loaded, `setAudioEffects` throws `MpvCommandException` and keeps the
-last chain mpv accepted; without one, the error comes at the next load,
-on `stream.error`.
+## What behaves differently
 
-## Behavior changes
+- **On Android, players stop when their Flutter engine is destroyed.** To play on after the activity closes, keep the engine alive.
+- **A-B loop points belong to one track.** They go back to `null` when it ends, so set them again on the next.
+- **Resume points no longer hold the effects.** Save the effects yourself and set them when the app starts.
+- **`audioDriver` starts as `''`** instead of `'auto'`. Both mean the automatic choice.
+- **A missing audio device is reported.** The player still goes on in silence, and now sends a `LogError` on `stream.error`.
 
-- The event isolate's own diagnostics (an event it could not decode, a
-  property it could not read) go to `internalLog`, not to `stream.log` and
-  `stream.error`.
-- `endFile` carries the media, position and duration of the entry that
-  ended, instead of leaving them to `state`, which has already moved on in
-  a playlist. Its `readError` and `skippedSegments`, and the same fields of
-  `PlayerState` at the park, tell an entry cut short by a read error.
-- An app on the web serves its page cross-origin isolated (the Web topic,
-  doc/web.md). Nothing changes on the other platforms.
+If your tests have a class that implements `PlayerApi`, add `insert` and the `keepCurrent` parameter of `clearPlaylist`.
 
 # Migrating to 0.5.0
 
-0.5.0 changes how audio effects are described and how libmpv reaches your
-app. Most apps only need the first section.
+Most apps have something to change here. Start with the effects if you use them, then go through the renames and the exceptions. The analyzer points out most of it. Building for iOS needs Flutter 3.47.4 or later, and the other platforms Flutter 3.38.
 
-## Audio effects are an ordered list
+## Turn AudioEffects into a list
 
-The `AudioEffects` bundle, one field per filter applied in a fixed order,
-is gone. The effects chain is now a `List<AudioEffect>`, applied in list
-order, where the same filter can appear more than once.
-
-| 0.4 | 0.5 |
-|---|---|
-| `AudioEffects(...)` | `[...]`, a `List<AudioEffect>` |
-| `EqualizerSettings`, `AcompressorSettings`, … | `EqualizerEffect`, `AcompressorEffect`, … |
-| `level_in`, `balance_in`, `start_periods` | `levelIn`, `balanceIn`, `startPeriods` |
-| `enabled: true` on every effect | `enabled` defaults to `true` |
-| `AudioEffects(custom: ['lavfi-...'])` | `RawAudioEffect('lavfi-...')` anywhere in the list |
-| `e.updateBass((b) => ...)` | map the list (see below) |
-| `state.audioEffects.bass` | `state.audioEffects.whereType<BassEffect>()` |
-| `AudioEffect.equalizer` (filter id) | `AudioFilter.equalizer` |
-| `LoudnormSettings(I: -16, TP: -1, LRA: 11)` | `LoudnormEffect(i: -16, tp: -1, lra: 11)` |
-| enum members like `lr_to_ms`, `LUFS` | `lrToMs`, `lufs` |
-| both spellings of an option (`f` and `frequency`, `g` and `gain`) | the longer one only: `frequency`, `gain` |
-
-ffmpeg names some options twice, and 0.4 had a field for each spelling.
-0.5 keeps one field per option, the longer name: `BassEffect(g: 3)` is
-`BassEffect(gain: 3)`, and likewise `w` and `width`, `t` and `widthType`
-on the equalizer family, and the short aliases of `afade`, `afftdn`,
-`dynaudnorm`, `speechnorm` and the others. The analyzer names each one.
-
-Setting a chain:
+The `AudioEffects` bundle had one field for each effect, in a fixed order. Effects are now a list, applied in the order you write them, and the same effect can appear twice.
 
 ```dart
-// 0.4
+// before
 await player.setAudioEffects(const AudioEffects(
   bass: BassSettings(enabled: true, g: 3),
   acompressor: AcompressorSettings(enabled: true, threshold: 0.1),
 ));
 
-// 0.5: list order is chain order
+// after
 await player.setAudioEffects(const [
   BassEffect(gain: 3),
   AcompressorEffect(threshold: 0.1),
 ]);
 ```
 
-Changing one stage, for example from a slider:
+To change one effect, for example from a slider, map the list:
 
 ```dart
-// 0.4
+// before
 await player.updateAudioEffects(
   (e) => e.updateBass((b) => b.copyWith(g: gain)),
 );
 
-// 0.5
-await player.updateAudioEffects((fx) => [
-  for (final e in fx) e is BassEffect ? e.copyWith(gain: gain) : e,
+// after
+await player.updateAudioEffects((effects) => [
+  for (final e in effects) e is BassEffect ? e.copyWith(gain: gain) : e,
 ]);
 ```
 
-When you keep several stages of one filter, address them by position:
+The names changed too:
 
-```dart
-await player.updateAudioEffects((fx) => [
-  for (final (i, e) in fx.indexed)
-    i == index ? (e as EqualizerEffect).copyWith(gain: gain) : e,
-]);
-```
+| Before | Now |
+| :--- | :--- |
+| `EqualizerSettings`, `AcompressorSettings` and the others | `EqualizerEffect`, `AcompressorEffect` and so on |
+| `level_in`, `balance_in`, `start_periods` | `levelIn`, `balanceIn`, `startPeriods` |
+| `lr_to_ms`, `LUFS` and other enum values | `lrToMs`, `lufs` |
+| `LoudnormSettings(I: -16, TP: -1, LRA: 11)` | `LoudnormEffect(i: -16, tp: -1, lra: 11)` |
+| Short names of an option that has two, such as `f`, `g`, `w`, `t` | The long name: `frequency`, `gain`, `width`, `widthType` |
+| `enabled: true` on every effect | Not needed, `enabled` is `true` by default |
+| `AudioEffects(custom: ['lavfi-...'])` | `RawAudioEffect('lavfi-...')` anywhere in the list |
+| `setAudioEffects(const AudioEffects())` | `setAudioEffects(const [])` |
+| `state.audioEffects.bass` | `state.audioEffects.whereType<BassEffect>()`, and `state.settings.audioEffects` since 0.7.0 |
+| `AudioEffect.equalizer`, the name of a filter | `AudioFilter.equalizer` |
+| `AudioEffectsX.active` | Gone: every effect in the list has `filter` and `enabled` |
+| `AfCommand` | Gone |
 
-A change that only touches runtime-tunable parameters and keeps the list's
-shape still updates the running filter graph live. Adding, removing,
-reordering or toggling a stage rebuilds the chain, as enabling or
-disabling a slot did before.
-
-Disabling keeps the stage and its settings, as before:
-
-```dart
-await player.updateAudioEffects((fx) => [
-  for (final e in fx) e is BassEffect ? e.copyWith(enabled: false) : e,
-]);
-```
-
-Clearing the chain: `setAudioEffects(const [])` instead of
-`setAudioEffects(const AudioEffects())`.
-
-A chain mpv refuses now throws `MpvCommandException` and leaves the state
-on the last list mpv accepted, also when the refusal comes from building
-the filter graph (a bad value in a `RawAudioEffect`), which 0.4 did not
-report. An `updateAudioEffects` that is not awaited can therefore end in an
-unhandled error. With no file loaded there is no graph yet, and such a
-value surfaces at the next load on `stream.error`.
-
-### Taps and the loudness meter
-
-`stream.tap` takes the filter as an `AudioFilter` and, when the filter
-appears more than once, which occurrence (0 for the first, disabled stages
-included):
+`stream.tap` takes an `AudioFilter`, and an `instance` when the same effect is in the list more than once:
 
 ```dart
 player.stream.tap(AudioFilter.equalizer, instance: 1, side: TapSide.post);
 ```
 
-The live loudness meter reads the first enabled `Ebur128Effect` of the chain
-with its `metadata` option on:
+`stream.loudnessMeter` needs `Ebur128Effect(metadata: true)` in the list.
 
-```dart
-await player.updateAudioEffects(
-  (fx) => [...fx, const Ebur128Effect(metadata: true)],
-);
-```
+## Rename types and streams
 
-`AudioEffectsX.active` is gone: every stage has a `filter` (its
-`AudioFilter`, `null` for a `RawAudioEffect`) and an `enabled` flag.
-The `AfCommand` record is no longer public.
-
-## One family of exceptions
-
-A call that fails at libmpv or at its source now throws a sealed
-`PlayerException`. Invalid arguments are programming errors and still
-throw `ArgumentError` or `RangeError`, and enabling the media session on a
-second player throws `StateError`.
-
-| 0.4.x | 0.5.0 |
-| --- | --- |
-| `MpvException` | `MpvCommandException`, same `name`, `code` and `message` |
-| `StateError` on a disposed player | `PlayerDisposedException` |
-| `StateError` or `MpvLibraryException` when libmpv fails to start | `PlayerInitException` |
-| `StateError` on an unreadable `content://` | `SourceException` |
-| a missing `asset://` passed on to mpv | `SourceException` |
-
-Other changes to handle:
-
-- `next()`, `previous()`, `nextPlaylist()` and `previousPlaylist()` return
-  `Future<bool>`: `false` when there is no track to go to.
-- `jump()`, `remove()`, `move()` and `replace()` throw `RangeError` for an
-  index out of range. `jump()` used to do nothing.
-- `setVolume()` throws `RangeError` for a negative volume, `setRate()` and
-  `setPitch()` outside `[0.01, 100]`. Invalid arguments are checked before
-  the player finishes starting.
-- `stop()`, `setShuffle()`, `reloadAudio()`, `rescanExternalFiles()` and
-  `writeResumeConfig()` throw `MpvCommandException` when mpv rejects them,
-  like the other methods.
-- `sendRawCommand()` throws `ArgumentError` for a command that writes `af`
-  or `pause`: `af` and `af-command`, `set`, `cycle`, `change-list` and the
-  like, also after `no-osd` and through `options/`, and `loadfile` with
-  `af` or `pause` in its options. An idiom such as
-  `sendRawCommand(['cycle', 'pause'])` now throws: use `play()`, `pause()`
-  and the effects API. `setRawProperty()` also rejects `options/af` and
-  `file-local-options/pause`, not only `af` and `pause`.
-
-## Renamed types and streams
-
-The `Mpv` prefix now marks only types that carry mpv's own data
-(`MpvError`, `MpvLogEntry`, `MpvHookEvent`, `MpvTrack`,
-`MpvFileEndedEvent`, `MpvEndFileReason`, `MpvCommandException`).
-`MpvPlaybackState` keeps it so it doesn't clash with audio_service's
-`PlaybackState`.
-
-| 0.4.x | 0.5.0 |
-| --- | --- |
+| Before | Now |
+| :--- | :--- |
 | `MpvPlayerError` | `PlayerError` |
 | `MpvEndFileError`, `MpvEndFileErrorX` | `EndFileError`, `EndFileErrorX` |
 | `MpvLogError` | `LogError` |
 | `MpvPrefetchState` | `PrefetchState` |
 | `player.stream.loudness` | `player.stream.loudnessScan` |
+| `player.spectrumSettings` | `player.state.spectrum`, and `player.state.settings.spectrum` since 0.7.0 |
 
-`player.stream.tap(...)` is now a method taking an `AudioFilter` and an
-`instance`, see [Taps and the loudness meter](#taps-and-the-loudness-meter).
+`setSpectrum`, `updateSpectrum` and `setLogLevel` return `void`, so remove the `await`.
 
-## Synchronous spectrum and log level
+## Catch PlayerException
 
-`setSpectrum`, `updateSpectrum` and `setLogLevel` return `void`: remove the
-`await`. The spectrum settings moved from `player.spectrumSettings` to
-`player.state.spectrum`, and still stream on `player.stream.spectrum`.
+Every call that fails while it runs now throws a `PlayerException`, which has these kinds:
 
-## State streams start from the current value
+| Before | Now |
+| :--- | :--- |
+| `MpvException` | `MpvCommandException` |
+| `StateError` on a disposed player | `PlayerDisposedException` |
+| `StateError` or `MpvLibraryException` when libmpv does not start | `PlayerInitException` |
+| `StateError` for a `content://` that cannot be read | `SourceException` |
+| No error for a missing `asset://` | `SourceException` |
 
-Every state stream of `player.stream` now gives a new subscriber the
-current value first, then the changes. Event streams (`seekCompleted`,
-`endFile`, `error`, `log`, `internalLog`, `hook`, `mediaSessionCommands`,
-`fft`, `pcm`, `loudnessMeter`, taps) are unchanged.
+Some calls that failed in silence now throw:
 
-- `initialData: player.state.x` in a `StreamBuilder` is no longer needed.
-- `stream.x.first` returns the current value. To wait for the next change,
-  use `stream.x.skip(1).first`. `firstWhere` with a condition works as
-  before, but returns at once when the current value already matches.
-- `playbackState` used to replay only to its first subscriber; now every
-  subscriber gets it.
+- `jump()`, `remove()`, `move()` and `replace()` throw `RangeError` for an index that does not exist.
+- `setVolume()` throws `RangeError` for a negative value, and `setRate()` and `setPitch()` outside 0.01 to 100.
+- `stop()`, `setShuffle()`, `reloadAudio()`, `rescanExternalFiles()`, `writeResumeConfig()` and `setAudioEffects()` throw `MpvCommandException` when mpv refuses.
+- `sendRawCommand()` throws `ArgumentError` for commands that change `af` or `pause`. Use `play()`, `pause()` and `setAudioEffects()`.
 
-## libmpv comes from a build hook
+`next()`, `previous()`, `nextPlaylist()` and `previousPlaylist()` return `false` when there is no track to go to.
 
-The package now fetches libmpv through a Dart build hook instead of
-Gradle, CocoaPods, SwiftPM and CMake. Nothing changes in a normal app, but:
+## Check the streams you wait on
 
-- The minimum is Dart 3.10 and Flutter 3.38. Building for iOS needs
-  Flutter 3.47.4 or later: older releases mark the bundled framework for
-  an iOS version below the library's 15.0, and the hook stops the build.
-- The first build of each target downloads libmpv, so it needs network
-  access. There is no libmpv for 32-bit x86 Android emulators or 32-bit
-  Linux, so building for them stops with an error.
-- The bundled file is `libmpv_audio_kit.so`, `mpv_audio_kit.dll` or
-  `libmpv_audio_kit.framework`, so it no longer collides with media_kit's
-  `libmpv` or with the plugin's own framework. Scripts or build steps that
-  looked for `libmpv.so` in your app need the new name.
-- To build without network, save the release's libmpv and point the
-  `libmpv` user define at it in your app's `pubspec.yaml`:
+State streams now give the current value first, then the changes. You can drop `initialData` from a `StreamBuilder`, but code that waits for the next change needs one more step:
 
-  ```yaml
-  hooks:
-    user_defines:
-      mpv_audio_kit:
-        libmpv: path/to/the/saved/libmpv
-  ```
+```dart
+await player.stream.duration.first; // before
+await player.stream.duration.skip(1).first; // after
+```
 
-  A directory holds files named like the release assets, one per target.
-  A single file is bundled for every target, so it only suits a build for
-  one target and architecture: on Apple it is the binary of one slice,
-  thinned to one architecture with `lipo -thin` when the slice is
-  universal. `MpvAudioKit.ensureInitialized(libmpv: path)` still loads a
-  library by path at run time. On Windows your build needs the patches of
-  libmpv-scripts 0.1.7 or later: with an unpatched mpv, every `dispose()`
-  crashes the process, and `previousPlaylist()` can crash it too.
-- On Linux the package no longer falls back to a system `libmpv.so`.
-- The player reports on `stream.internalLog` when the loaded libmpv is
-  not the release the package expects.
+Streams of events, such as `error`, `log`, `endFile` and `fft`, work as before.
 
-## Behavior changes
+## Check your build
 
-- After `stop()` or a failed load, and while the next track loads, the
-  state no longer keeps the previous file's values: `duration`, `path`,
-  `mediaTitle`, `metadata`, `fileSize`, `audioParams` and the like go back
-  to their defaults (0, empty, `null`) until mpv reports the new ones. A
-  progress bar that divides by `duration` must handle 0. The OS media
-  session is not affected: it holds its metadata while a track loads.
-- `systemVolume` and `systemMute` are `null` while no audio output is open,
-  for example after `stop()`.
+A build hook now downloads libmpv, so the first build for each target needs the network. Three cases need your attention:
+
+- **Scripts that look for libmpv.** The file is now `libmpv_audio_kit.so`, `mpv_audio_kit.dll` or `libmpv_audio_kit.framework`.
+- **Linux apps that used the libmpv of the system.** The package no longer looks for it.
+- **32-bit x86.** There is no libmpv for those Android emulators or for 32-bit Linux, and the build stops.
+
+## What behaves differently
+
+- **The state is emptied between tracks.** After a stop, and while the next track loads, `duration` is zero and `metadata` is empty. A progress bar that divides by the duration has to allow for that.
+- **`systemVolume` and `systemMute` can be `null`**, while no audio output is open.

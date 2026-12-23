@@ -1,8 +1,10 @@
-Android TV, Fire TV and Google TV run the Android build of the package: the same libmpv for arm64-v8a, armeabi-v7a and x86_64, the `audiotrack` output and the media session. What a TV needs on top belongs to the app: its manifest, its banner and the focus of its widgets.
+An Android app with this package already plays on Android TV, Google TV and Fire TV. To ship it there you need a manifest that TVs accept and a media session for the remote. If your users have a surround receiver, you can also send it Dolby and DTS tracks untouched.
 
-## The manifest
+## Setting up
 
-A TV launcher lists only the apps with a leanback entry and a banner. One APK can serve phones and TVs when neither the touchscreen nor leanback is required:
+### The manifest
+
+A TV shows your app on its home screen only if the manifest says that it is made for TVs. Add these parts to `android/app/src/main/AndroidManifest.xml`: two `uses-feature` lines, a banner and the `LEANBACK_LAUNCHER` category. Leanback is Android's name for the TV interface.
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -21,26 +23,44 @@ A TV launcher lists only the apps with a leanback entry and a banner. One APK ca
 </manifest>
 ```
 
-The banner is a 320 by 180 image. An app for TVs only sets `android.software.leanback` to `required="true"`.
+With this manifest the same APK serves phones and TVs. The banner is the picture that stands for your app on the home screen, so put its name in it.
 
-## The remote
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/tv_tvmanifest.svg" width="100%" alt="What a TV launcher asks of the manifest: android:banner on the application, a picture of 320 by 180, the LEANBACK_LAUNCHER category, android.hardware.touchscreen with required false, and android.software.leanback with required false, or true for TVs only."></picture>
 
-The media keys of the remote (play, pause, play-pause, next and previous) reach the player through the media session, as those of a headset do on a phone. Turn it on to get them:
+### The remote
+
+The play, pause, next and previous keys reach the player through the [media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html), so turn it on:
 
 ```dart
 await player.setMediaSession(const MediaSession());
 ```
 
-The package's CI plays these keys on the Android TV emulator of API 36 and on phones from Android 7.
+The arrows and the select key are not for the player. Flutter uses them to move the focus between your widgets, so check that every button can be reached and that the focused one stands out.
 
-The arrows and the select key move the focus of the app's widgets: Flutter handles them, not the player.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/tv_remote.svg" width="100%" alt="A TV remote. The arrows and select go to Flutter, which moves the focus of your widgets. Play, pause, next and previous go to the MediaSession and then to the player, and need setMediaSession(). In front, the activity hands the keys to the session."></picture>
 
-## Passthrough
+## What works differently
 
-A TV box passes AC3, E-AC3 and DTS untouched to the TV or receiver over HDMI. `MpvAudioKit.passthroughCodecs()` tells which ones the sink accepts:
+### Surround sound
+
+By default the player decodes every track and sends plain audio to the TV. With passthrough, it sends the compressed track as it is, and the receiver or soundbar decodes it. Ask which formats the connected device takes, and turn on those:
 
 ```dart
 await player.setAudioSpdif(await MpvAudioKit.passthroughCodecs());
 ```
 
-TrueHD and DTS-HD are not among them: `audiotrack` sends passthrough as IEC61937 stereo, which cannot carry them. See [Output](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Output-topic.html) for what passthrough turns off.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/tv_probe.svg" width="100%" alt="On Android 10 and later the package asks AudioTrack.isDirectPlaybackSupported, before that it reads the HDMI plug broadcast. passthroughCodecs answers with ac3, eac3 and dts"></picture>
+
+The answer can change when the user turns on a soundbar or moves a cable, so ask again when playback starts rather than once per installation. An empty answer is normal for a TV without a receiver, and turns passthrough off.
+
+While a track passes through, the player no longer touches the sound. The volume, the effects and the visualiser have no effect on it, so make passthrough a setting that the user can turn off.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/tv_spdif.svg" width="100%" alt="setAudioSpdif with the answer of passthroughCodecs. A codec in the set goes untouched through audiotrack as IEC61937 and the receiver decodes it. For any other, or when the output refuses it, the player decodes and sends PCM"></picture>
+
+### Memory
+
+TVs often have little of it. The player keeps a smaller cache there, as it does on phones, and the [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html) guide shows how to lower it further.
+
+## What has been tested
+
+Each release is tested on the Android TV emulator with Android 16, including the media keys of the remote. The emulator has no receiver connected to it, so test passthrough on the devices you want to support.

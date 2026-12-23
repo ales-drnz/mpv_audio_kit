@@ -1,8 +1,12 @@
-Wear OS watches run the Android build of the package: the same libmpv for arm64-v8a and armeabi-v7a, the `audiotrack` output and the media session. The Android minimum of the package, Android 7 (API 24), is below every Wear OS version (Wear OS 3 is API 30). What a watch needs on top belongs to the app: its manifest, the audio output it plays to, and its screens.
+An Android app with this package also runs on Wear OS watches, on its own and without a phone nearby. To ship it you need two lines in the manifest and a check for headphones before you play, because Google does not want media apps to use the speaker of the watch.
 
-## The manifest
+## Setting up
 
-A Wear OS app declares the watch, and whether it works without a phone:
+### The manifest
+
+Make a separate build for the watch, for example a product flavor. In the manifest of your phone app these lines would hide it from phones on Google Play.
+
+Tell Google Play that the app is for watches, and whether it works without a phone:
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -16,20 +20,75 @@ A Wear OS app declares the watch, and whether it works without a phone:
 </manifest>
 ```
 
-Google Play asks for 64-bit code in every Wear OS app: the package ships arm64-v8a, and armeabi-v7a for the older watches.
+Turn on the [media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html) too. It keeps the music going when the screen turns off, and gives the watch its media controls.
 
-## The output
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/wearapp.svg" width="100%" alt="The app declares the watch feature and standalone, and can post an ongoing activity. The package brings the Android libraries, the audiotrack output and the media session"></picture>
 
-Google's rules for media on a watch: play only to a suitable output, a Bluetooth headset or speaker, never to the watch's own speaker; pause when that output goes away; and when none is connected, open the output switcher or the Bluetooth settings instead of showing an error.
+### Checking for headphones
 
-With the media session on, the package pauses when the Bluetooth output goes away, as for headphones unplugged on a phone. The rest belongs to the app. The media session reflects the player and does not play the audio, so the suppression Media3 gives a player of its own (`setSuppressPlaybackOnUnsuitableOutput`) does not reach it, and libmpv plays to whatever output Android routes to, the speaker included. Before it plays, the app checks the outputs with `AudioManager.getDevices(GET_DEVICES_OUTPUTS)` through a platform channel of its own, and opens the output switcher when none is suitable.
+Before you play, ask Android whether a Bluetooth headset or speaker is connected. If there is none, take the user to the Bluetooth settings instead of showing an error. The package cannot do this for you, so it takes a small platform channel in your `MainActivity`:
 
-## While it plays
+```kotlin
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "my_app/output")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "hasBluetooth" -> result.success(hasBluetooth())
+                    "openSettings" -> {
+                        startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
 
-Google's quality rules ask a long playback to show an ongoing activity on the watch face (`androidx.wear:wear-ongoing`). The package does not add one to the notification of its media session, which the app cannot reach: an app that wants it posts a notification of its own with the ongoing activity.
+    private fun hasBluetooth(): Boolean {
+        val audio = getSystemService(AudioManager::class.java)
+        return audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+            it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_BLE_SPEAKER
+        }
+    }
+}
+```
 
-Storage and battery are small on a watch. The disk cache does not persist (see [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html)), so for listening away from the phone the app downloads the files and plays them from disk. The spectrum, the taps and the analyses decode or compute on top of playback: leave them off unless a screen shows them.
+On the Dart side, go through this function wherever your app starts to play:
 
-## Tests
+```dart
+const output = MethodChannel('my_app/output');
 
-The package's CI runs its Android integration tests on the Wear OS emulator of API 34, with a round screen and the emulated audio device as the output: playback, pauses, the media session, the media keys and the recovery of a dead audio track.
+Future<void> playOnHeadphones() async {
+  final connected = await output.invokeMethod<bool>('hasBluetooth') ?? false;
+  if (connected) {
+    await player.play();
+  } else {
+    await output.invokeMethod<void>('openSettings');
+  }
+}
+```
+
+Nothing starts when the settings close. The user comes back and presses play again.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/wear.svg" width="100%" alt="Before playing, the app asks AudioManager for the outputs, plays to a Bluetooth headset or opens the Bluetooth settings. While playing, the package pauses when the headset goes away"></picture>
+
+## What works differently
+
+### Showing that music is playing
+
+For playback that goes on for a while, Google asks for an ongoing activity, the small icon on the watch face that leads back to the app. The media session does not add one. If you want it, post a notification of your own with the `androidx.wear:wear-ongoing` library.
+
+### Listening without the phone
+
+A watch away from its phone often has no connection. The player's cache does not survive the track, so download the files and play them from the watch. The [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html) guide has an example.
+
+### Battery
+
+The spectrum, the waveform and the other analyses cost power while they run. Listen to them only while a screen shows them, and cancel the subscription when it closes.
+
+## What has been tested
+
+Each release is tested on the Wear OS emulator with Android 14 and a round screen: playback, pauses, the media session and the media keys. The emulator has no Bluetooth headset, so try the check for headphones on a real watch.

@@ -1,140 +1,179 @@
-Draw a spectrum, a waveform or a level meter, and measure loudness.
+The player can show you the sound it plays: a spectrum that moves with the music, the waveform of a whole track, a loudness meter. It can also measure how loud a track is, so that you can play all of them at the same level. Each of these is a stream. The work starts when you listen and stops when you cancel, so an app that uses none of them pays nothing.
 
-`stream.fft` and `stream.pcm` carry the audio going to the output, after the effects chain and the volume.
+## Drawing a spectrum
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/spectrum_pipeline.png" width="100%" alt="Spectrum pipeline from output samples to stream.pcm and stream.fft">
-
-Each stream on this page starts on the first `listen()` and stops on the last cancel. The live meter, `loudnessMeter`, also needs an `Ebur128Effect(metadata: true)` in the chain.
-
-The analysis is shared by the whole process. With several players, `fft` and `pcm` show the audio of the last output, and two players tapping the same stage read one mixed feed.
-
-## Spectrum
+A spectrum shows how much of each frequency there is, with the bass on the left and the treble on the right. `stream.fft` sends about 30 frames a second, and each one has 64 bars ready to draw:
 
 ```dart
-player.stream.fft.listen((frame) {
-  for (var i = 0; i < frame.bands.length; i++) {
-    final h = frame.bands[i] * canvasHeight; // from 0 to 1
-    // Draw bar i with height h
-  }
-});
-```
+class SpectrumPainter extends CustomPainter {
+  SpectrumPainter(this.bands);
 
-Paint `bands` as they come. They rise fast and fall slowly, so the bars move smoothly without animation code. `bins` holds the unsmoothed bins on a linear frequency axis, from 0 to 1, for your own mapping. `timestamp` is the engine clock, not the track position.
+  final List<double> bands;
 
-No frames arrive while playback is paused, and the last one stays. Fade the bars on pause yourself.
-
-### Settings
-
-```dart
-// 60 frames a second, 128 bands, a dB window 10 dB higher
-player.setSpectrum(const SpectrumSettings(
-  bandCount: 128,                           // 64 by default
-  emitInterval: Duration(milliseconds: 16), // 33 ms by default, at least 8 ms
-  minDb: -90,
-  maxDb: -20,
-));
-
-// One field, from a slider
-player.updateSpectrum((s) => s.copyWith(attackSmoothing: 0.7));
-```
-
-`attackSmoothing` sets how fast a band rises, and `releaseSmoothing` how fast it falls. The smoothing steps once per FFT, so a shorter `emitInterval` or a larger `overlapFactor` also makes the bands move faster. `fftSize` is 2048, `window` Hann and the bands span 20 Hz to 20 kHz by default.
-
-## Samples
-
-`stream.pcm` emits the samples at the same rate as `fft`, for an oscilloscope, a level meter or your own analysis.
-
-```dart
-double peak = 0;
-player.stream.pcm.listen((frame) {
-  for (final s in frame.samples) { // interleaved as L, R, L, R
-    if (s.abs() > peak) peak = s.abs();
-  }
-  peak *= 0.92; // decay
-});
-```
-
-Consecutive frames overlap. A scrolling display draws only the samples it has not drawn yet.
-
-### Taps on the chain
-
-A tap captures the samples before or after one stage of the effects chain.
-
-```dart
-player.stream
-    .tap(AudioFilter.equalizer, side: TapSide.pre)
-    .listen((pcm) => paintInput(pcm.samples));
-
-// Bands from a tap, with the same FFT and smoothing as stream.fft
-final processor = BandProcessor(player.state.settings.spectrum);
-player.stream.spectrum.listen(processor.setSettings);
-player.stream.tap(AudioFilter.equalizer, side: TapSide.post).listen((pcm) {
-  final fft = processor.process(pcm);
-  if (fft != null) paintBands(fft.bands);
-});
-```
-
-`instance` picks the stage when a filter appears more than once. Disabled stages count, and they emit nothing. Up to eight stages can be tapped at once across all players.
-
-## Waveform
-
-`stream.waveform` emits a mono envelope of the loaded file in about 2000 bins, or a rolling window of up to 131072 bins for a live stream. Use it for an overview or a waveform seek bar.
-
-```dart
-player.stream.waveform.listen((wave) {
-  if (wave == null) return; // null at each new file load
-  for (var i = 0; i < wave.bins; i++) {
-    if (wave.filled[i] == 0) continue; // no data yet, draw a baseline
-    // Outline from wave.min[i] to wave.max[i], range -1 to 1
-    final rms = wave.rms; // null when libmpv does not report it
-    if (rms != null) {
-      // Body from -rms[i] to rms[i], range 0 to 1
+  @override
+  void paint(Canvas canvas, Size size) {
+    final width = size.width / bands.length;
+    final paint = Paint()..color = Colors.blue;
+    for (var i = 0; i < bands.length; i++) {
+      final height = bands[i] * size.height; // each band goes from 0 to 1
+      canvas.drawRect(
+        Rect.fromLTWH(i * width, size.height - height, width - 1, height),
+        paint,
+      );
     }
   }
+
+  @override
+  bool shouldRepaint(SpectrumPainter old) => old.bands != bands;
+}
+```
+
+Put it in a `StreamBuilder<FftFrame>` and give it `frame.bands`. The bars are already smoothed, so you do not need an animation of your own.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/spectrum.svg" width="100%" alt="One measured signal at 48 kHz: the newest 4096 samples, 85 ms, with a Hann window on the last 2048; their FFT of 1024 bins from 0 to 24 kHz, between -100 and -30 dB; and FftFrame.bands, 64 bars on a log axis from 20 Hz to 20 kHz, every 33 ms."></picture>
+
+While the player is paused no frames arrive, so the last bars stay on the screen. Animate them to zero yourself if you prefer to see them fall.
+
+### Changing how it looks
+
+```dart
+player.updateSpectrum((settings) => settings.copyWith(
+      bandCount: 32,
+      emitInterval: const Duration(milliseconds: 16),
+    ));
+```
+
+| Setting | Default | Change it when |
+| :--- | :--- | :--- |
+| `bandCount` | 64 | You want fewer, wider bars, or more of them |
+| `emitInterval` | 33 ms | You want 60 frames a second, with 16 ms |
+| `minDb`, `maxDb` | -100, -30 | The bars are always too low or always at the top |
+| `attackSmoothing` | 0.5 | The bars should rise faster (towards 1) or slower |
+| `releaseSmoothing` | 0.1 | The bars should fall faster (towards 1) or slower |
+
+The [SpectrumSettings](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/SpectrumSettings-class.html) reference has the remaining ones.
+
+## Reading the samples
+
+For a level meter or an oscilloscope you need the sound itself. `stream.pcm` gives you its samples, the numbers that make up the sound wave, from -1 to 1. With stereo they alternate between left and right:
+
+```dart
+player.stream.pcm.listen((frame) {
+  var peak = 0.0;
+  for (final sample in frame.samples) {
+    peak = max(peak, sample.abs());
+  }
+  showLevel(peak);
 });
 ```
 
-On loud, heavily limited masters, draw `rms` as the body and min and max as a lighter outline.
+Each frame holds the latest moment of sound, and repeats a part of the frame before. That makes no difference to a meter, but leave out the repeated part if you draw a line that scrolls.
 
-| Source | Envelope |
-| :--- | :--- |
-| Local file | Decoded ahead, with partial envelopes while `decoding` is true |
-| HTTP file played from its start | Decoded from the libmpv cache as it downloads |
-| Transcode with no length | As above, when `Media.waveformDurationHint` gives the length |
-| Adaptive, non-seekable or other transcoded streams | Fills in as playback advances |
-| Live stream | A rolling window, with `live` true |
-| External track from `addAudioTrack` | Fills in as playback advances |
+### Before and after an effect
 
-The same file loaded again, such as a playlist of one entry with `Loop.playlist`, keeps its finished envelope: it is not decoded again.
-
-A network file downloads once, because the analysis reads the libmpv cache. After a seek past the cache, or with a file larger than the cache, the analysis opens the source a second time with the playback network options.
-
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/analysis_cache_feed.png" width="100%" alt="Playback and the analysis read the same libmpv cache">
-
-## Loudness scan
-
-`stream.loudnessScan` measures the EBU R128 loudness of the loaded file, many times faster than real time. It emits snapshots with `progress`, then one result with integrated loudness, range, sample peak and true peak.
+`fft` and `pcm` show the sound as it leaves the player, with effects and volume applied. An equaliser screen often shows the sound before and after its own effect. A tap reads it at that point:
 
 ```dart
-// Level every file to -18 LUFS, with ReplayGain off
-player.stream.loudnessScan.listen((scan) {
-  if (scan?.state == LoudnessScanState.ready) {
-    player.setVolumeGain((-18.0 - scan!.integrated!).clamp(-24.0, 24.0));
+final processor = BandProcessor(player.state.settings.spectrum);
+
+player.stream
+    .tap(AudioFilter.equalizer, side: TapSide.pre)
+    .listen((frame) {
+  final spectrum = processor.process(frame);
+  if (spectrum != null) showInput(spectrum.bands);
+});
+```
+
+A tap gives you samples. `BandProcessor` turns them into the same bars as `stream.fft`. Use one processor for each tap, and `TapSide.post` for the sound after the effect.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/taps.svg" width="100%" alt="stream.tap keeps 3 s of sound, at most 16 MB a side; stream.pcm keeps 256 KiB, 0.68 s at 48 kHz stereo. Below, four reads on an axis of 190 ms: each takes 4096 samples, 85 ms, every 33 ms, so about 1584 are new and the rest were read before."></picture>
+
+The effect has to be in the chain and enabled, otherwise the tap sends nothing.
+
+## Drawing the waveform of a track
+
+`stream.waveform` describes the whole track in about 2000 steps, so you can draw it as a seek bar. For each step you get the lowest and the highest sample, and in `rms` the average level:
+
+```dart
+_waveSubscription =
+    player.stream.waveform.listen((wave) => setState(() => _wave = wave));
+
+// In dispose()
+_waveSubscription.cancel();
+
+// In the painter
+void paintWave(Canvas canvas, Size size, WaveformData wave) {
+  final middle = size.height / 2;
+  final paint = Paint()..color = Colors.blue;
+  for (var i = 0; i < wave.bins; i++) {
+    if (wave.filled[i] == 0) continue; // not known yet
+    final x = i / wave.bins * size.width;
+    canvas.drawLine(
+      Offset(x, middle - wave.max[i] * middle),
+      Offset(x, middle - wave.min[i] * middle),
+      paint,
+    );
+  }
+}
+```
+
+The stream sends `null` when a new track loads, so the old waveform does not stay on the screen. Then it sends the new one several times, more complete each time. Modern music is often so loud that the peaks fill the whole height. Drawing `rms` on top in a darker colour brings the shape back.
+
+How soon the waveform is complete depends on where the track comes from:
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/source.svg" width="100%" alt="Six sources at one moment. Local and smb2 files are decoded ahead by 4 workers or by 1, HTTP files from the cache as they download: these get a loudnessScan. HLS, DASH and external tracks grow as they play, live audio keeps a window of 87 min at most, with no loudnessScan."></picture>
+
+An ordinary file over HTTP is not downloaded twice, because the waveform is made from the player's cache. A second download is needed only when the cache does not hold the whole track, for example after a seek far ahead.
+
+Some music servers convert a track while they send it, which is called transcoding, and do not say how long it is. Pass the length as `Media.waveformDurationHint`, and the waveform fills ahead of the playback for these too.
+
+For a live station the waveform covers what is still in the cache. Step 0 is then not the start of a track but the time in `wave.start`.
+
+## Playing every track at the same loudness
+
+If your files have ReplayGain tags, the [Effects](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html) guide shows a way that needs no measuring. If they do not, `stream.loudnessScan` measures each track as it loads, much faster than it plays:
+
+```dart
+const target = -18.0; // LUFS, the unit of loudness
+
+player.stream.loudnessScan.listen((scan) async {
+  switch (scan?.state) {
+    case null: // a new track
+      await player.setVolumeGain(0);
+    case LoudnessScanState.ready:
+      final gain = target - scan!.integrated!;
+      await player.setVolumeGain(gain.clamp(-24.0, 6.0));
+    default:
+      break;
   }
 });
 ```
 
-The stream emits `null` at each file load, but the same file loaded again keeps a terminal result. Adaptive, live and non-seekable streams and external tracks report `LoudnessScanState.unavailable`, so use the live meter for them.
+Leave ReplayGain off when you do this, or the two corrections add up. The volume changes when the scan is ready, which can be a moment after the track has started. To avoid that, save the result and set the gain yourself when the same track comes again.
 
-## Live meter
+HLS, DASH and live streams cannot be read ahead, so their scan ends with `unavailable`. The [LoudnessScan](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/LoudnessScan-class.html) reference describes the other results, such as the peaks.
 
-`stream.loudnessMeter` reads the first enabled `Ebur128Effect` with `metadata: true`. Without one it emits nothing.
+## Showing a loudness meter
+
+A meter shows how loud the sound is at this moment. It is an effect that changes nothing and only measures, so add it to the chain first:
 
 ```dart
-await player.updateAudioEffects((fx) => [...fx, const Ebur128Effect(metadata: true)]);
-player.stream.loudnessMeter.listen((l) => paintMeter(l.momentary ?? -120.7));
+await player.updateAudioEffects(
+  (effects) => [...effects, const Ebur128Effect(metadata: true)],
+);
+
+player.stream.loudnessMeter.listen((loudness) {
+  final now = loudness.momentary ?? -60;
+  showLoudness(now.clamp(-60.0, 0.0));
+});
 ```
 
-`momentary` and `shortTerm` sit near -120.7 LUFS during silence and until their window fills, so clamp them to your scale. `integrated` starts at -70 LUFS. The meter restarts at every seek, loop and entry change, so use the scan for a whole file.
+`momentary` follows the last 0.4 seconds and `shortTerm` the last three. In silence they go down to about -120, so limit them to the range of your scale, as here.
 
-See the [Effects](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html) topic.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/loud.svg" width="100%" alt="stream.loudnessScan goes from null to scanning and ready, for the whole file. stream.loudnessMeter follows what plays every 100 ms with Ebur128Effect(metadata: true): momentary, short term and integrated loudness of a test signal over 24 s, between -36 and -6 LUFS."></picture>
+
+The meter measures the sound after the effects that come before it in the chain, and without the volume.
+
+## With more than one player
+
+The analysis is shared by all the players of an app. `fft` and `pcm` show the player that wrote sound last, and the waveform and the scan belong to the track that was opened last. If your app plays two things at once, show them for one player only.

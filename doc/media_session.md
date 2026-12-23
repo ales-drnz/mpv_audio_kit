@@ -1,133 +1,188 @@
-Show the player in the system media controls and apply the commands they send back.
+The media session is what puts your player on the lock screen, in the notification shade and in the media controls of a desktop. It also brings the buttons of headsets, keyboards and remotes to the player. On Android it is what lets the music go on when the user leaves the app, so most apps need it.
 
-| Platform | Controls |
-| :--- | :--- |
-| iOS, macOS | Now Playing, Control Center, lock screen |
-| Android | Media notification |
-| Windows | SMTC |
-| Linux | MPRIS |
-| Web | `navigator.mediaSession` |
-| HarmonyOS | AVSession: the media controls of the System UI |
-
-See the [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html) topic for the web session, and [HarmonyOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/HarmonyOS-topic.html) for what an OHOS app declares to play in the background.
-
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/media_session_flow.png" width="100%" alt="The media session on each platform and the commands it sends back">
-
-## Session
+## Turning it on
 
 ```dart
-await player.setMediaSession(const MediaSession()); // title, artist, album and cover from the file
-await player.setMediaSession(null);                 // remove
+await player.setMediaSession(const MediaSession());
 ```
 
-One `Player` per process owns the session, and it must live in the root isolate. A second player throws `MediaSessionException`, even from another Flutter engine in the same process: its `reason` says which case it is. The owner keeps the session until it passes `null` or is disposed.
+This is enough for a normal music app. The system shows the title, the artist and the cover of the current track, and its buttons work on the player. You do not need to update anything when the track changes.
 
-## Metadata
+Each call replaces the whole configuration. Set all your options in one `MediaSession`, or change one of them with `copyWith`, as the examples further down do.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/session.svg" width="100%" alt="setMediaSession sends metadata and playback to the session of each system: MPNowPlayingInfoCenter, Media3, SystemMediaTransportControls, MPRIS, navigator.mediaSession, AVSession. A command such as play, next or seekTo is applied to the player, then emitted on mediaSessionCommands."></picture>
+
+Tizen and webOS have no such controls. The call is harmless there, so you do not need to check the platform first.
+
+An app has one session, and one player owns it. If you use several players, take the session from the first before you give it to the second:
+
+```dart
+await oldPlayer.setMediaSession(null);
+await newPlayer.setMediaSession(const MediaSession());
+```
+
+Without the first line, the second one throws a `MediaSessionException`. Disposing the old player frees the session too. The player must live in the main isolate, the one that runs your UI.
+
+## Playing in the background
+
+On Android, the session starts a foreground service, which tells the system that the app is still in use. The package declares everything the service needs.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/service.svg" width="100%" alt="A chart in minutes from pause(). The foreground service of type mediaPlayback keeps the app alive for 10 minutes after the pause, then Android may stop it. A call under pauseAndResume does not count as a pause. If Android refuses the service in the background, the player pauses."></picture>
+
+The service protects the app, but not the activity. If the user presses Back on the first screen or swipes the app away, Flutter normally shuts down and the player stops with it. To keep playing even then, your app has to keep its Flutter engine alive, for example cached or run by a service.
+
+iOS and HarmonyOS need an entry in your app's configuration before they allow background playback. The [Platforms](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Platforms-topic.html) guide has the one for iOS, and the [HarmonyOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/HarmonyOS-topic.html) guide the other.
+
+## Choosing what is shown
+
+The texts come from the tags of the file. Streams from a server often have none, and the system would then show a title made from the URL. Give each track its own details when you open it:
+
+```dart
+await player.openAll([
+  for (final track in album.tracks)
+    Media(
+      track.streamUrl,
+      extras: {
+        'title': track.title,
+        'artist': track.artist,
+        'album': album.title,
+        'art': album.coverUrl,
+      },
+    ),
+]);
+```
+
+The session uses these values where the file has no tag of its own.
+
+To replace what the file says, set the text on the session itself:
+
+```dart
+final session = player.state.settings.mediaSession ?? const MediaSession();
+await player.setMediaSession(session.copyWith(title: 'Live from Studio 2'));
+```
+
+This text stays for every track that follows, until you change it. Pass `null` to go back to the title of the file, or an empty string to show nothing.
+
+### The cover
+
+By default the session shows the picture inside the file, or the `art` of the track when there is none. You can choose another:
 
 ```dart
 await player.setMediaSession(
-  (player.state.settings.mediaSession ?? const MediaSession())
-      .copyWith(title: 'Custom title', artist: 'Custom artist'),
+  session.copyWith(artwork: MediaSessionArtwork.uri(Uri.parse(coverUrl))),
 );
 ```
 
-`null` keeps the file's value, and an empty string leaves the field blank. For a file without tags, each field falls back to `title`, `artist`, `album` and `art` in `Media.extras`. With no title anywhere, the session shows the title libmpv takes from the URL.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/artwork.svg" width="100%" alt="The four values of MediaSessionArtwork. embedded, the default, takes the cover inside the file and falls back to the art extra of the entry. custom sends bytes, uri and the art extra are downloaded in Dart, and on the web the browser gets the URL until that succeeds, none shows no cover"></picture>
 
-## Artwork
+The address can also be a file on the device or an asset of your app, written `asset:///assets/cover.png` with three slashes. If the server wants a header before it sends the image, download it yourself and pass the bytes with `MediaSessionArtwork.custom`. The [MediaSessionArtwork.uri](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/MediaSessionArtwork/MediaSessionArtwork.uri.html) reference lists the kinds of address that each platform accepts.
+
+## Choosing the buttons
+
+`actions` is the set of buttons you offer. By default these are play, pause, next, previous and the seek bar. A podcast app may want to add skips of a fixed length:
 
 ```dart
-const MediaSession(artwork: MediaSessionArtwork.embedded);     // the file's cover, by default
-MediaSession(artwork: MediaSessionArtwork.uri(Uri.parse(url))); // an image the package loads
-MediaSession(artwork: MediaSessionArtwork.custom(cover));       // your own CoverArt
-const MediaSession(artwork: MediaSessionArtwork.none);
+await player.setMediaSession(session.copyWith(
+  actions: {
+    MediaAction.playPause,
+    MediaAction.seek,
+    MediaAction.rewind,
+    MediaAction.fastForward,
+  },
+  rewindInterval: const Duration(seconds: 10),
+  fastForwardInterval: const Duration(seconds: 30),
+));
 ```
 
-On native platforms the package downloads a network cover and hands the OS the bytes, so a URL with credentials never reaches the OS. The download always verifies the certificate and refuses a redirect from `https` to `http`. It skips images over 20 MiB.
+Both intervals are 15 seconds unless you set them.
 
-| Scheme | Where |
-| :--- | :--- |
-| `http://`, `https://` | Every platform |
-| `file://` | Every platform except the web |
-| `asset:///assets/cover.png` | Every platform, with three slashes |
-| `content://`, `android.resource://` | Android, for an image file |
-| `blob:` | The web |
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/actions.svg" width="100%" alt="A table of the thirteen values of MediaAction on Apple, Android, Windows, Linux, web and HarmonyOS. Windows has no like, Linux no fastForward and rewind, the web only the basic six, stop, fastForward and rewind. By default: play, pause, playPause, next, previous and seek."></picture>
 
-For any other scheme, or a cover that needs headers, load the bytes yourself and use `MediaSessionArtwork.custom`. A `Uri` lowercases the host, so pass an Android authority with capitals as a string in `extras['art']`.
+The system has the last word on what it draws. GNOME, for example, shows only previous, play and next, whatever you offer. Offering a button that does not appear does no harm.
 
-## Commands
+### Reacting to a button
 
-The player applies OS commands itself and also emits them:
+The player carries out the commands by itself. Listen to them when your app has something to add, such as a favourite button, which only you know how to handle:
 
 ```dart
-player.stream.mediaSessionCommands.listen((command) {
-  switch (command) {
-    case MediaSessionCommandSeekTo(:final position):
-      print('Scrubbed to $position');
-    case MediaSessionCommandNext():
-      myQueue.next(); // with one entry, next is only emitted
-    case _:
-      break;
+player.stream.mediaSessionCommands.listen((command) async {
+  if (command case MediaSessionCommandLike()) {
+    final isFavorite = !currentTrack.isFavorite;
+    await library.setFavorite(currentTrack, isFavorite);
+
+    final session = player.state.settings.mediaSession;
+    if (session == null) return;
+    await player.setMediaSession(session.copyWith(isFavorite: isFavorite));
   }
 });
 ```
 
-### Actions
+The button appears once `MediaAction.like` is in the set, and `isFavorite` decides whether it is filled.
 
-`actions` lists the controls the OS may show. The default is play, pause, play-pause, next, previous and seek. `stop`, `fastForward`, `rewind`, `setRepeatMode`, `setShuffle`, `setPlaybackRate` and `like` are also available.
+### Next and previous with your own queue
+
+If the player holds the whole playlist, next and previous move through it. If your app keeps the queue and opens one track at a time, the player has nowhere to go, so it only passes the command on:
 
 ```dart
-const MediaSession(
-  actions: {
-    MediaAction.playPause, MediaAction.seek,
-    MediaAction.fastForward, MediaAction.rewind, MediaAction.next, MediaAction.previous,
-  },
-  fastForwardInterval: Duration(seconds: 30), // 15 s by default
-  autoApplyPlaylistNavigation: false,         // next and previous only emit commands
+player.stream.mediaSessionCommands.listen((command) {
+  switch (command) {
+    case MediaSessionCommandNext():
+      myQueue.next();
+    case MediaSessionCommandPrevious():
+      myQueue.previous();
+    case _:
+      break; // the player has done it
+  }
+});
+```
+
+Set `autoApplyPlaylistNavigation: false` to handle the two buttons yourself even when there is a playlist. An audiobook app can use them to skip 30 seconds instead of changing chapter.
+
+## Phone calls and other apps
+
+When a call comes in, the player pauses, and it plays again when the call ends. This works on Android, iOS and the web, and only while the session is on. If your app should wait for the user instead, change the policy:
+
+```dart
+await player.setMediaSession(
+  session.copyWith(interruptionPolicy: InterruptionPolicy.pauseOnly),
 );
 ```
 
-The intervals and `supportedPlaybackRates` apply only with their action in the set. In an audiobook app, for example, map next and previous to a 30 s skip.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/interrupt.svg" width="100%" alt="The sound over time in a call. pauseAndResume, the default, pauses and plays again when it ends; pauseOnly stays paused; keepPlaying plays through. When another app speaks for a moment, Android 8 and later lower the volume under any policy."></picture>
 
-A platform leaves out the actions it does not draw. The table shows what the package registers.
+The third choice, `keepPlaying`, is for apps that should never stop by themselves, such as a player for a shop. It is a request, not a guarantee.
 
-| Action | iOS | macOS | Android | Windows | Linux |
-| :--- | :--: | :--: | :--: | :--: | :--: |
-| play, pause, next, previous | Yes | Yes | Yes | Yes | Yes |
-| `seek` | Yes | Yes | Yes | Yes | Yes |
-| `fastForward`, `rewind` | Yes | Yes | Yes | Yes | No |
-| `stop` | Yes | Yes | Yes | Yes | Yes |
-| `setRepeatMode`, `setShuffle` | Yes | Yes | Yes | Yes | Yes |
-| `setPlaybackRate` | Yes | Yes | Yes | Yes | Yes |
-| `like` | Yes | Yes | Yes | No | No |
+What happens also depends on who interrupts. When the user starts music in another app on Android, for example, yours pauses and does not come back.
 
-GNOME shows only previous, play-pause and next.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/causes.svg" width="100%" alt="Six causes under three policies. A call, an iOS interruption or a paused audio element: pauseAndResume pauses and plays again, pauseOnly pauses, keepPlaying plays on. Another player on Android pauses the first two. Unplugged headphones pause all three. A request to duck pauses none."></picture>
 
-## Interruptions
+### Playing along with other apps
 
-`interruptionPolicy` decides what a phone call or another app's audio does on iOS, Android and the web:
+Normally your music takes the place of whatever another app is playing. On iOS that happens as soon as you open a track, even before you play it. For background sounds, such as rain or white noise, you may want both to be heard:
 
 ```dart
-const MediaSession(interruptionPolicy: InterruptionPolicy.pauseAndResume); // default
-const MediaSession(interruptionPolicy: InterruptionPolicy.pauseOnly);      // never resumes on its own
-const MediaSession(interruptionPolicy: InterruptionPolicy.keepPlaying);
+await player.setMediaSession(session.copyWith(mixWithOthers: true));
 ```
 
-- With `keepPlaying`, an accepted call or a voice assistant still takes the audio on iOS. On Android 12 and later another app that takes the audio focus fades the player out for a few seconds.
-- On Android, `MediaSession(mixWithOthers: true)` plays along with other apps instead of taking their audio. The player then holds no audio focus: calls neither pause nor mute it.
-- On Android a session turned off and on again within 2 seconds by the same engine keeps the audio focus, so an app can hand it from one player to the next.
-- On the web the interruption is a pause of the session's `<audio>` element from outside the page (the browser, a call, another app). It ends when the browser plays the element again, or when the page's audio runs again after an interruption (iOS). Not every browser does either.
-- Unplugging headphones always pauses.
-- On iOS the audio does not mix with other apps. Loading a file stops another app's audio, even with `play: false`.
+This works on Android, iOS and tvOS, and it has a price on each. On Android the player no longer notices calls and plays through them. On iOS the controls disappear from the lock screen, because the system does not show them for an app that mixes.
 
-Background playback needs the iOS and Android setup in [Platform setup](https://pub.dev/packages/mpv_audio_kit#platform-setup). On Android it also needs the session: without one the system freezes the app in the background, and the playback stops.
+## Your app's name on Windows and Linux
 
-## App name on the desktop
+Phones and Macs take the name from the app itself. On Windows and Linux you can set the one the controls show:
 
 ```dart
-const MediaSession(
-  appName: 'My Player',              // MPRIS and SMTC
-  desktopEntry: 'com.example.myapp', // Linux: the .desktop file name, for the icon
-);
+await player.setMediaSession(session.copyWith(
+  appName: 'My Player',
+  desktopEntry: 'com.example.myapp',
+));
 ```
 
-macOS, iOS and Android take the name from the app bundle. Windows takes the icon from the executable.
+`desktopEntry` is for Linux only. It is the name of your `.desktop` file without the extension, and the desktop uses it to find your icon.
+
+## Turning it off
+
+```dart
+await player.setMediaSession(null);
+```
+
+The controls disappear and the player goes on. On Android, remember that the app is then no longer protected in the background. The [MediaSession](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/MediaSession-class.html) reference describes every option.

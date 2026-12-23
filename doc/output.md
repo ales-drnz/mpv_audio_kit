@@ -1,144 +1,170 @@
-Choose the output driver and device, the output format, and the audio track of a file.
+The player finds the audio output by itself, and most apps never touch it. You need this page if your app lets the user choose a device, sends the sound untouched to a DAC or a receiver, or plays files with more than one audio track.
 
-## Driver
+## Choosing a device
 
-```dart
-await player.setAudioDriver('wasapi');    // Windows
-await player.setAudioDriver('coreaudio'); // macOS
-await player.setAudioDriver('audiounit'); // iOS
-await player.setAudioDriver('aaudio');    // Android, also 'audiotrack' and 'opensles'
-await player.setAudioDriver('pipewire');  // Linux, also 'pulse' and 'alsa'
-await player.setAudioDriver('auto');      // the default
-```
-
-On Android `auto` picks `audiotrack`. `aaudio` needs Android 8 (API 26).
-
-When no device opens, playback goes on silently on the `null` output. See the [Errors and logs](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Errors%20and%20logs-topic.html) topic.
-
-## Device
+On a computer, users often have several outputs: speakers, a headset, a DAC. `audioDevices` lists them, and sends a new list when one is connected or removed:
 
 ```dart
-player.stream.audioDevices.listen((devices) {
-  for (final d in devices) print('${d.name}: ${d.description}');
-});
-
-await player.setAudioDevice(player.state.output.audioDevices.first);
-await player.setAudioDevice(Device.auto); // back to the system default
+StreamBuilder<List<Device>>(
+  stream: player.stream.audioDevices,
+  builder: (context, snapshot) => ListView(
+    children: [
+      for (final device in snapshot.data ?? const <Device>[])
+        ListTile(
+          title: Text(device.description),
+          onTap: () => player.setAudioDevice(device),
+        ),
+    ],
+  ),
+);
 ```
 
-`name` is the device id, and `description` is the label to show. On Android the list holds one device per driver, such as `Default (audiotrack)`. The system routes the sound to the speaker, headphones or Bluetooth itself.
+`Device.auto` goes back to the default of the system. To remember the choice, save `device.name` and look for it at the next start, since the device may no longer be there:
 
-### Exclusive mode
+```dart
+final device = player.state.output.audioDevices
+    .where((device) => device.name == savedName)
+    .firstOrNull;
+
+await player.setAudioDevice(device ?? Device.auto);
+```
+
+Do not build this screen for phones. Android and iOS decide on their own between speaker, headphones and Bluetooth, and the list there does not show them.
+
+## Choosing a driver
+
+A driver is the part of the system that the player hands the sound to, such as PipeWire on Linux or WASAPI on Windows. The player tries the ones of the platform in order and takes the first that works.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/driver.svg" width="100%" alt="The drivers setAudioDriver(auto) tries. Android: audiotrack, aaudio, opensles. iOS, tvOS: audiounit, avfoundation. macOS: coreaudio, avfoundation. Linux: pipewire, pulse, alsa. One each on Windows, webOS, Tizen, HarmonyOS, web. macOS, Linux, Windows, webOS list devices."></picture>
+
+You rarely need to choose. If one of them gives trouble on some devices, you can offer another as a setting:
+
+```dart
+await player.setAudioDriver('aaudio'); // on Android 8 or later
+await player.setAudioDriver('auto'); // back to the automatic choice
+```
+
+`state.output.currentAo` tells which driver is in use.
+
+### When no output opens
+
+If no driver works, the player does not stop. It goes on in silence, which looks to the user like a track that plays without sound. Tell them, by listening to `stream.error`. The [Errors and logs](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Errors%20and%20logs-topic.html) guide has an example.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/fallback.svg" width="100%" alt="On Linux pipewire, pulse, alsa and then null are tried. On null audioOutputState is active, nothing is heard and stream.error gets a LogError, unless the app chose null. If not even null opens the state is failed, with a LogError and an EndFileError a file."></picture>
+
+When the cause is gone, `reloadAudio()` closes the output and opens it again.
+
+## Sending the sound untouched to a DAC
+
+Normally the system mixes your sound with that of the other apps, and may convert its sample rate. In exclusive mode the player has the device for itself, and on Windows and macOS it also switches the device to the sample rate of the track, if the device supports it:
 
 ```dart
 await player.setAudioExclusive(true);
-await player.setAudioExclusive(false); // back to shared mode
 ```
 
-| Driver | Effect |
-| :--- | :--- |
-| WASAPI (Windows), CoreAudio (macOS) | The player takes the device and switches it to the track's rate when it can. The system mixer neither resamples nor sets the volume, and other apps have no sound on that device. |
-| PipeWire (Linux) | Other streams stay off the sink. PipeWire's volume still applies, and it resamples to a rate the server allows. |
-| `aaudio` (Android) | Exclusive only in low-latency mode, on Android 8.1 (API 27) or later with a device that supports it. Other apps keep playing. |
-| iOS | No effect. The app's audio never mixes with other apps. |
-| Other drivers, `audiotrack` included | Ignored. |
+Offer it as an option, off by default, because other apps go silent. The player keeps the device even while paused. To give it back, call `setAudioExclusive(false)` or `stop()`.
 
-With WASAPI and CoreAudio the player keeps the device while paused and at the end of the queue. Call `stop()`, `setAudioExclusive(false)` or `dispose()` to give it back. In exclusive mode `setSystemVolume` moves the device's own volume on Windows and does nothing on macOS.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/exclusive.svg" width="100%" alt="wasapi asks for exclusive mode and coreaudio for hog mode: other apps go silent. pipewire asks for PW_STREAM_FLAG_EXCLUSIVE and takes them off the sink. aaudio asks for exclusive sharing and the others keep playing. Every other driver ignores the setting."></picture>
+
+Exclusive mode only takes the system out of the way. For samples that arrive exactly as they are in the file, also leave the volume and the speed of the player at their defaults, with no effects and no ReplayGain.
+
+On iOS the setting does nothing. On Android it needs a different driver and a low-latency mode, and some devices refuse it all the same:
 
 ```dart
-// An exclusive low-latency stream on Android
 await player.setAudioDriver('aaudio');
 await player.setRawProperty('aaudio-performance-mode', 'low-latency');
 await player.setAudioExclusive(true);
 ```
 
-## Output format
+[setAudioExclusive](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/Player/setAudioExclusive.html) describes what each driver does.
 
-Force the rate, sample format or channel layout, for example to match what a DAC accepts. A change during playback reopens the output with a short gap.
+## Setting the format
 
-```dart
-await player.setAudioSampleRate(96000);            // 0 for auto
-await player.setAudioFormat(Format.float32);       // also s16, s32, their planar forms
-await player.setAudioChannels(Channels.stereo);    // also fiveOne, sevenOne, autoSafe
-await player.setAudioChannels(const Channels.custom('fl-fr-fc-bl-br-sl-sr-lfe'));
-```
-
-`Channels.auto` keeps the source layout when the device accepts it. `Channels.autoSafe` allows a multichannel layout only when the device reports it. The API reference lists every format and layout.
-
-To downmix without clipping, create the player with `PlayerConfiguration(normalizeDownmix: true)`.
-
-On the web one rate serves the whole page, and a rate the browser refuses throws `StateError`.
-
-The driver can still change what you ask for, and `state.output.audioOutParams` shows what the device gets. On Android:
-
-- `audiotrack` plays only 8-bit, 16-bit and float samples, at most at the device's native rate. It turns other integer formats into 16-bit, so use `Format.float32` to keep a 24-bit file intact.
-- `aaudio` takes 32-bit integers from Android 12 (API 31).
-- `opensles` plays stereo only.
-
-### Passthrough
-
-`setAudioSpdif` sends AC3, E-AC3, DTS, DTS-HD and TrueHD untouched to a receiver over SPDIF or HDMI.
+By default the output follows the file as far as the device allows. You can ask for a fixed format instead, for a DAC that accepts only one:
 
 ```dart
-await player.setAudioSpdif({Spdif.ac3, Spdif.eac3, Spdif.trueHd, Spdif.dtsHd});
-await player.setAudioSpdif({}); // off
-
-// 'spdif-...' while a track passes through
-final format = await player.getRawProperty('audio-out-params/format');
+await player.setAudioSampleRate(96000); // 0 follows the file
+await player.setAudioFormat(Format.s32); // Format.auto follows the file
+await player.setAudioChannels(Channels.stereo); // Channels.auto follows the file
 ```
 
-While a track passes through, the receiver decodes it:
+A change while a track plays makes a short gap. The system can still convert the sound after that, and `state.output.audioOutParams` shows what the device really gets.
 
-- Effects, volume, mute, ReplayGain, pitch and the output format do not apply.
-- A speed other than 1 drops or repeats parts of the stream.
-- The FFT, PCM, taps and loudness meter emit nothing.
+On Android, set `Format.float32` if your users play 24-bit files. The usual driver there has no 24-bit or 32-bit integer format, and would reduce them to 16 bits.
 
-When the output refuses the format, the player decodes the track instead. A change of the list during playback causes a short gap.
+### Surround files on two speakers
 
-On Android `MpvAudioKit.passthroughCodecs()` tells which of AC3, E-AC3 and DTS the HDMI sink takes, so a TV box asks only for those. It is empty on the other platforms. `audiotrack` sends passthrough as IEC61937 stereo, which carries neither TrueHD nor DTS-HD.
+When a 5.1 track plays in stereo, six channels are added into two, and loud passages can distort. This option lowers the sound enough to avoid it:
+
+```dart
+final player = Player(
+  configuration: const PlayerConfiguration(normalizeDownmix: true),
+);
+```
+
+It is off by default because those tracks then sound quieter than the rest.
+
+## Letting a receiver decode Dolby and DTS
+
+A home cinema receiver can decode Dolby and DTS tracks itself. For this the player has to send the compressed audio as it is, which is called passthrough. Name the formats that the receiver supports:
+
+```dart
+await player.setAudioSpdif({Spdif.ac3, Spdif.eac3, Spdif.dts});
+await player.setAudioSpdif({}); // off, the default
+```
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/spdif.svg" width="100%" alt="An AC3 track takes one of two paths. If the output takes it, each frame goes out as an IEC 61937 burst of 6144 bytes every 32 ms, 2560 of AC3 at 640 kbit/s and then zeros, and the receiver decodes it. If not, the player decodes it to PCM, with effects and volume."></picture>
+
+A track that passes through never becomes samples in your app. Volume, mute, effects, ReplayGain and pitch have no effect on it, a different speed makes it skip, and the visualiser stays empty. The user sets the volume on the receiver.
+
+On Android you can ask which formats the connected TV or receiver takes:
 
 ```dart
 await player.setAudioSpdif(await MpvAudioKit.passthroughCodecs());
 ```
 
-### Offload on Android
+The answer can include AC3, E-AC3 and DTS. TrueHD and DTS-HD do not pass through on Android. On the other platforms the answer is always empty, so let the user choose there.
 
-The package has no audio offload, where the phone's DSP decodes a compressed stream to save battery. `audiotrack` writes PCM, or IEC61937 for passthrough. Offload would skip the whole chain the package runs on PCM: effects, the equalizer, ReplayGain, speed and pitch, the spectrum, the PCM stream and the taps.
-
-## Tracks
-
-A file can hold several audio tracks, such as one per language.
+To show whether a track is passing through, read the format of the output. It starts with `spdif-` when it is:
 
 ```dart
-for (final t in player.state.file.tracks.where((t) => t.type == 'audio')) {
-  print('${t.id}: ${t.title ?? t.lang ?? 'audio'} (${t.codec})');
+final format = await player.getRawProperty('audio-out-params/format');
+final passesThrough = format?.startsWith('spdif-') ?? false;
+```
+
+## Files with several audio tracks
+
+A concert or a film can hold one track for each language, or a commentary. List them for the user and select one:
+
+```dart
+final tracks = player.state.file.tracks.where((t) => t.type == 'audio');
+for (final track in tracks) {
+  print('${track.id}: ${track.title ?? track.lang ?? 'Track ${track.id}'}');
 }
 
 await player.setAudioTrack(const Track.id(2));
-await player.setAudioTrack(Track.auto); // the file's default track
-await player.setAudioTrack(Track.off);  // no audio
-
-// An external file as a track of the current file
-await player.addAudioTrack(Media('commentary.mka'), title: 'Commentary');
-await player.removeAudioTrack(const Track.id(3));
+await player.setAudioTrack(Track.auto); // the default track of the file
 ```
 
-`stream.currentAudioTrack` follows the selected track. `image` and `albumArt` let a track picker skip pictures. `rescanExternalFiles()` looks again for files next to the current one, within the auto-load options. The [Metadata](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Metadata-topic.html) topic covers images in the folder.
+`stream.currentAudioTrack` follows the one that plays.
+
+If the other track is in a file of its own, add it to the one that is playing. It is selected at once, unless you pass `select: false`:
+
+```dart
+await player.addAudioTrack(
+  Media('file:///music/film/commentary.mka'),
+  title: 'Commentary',
+);
+```
 
 ## Other settings
 
-```dart
-await player.setAudioClientName('MyMusicApp'); // the name system mixers show
-await player.setAudioMediaRole(true);          // report the stream as music
-await player.setAudioBuffer(const Duration(milliseconds: 500)); // default 200 ms
-await player.setAudioStreamSilence(true);      // keep the device open while paused
-await player.setAudioNullUntimed(true);        // the null output runs as fast as it can
-await player.reloadAudio();                    // close and reopen the output
-```
+| Method | Default | Change it when |
+| :--- | :--- | :--- |
+| `setAudioClientName` | `mpv_audio_kit` | Your app runs on Linux, where the volume control of the system shows this name |
+| `setAudioBuffer` | 200 ms | The sound breaks up on a slow device or over Bluetooth (raise it), or must react sooner (lower it) |
+| `setAudioMediaRole` | on for Android only | On Linux, the system should treat your sound as music |
+| `setAudioStreamSilence` | off | The device clicks when playback resumes. mpv advises against it otherwise |
+| `setAudioNullUntimed` | off | You process audio on a machine without a sound card, faster than it plays |
 
-- The media role changes routing and per-role volume on PulseAudio and PipeWire. On Android, `audiotrack` and `aaudio` from Android 9 only tag the content as music. Other drivers ignore it.
-- A smaller buffer lowers latency. A larger one copes better with load and Bluetooth.
-- Streaming silence avoids a click on resume. mpv advises against it, since it changes how underruns are handled. It is untested on iOS across an interruption such as a call.
-- The untimed null output processes audio on a machine with no sound device.
-
-In the browser the page has a single output and a single sample rate. See the [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html) topic.
+In a browser all the players of a page share one output and one sample rate. The [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html) guide has the details.

@@ -1,89 +1,151 @@
-Shape the sound with a chain of FFmpeg filters. The chain works the same on every platform, the web included.
+Effects change the sound on its way to the speakers: an equaliser, a compressor, a room, the same loudness for every track. There are 88 of them, all filters of FFmpeg, and they work the same on every platform, except the two that load an impulse response, which are not available on the web.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/effects_chain.png" width="100%" alt="Effects chain: the same waveform probed before and after the equalizer, after the compressor and after the volume">
+## Adding effects
 
-## Chain
-
-The chain is a list of stages, one class per filter. Stages run in list order, and a filter can appear more than once.
-
-```dart
-await player.setAudioEffects([
-  EqualizerEffect(frequency: 100, width: 50, widthType: EqualizerWidthType.h, gain: 3),
-  AcompressorEffect(threshold: 0.1, ratio: 4),
-  AlimiterEffect(limit: 0.9), // limit last
-]);
-```
-
-`setAudioEffects` replaces the whole chain, for a preset or saved settings. `updateAudioEffects` changes the current one, for a slider or a toggle:
-
-```dart
-await player.updateAudioEffects((fx) => [
-  for (final e in fx)
-    e is AcompressorEffect ? e.copyWith(enabled: false) : e,
-]);
-```
-
-A stage with `enabled: false` stays in the list with its settings, and the sound bypasses it.
-
-Moving a slider updates the running filter without a glitch for most gains, frequencies and levels. The class docs mark the parameters that update live. Adding, removing or reordering stages rebuilds the ones they touch. The chain stays from one entry to the next.
-
-```dart
-player.stream.audioEffects.listen((fx) => print('${fx.length} stages'));
-
-await player.setAudioEffects(const []); // clear
-```
-
-## Effects
-
-Each FFmpeg filter has a class named after it: `acompressor` is `AcompressorEffect`. Its parameters are the filter's options in camelCase, so `level_in` is `levelIn`.
+Effects run one after the other, in the order of the list you give:
 
 ```dart
 await player.setAudioEffects(const [
-  LoudnormEffect(i: -16, tp: -1.5, lra: 11),     // EBU R128 loudness
-  SuperequalizerEffect(params: {'4b': 1.5, '8b': 0.5}),
-  BassEffect(gain: 4, frequency: 100),
-  AtempoEffect(tempo: 1.1),                      // tempo without pitch change
-  CrossfeedEffect(),                             // for headphones
+  BassEffect(gain: 4),
+  AcompressorEffect(threshold: 0.1, ratio: 4),
+  AlimiterEffect(limit: 0.9, level: false),
 ]);
 ```
 
-Every numeric parameter has bounds and a default for a slider, such as `AcompressorEffect.thresholdMin`, `thresholdMax` and `thresholdDefault`. Parameters with fixed choices are enums. The band gains of `SuperequalizerEffect` go in its `params` map, with their ranges in the class docs.
+This raises the bass by 4 dB, evens out loud and quiet passages with a compressor, and ends with a limiter. An effect that makes the sound louder can push the peaks too high, which you hear as distortion. The limiter holds them back, so keep it last.
 
-| Group | Effects |
-| :--- | :--- |
-| Dynamics and loudness | `acompressor`, `agate`, `alimiter`, `compand`, `deesser`, `dynaudnorm`, `loudnorm`, `mcompand` and 9 more |
-| Equalization and tone | `bass`, `treble`, `equalizer`, `superequalizer`, `firequalizer`, `lowshelf`, `highshelf` and 5 more |
-| Filters | `highpass`, `lowpass`, `bandpass`, `bandreject`, `allpass` and 4 more |
-| Pitch and tempo | `atempo`, `asetrate`, `aresample`, `afreqshift`, `aphaseshift` |
-| Stereo and space | `crossfeed`, `extrastereo`, `stereowiden`, `haas`, `surround`, `virtualbass` and 3 more |
-| Creative | `aecho`, `chorus`, `flanger`, `aphaser`, `tremolo`, `vibrato` and 7 more |
-| Restoration | `adeclick`, `adeclip`, `afftdn`, `anlmdn`, `arnndn` and 7 more |
-| Utility | `afade`, `silenceremove`, `apad`, `aformat`, `pan`, `channelmap`, `aeval` and 2 more |
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/chain.svg" width="100%" alt="Decoder, equalizer, acompressor, volume, output. Four taps show the same 2.4 s on a dBFS scale: peaks of -6.0, -3.0, -7.7 and -13.7 dB, RMS of -15.6, -13.4, -19.8 and -25.8 dB, before the equalizer, after it, after the acompressor and at stream.pcm."></picture>
 
-There are 86 in all. The API reference lists every class with its options.
-
-## Convolution and headphones
-
-Two more stages take their sound from files. `ConvolutionEffect` convolves with an impulse response: a room, a speaker cabinet or a correction filter. `HeadphoneEffect` places the speakers of the audio around your head through head-related impulse responses (HRIRs).
-
-`ImpulseResponse.load` reads a WAV or FLAC from a path, a `file://` URL or an `asset://`. It refuses what a stage cannot use with an `ImpulseResponseException` that gives the reason. Loading is not available on the web.
+The list stays in place for the tracks that follow. Every call to `setAudioEffects` replaces it, and an empty list turns everything off:
 
 ```dart
-final hall = await ImpulseResponse.load('asset://assets/irs/hall.wav');
-await player.setAudioEffects([
-  ConvolutionEffect(hall, gainDb: hall.analysis?.suggestedPreampDb ?? 0, mix: 0.3),
+await player.setAudioEffects(const []);
+```
+
+If FFmpeg refuses a value, the call throws an `MpvCommandException`. The effects you had before stay in place, so the music is not affected.
+
+## Finding the right effect
+
+| To do this | Use |
+| :--- | :--- |
+| Raise or lower the bass or the treble | `BassEffect`, `TrebleEffect` |
+| Build an equaliser | `EqualizerEffect` for one band, `SuperequalizerEffect` for 18 |
+| Even out loud and quiet passages | `AcompressorEffect`, `DynaudnormEffect` |
+| Make speech clearer | `SpeechnormEffect`, `DialoguenhanceEffect` |
+| Bring every track to the same loudness | `LoudnormEffect`, or ReplayGain as described further on |
+| Stop peaks from distorting | `AlimiterEffect` |
+| Make headphones less tiring | `CrossfeedEffect` |
+| Widen the stereo image | `StereowidenEffect`, `ExtrastereoEffect` |
+| Remove noise or clicks | `AfftdnEffect`, `AdeclickEffect` |
+| Add an echo or a chorus | `AechoEffect`, `ChorusEffect` |
+
+Every class is named after its FFmpeg filter, and its parameters after the options of that filter: `acompressor` is `AcompressorEffect`, and `level_in` is `levelIn`. The [AudioEffect](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/AudioEffect-class.html) reference links to all of them.
+
+To change only the speed or the pitch, you do not need an effect. Use `setRate` and `setPitch`.
+
+## Changing an effect while it plays
+
+`updateAudioEffects` gives you the current list and takes the new one. For a slider, replace the effect with a copy that has the new value:
+
+```dart
+Slider(
+  min: -12,
+  max: 12,
+  value: gain,
+  onChanged: (value) {
+    setState(() => gain = value);
+    player.updateAudioEffects((effects) => [
+      for (final effect in effects)
+        effect is BassEffect ? effect.copyWith(gain: value) : effect,
+    ]);
+  },
+);
+```
+
+Every numeric parameter has its limits in the class, such as `AcompressorEffect.ratioMin`, `ratioMax` and `ratioDefault`. They are often much wider than what sounds good: for a gain, 12 dB each way is plenty.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/live.svg" width="100%" alt="Three paths of a change. A live value such as gain, frequency or threshold goes out as af-command and the filter goes on. Any other change goes as af set and rebuilds only the changed stages. A refused value throws MpvCommandException and the last good chain stays."></picture>
+
+In the reference of a class, `runtime-tunable` marks the parameters that change without rebuilding the effect. Only these are suited to a slider that moves while the music plays.
+
+### Turning one effect off
+
+To let the user switch an effect off and on again, keep it in the list with `enabled: false`. The sound skips it, and its settings are not lost:
+
+```dart
+await player.updateAudioEffects((effects) => [
+  for (final effect in effects)
+    effect is AcompressorEffect ? effect.copyWith(enabled: false) : effect,
 ]);
 ```
 
-The response is used as it is, with no normalization. `gainDb` sets the level of the convolved signal. The analysis of a WAV suggests a gain that keeps the loudest frequency of the response at 0 dB, and gives the position of its peak in `latencySamples`. A response that peaks late, such as a linear-phase filter, delays the sound by that much.
+### An equaliser with several bands
 
-The audio is resampled to the rate of the response, so the level is the same at every rate. A mono response applies to every channel. A response with several channels sets the channel layout. A response of 4 channels is true stereo, in the order left to left, left to right, right to left, right to right.
+The same effect can be in the list more than once. An equaliser is one `EqualizerEffect` for each band:
 
-`gainDb` and `mix` change live, over 40 ms so the jump does not click. `mix: 0` silences the convolution without a rebuild, while it still runs. Below 1 the dry sound is not delayed to match the response, so a response that peaks late blends with a comb. Another response, or a mix that reaches 1 from below or leaves it, rebuilds the stage.
+```dart
+const bands = [60.0, 230.0, 910.0, 3600.0, 14000.0];
 
-The chain opens the file at every load and seek. A file that is gone when the chain is written makes `setAudioEffects` throw `ImpulseResponseException`, and the chain keeps its earlier stages. A file that goes later makes the next track play nothing. On a desktop CPU a stage takes about 1% of a core with a response of a few seconds, and a seek takes 10 to 25 ms more, because the response is read again.
+Future<void> applyEqualizer(List<double> gains) {
+  return player.setAudioEffects([
+    for (final (i, frequency) in bands.indexed)
+      EqualizerEffect(frequency: frequency, gain: gains[i]),
+    const AlimiterEffect(limit: 0.9, level: false),
+  ]);
+}
+```
 
-`HeadphoneEffect` takes the speakers of the audio in `map`, in the order of the HRIRs: one stereo file per speaker, or one file with a pair of channels per speaker, up to 9 speakers. Each HRIR has at most 65536 samples, 1.36 s at 48 kHz: a longer response with the room in it goes in `ConvolutionEffect`. The output is stereo.
+`setAudioEffects` compares the new list with the old one. If only the gains have changed, the effects are not rebuilt, so you can call this function from the sliders too.
+
+`SuperequalizerEffect` has its 18 bands ready. Its values multiply the sound instead of adding dB: 1 leaves a band as it is and 2 doubles it.
+
+## The same loudness for every track
+
+Tracks from different albums can be much louder or quieter than each other. Many music files carry ReplayGain tags, which say how far to turn each one up or down. The player uses them if you ask:
+
+```dart
+await player.setReplayGain(const ReplayGainSettings(
+  mode: ReplayGain.track,
+  fallback: -6,
+));
+```
+
+`ReplayGain.track` brings every track to the same level, which suits a shuffled queue. `ReplayGain.album` treats an album as one piece, so its quiet songs stay quieter than its loud ones. `fallback` is the gain in dB for files without tags. A value around -6 stops them from being much louder than the rest.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/gain.svg" width="100%" alt="Two curves. ReplayGain, here 4 dB, is held under 1 over the peak of the tag when clip is false. The volume is cubic: 50 is -18.1 dB, 100 is 0 dB, 130 is +6.8 dB. setVolume, ReplayGain and setVolumeGain multiply, and give the output."></picture>
+
+If most of your files have no tags, `LoudnormEffect(i: -16, tp: -1.5)` measures the sound as it plays and adjusts it. It works on anything, radio included, but it also reduces the difference between the loud and the quiet parts of a piece.
+
+## Rooms, speakers and headphones
+
+An impulse response is a short recording of how a room, a speaker or a pair of headphones answers to a click. `ConvolutionEffect` applies one to the music, for a reverb or for a correction filter made for your speakers:
+
+```dart
+try {
+  final hall = await ImpulseResponse.load('asset:///assets/hall.wav');
+  await player.setAudioEffects([
+    ConvolutionEffect(
+      hall,
+      mix: 0.3,
+      gainDb: hall.analysis?.suggestedPreampDb ?? 0,
+    ),
+  ]);
+} on ImpulseResponseException catch (e) {
+  showMessage('This file cannot be used: ${e.message}');
+}
+```
+
+The file can be a WAV or a FLAC, from the device or from your assets. `mix` goes from 0, the music alone, to 1, only the processed sound. For a reverb use a low value, and for a correction filter leave it at 1.
+
+Responses differ a lot in level, and nothing evens them out for you. `suggestedPreampDb` is a safe gain worked out from the samples. It is only there for WAV files, so with a FLAC choose the gain yourself. `gainDb` and `mix` are safe to put on a slider, except that going to or from a `mix` of exactly 1 rebuilds the effect.
+
+Keep the file in place while the effect is in use, because the player reads it again at every track and every seek. `ImpulseResponse.load` does not work on the web.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/ir.svg" width="100%" alt="ConvolutionEffect takes a response of 1, 4 or n channels; a chart shows gainDb going from 0 to -12 dB in 5 steps from 0 to 40 ms. HeadphoneEffect places up to 9 speakers around the head, each with a response of at most 65536 samples, 1.36 s at 48 kHz, and gives stereo."></picture>
+
+### Surround sound on headphones
+
+`HeadphoneEffect` makes the speakers of a surround track seem to stand around the listener. It needs a set of recordings called HRIRs, one for each speaker, which you can find online or measure:
 
 ```dart
 const speakers = [
@@ -94,19 +156,23 @@ const speakers = [
   HeadphoneSpeaker.backLeft,
   HeadphoneSpeaker.backRight,
 ];
+
 await player.setAudioEffects([
   HeadphoneEffect(
     map: speakers,
-    hrirs: [for (final s in speakers) await ImpulseResponse.load('$dir/${s.ffmpegName}.wav')],
+    hrirs: [
+      for (final speaker in speakers)
+        await ImpulseResponse.load('$folder/${speaker.ffmpegName}.wav'),
+    ],
   ),
 ]);
 ```
 
-FFmpeg lowers each speaker by 3 dB so the sum does not clip, and `gainDb` adds to that. The low frequency channel reaches both ears with `lfeGainDb`, and its HRIR is not used. Nothing changes live: a change rebuilds the stage.
+`map` says which speaker each file belongs to, in the same order. This example expects files named `FL.wav`, `FR.wav` and so on, each with a channel for the left ear and one for the right. The low-frequency speaker needs a file too, although its content is not used. Some sets come as a single file, and the [HeadphoneEffect](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/HeadphoneEffect-class.html) reference explains how to use them.
 
-## Any other filter
+## Writing a filter by hand
 
-A `RawAudioEffect` adds a filter the typed classes do not cover:
+If no class does what you need, `RawAudioEffect` takes an FFmpeg filter as text, with `lavfi-` before its name. This one plays both channels at half the level:
 
 ```dart
 await player.setAudioEffects(const [
@@ -115,18 +181,4 @@ await player.setAudioEffects(const [
 ]);
 ```
 
-A raw stage is never updated live. A change to it rebuilds the chain, while the typed stages around it still update live.
-
-## ReplayGain
-
-`setReplayGain` applies the gain from the file's tags.
-
-```dart
-await player.setReplayGain(const ReplayGainSettings(
-  mode: ReplayGain.track, // or .album, .no
-  preamp: 2.0,            // dB on top of the tag
-  fallback: -6.0,         // dB for files without tags
-));
-```
-
-See the [Playback](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Playback-topic.html) topic for gapless playback and prefetch.
+A change to it always rebuilds the effects, so it does not suit a slider.
