@@ -111,6 +111,11 @@ static atomic_int freeze_park;       // flag reads of eof-reached, pause and
 static atomic_int pause_zero_once;   // the next flag read of pause returns 0,
                                      // and the keep-open-parked read after it
 static atomic_int park_zero_pending; // that keep-open-parked read is due
+static atomic_int park_zero_once;    // the next flag read of keep-open-parked
+                                     // returns 0
+static atomic_int park_zero_reads;   // reads park_zero_once answered
+static atomic_int mute_park;         // the changes of eof-reached, pause and
+                                     // keep-open-parked go out as no event
 static atomic_int pause_zero_reads;  // reads pause_zero_once answered
 static atomic_int stall_park_read_us; // sleep after the next pause read of 1
 static atomic_int park_reads_stalled; // reads stall_park_read_us held
@@ -268,6 +273,10 @@ void mak_shim_set(const char *knob, int value) {
     atomic_store(&freeze_park, value);
   } else if (strcmp(knob, "pause_zero_once") == 0) {
     atomic_store(&pause_zero_once, value);
+  } else if (strcmp(knob, "park_zero_once") == 0) {
+    atomic_store(&park_zero_once, value);
+  } else if (strcmp(knob, "mute_park") == 0) {
+    atomic_store(&mute_park, value);
   } else if (strcmp(knob, "stall_park_read_us") == 0) {
     atomic_store(&stall_park_read_us, value);
   } else if (strcmp(knob, "destroy_delay_us") == 0) {
@@ -323,6 +332,7 @@ int mak_shim_counter(const char *name) {
   }
   if (strcmp(name, "watched_gets") == 0) return watched_gets;
   if (strcmp(name, "pause_zero_reads") == 0) return pause_zero_reads;
+  if (strcmp(name, "park_zero_reads") == 0) return park_zero_reads;
   if (strcmp(name, "park_reads_stalled") == 0) return park_reads_stalled;
   if (strcmp(name, "broken_gets") == 0) return broken_gets;
   if (strcmp(name, "replies_held") == 0) return replies_held;
@@ -342,6 +352,9 @@ void mak_shim_reset(void) {
   atomic_store(&pause_zero_once, 0);
   atomic_store(&park_zero_pending, 0);
   atomic_store(&pause_zero_reads, 0);
+  atomic_store(&park_zero_once, 0);
+  atomic_store(&park_zero_reads, 0);
+  atomic_store(&mute_park, 0);
   atomic_store(&stall_park_read_us, 0);
   atomic_store(&park_reads_stalled, 0);
   atomic_store(&destroy_delay_us, 0);
@@ -653,6 +666,11 @@ int mpv_get_property(void *h, const char *n, int fmt, void *out) {
       atomic_exchange(&park_zero_pending, 0)) {
     *(int *)out = 0;
   }
+  if (rc >= 0 && fmt == 3 && strcmp(n, "keep-open-parked") == 0 &&
+      atomic_exchange(&park_zero_once, 0)) {
+    *(int *)out = 0;
+    atomic_fetch_add(&park_zero_reads, 1);
+  }
   // The read of a park, which the event isolate makes only at the end,
   // answers late: the read is done, the pump is not.
   if (rc >= 0 && fmt == 3 && strcmp(n, "pause") == 0 && *(int *)out == 1) {
@@ -729,6 +747,14 @@ void *mpv_wait_event(void *h, double timeout) {
     if (held) {
       atomic_fetch_add(&replies_held, 1);
       stall(held);
+    }
+  }
+  // MPV_EVENT_PROPERTY_CHANGE is 22, its data starts with the name.
+  if (ev && ev->event_id == 22 && ev->data && atomic_load(&mute_park)) {
+    const char *name = *(const char **)ev->data;
+    if (strcmp(name, "eof-reached") == 0 || strcmp(name, "pause") == 0 ||
+        strcmp(name, "keep-open-parked") == 0) {
+      ev->event_id = 0;
     }
   }
   // MPV_EVENT_HOOK is 25: remember the id until it is continued.

@@ -1,3 +1,14 @@
+## [0.9.1] - 23-12-2026
+
+### libmpv-r31
+**All platforms**
+- The libraries say `mpv v0.42.0+r31`, on the mpv 0.42.0 and FFmpeg 9.0.3 of r30.
+- At the end of the last track the position is the final one at once, where for a moment it could be a few milliseconds short.
+
+### All platforms
+**Fixed**
+- The end of a track is no longer missed when a seek or a `play` at the end reaches the end again at once.
+
 ## [0.9.0] - 22-12-2026
 
 ### libmpv-r30

@@ -188,10 +188,13 @@ void main() {
       // that sees the end finds pause 0 (shim), as when it lands while an
       // unpause of play() is in effect that keep-open undoes before mpv
       // samples pause: mpv then sends no change of pause, nor of
-      // eof-reached, and nothing else reads the core again.
-      test(
-        'a park read while an unpause was in effect is read again',
-        () async {
+      // eof-reached, and nothing else reads the core again. Or the unpause
+      // comes between the two reads: pause still 1, and no park.
+      for (final (moment, knob, counter) in [
+        ('while an unpause was', 'pause_zero_once', 'pause_zero_reads'),
+        ('just before an unpause was', 'park_zero_once', 'park_zero_reads'),
+      ]) {
+        test('a park read $moment in effect is read again', () async {
           final flac = File(longFixture).readAsBytesSync();
           final server = await RangeHttpServer.start({'a.flac': flac});
           addTearDown(server.close);
@@ -221,12 +224,14 @@ void main() {
           final completions = <bool>[];
           final sub = player.stream.completed.listen(completions.add);
           addTearDown(sub.cancel);
-          shim().set('pause_zero_once', 1);
+          shim()
+            ..set('mute_park', 1)
+            ..set(knob, 1);
           // Past the cut, while the server is down: the end again at once.
           await player.seek(const Duration(seconds: 3));
           await waitUntil(
             () async =>
-                shim().counter('pause_zero_reads') > 0 &&
+                shim().counter(counter) > 0 &&
                 await player.getRawProperty('eof-reached') == 'yes' &&
                 await player.getRawProperty('pause') == 'yes',
             reason: 'mpv never parked again, or no read found it there',
@@ -237,8 +242,8 @@ void main() {
             timeout: const Duration(seconds: 2),
             reason: 'the park must be read again',
           );
-        },
-      );
+        });
+      }
 
       // A seek and a play() at the park whose leave no read of the event
       // isolate sees: with freeze_park its eof-reached and pause reads

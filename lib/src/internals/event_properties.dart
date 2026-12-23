@@ -92,6 +92,9 @@ class _PropertyCache {
   /// The last value mpv sent for `eof-reached`, likewise.
   int? sentEof;
 
+  /// The last value mpv sent for `keep-open-parked`, likewise.
+  int? sentParked;
+
   /// When the end of content is read again with no notification to start
   /// it ([_EndOfContent.send]), on [_throttleClock]; `null` when no read is
   /// due.
