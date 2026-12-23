@@ -18,6 +18,9 @@
 # result: a line of the summary, which the Summary job of both workflows
 # does not take for green.
 #
+# MAK_PART=1/2 runs the first of two parts, every other file: two jobs then
+# share the files.
+#
 #   bash ../kit/scripts/ci/ios_simulator.sh
 set -e -o pipefail
 : "${UDID:?the simulator}" "${MAK_LIBMPV_RELEASE:?the release of the libmpv under test}"
@@ -92,7 +95,15 @@ run_file() { # file, tag of its logs
     echo "::error::$f failed (exit $rc)"; tail -60 "$log"; result=fail; break
   done
 }
+part=${MAK_PART:-1/1}
+if ! [[ $part =~ ^([1-9])/([1-9])$ ]] || [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+  echo "::error::MAK_PART is $part, not N/M"; exit 1
+fi
+part=${BASH_REMATCH[1]} parts=${BASH_REMATCH[2]}
+n=0
 for f in integration_test/*_test.dart; do
+  n=$((n + 1))
+  [ $(((n - 1) % parts + 1)) -eq "$part" ] || continue
   run_file "$f" ''
   echo "--- $f: $result" | tee -a ../logs/summary.txt
   case $result in

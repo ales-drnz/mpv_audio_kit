@@ -73,4 +73,11 @@ simulator b_test=never-attached,never-attached,never-attached,fail
 expect_eq 'a failure of the second pass is one' 'fail (launch-timeout, then re-pass)' "$(line b_test)"
 expect_eq 'red after it' 1 "$exit"
 
+MAK_PART=1/2 simulator b_test=fail
+expect_eq 'the first part runs its file alone' 'a_test 0' "$(tr '\n' ' ' < "$FAKE/tries")$exit"
+MAK_PART=2/2 simulator b_test=fail
+expect_eq 'the second part runs the other' 'b_test 1' "$(tr '\n' ' ' < "$FAKE/tries")$exit"
+MAK_PART=3/2 simulator
+expect_eq 'a part there is not runs nothing, red' '0 1' "$(wc -l < "$FAKE/tries" | tr -d ' ') $exit"
+
 finish
