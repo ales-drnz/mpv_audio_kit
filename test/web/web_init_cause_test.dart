@@ -11,6 +11,9 @@
 @TestOn('browser')
 library;
 
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/backend/mpv_session.dart';
@@ -57,5 +60,55 @@ void main() {
     }
     // The core made before the crash is destroyed.
     expect(fake.calls.last, '_mpv_terminate_destroy');
+  });
+
+  group('a core the module refuses', () {
+    /// Starts a session on [fake] and returns the exception of the
+    /// bring-up.
+    Future<PlayerInitException> refused(FakeModule fake) async {
+      final session = WebSession(() async => MpvModule(fake.instance));
+      try {
+        await session.start(_recipe, (_) {});
+      } on PlayerInitException catch (e) {
+        return e;
+      }
+      fail('the bring-up passed');
+    }
+
+    void answers(FakeModule fake, String name, int value) =>
+        fake.instance[name] = (() {
+          fake.calls.add(name);
+          return value.toJS;
+        }).toJS;
+
+    test('at mpv_create: nothing to destroy', () async {
+      final fake = FakeModule();
+      answers(fake, '_mpv_create', 0);
+      final e = await refused(fake);
+      expect(e.message, 'mpv_create() returned NULL');
+      expect(fake.calls, isNot(contains('_mpv_terminate_destroy')));
+    });
+
+    test('at mpv_initialize: with its code, the core destroyed', () async {
+      final fake = FakeModule();
+      answers(fake, '_mpv_initialize', -5);
+      final e = await refused(fake);
+      expect(e.message, 'mpv_initialize() failed: rc=-5');
+      expect(
+        fake.calls.where((c) => c == '_mpv_terminate_destroy'),
+        hasLength(1),
+      );
+    });
+
+    test('at the client of the reads: the core destroyed', () async {
+      final fake = FakeModule();
+      answers(fake, '_mpv_initialize', 0);
+      answers(fake, '_mpv_observe_property', 0);
+      answers(fake, '_mpv_create_client', 0);
+      final e = await refused(fake);
+      expect(e.message, contains('mpv_create_client() returned NULL'));
+      expect(fake.calls.last, '_mpv_terminate_destroy');
+      expect(fake.calls, isNot(contains('_mpv_destroy')));
+    });
   });
 }

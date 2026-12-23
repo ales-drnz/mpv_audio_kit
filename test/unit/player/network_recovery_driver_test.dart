@@ -383,6 +383,26 @@ void main() {
     expect(session.properties['demuxer-read-retry'], 'yes');
   });
 
+  test('an attempt that finds the entry held, with no notification of it, '
+      'waits as for a hold', () async {
+    session.startFile(7);
+    session.emit(MpvEventFileLoaded());
+    session.emit(MpvEventPropertyDouble('time-pos', 10));
+    session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+    await settle();
+    session.reads['network-held'] = (0, 'yes');
+    session.reads['seekable'] = (0, 'yes');
+    timers.fire();
+    await settle();
+    expect(session.properties, isNot(contains('demuxer-read-retry')));
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+    expect(player.state.network.buffering, isTrue);
+    // The attempt of the hold reads it again in place.
+    timers.fire();
+    await settle();
+    expect(session.properties['demuxer-read-retry'], 'yes');
+  });
+
   test('the recovery gives up after its budget: paused, on the entry, '
       'and play() tries again', () async {
     await player.setNetworkRecovery(
