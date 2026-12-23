@@ -167,10 +167,22 @@ A release of the package with a new libmpv:
 3. `scripts/bump_version.sh`, after setting `LIB_VERSION` at its top,
    writes the version into every platform file.
 4. The CHANGELOG gets the version and date in its title.
-5. On `main`: the commit of the release closes its issues with
-   `closes #N`. `scripts/publish.sh` publishes from a checkout where
-   `scripts/update_libmpv.sh rN` has run, so `web/` holds the module: it
-   refuses when a file of the module is missing or is not the manifest's,
-   the tree is not clean, a platform file has another version, or the tag
-   is already there (`--check` only checks, `--dry-run` stops at the dry
-   run). The tag `vX.Y.Z` comes after.
+5. The commit of the release closes its issues with `closes #N`. On that
+   very commit the CI is green, and so is the complete check of
+   libmpv-scripts, with the commit as its `kit_ref`. A red run has no
+   exception: run its failed jobs alone again
+   (`gh run rerun <run> --failed`) until it is green.
+6. `scripts/release.sh --publish X.Y.Z` does the rest from a checkout of
+   that commit, and stops at the first step that fails: it checks the
+   package and asks the release gate, moves `main` forward to the commit,
+   publishes, waits for pub.dev to have the version, and puts the tag
+   `vX.Y.Z` on the commit. `--check` only checks, and `--tag X.Y.Z`
+   finishes a release that stopped after it was published. It needs a
+   checkout of libmpv-scripts, `../libmpv-scripts` or the one
+   `LIBMPV_SCRIPTS` names.
+
+   The checks of the package are the ones of `scripts/publish.sh`, which
+   publishes from a checkout where `scripts/update_libmpv.sh rN` has run,
+   so `web/` holds the module: it refuses when a file of the module is
+   missing or is not the manifest's, the tree is not clean, a platform file
+   has another version, or the tag is already there.
