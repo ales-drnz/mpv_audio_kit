@@ -82,6 +82,16 @@ _INTERNALLY_INCONSISTENT_DEFAULTS: set[tuple[str, str]] = {
     ("acrusher", "dc"),  # default=1, min=4 (af_acrusher.c)
 }
 
+# Options that give the filter a video output (ff_append_outpad with
+# AVMEDIA_TYPE_VIDEO in af_aiir.c, af_anequalizer.c and f_ebur128.c). mpv
+# takes a filter with one output only, so it refused the whole chain. The
+# fields stay, deprecated, and are never sent.
+VIDEO_OUTPUT_OPTIONS: set[tuple[str, str]] = {
+    ("aiir", "response"),
+    ("anequalizer", "curves"),
+    ("ebur128", "video"),
+}
+
 DART_RESERVED_WORDS = {
     "abstract", "as", "assert", "async", "await", "break", "case", "catch",
     "class", "const", "continue", "covariant", "default", "deferred", "do",
@@ -821,7 +831,7 @@ def _emit_class_doc(
                 extras.append("readonly stat output")
             elif p.get("runtime"):
                 extras.append("runtime-tunable")
-            if p.get("deprecated"):
+            if p.get("deprecated") or p.get("video_output"):
                 extras.append("DEPRECATED")
             extra_str = f" ({', '.join(extras)})" if extras else ""
             desc = _doc_text(
@@ -844,6 +854,12 @@ def _emit_class_doc(
             )
             lines.append(f"/// - `{pname}`: {desc}{extra_str}")
     return lines
+
+
+_VIDEO_OUTPUT_DEPRECATED = (
+    "@Deprecated('It has no effect: it asks for a video output. "
+    "It goes away in 0.10.0.')"
+)
 
 
 def _emit_fields(fields: list[_Field], params: dict) -> list[str]:
@@ -892,11 +908,16 @@ def _emit_fields(fields: list[_Field], params: dict) -> list[str]:
             lines.append(
                 "  @Deprecated('marked AV_OPT_FLAG_DEPRECATED in libavfilter')"
             )
+        if any(
+            _param_dart_name(pn) == name and p.get("video_output")
+            for pn, p in params.items()
+        ):
+            lines.append(f"  {_VIDEO_OUTPUT_DEPRECATED}")
         lines.append(f"  final {ftype} {name};")
     return lines
 
 
-def _emit_ctor(cls: str, fields: list[_Field]) -> list[str]:
+def _emit_ctor(cls: str, fields: list[_Field], params: dict) -> list[str]:
     """The const constructor. Collection defaults (Set<>{} / Map<,>{})
     must be const-prefixed to be valid in a parameter default position."""
     lines: list[str] = []
@@ -904,7 +925,10 @@ def _emit_ctor(cls: str, fields: list[_Field]) -> list[str]:
     lines.append("  ///")
     lines.append("  /// Each parameter defaults to its ffmpeg default.")
     lines.append(f"  const {cls}({{")
+    video = {_param_dart_name(pn) for pn, p in params.items() if p.get("video_output")}
     for name, ftype, default_lit, nullable in fields:
+        if name in video:
+            lines.append(f"    {_VIDEO_OUTPUT_DEPRECATED}")
         if default_lit is _REQUIRED:
             # Mandatory ffmpeg option — no Dart default, must be supplied.
             lines.append(f"    required this.{name},")
@@ -1066,6 +1090,8 @@ def _emit_wire_parts(params: dict, invalid: dict, map_value_type: str) -> list[s
     lines: list[str] = []
     lines.append("    final parts = <String>[];")
     for pname, p in params.items():
+        if p.get("video_output"):
+            continue
         ptype = p["type"]
         enum_id = p.get("enum_id")
         dart_name = _param_dart_name(pname)
@@ -1150,6 +1176,7 @@ def _emit_settings_class(filter_name: str, fdata: dict) -> str:
     req = required_for(filter_name)
     for pname, p in params.items():
         p["required"] = pname in req
+        p["video_output"] = (filter_name, pname) in VIDEO_OUTPUT_OPTIONS
     invalid: dict = {
         n: p
         for n, p in fdata.get("params_invalid", {}).items()
@@ -1172,7 +1199,7 @@ def _emit_settings_class(filter_name: str, fdata: dict) -> str:
         lines.append("")
     lines.extend(_emit_fields(fields, params))
     lines.append("")
-    lines.extend(_emit_ctor(cls, fields))
+    lines.extend(_emit_ctor(cls, fields, params))
     lines.append("")
     lines.append("  @override")
     lines.append(f"  String get filterName => '{filter_name}';")
@@ -1234,6 +1261,8 @@ def _emit_runtime_diff(filter_name, cls, params, invalid):
     out.append(f"  List<(String, String)>? _runtimeDiff(covariant {cls} prev) {{")
     out.append("    final out = <(String, String)>[];")
     for pname, p in params.items():
+        if p.get("video_output"):
+            continue
         ptype = p["type"]
         dn = _param_dart_name(pname)
         nullable = p.get("default") is None and not p.get("required")
@@ -1694,7 +1723,14 @@ def run(config: Config) -> int:
             stale.unlink()
     part_header = _emit_settings_part_header(f"../{settings.name}")
     for fname, path in parts.items():
-        path.write_text(part_header + class_bodies[fname] + "\n")
+        header = part_header
+        if any(f == fname for f, _ in VIDEO_OUTPUT_OPTIONS):
+            # The class reads its own deprecated field.
+            header = header.replace(
+                "\n\npart of",
+                ", deprecated_member_use_from_same_package\n\npart of",
+            )
+        path.write_text(header + class_bodies[fname] + "\n")
     # The parts written by hand, with the generated banner: their own
     # `part of` stays, after the leading comment block it replaces.
     for src, path in zip(config.hand_parts, hand):

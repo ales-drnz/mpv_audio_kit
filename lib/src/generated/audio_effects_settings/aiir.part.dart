@@ -11,7 +11,7 @@
 // LGPL, version 2.1 or later (FFmpeg's LICENSE.md), and for the option help of
 // deesser, arnndn and hdcd the MIT or BSD terms of their source files; the BSD
 // 3-Clause license above covers the rest of this file.
-// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings
+// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings, deprecated_member_use_from_same_package
 
 part of '../audio_effects_settings.dart';
 
@@ -32,7 +32,7 @@ part of '../audio_effects_settings.dart';
 /// - [precision]: set filtering precision (range 0..3, default 0)
 /// - [process]: set kind of processing (range 0..2, default 1)
 /// - [rate]: set video rate (range 0..2147483647, default "25")
-/// - [response]: show IR frequency response (range 0..1, default 0)
+/// - [response]: show IR frequency response (range 0..1, default 0, DEPRECATED)
 /// - [size]: set video size (range 0..0, default "hd720")
 /// - [wet]: set wet gain (range 0..1, default 1)
 /// - [zeros]: Set B/numerator/zeros/reflection coefficients. (range 0..0, default "1+0i 1-0i")
@@ -109,6 +109,9 @@ final class AiirEffect extends AudioEffect {
   final String rate;
 
   /// show IR frequency response
+  @Deprecated(
+    'It has no effect: it asks for a video output. It goes away in 0.10.0.',
+  )
   final bool response;
 
   /// set video size
@@ -135,6 +138,9 @@ final class AiirEffect extends AudioEffect {
     this.precision = AiirPrecision.dbl,
     this.process = AiirProcess.s,
     this.rate = '25',
+    @Deprecated(
+      'It has no effect: it asks for a video output. It goes away in 0.10.0.',
+    )
     this.response = false,
     this.size = 'hd720',
     this.wet = 1.0,
@@ -249,7 +255,6 @@ final class AiirEffect extends AudioEffect {
       parts.add('precision=' + precision.mpvValue);
     if (process != AiirProcess.s) parts.add('process=' + process.mpvValue);
     if (rate != '25') parts.add('rate=' + _wireString(rate));
-    if (response != false) parts.add('response=' + (response ? '1' : '0'));
     if (size != 'hd720') parts.add('size=' + _wireString(size));
     if (wet != 1.0) parts.add('wet=' + _wireDouble(wet));
     if (zeros != '1+0i 1-0i') parts.add('zeros=' + _wireString(zeros));

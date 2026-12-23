@@ -11,7 +11,7 @@
 // LGPL, version 2.1 or later (FFmpeg's LICENSE.md), and for the option help of
 // deesser, arnndn and hdcd the MIT or BSD terms of their source files; the BSD
 // 3-Clause license above covers the rest of this file.
-// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings
+// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings, deprecated_member_use_from_same_package
 
 part of '../audio_effects_settings.dart';
 
@@ -54,7 +54,7 @@ part of '../audio_effects_settings.dart';
 /// - [scale]: sets display method for the stats (range 0..1, default 0)
 /// - [size]: Set the video size. This option is for video only. For the syntax of this option, check the video size syntax. Default and minimum resolution is `640x480`. (range 0..0, default "640x480")
 /// - [target]: set a specific target level in LUFS (-23 to 0) (range -23..0, default -23)
-/// - [video]: Activate the video output. The audio stream is passed unchanged whether this option is set or no. The video stream will be the first output stream if activated. Default is `0`. (range 0..1, default 0)
+/// - [video]: Activate the video output. The audio stream is passed unchanged whether this option is set or no. The video stream will be the first output stream if activated. Default is `0`. (range 0..1, default 0, DEPRECATED)
 final class Ebur128Effect extends AudioEffect {
   /// Default value for [meter].
   static const int meterDefault = 9;
@@ -119,6 +119,9 @@ final class Ebur128Effect extends AudioEffect {
   final int target;
 
   /// set video output
+  @Deprecated(
+    'It has no effect: it asks for a video output. It goes away in 0.10.0.',
+  )
   final bool video;
 
   /// Creates an [Ebur128Effect] with the given parameter values.
@@ -136,6 +139,9 @@ final class Ebur128Effect extends AudioEffect {
     this.scale = Ebur128Scaletype.absolute,
     this.size = '640x480',
     this.target = -23,
+    @Deprecated(
+      'It has no effect: it asks for a video output. It goes away in 0.10.0.',
+    )
     this.video = false,
   });
 
@@ -237,7 +243,6 @@ final class Ebur128Effect extends AudioEffect {
       parts.add('scale=' + scale.mpvValue);
     if (size != '640x480') parts.add('size=' + _wireString(size));
     if (target != -23) parts.add('target=' + target.toString());
-    if (video != false) parts.add('video=' + (video ? '1' : '0'));
     return parts.isEmpty ? 'lavfi-ebur128' : 'lavfi-ebur128=' + parts.join(':');
   }
 }

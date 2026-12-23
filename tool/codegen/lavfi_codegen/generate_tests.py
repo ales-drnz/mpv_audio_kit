@@ -45,6 +45,7 @@ from typing import Optional
 
 from .config import Config, NamingConfig, WireConfig
 from .generate import (
+    VIDEO_OUTPUT_OPTIONS,
     _enum_member_dart_name,
     _param_dart_name,
     _settings_class_name,
@@ -416,7 +417,7 @@ def _emit_header() -> str:
         "// per-filter `toFilterString()` wire output: every parameter of\n"
         f"// every libavfilter {_NAMING.noun} filter shipped with this build "
         "has at\n"
-        "// least one test pinning the wire shape, and every typed enum\n"
+        "// least one check pinning the wire shape, and every typed enum\n"
         "// has its `" + getter + "` and `" + parser + "` round-trip checked exhaustively.\n"
         f"// The cases are data, in {cases}; this file runs them.\n"
         "\n"
@@ -427,56 +428,64 @@ def _emit_header() -> str:
         "\n"
         f"part '{cases}';\n"
         "\n"
+        "/// Runs one check and keeps what it threw under [what]: a test then\n"
+        "/// reports every option that fails, not the first one alone.\n"
+        "void _check(List<String> failures, String what, void Function() check) {\n"
+        "  try {\n"
+        "    check();\n"
+        "  } catch (e) {\n"
+        "    failures.add('$what: $e');\n"
+        "  }\n"
+        "}\n"
+        "\n"
         "void main() {\n"
         "  group('Per-filter wire coverage', () {\n"
         "    for (final f in _filters) {\n"
-        "      group('${f.cls} (${f.name})', () {\n"
+        "      test('${f.cls} (${f.name})', () {\n"
         "        final label = '" + _chain_label("${f.name}") + _WIRE.label_prefix + "${f.name}';\n"
-        "        test('disabled → drops out of the chain', () {\n"
+        "        final failures = <String>[];\n"
+        "        _check(failures, 'disabled drops out of the chain', () {\n"
         "          expect(audioEffectsChain([f.disabled]), '');\n"
         "        });\n"
-        "\n"
         "        if (f.required.isEmpty) {\n"
-        "          test('enabled with every param at default → bare lavfi name', () {\n"
+        "          _check(failures, 'every option at its default is the bare name', () {\n"
         "            expect(audioEffectsChain([f.enabled]), label);\n"
         "          });\n"
         "        } else {\n"
-        "          test(\n"
-        "            'enabled with required params → wire carries the filter name '\n"
-        "            'and required options',\n"
-        "            () {\n"
-        "              expect(audioEffectsChain([f.enabled]), startsWith(label));\n"
-        "              for (final p in f.required) {\n"
-        "                expect(audioEffectsChain([f.enabled]), contains('$p='));\n"
-        "              }\n"
-        "            },\n"
-        "          );\n"
+        "          _check(failures, 'the name comes first', () {\n"
+        "            expect(audioEffectsChain([f.enabled]), startsWith(label));\n"
+        "          });\n"
+        "          for (final p in f.required) {\n"
+        "            _check(failures, 'required `$p` is sent', () {\n"
+        "              expect(audioEffectsChain([f.enabled]), contains('$p='));\n"
+        "            });\n"
+        "          }\n"
         "        }\n"
-        "\n"
         "        for (final (param, effect, wire) in f.wire) {\n"
-        "          test('param `$param` lands in wire when set to a non-default value', () {\n"
+        "          _check(failures, '`$param` off its default is sent', () {\n"
         "            expect(effect.toFilterString(), contains(wire));\n"
         "          });\n"
         "        }\n"
-        "\n"
         "        for (final (param, bound, effect) in f.bounds) {\n"
-        "          test('param `$param` const `$bound` is accepted by toFilterString', () {\n"
-        "            expect(effect.toFilterString, returnsNormally);\n"
-        "          });\n"
+        "          _check(failures, '`$param` accepts `$bound`', effect.toFilterString);\n"
         "        }\n"
-        "\n"
         "        for (final (param, effect, wire) in f.digits) {\n"
-        "          test('digit-prefix param `$param` lands in wire via params map', () {\n"
+        "          _check(failures, '`$param` is sent through params', () {\n"
         "            expect(effect.toFilterString(), contains(wire));\n"
         "          });\n"
         "        }\n"
+        "        expect(failures, isEmpty, reason: failures.join('\\n'));\n"
         "      });\n"
         "    }\n"
         "  });\n"
         "\n"
         "  group('Per-enum round-trip coverage', () {\n"
         "    for (final e in _enums) {\n"
-        "      group('${e.name} (codegen enum)', e.run);\n"
+        "      test('${e.name} (codegen enum)', () {\n"
+        "        final failures = <String>[];\n"
+        "        e.run(failures);\n"
+        "        expect(failures, isEmpty, reason: failures.join('\\n'));\n"
+        "      });\n"
         "    }\n"
         "  });\n"
         "}\n"
@@ -538,17 +547,20 @@ def _emit_cases_header() -> str:
         "  final T first;\n"
         "  final List<String> wires;\n"
         "\n"
-        "  void run() {\n"
-        f"    test('every member round-trips via {getter} / {parser}', () {{\n"
-        "      for (final v in values) {\n"
+        "  void run(List<String> failures) {\n"
+        "    for (final v in values) {\n"
+        f"      _check(failures, '$v round-trips via {getter} and {parser}', () {{\n"
         "        expect(wire(v), isNotEmpty);\n"
         "        expect(parse(wire(v)), v);\n"
-        "      }\n"
+        "      });\n"
+        "    }\n"
+        "    _check(failures, 'the names, in order', () {\n"
         "      expect([for (final v in values) wire(v)], wires);\n"
         "    });\n"
-        "\n"
-        f"    test('{parser} unknown / null → first member (safe fallback)', () {{\n"
+        f"    _check(failures, '{parser} of an unknown name is the first member', () {{\n"
         "      expect(parse('this_will_never_match'), first);\n"
+        "    });\n"
+        f"    _check(failures, '{parser} of null is the first member', () {{\n"
         "      expect(parse(null), first);\n"
         "    });\n"
         "  }\n"
@@ -595,6 +607,8 @@ def _filter_entry(filter_name: str, fdata: dict, enum_lookup: dict) -> list[str]
 
     wire: list[str] = []
     for pname, p in params.items():
+        if (filter_name, pname) in VIDEO_OUTPUT_OPTIONS:
+            continue
         sentinel = _sentinel(p, enum_lookup)
         if sentinel is None:
             continue
@@ -976,31 +990,6 @@ def _emit_runtime_coverage(filters: dict, sorted_names: list[str]) -> str:
     lines.append("    timeout: const Timeout(Duration(minutes: 8)),")
     lines.append("  );")
     lines.append("")
-    # Static assertions for required-param filters. These never touch mpv,
-    # so they run even when libmpv is absent — and they pin the codegen
-    # contract: each required param IS required (compile-enforced by the
-    # `required this.x` ctor arg, exercised here) and ALWAYS lands in the
-    # wire string. `arnndn` is also init-tested at runtime (above), but is
-    # asserted here too so its contract holds even with no libmpv present.
-    lines.append("  group('required-param filters always emit their mandatory options', () {")
-    for fname in sorted_names:
-        req = REQUIRED_PARAMS.get(fname)
-        if not req:
-            continue
-        cls = _settings_class_name(fname)
-        req_frag = _required_args_fragment(fname)
-        note = " (also init-tested at runtime)" if fname == "arnndn" else ""
-        lines.append(f"    test('{fname} wire string contains every required option"
-                     f"{note}', () {{")
-        lines.append(f"      const s = {cls}({req_frag.lstrip(', ')});")
-        lines.append("      final wire = s.toFilterString();")
-        for pname in req:
-            lines.append(f"      expect(wire, contains('{pname}='),")
-            lines.append(f"          reason: '{fname}.{pname} is mandatory and must "
-                         "always be in the wire string');")
-        lines.append(f"      expect(wire, startsWith('{lp}{fname}'));")
-        lines.append("    });")
-    lines.append("  });")
     lines.append("  });")
     lines.append("}")
     return "\n".join(lines) + "\n"

@@ -56,17 +56,20 @@ final class _Enum<T extends Enum> {
   final T first;
   final List<String> wires;
 
-  void run() {
-    test('every member round-trips via mpvValue / fromMpv', () {
-      for (final v in values) {
+  void run(List<String> failures) {
+    for (final v in values) {
+      _check(failures, '$v round-trips via mpvValue and fromMpv', () {
         expect(wire(v), isNotEmpty);
         expect(parse(wire(v)), v);
-      }
+      });
+    }
+    _check(failures, 'the names, in order', () {
       expect([for (final v in values) wire(v)], wires);
     });
-
-    test('fromMpv unknown / null → first member (safe fallback)', () {
+    _check(failures, 'fromMpv of an unknown name is the first member', () {
       expect(parse('this_will_never_match'), first);
+    });
+    _check(failures, 'fromMpv of null is the first member', () {
       expect(parse(null), first);
     });
   }
@@ -610,7 +613,6 @@ const _filters = <_Filter>[
       ('precision', AiirEffect(precision: AiirPrecision.flt), 'precision=flt'),
       ('process', AiirEffect(process: AiirProcess.d), 'process=d'),
       ('rate', AiirEffect(rate: 'wire_test_alt'), 'rate='),
-      ('response', AiirEffect(response: true), 'response='),
       ('size', AiirEffect(size: 'wire_test_alt'), 'size='),
       ('wet', AiirEffect(wet: 0.0), 'wet=0.000'),
       ('zeros', AiirEffect(zeros: 'wire_test_alt'), 'zeros='),
@@ -695,7 +697,6 @@ const _filters = <_Filter>[
   _Filter('anequalizer', 'AnequalizerEffect', AnequalizerEffect(enabled: false), AnequalizerEffect(),
     wire: [
       ('colors', AnequalizerEffect(colors: 'wire_test_alt'), 'colors='),
-      ('curves', AnequalizerEffect(curves: true), 'curves='),
       ('fscale', AnequalizerEffect(fscale: AnequalizerFscale.lin), 'fscale=lin'),
       ('mgain', AnequalizerEffect(mgain: 900.0), 'mgain=900.000'),
       ('params', AnequalizerEffect(params: 'wire_test_alt'), 'params='),
@@ -1434,7 +1435,6 @@ const _filters = <_Filter>[
       ('scale', Ebur128Effect(scale: Ebur128Scaletype.lufs), 'scale=LUFS'),
       ('size', Ebur128Effect(size: 'wire_test_alt'), 'size='),
       ('target', Ebur128Effect(target: 0), 'target=0'),
-      ('video', Ebur128Effect(video: true), 'video='),
     ],
     bounds: [
       ('meter', 'meterMin', Ebur128Effect(meter: Ebur128Effect.meterMin)),

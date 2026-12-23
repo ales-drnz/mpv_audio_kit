@@ -8,7 +8,7 @@
 // Schema-driven coverage of the effects chain (`audioEffectsChain`) and the
 // per-filter `toFilterString()` wire output: every parameter of
 // every libavfilter audio filter shipped with this build has at
-// least one test pinning the wire shape, and every typed enum
+// least one check pinning the wire shape, and every typed enum
 // has its `mpvValue` and `fromMpv` round-trip checked exhaustively.
 // The cases are data, in _audio_effects_coverage_cases.dart; this file runs them.
 
@@ -19,59 +19,64 @@ import 'package:mpv_audio_kit/src/generated/audio_effects_settings.dart'
 
 part '_audio_effects_coverage_cases.dart';
 
+/// Runs one check and keeps what it threw under [what]: a test then
+/// reports every option that fails, not the first one alone.
+void _check(List<String> failures, String what, void Function() check) {
+  try {
+    check();
+  } catch (e) {
+    failures.add('$what: $e');
+  }
+}
+
 void main() {
   group('Per-filter wire coverage', () {
     for (final f in _filters) {
-      group('${f.cls} (${f.name})', () {
+      test('${f.cls} (${f.name})', () {
         final label = '@aek_${f.name}_0:lavfi-${f.name}';
-        test('disabled → drops out of the chain', () {
+        final failures = <String>[];
+        _check(failures, 'disabled drops out of the chain', () {
           expect(audioEffectsChain([f.disabled]), '');
         });
-
         if (f.required.isEmpty) {
-          test('enabled with every param at default → bare lavfi name', () {
+          _check(failures, 'every option at its default is the bare name', () {
             expect(audioEffectsChain([f.enabled]), label);
           });
         } else {
-          test('enabled with required params → wire carries the filter name '
-              'and required options', () {
+          _check(failures, 'the name comes first', () {
             expect(audioEffectsChain([f.enabled]), startsWith(label));
-            for (final p in f.required) {
-              expect(audioEffectsChain([f.enabled]), contains('$p='));
-            }
           });
+          for (final p in f.required) {
+            _check(failures, 'required `$p` is sent', () {
+              expect(audioEffectsChain([f.enabled]), contains('$p='));
+            });
+          }
         }
-
         for (final (param, effect, wire) in f.wire) {
-          test(
-            'param `$param` lands in wire when set to a non-default value',
-            () {
-              expect(effect.toFilterString(), contains(wire));
-            },
-          );
-        }
-
-        for (final (param, bound, effect) in f.bounds) {
-          test(
-            'param `$param` const `$bound` is accepted by toFilterString',
-            () {
-              expect(effect.toFilterString, returnsNormally);
-            },
-          );
-        }
-
-        for (final (param, effect, wire) in f.digits) {
-          test('digit-prefix param `$param` lands in wire via params map', () {
+          _check(failures, '`$param` off its default is sent', () {
             expect(effect.toFilterString(), contains(wire));
           });
         }
+        for (final (param, bound, effect) in f.bounds) {
+          _check(failures, '`$param` accepts `$bound`', effect.toFilterString);
+        }
+        for (final (param, effect, wire) in f.digits) {
+          _check(failures, '`$param` is sent through params', () {
+            expect(effect.toFilterString(), contains(wire));
+          });
+        }
+        expect(failures, isEmpty, reason: failures.join('\n'));
       });
     }
   });
 
   group('Per-enum round-trip coverage', () {
     for (final e in _enums) {
-      group('${e.name} (codegen enum)', e.run);
+      test('${e.name} (codegen enum)', () {
+        final failures = <String>[];
+        e.run(failures);
+        expect(failures, isEmpty, reason: failures.join('\n'));
+      });
     }
   });
 }

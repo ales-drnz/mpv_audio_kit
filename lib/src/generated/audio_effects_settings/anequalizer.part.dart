@@ -11,7 +11,7 @@
 // LGPL, version 2.1 or later (FFmpeg's LICENSE.md), and for the option help of
 // deesser, arnndn and hdcd the MIT or BSD terms of their source files; the BSD
 // 3-Clause license above covers the rest of this file.
-// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings
+// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings, deprecated_member_use_from_same_package
 
 part of '../audio_effects_settings.dart';
 
@@ -23,7 +23,7 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [colors]: set channels curves colors (range 0..0, default "red|green|blue|yellow|orange|lime|pink|magenta|brown")
-/// - [curves]: draw frequency response curves (range 0..1, default 0)
+/// - [curves]: draw frequency response curves (range 0..1, default 0, DEPRECATED)
 /// - [fscale]: set frequency scale (range 0..1, default 1)
 /// - [mgain]: set max gain (range -900..900, default 60)
 /// - [params]: This option string is in format: "c`chn` f=`cf` w=`w` g=`g` t=`f` | ..." Each equalizer band is separated by '|'. (range 0..0, default "")
@@ -47,6 +47,9 @@ final class AnequalizerEffect extends AudioEffect {
   final String colors;
 
   /// draw frequency response curves
+  @Deprecated(
+    'It has no effect: it asks for a video output. It goes away in 0.10.0.',
+  )
   final bool curves;
 
   /// set frequency scale
@@ -68,6 +71,9 @@ final class AnequalizerEffect extends AudioEffect {
   const AnequalizerEffect({
     this.enabled = true,
     this.colors = 'red|green|blue|yellow|orange|lime|pink|magenta|brown',
+    @Deprecated(
+      'It has no effect: it asks for a video output. It goes away in 0.10.0.',
+    )
     this.curves = false,
     this.fscale = AnequalizerFscale.log,
     this.mgain = 60.0,
@@ -129,7 +135,6 @@ final class AnequalizerEffect extends AudioEffect {
     final parts = <String>[];
     if (colors != 'red|green|blue|yellow|orange|lime|pink|magenta|brown')
       parts.add('colors=' + _wireString(colors));
-    if (curves != false) parts.add('curves=' + (curves ? '1' : '0'));
     if (fscale != AnequalizerFscale.log) parts.add('fscale=' + fscale.mpvValue);
     if (mgain != 60.0) parts.add('mgain=' + _wireDouble(mgain));
     if (params != '') parts.add('params=' + _wireString(params));
@@ -146,7 +151,6 @@ final class AnequalizerEffect extends AudioEffect {
   List<(String, String)>? _runtimeDiff(covariant AnequalizerEffect prev) {
     final out = <(String, String)>[];
     if (colors != prev.colors) return null;
-    if (curves != prev.curves) return null;
     if (fscale != prev.fscale) return null;
     if (mgain != prev.mgain) return null;
     if (params != prev.params) return null;
