@@ -52,6 +52,14 @@ case \${what:-pass} in
     echo '00:00 +0: a test'
     echo '  Failed to load "x": Connecting to the VM Service timed out.'
     exit 1 ;;
+  hung | hung-relaunch | hung-rotated | hung-old)
+    echo '00:00 +0: a test'
+    case \$what in
+      hung-relaunch) echo 'I/wm_relaunch_resume_activity( 9): [0,1,7,com.alesdrnz.mpv_audio_kit_test_app/.MainActivity,80000000]' ;;
+      hung-rotated) echo 'I/wm_relaunch_resume_activity( 9): [0,1,7,com.alesdrnz.mpv_audio_kit_test_app/.MainActivity,480]' ;;
+      hung-old) echo 'I/am_relaunch_resume_activity( 9): [0,1,7,com.alesdrnz.mpv_audio_kit_test_app/.MainActivity]' ;;
+    esac >> emu-logs/logcat-34.txt
+    exit 124 ;;
   vm-timeout)
     echo "00:00 +0 -1: loading \$2 [E]"
     echo "  Failed to load \"\$2\": Connecting to the VM Service timed out."
@@ -125,6 +133,25 @@ expect_eq 'the message after a test started is a failure' fail "$(line $t)"
 
 emulator "$t=no-build,pass"
 expect_eq 'a file that does not load for another reason is a failure' fail "$(line $t)"
+
+emulator "$t=hung,pass"
+expect_eq 'a file that hung once its tests ran is a failure' 'fail 1 1' "$(line $t) $(tries $t) $exit"
+
+emulator "$t=hung-relaunch,pass"
+expect_eq 'Android made the activity again under it: tried again' 'pass 2 0' "$(line $t) $(tries $t) $exit"
+
+emulator "$t=hung-old,pass"
+expect_eq 'the event of Android 9, without its cause: tried again' 'pass 2' "$(line $t) $(tries $t)"
+
+emulator "$t=hung-rotated,pass"
+expect_eq 'an activity made again for another cause is a failure' 'fail 1' "$(line $t) $(tries $t)"
+
+emulator android_owner_exit_test.dart=hung-relaunch,pass "$t=hung,pass"
+expect_eq 'the activity made again in one file is not of the next' 'pass fail' \
+  "$(line android_owner_exit_test.dart) $(line $t)"
+
+emulator "$t=hung-relaunch,hung-relaunch"
+expect_eq 'hung twice is a failure' 'fail 2' "$(line $t) $(tries $t)"
 
 start=$SECONDS
 emulator "$t=never-attached,pass"

@@ -151,9 +151,10 @@ start_logcat
 # a running test (API 34: CONFIG_ASSETS_PATHS, a change of the app's asset
 # paths after boot, which no configChanges can keep out) and adb install
 # stuck before the app ran (API 24).
-# Each file gets 8 minutes; one that times out dumps the device state and
-# runs once more. Its outcome is pass, fail or infra. fail: a test failed,
-# or the file hung once its tests had started. infra: every try timed out
+# Each file gets 8 minutes; one that times out dumps the device state, and
+# runs once more when its tests had not started or their activity went. Its outcome is pass, fail or infra. fail: a test failed,
+# or the file hung once its tests had started, unless Android had made the
+# activity again under them (relaunched). infra: every try timed out
 # before any test started (an install that never ended, an app that never
 # attached), or the emulator went away before one did, which says nothing
 # about the code. A try that ends before its tests start on a link found
@@ -266,6 +267,16 @@ start_deadline() { # log
 crashed() {
   tail -c "+$((capture0 + 1))" "emu-logs/logcat-$api.txt" 2> /dev/null | grep -aq "am_crash.*$app"
 }
+# Whether Android made the activity of the app again since the try began
+# for a change of its asset paths (CONFIG_ASSETS_PATHS, 80000000), the one
+# change no configChanges can keep out: the test it takes with it hangs,
+# whatever the code. Android 14 names the change in the last field of the
+# event; without that field, as on Android 10 and before, any new activity
+# counts.
+relaunched() {
+  tail -c "+$((capture0 + 1))" "emu-logs/logcat-$api.txt" 2> /dev/null |
+    grep -aqE "[aw]m_relaunch(_resume)?_activity.*,$app/[^],]*(,80000000)?\]"
+}
 # The exit of a try, $2 as flutter test gave it: 124 when this script ended
 # it, or when flutter test gave up on the app by itself before any test
 # started. It gives the VM service 5 s to answer (integration_test_device
@@ -327,6 +338,8 @@ run() {
     started "$log" && hung=1
     echo "::warning::$name timed out on API $api (try $try$([ $hung = 1 ] && echo ', tests running'))"
     dump "$name-$try"
+    # A pass of the second try would hide a hang of the code.
+    if [ $hung = 1 ] && ! relaunched; then result=fail; break; fi
   done
   if [ -z "$result" ]; then
     if [ $hung = 1 ]; then result=fail; else result=infra; fi
