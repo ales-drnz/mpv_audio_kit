@@ -171,7 +171,7 @@ void main() {
 
               Future<void> listed(String csv) => waitUntil(
                 () async => await a.getRawProperty('analyzer-taps') == csv,
-                reason: 'analyzer-taps is not $csv',
+                reason: () => 'analyzer-taps is not $csv',
               );
 
               await flowing('the first player taps nothing');

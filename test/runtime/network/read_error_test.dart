@@ -132,7 +132,7 @@ void main() {
           expect(player.state.network.readError, isTrue, reason: describe());
           expect(player.state.network.skippedSegments, 0);
           await player.stop();
-          await waitUntil(() => ended.isNotEmpty, reason: describe());
+          await waitUntil(() => ended.isNotEmpty, reason: () => describe());
           expect(ended.single.reason, MpvEndFileReason.stop);
           expect(ended.single.readError, isTrue, reason: describe());
           expect(
@@ -161,7 +161,7 @@ void main() {
           await player.stop();
           await waitUntil(
             () => ended.length == 2 && !player.state.playback.completed,
-            reason: describe(),
+            reason: () => describe(),
           );
           await playToEnd([Media(server.url('a.flac'))]);
           expect(player.state.network.readError, isFalse, reason: describe());
@@ -247,19 +247,20 @@ void main() {
           Future<void> expectParkedAgain() async {
             await waitUntil(
               () => server.refused >= 1,
-              reason: 'the read is tried again (${describe()})',
+              reason: () => 'the read is tried again (${describe()})',
             );
             await waitUntil(
               () async =>
                   await player.getRawProperty('eof-reached') == 'yes' &&
                   await player.getRawProperty('pause') == 'yes',
-              reason: 'mpv parked again (${describe()})',
+              reason: () => 'mpv parked again (${describe()})',
             );
             await waitUntil(
               () =>
                   completions.contains(false) &&
                   player.state.playback.completed,
-              reason: 'parked again, completions $completions (${describe()})',
+              reason: () =>
+                  'parked again, completions $completions (${describe()})',
             );
             expect(player.state.network.readError, isTrue, reason: describe());
           }
@@ -278,7 +279,7 @@ void main() {
                   player.state.playback.completed &&
                   player.state.network.readError == false,
               timeout: const Duration(seconds: 20),
-              reason: 'parked at the real end (${describe()})',
+              reason: () => 'parked at the real end (${describe()})',
             );
             expect(player.state.network.skippedSegments, 0);
             expect(
@@ -292,7 +293,7 @@ void main() {
               reason: 'a request from the cut or the seek (${describe()})',
             );
             await player.stop();
-            await waitUntil(() => ended.isNotEmpty, reason: describe());
+            await waitUntil(() => ended.isNotEmpty, reason: () => describe());
             expect(ended.single.reason, MpvEndFileReason.stop);
             expect(ended.single.readError, isFalse, reason: describe());
           }
@@ -364,7 +365,7 @@ void main() {
             await player.play();
             await waitUntil(
               () => server.refused >= 2,
-              reason: 'the open is tried again (${describe()})',
+              reason: () => 'the open is tried again (${describe()})',
             );
             server.comeBack();
             await waitUntil(
@@ -372,7 +373,7 @@ void main() {
                   completions.contains(false) &&
                   player.state.playback.completed,
               timeout: const Duration(seconds: 20),
-              reason: 'parked at the real end (${describe()})',
+              reason: () => 'parked at the real end (${describe()})',
             );
             expect(player.state.network.readError, isFalse, reason: describe());
           }, timeout: const Timeout(Duration(seconds: 60)));

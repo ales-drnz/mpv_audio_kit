@@ -21,7 +21,8 @@ void main() {
       // Poll the state snapshot (robust under load) until the seek lands.
       Future<void> waitNear(int ms) => waitUntil(
         () => near(ms),
-        reason: 'expected ~${ms}ms, was ${player.state.playback.position}',
+        reason: () =>
+            'expected ~${ms}ms, was ${player.state.playback.position}',
       );
 
       await player.seek(const Duration(milliseconds: 600), exact: true);
@@ -51,7 +52,8 @@ void main() {
       await restarted;
       await waitUntil(
         () => player.state.playback.position.inMilliseconds < 100,
-        reason: 'expected the start, was ${player.state.playback.position}',
+        reason: () =>
+            'expected the start, was ${player.state.playback.position}',
       );
     }, timeout: const Timeout(Duration(seconds: 25)));
   });

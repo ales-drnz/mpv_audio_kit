@@ -45,7 +45,7 @@ void main() {
         await player.setAudioEffects([FirequalizerEffect(dumpfile: path)]);
         await waitUntil(
           () => File(path).existsSync(),
-          reason: 'no dump at $path: ${dir.listSync()}',
+          reason: () => 'no dump at $path: ${dir.listSync()}',
         );
       }, timeout: const Timeout(Duration(seconds: 30)));
     }

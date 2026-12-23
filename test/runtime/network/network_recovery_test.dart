@@ -109,7 +109,7 @@ void main() {
         await waitUntil(
           () => server.refused > 0 || ended.isNotEmpty,
           timeout: const Duration(seconds: 15),
-          reason: describe(),
+          reason: () => describe(),
         );
         // Longer than the read and the drain of what was buffered.
         await Future<void>.delayed(const Duration(seconds: 3));
@@ -129,12 +129,13 @@ void main() {
               .gets('/a.flac')
               .any((r) => r.start > 0 && r.start <= cut && r.completed),
           timeout: const Duration(seconds: 30),
-          reason: 'the entry is read again from about the cut\n${describe()}',
+          reason: () =>
+              'the entry is read again from about the cut\n${describe()}',
         );
         await waitUntil(
           () => player.state.playback.playlist.index == 1,
           timeout: const Duration(seconds: 30),
-          reason: describe(),
+          reason: () => describe(),
         );
         final first = ended.firstWhere(
           (e) => e.media?.uri == server.url('a.flac'),
@@ -160,7 +161,7 @@ void main() {
         await waitUntil(
           () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
           timeout: const Duration(seconds: 15),
-          reason: describe(),
+          reason: () => describe(),
         );
         await player.pause();
         expect(player.state.network.wait.nextRetryAt, isNull);
@@ -245,7 +246,7 @@ void main() {
           await waitUntil(
             () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
             timeout: const Duration(seconds: 30),
-            reason: describe(),
+            reason: () => describe(),
           );
           expect(player.state.playback.playlist.index, 0, reason: describe());
           expect(
@@ -257,7 +258,7 @@ void main() {
           await waitUntil(
             () => player.state.playback.playlist.index == 1,
             timeout: const Duration(seconds: 30),
-            reason: describe(),
+            reason: () => describe(),
           );
           final first = ended.firstWhere(
             (e) => e.media?.uri == server.url('a.m3u8'),
@@ -295,7 +296,7 @@ void main() {
         await waitUntil(
           () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
           timeout: const Duration(seconds: 15),
-          reason: describe(),
+          reason: () => describe(),
         );
         final completed = player.stream.completed
             .firstWhere((c) => c)
@@ -324,7 +325,7 @@ void main() {
         ], play: true);
         await waitUntil(
           () => server.gets('/a.flac').isNotEmpty,
-          reason: describe(),
+          reason: () => describe(),
         );
         // Past the network timeout of the first open.
         await Future<void>.delayed(const Duration(seconds: 4));
@@ -342,7 +343,7 @@ void main() {
         // The index and the end come on two streams.
         await waitUntil(
           () => indexes.isNotEmpty && indexes.last == 1,
-          reason: describe(),
+          reason: () => describe(),
         );
         expect(
           waitingIndexes.where((i) => i != 0),
@@ -424,7 +425,7 @@ void main() {
         await waitUntil(
           () => player.state.network.wait.phase == NetworkWaitPhase.givenUp,
           timeout: const Duration(seconds: 20),
-          reason: describe(),
+          reason: () => describe(),
         );
         final s = player.state;
         expect(s.playback.playWhenReady, isFalse, reason: describe());
@@ -479,19 +480,19 @@ void main() {
         await waitUntil(
           () => player.state.network.wait.phase == NetworkWaitPhase.givenUp,
           timeout: const Duration(seconds: 20),
-          reason: describe(),
+          reason: () => describe(),
         );
         server.comeBack();
         final before = server.gets('/a.flac').length;
         await player.retry();
         await waitUntil(
           () => server.gets('/a.flac').length > before,
-          reason: 'retry() opened the entry again\n${describe()}',
+          reason: () => 'retry() opened the entry again\n${describe()}',
         );
         await waitUntil(
           () => player.state.network.wait.phase == NetworkWaitPhase.none,
           timeout: const Duration(seconds: 10),
-          reason: describe(),
+          reason: () => describe(),
         );
         expect(player.state.playback.playlist.index, 0);
       }, timeout: const Timeout(Duration(seconds: 60)));
@@ -505,7 +506,7 @@ void main() {
         await waitUntil(
           () => player.state.network.wait.phase == NetworkWaitPhase.waiting,
           timeout: const Duration(seconds: 10),
-          reason: describe(),
+          reason: () => describe(),
         );
         final completed = player.stream.completed
             .firstWhere((c) => c)
@@ -515,7 +516,7 @@ void main() {
         // The index and the end come on two streams.
         await waitUntil(
           () => indexes.isNotEmpty && indexes.last == 1,
-          reason: describe(),
+          reason: () => describe(),
         );
         expect(player.state.network.wait, NetworkWait.none);
         // The entry left is not tried again.
@@ -559,7 +560,7 @@ void main() {
         // The index and the end come on two streams.
         await waitUntil(
           () => indexes.isNotEmpty && indexes.last == 1,
-          reason: describe(),
+          reason: () => describe(),
         );
         expect(ended.first.reason, MpvEndFileReason.error, reason: describe());
       }

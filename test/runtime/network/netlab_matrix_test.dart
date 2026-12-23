@@ -93,7 +93,7 @@ class _Lab {
       waitUntil(
         ok,
         timeout: Duration(seconds: seconds),
-        reason: 'waiting for $what\n${describe()}',
+        reason: () => 'waiting for $what\n${describe()}',
       );
 
   /// The rules every case keeps while a network fault lasts.

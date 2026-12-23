@@ -16,17 +16,23 @@ import 'package:test/test.dart' show Matcher, StringDescription, fail;
 /// with [reason] when it still does not after [timeout]. Use it in place
 /// of a fixed delay before asserting a state that mpv reaches
 /// asynchronously: it returns as soon as the state lands, and waits
-/// longer under a loaded suite instead of flaking.
+/// longer under a loaded suite instead of flaking. A [reason] that says
+/// the state of the test is a `String Function()`, called when the wait has
+/// failed: a string would say the state from before it.
 Future<void> waitUntil(
   FutureOr<bool> Function() condition, {
   Duration timeout = const Duration(seconds: 5),
   Duration interval = const Duration(milliseconds: 20),
-  String? reason,
+  Object? reason,
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (!await condition()) {
     if (DateTime.now().isAfter(deadline)) {
-      fail(reason ?? 'condition not met within $timeout');
+      fail(switch (reason) {
+        final String Function() f => f(),
+        null => 'condition not met within $timeout',
+        _ => '$reason',
+      });
     }
     await Future<void>.delayed(interval);
   }

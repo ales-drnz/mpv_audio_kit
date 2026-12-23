@@ -194,7 +194,7 @@ void main() {
           timeout: const Duration(seconds: 10),
         );
         await player.stop();
-        await waitUntil(() => ends.length == 2, reason: '$ends');
+        await waitUntil(() => ends.length == 2, reason: () => '$ends');
 
         final event = ends.last;
         expect(event.reason, MpvEndFileReason.stop);
@@ -232,11 +232,14 @@ void main() {
               ends.length >= files.length - 1 &&
               player.state.playback.completed,
           timeout: const Duration(seconds: 20),
-          reason: 'the playlist never ended: $ends',
+          reason: () => 'the playlist never ended: $ends',
         );
         // The last entry parks: its stop ends it.
         await player.stop();
-        await waitUntil(() => ends.length == files.length, reason: '$ends');
+        await waitUntil(
+          () => ends.length == files.length,
+          reason: () => '$ends',
+        );
 
         for (var i = 0; i < files.length; i++) {
           final e = ends[i];

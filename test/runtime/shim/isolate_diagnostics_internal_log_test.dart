@@ -40,7 +40,7 @@ void main() {
         expect(shim().counter('broken_gets'), greaterThan(0));
         await waitUntil(
           () => internal.any((e) => e.text.contains('payload read failed')),
-          reason:
+          reason: () =>
               'no internalLog entry for the failed read (log: $log, '
               'errors: $errors)',
         );

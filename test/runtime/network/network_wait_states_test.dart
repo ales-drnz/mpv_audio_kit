@@ -77,7 +77,7 @@ void main() {
     Future<void> until(bool Function() done, {int seconds = 20}) => waitUntil(
       done,
       timeout: Duration(seconds: seconds),
-      reason: describe(),
+      reason: () => describe(),
     );
 
     Media media(String name) =>

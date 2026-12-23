@@ -64,7 +64,7 @@ void main() {
       final loading = load();
       await waitUntil(
         () => shim().counter('replies_held') > 0,
-        reason: 'the $command reply was never held',
+        reason: () => 'the $command reply was never held',
       );
       final pausing = player.pause();
       await loading;
@@ -201,7 +201,7 @@ void main() {
         final loading = load();
         await waitUntil(
           () => shim().counter('replies_held') > 0,
-          reason: 'the $command reply was never held',
+          reason: () => 'the $command reply was never held',
         );
         await expectLater(
           player.open(const Media('test://broken')),

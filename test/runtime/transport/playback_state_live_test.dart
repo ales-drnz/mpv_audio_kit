@@ -45,7 +45,7 @@ void main() {
         await player.open(Media(server.url('live.aac')), play: true);
         await waitUntil(
           () => states.isNotEmpty && states.last == MpvPlaybackState.playing,
-          reason: 'the stream starts playing: $states',
+          reason: () => 'the stream starts playing: $states',
         );
         await player.pause();
         await waitUntil(

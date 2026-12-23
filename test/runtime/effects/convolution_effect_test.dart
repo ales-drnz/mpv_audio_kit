@@ -278,7 +278,7 @@ void main() {
         });
         try {
           await body();
-          await waitUntil(() => seen.length >= count, reason: '$seen');
+          await waitUntil(() => seen.length >= count, reason: () => '$seen');
         } finally {
           await sub.cancel();
           player.setLogLevel(LogLevel.off);

@@ -36,7 +36,7 @@ void main() {
         await openAndWaitForLoad(player, fixture);
         await waitUntil(
           () => seen.isNotEmpty && seen.last.sampleRate != null,
-          reason: 'no complete audioParams for $fixture',
+          reason: () => 'no complete audioParams for $fixture',
         );
         // Room for a late, split emission to show up.
         await Future<void>.delayed(const Duration(milliseconds: 200));
@@ -52,7 +52,7 @@ void main() {
       await player.stop();
       await waitUntil(
         () => seen.isNotEmpty && seen.last == const AudioParams(),
-        reason: 'audioParams not cleared after stop: $seen',
+        reason: () => 'audioParams not cleared after stop: $seen',
       );
       await Future<void>.delayed(const Duration(milliseconds: 200));
       expect(seen.length, lessThanOrEqualTo(2), reason: 'stop: $seen');

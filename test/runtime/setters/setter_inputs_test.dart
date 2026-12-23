@@ -75,7 +75,7 @@ void main() {
       await opened;
       await waitUntil(
         () => player.state.playback.playlist.items.length == 3,
-        reason: 'the playlist is ${player.state.playback.playlist}',
+        reason: () => 'the playlist is ${player.state.playback.playlist}',
       );
       expect(
         [for (final m in player.state.playback.playlist.items) m.extras?['n']],

@@ -51,7 +51,8 @@ void main() {
             await waitUntil(
               () => player.state.playback.completed,
               timeout: const Duration(seconds: 2),
-              reason: 'completed missed the end of the playlist (run $run)',
+              reason: () =>
+                  'completed missed the end of the playlist (run $run)',
             );
             await Future<void>.delayed(const Duration(milliseconds: 200));
 

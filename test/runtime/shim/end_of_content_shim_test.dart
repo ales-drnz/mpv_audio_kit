@@ -59,7 +59,7 @@ void main() {
           await waitUntil(
             () => shim().counter('watched_gets') > 0,
             timeout: const Duration(seconds: 2),
-            reason: 'setLoop($loop) took no end-of-content read',
+            reason: () => 'setLoop($loop) took no end-of-content read',
           );
         }
       });
@@ -684,7 +684,8 @@ void main() {
                 await player.getRawProperty('eof-reached') == 'yes' &&
                 await player.getRawProperty('pause') == 'yes',
             timeout: const Duration(seconds: 15),
-            reason: 'mpv never parked at the real end (${server.describe()})',
+            reason: () =>
+                'mpv never parked at the real end (${server.describe()})',
           );
           expect(
             player.state.playback.completed,

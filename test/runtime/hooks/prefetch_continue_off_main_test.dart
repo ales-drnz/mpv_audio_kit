@@ -128,7 +128,7 @@ void main() {
         await waitUntil(
           () => states.any((s) => s != PrefetchState.idle),
           timeout: const Duration(seconds: 6),
-          reason: 'the continue never reached mpv: $states',
+          reason: () => 'the continue never reached mpv: $states',
         );
         await sub.cancel();
         expect(beat.stop(), lessThan(_maxGapMs));

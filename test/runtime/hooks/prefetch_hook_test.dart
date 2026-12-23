@@ -121,7 +121,7 @@ void main() {
           );
           expect(calls, 2, reason: 'once for the prefetch, once for the load');
           await late.future.timeout(const Duration(seconds: 5));
-          await waitUntil(droppedLate, reason: 'no warning: $warnings');
+          await waitUntil(droppedLate, reason: () => 'no warning: $warnings');
           expect(
             _slashes(await player.getRawProperty('path') ?? ''),
             _slashes(long),
@@ -288,7 +288,7 @@ void main() {
             (w) => w.contains('"on_prefetch"') && w.contains('timed out'),
           ),
           timeout: const Duration(seconds: 10),
-          reason: 'the deadline never continued the hook: $warnings',
+          reason: () => 'the deadline never continued the hook: $warnings',
         );
         await waitUntil(
           () async => await player.getRawProperty('prefetch-state') == 'ready',
@@ -301,7 +301,7 @@ void main() {
         expect(after - before, greaterThan(2.0), reason: '$before to $after');
         await waitUntil(
           () => warnings.any((w) => w.contains('after its hook timed out')),
-          reason: 'the late URL was not dropped: $warnings',
+          reason: () => 'the late URL was not dropped: $warnings',
         );
       }, timeout: const Timeout(Duration(seconds: 30)));
 
@@ -344,10 +344,10 @@ void main() {
           await waitUntil(
             () async => await player.getRawProperty('prefetch-state') == 'idle',
             timeout: const Duration(milliseconds: 500),
-            reason: 'the prefetch outlived $name',
+            reason: () => 'the prefetch outlived $name',
           );
           release.complete();
-          await waitUntil(droppedLate, reason: 'no warning: $warnings');
+          await waitUntil(droppedLate, reason: () => 'no warning: $warnings');
           final ready = player.stream.prefetchState
               .firstWhere((s) => s == PrefetchState.ready)
               .timeout(const Duration(seconds: 10));

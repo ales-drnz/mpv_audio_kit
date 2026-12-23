@@ -197,7 +197,7 @@ void main() {
                   player.state.playback.playing &&
                   player.state.playback.playWhenReady,
               timeout: const Duration(seconds: 2),
-              reason:
+              reason: () =>
                   'run $run: playing ${player.state.playback.playing}, '
                   'playWhenReady ${player.state.playback.playWhenReady}',
             );
@@ -223,7 +223,7 @@ void main() {
             await waitUntil(
               () => player.state.playback.playing,
               timeout: const Duration(seconds: 2),
-              reason: 'run $run: not playing',
+              reason: () => 'run $run: not playing',
             );
             await Future<void>.delayed(const Duration(milliseconds: 200));
             expect(seen, isNot(contains(false)), reason: 'run $run: $seen');

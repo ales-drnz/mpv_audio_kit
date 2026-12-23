@@ -46,7 +46,7 @@ void main() {
       );
       await waitUntil(
         () => debugMediaCacheKeys(player).length <= 4,
-        reason:
+        reason: () =>
             'the cache keeps ${debugMediaCacheKeys(player).length} keys '
             'for 2 entries',
       );

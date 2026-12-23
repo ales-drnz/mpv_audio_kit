@@ -157,7 +157,7 @@ void main() {
             () async =>
                 await a.getRawProperty('waveform-enabled') == value &&
                 await a.getRawProperty('loudness-scan-enabled') == value,
-            reason: 'the analysis flags are not $value',
+            reason: () => 'the analysis flags are not $value',
           );
           Future<void> analyzed(String path) async {
             final wave = a.stream.waveform

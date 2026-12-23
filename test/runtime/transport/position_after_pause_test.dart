@@ -40,7 +40,7 @@ void main() {
               (player.state.playback.position.inMicroseconds - rawUs).abs() <=
               1000,
           timeout: const Duration(seconds: 2),
-          reason:
+          reason: () =>
               'run $i: state stuck at ${player.state.playback.position.inMilliseconds} '
               'ms, mpv paused at ${rawUs ~/ 1000} ms',
         );

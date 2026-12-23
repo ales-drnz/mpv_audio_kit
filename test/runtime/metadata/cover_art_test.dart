@@ -136,7 +136,7 @@ void main() {
             () =>
                 player.state.file.path.isEmpty &&
                 player.state.file.coverArt == null,
-            reason: 'mpv idle with no file after $name',
+            reason: () => 'mpv idle with no file after $name',
           );
           // Longer than the pipelines' poll interval.
           await Future<void>.delayed(const Duration(milliseconds: 500));
