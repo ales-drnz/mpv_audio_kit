@@ -241,6 +241,7 @@ flutter_try() { # file, log
   nostart=0
   listening=''
   listened0=$(listened)
+  capture0=$(capture_size)
 }
 # How many times the app said its VM service listens, in the capture.
 listened() { grep -ac 'Dart VM service is listening' "emu-logs/logcat-$api.txt" 2> /dev/null || true; }
@@ -260,15 +261,27 @@ start_deadline() { # log
     nostart=1
   fi
 }
+# Whether the app crashed since the try began: the am_crash event, which
+# Android writes for a native crash too.
+crashed() {
+  tail -c "+$((capture0 + 1))" "emu-logs/logcat-$api.txt" 2> /dev/null | grep -aq "am_crash.*$app"
+}
 # The exit of a try, $2 as flutter test gave it: 124 when this script ended
 # it, or when flutter test gave up on the app by itself before any test
 # started. It gives the VM service 5 s to answer (integration_test_device
-# of flutter_tools) and exits 1, as for a test that fails: the TV image
-# lost a complete check that way (libmpv-scripts 51213240092).
+# of flutter_tools), or cannot start its Dart Development Service on it, and
+# exits 1, as for a test that fails: both lost a complete check with the app
+# up and listening (libmpv-scripts 51213240092 and 51332464759). An app that
+# crashed is a failure, whatever flutter test says of it.
 exit_of() { # log, exit
+  if ! started "$1" && [ "$2" != 0 ] && crashed; then
+    echo "::error::the app crashed before its tests started on API $api" >&2
+    echo 1
+    return
+  fi
   if [ $nostart = 1 ]; then echo 124; return; fi
   if [ "$2" != 0 ] && ! started "$1" &&
-    grep -q 'Failed to load .*Connecting to the VM Service timed out' "$1"; then
+    grep -qE 'Failed to load .*(Connecting to the VM Service timed out|Failed to start Dart Development Service)' "$1"; then
     echo 124
     return
   fi

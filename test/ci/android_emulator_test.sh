@@ -56,6 +56,12 @@ case \${what:-pass} in
     echo "00:00 +0 -1: loading \$2 [E]"
     echo "  Failed to load \"\$2\": Connecting to the VM Service timed out."
     echo '00:00 +0 -1: Some tests failed.'; exit 1 ;;
+  no-dds | crash)
+    [ "\$what" = crash ] &&
+      echo 'I/am_crash( 9): [1,0,com.alesdrnz.mpv_audio_kit_test_app,0,Native crash,Segmentation fault]' >> emu-logs/logcat-34.txt
+    echo "00:00 +0 -1: loading \$2 [E]"
+    echo "  Failed to load \"\$2\": Failed to start Dart Development Service"
+    echo '00:00 +0 -1: Some tests failed.'; exit 1 ;;
   no-build)
     echo "00:00 +0 -1: loading \$2 [E]"
     echo "  Failed to load \"\$2\": the build failed."
@@ -89,6 +95,17 @@ emulator "$t=vm-timeout,pass"
 expect_eq 'flutter gave up on the app: tried again' pass "$(line $t)"
 expect_eq 'two tries' 2 "$(tries $t)"
 expect_eq 'the job is green' 0 "$exit"
+
+emulator "$t=no-dds,pass"
+expect_eq 'flutter could not start its service: tried again' 'pass 2' "$(line $t) $(tries $t)"
+expect_eq 'the job is green too' 0 "$exit"
+
+emulator "$t=crash,pass"
+expect_eq 'an app that crashed is a failure, not tried again' 'fail 1' "$(line $t) $(tries $t)"
+expect_eq 'the job is red for it' 1 "$exit"
+
+emulator "$t=pass" android_owner_exit_test.dart=crash
+expect_eq 'the crash of one file is not of the next' pass "$(line $t)"
 
 emulator "$k=vm-timeout,pass"
 expect_eq 'the keys: tried again too' pass "$(line "$k:input")"
