@@ -602,8 +602,16 @@ void main() {
         () async {
           await player.open(Media(longFixture), play: true);
           await waitUntil(() => player.state.playback.playing);
-          shim().set('freeze_park', 1);
+          shim()
+            ..set('freeze_park', 1)
+            ..watchGet('eof-reached');
           await player.setLoop(Loop.file);
+          // mpv reports no change of a loop that is back before it looked,
+          // and nothing would read the park then.
+          await waitUntil(
+            () => shim().counter('watched_gets') > 0,
+            reason: 'the loop must be read',
+          );
           await player.setLoop(Loop.off);
           await waitUntil(
             () => player.state.playback.completed,
