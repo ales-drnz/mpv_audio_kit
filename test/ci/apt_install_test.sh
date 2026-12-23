@@ -55,4 +55,12 @@ run fails
 expect_eq "always failing: exit 1" 1 "$status"
 expect_eq "always failing: three tries" 3 "$(wc -l < "$scratch/log")"
 
+# The workflows. An apt-get without sudo runs in a container, where the
+# script is not.
+direct() { grep -nE 'sudo +apt(-get)? +([^#|;&]* )?(update|install)( |$)' "$@" || true; }
+printf '          sudo apt-get update\n          sudo apt-get -qq install -y ffmpeg\n' > "$scratch/bad.yml"
+expect_eq "the search finds a direct call" 2 "$(direct "$scratch/bad.yml" | wc -l)"
+expect_eq "every workflow installs through apt_install.sh" "" \
+  "$(cd "$repo_root" && direct .github/workflows/*.yml)"
+
 finish

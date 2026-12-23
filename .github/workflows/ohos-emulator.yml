@@ -137,9 +137,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Start the Oniro emulator
         run: |
-          sudo apt-get update
           # ipxe-qemu: the virtio NIC's option ROM; libatomic1: hdc's.
-          sudo apt-get install -y --no-install-recommends qemu-system-x86 ipxe-qemu libatomic1
+          bash kit/scripts/ci/apt_install.sh --no-install-recommends qemu-system-x86 ipxe-qemu libatomic1
           # hdc enumerates USB through libusb: one fake node lets its server
           # start on a runner without a USB bus.
           if [ ! -d /dev/bus/usb ]; then
