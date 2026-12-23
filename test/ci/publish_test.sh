@@ -23,12 +23,13 @@ git_q() { git -c user.name=test -c user.email=test@example.com -c commit.gpgsign
 # A package at version 1.2.3 pinned to libmpv-r99, with its web module,
 # committed, and a bare remote named origin.
 pkg="$scratch/pkg"
-mkdir -p "$pkg"/{darwin,android,web,tool/codegen,lib/src/internals,hook}
+mkdir -p "$pkg"/{darwin,android,web,tool/codegen,lib/src/internals,hook,imgs/figures}
 cd "$pkg"
 printf 'name: kit\nversion: 1.2.3\n' > pubspec.yaml
 printf "Pod::Spec.new do |s|\n  s.version          = '1.2.3'\nend\n" > darwin/mpv_audio_kit.podspec
 printf 'group = "kit"\nversion = "1.2.3"\n' > android/build.gradle.kts
 printf 'dependencies:\n  mpv_audio_kit: ^1.2.3\n' > README.md
+printf '<svg role="img" aria-label="pub 1.2.3"></svg>' > imgs/figures/badge_pub.svg
 printf '## [1.2.3] - 01-01-2026\n\n## [1.2.2] - 01-12-2025\n' > CHANGELOG.md
 # As long as a real one: a read that stops at the first title must not
 # break the pipe it reads from.
@@ -121,6 +122,9 @@ refused "a gradle file left behind" "android/build.gradle.kts says '1.2.2'"
 
 sed -i.bak 's/\^1.2.3/^1.2.2/' README.md && rm README.md.bak
 refused "a README left behind" "The install snippet of README.md says '1.2.2'"
+
+sed -i.bak 's/1.2.3/1.2.2/' imgs/figures/badge_pub.svg && rm imgs/figures/badge_pub.svg.bak
+refused "a badge left behind" "imgs/figures/badge_pub.svg says '1.2.2', and pubspec.yaml 1.2.3"
 
 printf '## [1.2.2] - 01-12-2025\n' > CHANGELOG.md
 refused "a CHANGELOG without the version" "The first title of CHANGELOG.md says '1.2.2'"

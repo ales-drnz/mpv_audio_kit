@@ -1,142 +1,129 @@
-Read what the player is doing, and react when it changes.
+Your interface needs to know what the player is doing: the position for the progress bar, the title for the header, whether something is loading. This page shows how to read those values and follow them, and which ones to use for the usual parts of a player screen.
 
-## State and stream
+## Reading a value, or following it
 
-The player shows its state in two ways:
-
-- `player.state` is an immutable snapshot that you read synchronously.
-- `player.stream` holds one stream per value, for `StreamBuilder` or `listen()`.
+Every value is available in two ways. `player.state` gives you what it is now, and `player.stream` tells you each time it changes:
 
 ```dart
-// Read once, in a handler or in build()
+// Now, for example when a button is pressed
 final volume = player.state.settings.volume;
 
-// Follow every change
-player.stream.volume.listen((v) => print('volume $v'));
-
-// Wait for the next change only
-final next = await player.stream.volume.skip(1).first;
+// Every change
+final subscription = player.stream.volume.listen((volume) {
+  print('The volume is $volume');
+});
 ```
 
-A state stream gives each new listener the current value first, then every change. A `StreamBuilder` on it needs no `initialData`:
+In a widget, use a `StreamBuilder`. The streams of `player.stream` that describe a state give the current value as soon as you listen, so the widget has something to show from the start:
 
 ```dart
-StreamBuilder<Duration>(
-  stream: player.stream.position,
-  builder: (context, snapshot) => Text('${snapshot.data}'),
-);
+StreamBuilder<double>(
+  stream: player.stream.volume,
+  builder: (context, snapshot) => Text('${snapshot.data?.round() ?? 100}%'),
+)
 ```
 
-Event streams, such as `endFile`, `error` and `log`, deliver only what happens after `listen()`.
+Other streams announce something that happens, such as an error or the end of a track. They have no current value, so you only get what happens after you start to listen. Listen to `error` and `endFile` before you open the first track.
 
-The snapshot holds its values in six groups:
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/state.svg" width="100%" alt="stream.volume steps from 100 to 80, 60 and 40. A listener that starts at 80 gets 80 at once, then 60 and 40. Of three errors on stream.error it gets the two that come after listen(). player.state gives the same values in six groups: playback, network, file, output, settings, versions."></picture>
 
-| Group | What it holds |
-| --- | --- |
-| `state.playback` | transport, position and the playlist |
-| `state.network` | buffering, cache and read health of the source |
-| `state.file` | what mpv read from the current file: tags, tracks, cover, paths |
-| `state.output` | the audio output in use and its format |
-| `state.settings` | what the app asked: volume, speed, effects, output, network |
-| `state.versions` | the libmpv and FFmpeg versions |
+In the state the values are grouped, and in the streams they are not: `state.playback.position` goes with `stream.position`. Most settings follow the same pattern, so `setRate` changes `state.settings.rate` and `stream.rate`.
 
-The streams stay flat: `player.stream.position` follows `state.playback.position`. The flat fields of 0.6 and 0.7, such as `state.position`, are gone since 0.8.0.
-
-A few values live on one side only. `prefetchState`, `prefetchCacheDuration`, `waveform`, `loudnessScan` and the event streams, `fft`, `pcm` and `loudnessMeter` among them, have no field in `state`. `tlsCaFile`, `tlsExtraCaFile`, `readError` and `skippedSegments` have no stream.
-
-### Current entry
+## The play button
 
 ```dart
-final playlist = player.state.playback.playlist;
-
-// index is -1 while openAll still builds the queue
-final i = playlist.index;
-if (i >= 0 && i < playlist.items.length) {
-  print(playlist.items[i].uri);
-}
+StreamBuilder<bool>(
+  stream: player.stream.playWhenReady,
+  builder: (context, snapshot) {
+    final on = snapshot.data ?? false;
+    return IconButton(
+      icon: Icon(on ? Icons.pause : Icons.play_arrow),
+      onPressed: on ? player.pause : player.play,
+    );
+  },
+)
 ```
 
-## Playback state
+`playWhenReady` is what the user asked for. It stays `true` while a track loads, during a seek and while the player waits for the network, so the button does not flicker.
 
-`playbackState` folds `playing`, `buffering`, `completed`, `pausedForCache` and the loaded file into one value, for a single indicator.
+There is also `playing`, which is `true` only while sound comes out. It turns `false` for a moment at every seek. Use it for something that should move with the sound, not for the button.
+
+## Loading, playing, finished
+
+If your screen shows one thing at a time, such as a spinner or a "play again" button, listen to `playbackState`. It puts several values together into one:
 
 ```dart
-player.stream.playbackState.listen((phase) {
-  switch (phase) {
-    case MpvPlaybackState.idle:      // no file loaded
-    case MpvPlaybackState.loading:   // a file opens, or waits to open
-    case MpvPlaybackState.buffering: // waits for the network during playback, also after an error
-    case MpvPlaybackState.playing:   // produces audio
-    case MpvPlaybackState.paused:    // a file is loaded, no audio
-    case MpvPlaybackState.completed: // the last entry ended, no loop on
+player.stream.playbackState.listen((state) {
+  switch (state) {
+    case MpvPlaybackState.loading:
+    case MpvPlaybackState.buffering:
+      showSpinner();
+    case MpvPlaybackState.completed:
+      showPlayAgain();
+    case MpvPlaybackState.idle:
+      showEmptyPlayer();
+    case MpvPlaybackState.playing:
+    case MpvPlaybackState.paused:
+      showControls();
   }
 });
 ```
 
-A paused live stream is `paused`, not `idle`.
+`loading` is a track that opens, and `buffering` one that has started and waits for more data. `completed` comes only at the end of the whole playlist, and never while it loops.
 
-### Which flag to use
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/phase.svg" width="100%" alt="playbackState checks, in order: completed, a wait given up, pausedForCache, buffering, playing, no file loaded. The first true one gives completed, paused, buffering, loading, playing or idle, and otherwise it is paused"></picture>
 
-| Value | Use it for |
-| :--- | :--- |
-| `playWhenReady` | The play and pause button. Seeks and buffering leave it unchanged |
-| `playing` | A spinner. It turns false during seeks and buffering |
-| `playWhenReady && playing` | Audio comes out now |
-| `completed` | The end of the last entry. It stays false between entries and while a loop is on |
-| `buffering` | A file opens, or the entry waits for the network (`state.network.wait`). A stall during playback shows on `pausedForCache` |
-| `cacheBufferingState` | A buffering indicator, from 0 to 100 |
-
-`bufferingPercentage` compares the cache with `state.settings.cache.secs`. It stays near 0 with the default cache size, so prefer `cacheBufferingState` or `bufferDuration` against your own target.
-
-`duration` is `Duration.zero` for a live stream and while it is unknown. When FFmpeg estimates it from the bitrate (an MP3 without a Xing header, ADTS AAC, a length a server guessed), it can be far off: `durationEstimated` is then true. A `Media.waveformDurationHint` of the entry takes the estimate's place, and `durationEstimated` is false with it. `position` updates at most about 30 times a second.
-
-## Streams
-
-| Group | Some streams | What for |
-| :--- | :--- | :--- |
-| Playback | `position`, `duration`, `volume`, `rate`, `pitch`, `seeking` | Controls and the progress bar |
-| Playlist and tracks | `playlist`, `loop`, `shuffle`, `tracks`, `chapters` | The queue and its entries |
-| Output | `audioDevice`, `audioDevices`, `audioParams`, `audioOutParams`, `systemVolume` | Devices and the format that plays |
-| Effects | `audioEffects`, `replayGain`, `gapless` | The effects chain |
-| Network and cache | `cache`, `pausedForCache`, `cacheSpeed`, `demuxerCacheState`, `networkWait` | Buffering, download speed and the wait for the network |
-| File | `metadata`, `coverArt`, `mediaTitle`, `fileFormat`, `fileSize`, `path` | Tags and file details |
-| Timing | `audioPts`, `timeRemaining`, `playtimeRemaining` | Time left, with or without the rate |
-| A-B loop | `abLoopA`, `abLoopB`, `abLoopCount`, `remainingAbLoops` | The loop section |
-| Analysis | `fft`, `pcm`, `waveform`, `loudnessScan`, `loudnessMeter` | Visualizers and meters |
-| Media session | `mediaSession`, `mediaSessionCommands` | The OS controls |
-| Events | `seekCompleted`, `endFile`, `error`, `log`, `internalLog`, `hook` | Things that happen once |
-
-Most setters have a stream of the same name, so `setRate` changes `rate`. The API reference of `PlayerStream` and `PlayerState` lists every value with its docs.
-
-A `null` field means the value is missing, and the field's docs say what that means. `systemVolume` is `null` on an output without a system volume, `abLoopCount` is `null` for an endless loop, and `readError` is `null` while `completed` is false.
-
-`abLoopA` and `abLoopB` are `null` while that point is off. They return to `null` when the file they were set on ends. A point set with no file loaded stays for every file.
-
-See the [Errors and logs](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Errors%20and%20logs-topic.html), [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html) and [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html) topics for the event streams.
-
-## Prefetch
-
-With `setPrefetchPlaylist(true)`, the player opens the next entry in the background before the current one ends. `prefetchState` follows that work. See the [Playback](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Playback-topic.html) topic to set up prefetch.
-
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/mpv_prefetch_state.png" width="100%" alt="Prefetch timeline: the next entry goes through loading, ready and used, or stays failed">
-
-| State | Meaning |
-| :--- | :--- |
-| `idle` | No prefetch runs |
-| `loading` | The next entry opens and fills its cache |
-| `ready` | The next entry is open, and the next change of entry uses it |
-| `used` | The entry started from the prefetch. It stays until the next `loading`, or until a cancel resets it to `idle` |
-| `failed` | The next entry could not open. It stays until the next `loading` or a stop |
+## The progress bar
 
 ```dart
-player.stream.prefetchState.listen((state) {
-  if (state == PrefetchState.failed) print('Prefetch failed');
-});
+StreamBuilder<Duration>(
+  stream: player.stream.position,
+  builder: (context, snapshot) {
+    final position = snapshot.data ?? Duration.zero;
+    final duration = player.state.playback.duration;
+    return LinearProgressIndicator(
+      value: duration == Duration.zero
+          ? 0
+          : (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0),
+    );
+  },
+)
+```
 
-// How much of the next entry is cached, zero while nothing is prefetched
-player.stream.prefetchCacheDuration.listen((buffered) {
-  const target = Duration(seconds: 30);
-  final progress = (buffered.inMilliseconds / target.inMilliseconds).clamp(0.0, 1.0);
-  showPrefetchProgress(progress);
+The duration is zero while the track loads, and stays zero for a live stream. Check for it before you divide, and hide the bar for live radio.
+
+Some files do not say how long they are, and the duration is then worked out from the bitrate. It can be wrong by a lot, so `durationEstimated` tells you when this is the case. If your app knows the real length, for example from a music server, pass it when you open the track:
+
+```dart
+await player.open(Media(url, waveformDurationHint: track.duration));
+```
+
+The player uses your value in place of the estimate. If the file does state its length, that one wins.
+
+To show how much is already downloaded, see [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html).
+
+## The current track
+
+```dart
+player.stream.playlist.listen((playlist) {
+  final media = playlist.current;
+  if (media == null) return; // nothing open yet
+  showTitle(media.extras?['title'] as String? ?? '');
 });
 ```
+
+`current` is the `Media` that you passed to the player, with the `extras` you gave it. If you gave it no title, follow `stream.mediaTitle` instead. What the file itself says, such as tags and cover, arrives a little later on streams of its own. [Metadata](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Metadata-topic.html) explains how to use them.
+
+## Following the prefetch
+
+With `setPrefetchPlaylist(true)` the player opens the next track before the current one ends. You do not need to follow this, but it helps when you want to check that it works:
+
+```dart
+player.stream.prefetchState.listen((state) => print('Next track: ${state.name}'));
+```
+
+A track that is prefetched in time goes from `loading` to `ready`, and to `used` when it starts. After `failed`, the player opens the track again when its turn comes. The [Playback](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Playback-topic.html) guide explains when to turn the prefetch on.
+
+## Finding the other values
+
+The reference of [PlayerStream](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/PlayerStream-class.html) lists every stream, and [PlayerState](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/PlayerState-class.html) the groups of the state. A few values that change all the time, such as the spectrum and the waveform, exist only as streams. Those have their own guide, [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html).

@@ -1,13 +1,14 @@
-Samsung Tizen TVs run the package through [flutter-tizen](https://github.com/flutter-tizen/flutter-tizen), which runs the build hook as a Linux build of the arch of the Tizen target. The hook bundles, as `libmpv_audio_kit.so`:
+The package plays on Samsung TVs with Tizen 6.0 or later, which means models from 2021 on. You build the app with [flutter-tizen](https://github.com/flutter-tizen/flutter-tizen). A build for a TV needs no setup, while the emulator needs one line. The main difference from other platforms is that there is no media session, so the remote is up to your app.
 
-| Target | Library | Runs on |
-| :--- | :--- | :--- |
-| arm | `libmpv_tizen-armv7l.so` | the TVs, Tizen 6.0 on (2021 and later), ARM EABI with softfp floats |
-| x64, with `tizen: true` | `libmpv_tizen-x86_64.so` | the Tizen TV emulator |
+## Setting up
 
-## The emulator
+### Building for a TV
 
-The emulator is x64, the arch of Linux desktop too, so the app says Tizen with a user define in its `pubspec.yaml`:
+Build your app with flutter-tizen as you would without the package. The first build downloads the library for the TV, so it needs a network connection.
+
+### Building for the emulator
+
+The TV emulator runs on the same kind of processor as a Linux computer, and the build cannot tell the two apart. Say that you mean Tizen in your app's `pubspec.yaml`:
 
 ```yaml
 hooks:
@@ -16,18 +17,24 @@ hooks:
       tizen: true
 ```
 
-Without it an x64 build takes the Linux desktop library. The define is `true` or `false`: any other value fails the build. A TV build, on arm, needs none.
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/tizen.svg" width="100%" alt="An arm build takes libmpv_tizen-armv7l.so for the TVs with nothing to set. An x64 build takes the emulator library with the user define tizen: true, and the Linux desktop library without it"></picture>
 
-The define holds for every build of the app: with it `flutter build linux` on x64 bundles the Tizen library too, which a desktop cannot load. Take it off for a desktop build of the same app.
+Remove the line before you build the same app for a Linux desktop. Builds for a TV do not need it, but it does no harm there.
 
-## Audio
+## What works differently
 
-The library plays through `ao_tizen`, an output on Tizen's `audio_out` with the media stream type. The playback focus is the app's to take with Tizen's sound manager. The media session has no Tizen side. `setMediaSession` keeps its value in the player's state and does nothing else there: no entry in the TV's interface, no command from the remote, no artwork URL loaded, and no error.
+### No media session
 
-## Building without network
+Tizen has no system controls that the package could use. `setMediaSession` gives no error, but nothing appears on the TV and the keys of the remote do not reach the player. Handle the play and pause keys in your app, and call the player from there.
 
-The first build downloads the library of the release the package pins. To build without network, save its `libmpv_tizen-armv7l.so` and `libmpv_tizen-x86_64.so` in a directory and point the `libmpv` user define of the build hook at it, as on the other platforms.
+For the same reason the player does not notice when another app wants to play. If you need that, take the playback focus yourself with Tizen's sound manager.
 
-## What was checked
+### Sound output
 
-An app built with flutter-tizen plays an asset through `ao_tizen` on the generic Tizen 10.0 emulator. The Samsung TV image of the emulator takes only apps signed with a Samsung certificate.
+The sound goes to the output that the TV has chosen. It is always stereo or mono: the player mixes surround tracks down, and passthrough to a receiver is not available.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/tizenaudio.svg" width="100%" alt="mpv writes to audio_out through ao_tizen: five writes of 20 ms, 100 ms ahead of the sound, and the next waits for room. A device that refuses is tried every 100 ms and opened again, once, after 1 s. 8 to 192 kHz, mono or stereo, 16 or 32 bit. No media session."></picture>
+
+## What has been tested
+
+An app built with flutter-tizen has played a file on the standard Tizen 10.0 emulator. It has not been tested in Samsung's own TV emulator, which only takes apps signed with a Samsung certificate, so try your app on a real TV before you ship it.

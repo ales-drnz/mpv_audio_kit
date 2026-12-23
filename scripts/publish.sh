@@ -13,8 +13,8 @@
 #
 #   - the git tree is not clean (a file changed, staged or untracked);
 #   - the version of pubspec.yaml is not the one of the podspec, of
-#     android/build.gradle.kts, of the README's install snippet and of the
-#     first title of the CHANGELOG;
+#     android/build.gradle.kts, of the README's install snippet and version
+#     badge and of the first title of the CHANGELOG;
 #   - the tag v<version> exists, here or on the remote: the release is
 #     tagged after it is published;
 #   - the pinned manifest (tool/codegen/libmpv_manifest.json) is not the one
@@ -96,6 +96,12 @@ same_version "The install snippet of README.md" \
   "$(read_version README.md 's/^ *mpv_audio_kit: \^\([0-9][0-9A-Za-z.+-]*\).*/\1/p')"
 same_version "The first title of CHANGELOG.md" \
   "$(read_version CHANGELOG.md 's/^## \[\([^]]*\)\].*/\1/p')"
+# The badge is a picture, which bump_version.sh cannot rewrite.
+badge="imgs/figures/badge_pub.svg"
+shown="$(read_version "$badge" 's/.*aria-label="pub \([^"]*\)".*/\1/p')"
+if [[ "$shown" != "$version" ]]; then
+  refuse "$badge says '${shown:-nothing}', and pubspec.yaml $version: redraw it"
+fi
 
 if [[ "$mode" != --versions ]]; then
 

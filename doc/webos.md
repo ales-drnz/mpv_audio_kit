@@ -1,27 +1,29 @@
-LG webOS TVs, webOS 26 on, run the package through [flutter-webos](https://github.com/lg-flutter-webos/flutter-webos), LG's Flutter for webOS, 3.47.9 or later. flutter-webos runs no build hook, so the package is an FFI plugin there: its `webos/CMakeLists.txt` downloads `libmpv_webos-armv7l.so` of the release the package pins, checks its SHA-256 and bundles it in the app's `lib/` as `libmpv_audio_kit_webos.so`. `MpvAudioKit.ensureInitialized` opens that file when no `libmpv` is given.
+The package plays on LG TVs with webOS 26 or later. You build the app with [flutter-webos](https://github.com/lg-flutter-webos/flutter-webos), LG's version of Flutter, from 3.47.9 on. The package needs no setup of its own, but there is no media session, so the remote is up to your app.
 
-## Build
+## Setting up
 
-Set up flutter-webos and LG's webOS NDK as LG's guide says, then build as usual:
+Install flutter-webos and LG's development kit, the webOS NDK, as LG's guide explains. Then build:
 
 ```sh
 flutter-webos build webos --release
 ```
 
-The first build downloads the library, so it needs network access. The library is 32-bit ARM, the TVs' arch: a build with `--target-arch arm64` fails, as there is no libmpv for it.
+The first build downloads the library for the TV, so it needs a network connection. TVs run 32-bit apps, which is what flutter-webos builds by default. Do not pass `--target-arch arm64`, because there is no library for it.
 
-## Building without network
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/webos.svg" width="100%" alt="webos/CMakeLists.txt downloads libmpv for webOS, checks its SHA-256 with EXPECTED_HASH and bundles it in lib. webOS 26 or later, 32-bit ARM, ALSA, no media session"></picture>
 
-The `libmpv` user define of the build hook does not reach webOS. To build without network, save the `libmpv_webos-armv7l.so` of the release the package pins and set `MPV_AUDIO_KIT_LIBMPV` in the environment of the build to it, the file or its directory:
+## What works differently
 
-```sh
-MPV_AUDIO_KIT_LIBMPV=/path/to/libmpv_webos-armv7l.so flutter-webos build webos --release
-```
+### No media session
 
-## Audio
+webOS has no system controls that the package could use. `setMediaSession` gives no error, but nothing appears on the TV and the keys of the remote do not reach the player. Handle the play and pause keys in your app, and call the player from there.
 
-The library plays through ALSA, the sound API of the webOS NDK. The media session has no webOS side. `setMediaSession` keeps its value in the player's state and does nothing else there: no entry in the TV's interface, no command from the remote, no artwork URL loaded, and no error.
+For the same reason the player does not pause by itself when another app wants to play.
 
-## What was checked
+### Sound output
 
-LG has no emulator for native apps. A workflow of the package builds an app with flutter-webos and runs it under qemu-arm on the system libraries of the webOS NDK, the TVs' glibc and ALSA, with ALSA writing to a file: the app plays an asset past 2 seconds through ALSA, and its 440 Hz tone is in what ALSA wrote. What only a TV shows, its sandbox and its sound server, is not checked yet.
+The player uses ALSA, the sound interface that LG offers to native apps. It is the only driver, so there is no reason to call `setAudioDriver`.
+
+## What has been tested
+
+LG has no emulator for native apps. The package is tested on a computer that imitates the TV's processor and uses LG's system libraries: an app built with flutter-webos starts there, and the sound it plays is the right one. It has not been tested on a real TV yet, where the app also depends on LG's app permissions and sound server. Try it on one before you ship.

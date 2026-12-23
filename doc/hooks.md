@@ -1,121 +1,95 @@
-Step into the loading of each entry with a source resolver or a hook, and reach any libmpv property or command directly.
+Most apps give the player a URL and need nothing else. This page is for the others: when the URL of a track is only known at the last moment, when you want to step in while a track loads, or when you need something of mpv, the engine under the player, that the package has no method for.
 
-A hook pauses mpv at one step of loading a file until your code lets it go on. Use it to resolve a URL at the last moment, add headers for one file or switch to another source.
+## Getting the URL when a track opens
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/on_load_hook_sequence.png" width="100%" alt="on_load hook sequence: mpv waits on the file until continueHook">
-
-For headers alone, pass them in `Media.httpHeaders`. See the [Playback](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Playback-topic.html) topic.
-
-## Source resolver
-
-`setSourceResolver` resolves the URL of each entry right before it opens. It needs no `registerHook` and no `continueHook`.
+Many servers give out links that expire. If you put them all in the playlist at the start, the last ones no longer work when their turn comes. A source resolver solves this. It is a function that the player calls right before it opens a track, and that returns the URL to use:
 
 ```dart
 await player.setSourceResolver((request) async {
   final id = request.media.extras?['trackId'] as String?;
-  if (id == null) return null;       // not ours, keep the URL
-  return service.getPlaybackUrl(id); // a temporary or signed URL
+  if (id == null) return null; // an ordinary URL, use it as it is
+  return api.playbackUrl(id, refresh: request.isRetry);
 });
 
-// Queue by id. No network calls happen until each entry opens.
 await player.openAll([
-  Media('resolve://1', extras: {'trackId': '1'}),
-  Media('resolve://2', extras: {'trackId': '2'}),
+  for (final track in album.tracks)
+    Media('track://${track.id}', extras: {'trackId': track.id}),
 ]);
 ```
 
-The resolver gets the entry's original `Media`, with its `extras` and `httpHeaders`. It runs before an entry opens, and before the next entry opens ahead of time. An entry that opens from the prefetch keeps the URL of the prefetch.
+The addresses in the playlist can be anything here, because the resolver replaces them. `request.media` is the `Media` you put in the playlist, so `extras` is a good place for what the resolver needs.
 
-After a failed open it runs once more with `request.isRetry` set. Return a fresh URL, such as one with a new token, and libmpv tries again. This happens at most once per load, and only when the new URL differs.
+If the URL does not open, the player asks once more, with `isRetry` set. The link may have expired in your own cache, so return a fresh one. After that the player treats the track like any other that fails.
 
-<img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/diagrams/source_resolver.png" width="100%" alt="The resolver asked again with isRetry after a failed open. An entry that fails again waits for the network and opens again, or ends with an EndFileError">
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/resolver.svg" width="100%" alt="At on_load mpv holds the open, the resolver has 15 s to answer, and its URL replaces the one of the entry. If the open fails it runs once more with isRetry true. A table tells what follows when it returns null or a file URL, throws, or runs past the timeout."></picture>
 
-| The resolver | The result |
-| :--- | :--- |
-| Returns `null` or `request.uri` | The URL stays as it is |
-| Throws | The error goes to `internalLog` and the URL stays. When it fails to open, the entry waits and the resolver runs again |
-| Returns a `file://` URL | The entry plays that local path |
-| Runs past `timeout` | The load goes on, as after an error, and a later URL is dropped |
+Let the resolver throw when it cannot get a URL. The player can then tell a missing network, where it waits, from a server that refuses. For this the error must be a `TimeoutException` or one of the network errors of `dart:io`, such as `SocketException`. The [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html) guide explains what happens in each case.
+
+If your server needs more than 15 seconds to prepare a track, give it longer:
 
 ```dart
-await player.setSourceResolver(resolve, timeout: const Duration(seconds: 5)); // 15 s by default
-await player.setSourceResolver(null); // remove it
+await player.setSourceResolver(resolve, timeout: const Duration(seconds: 40));
 ```
 
-With prefetch on, a signed URL keeps the gapless change. A resolver slower than the rest of the playing entry misses the prefetch and runs again when the entry opens. See the [Playback](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Playback-topic.html) topic for prefetch.
+With the prefetch on, the resolver runs for the next track while the current one still plays, so two calls can overlap. If your server allows only one at a time, make the second wait for the first. `setSourceResolver(null)` removes the resolver.
 
-Calls can overlap. A prefetch call can still run when the entry starts and the load asks again, and a call past its timeout keeps running. For a server that allows one transcoding session, serialize the calls yourself.
+## Stepping in while a track loads
 
-## Hooks
-
-Register a hook after you create the player, and await it before the first `open`:
-
-```dart
-await player.registerHook(Hook.load);
-
-// The package continues the hook itself if your code has not after 10 s
-await player.registerHook(Hook.load, timeout: const Duration(seconds: 10));
-```
-
-`Hook.load` fires before the stream opens, and `Hook.loadFail` fires after it failed to open. `Hook.prefetch` fires before the next entry opens ahead of time. The API reference lists the other hooks.
-
-### Listener
-
-Call `continueHook` on every path, errors included. mpv waits until you do.
+A resolver can only change the URL. For anything else there are hooks: points where mpv stops and waits for your code. This one adds a header with a token that is fetched when the track opens:
 
 ```dart
 player.stream.hook.listen((event) async {
   try {
     if (event.hook == Hook.load) {
-      final url = await player.getRawProperty('stream-open-filename') ?? '';
-      if (url.startsWith('my-scheme://')) {
-        await player.setRawProperty('stream-open-filename', await myResolver(url));
-      }
+      final token = await auth.freshToken();
+      await player.setRawProperty(
+        'file-local-options/http-header-fields',
+        'Authorization: Bearer $token',
+      );
     }
+  } catch (e) {
+    debugPrint('No token: $e');
   } finally {
     await player.continueHook(event.id);
   }
 });
+
+await player.registerHook(Hook.load, timeout: const Duration(seconds: 10));
 ```
 
-A source resolver runs first, and then your listener gets the same event.
+Register the hook before you open the first track. If the header is already known when you build the playlist, you do not need a hook: use `Media.httpHeaders`.
 
-### Headers for one file
+mpv does nothing until you call `continueHook`, so keep it in the `finally`. The timeout is there for the day when your code hangs. When it runs out, the package lets mpv go on by itself.
 
-```dart
-await player.setRawProperty(
-  'file-local-options/http-header-fields',
-  'Authorization: Bearer abc123', // separate several headers with commas
-);
-```
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/hooks.svg" width="100%" alt="The hooks in the order of one entry: beforeStartFile, load, loadFail only when the open failed, preloaded, prefetch while the entry plays, unload, afterEndFile. Below, one stop: mpv stops, the source resolver runs, stream.hook emits, and continueHook lets mpv go on."></picture>
 
-The headers reach an HLS playlist and every segment. During `Hook.prefetch` the current file is the one still playing, so put per-entry headers in `Media.httpHeaders`.
+`Hook.prefetch` is different from the others, because the current track is still playing when it runs. What you write to `file-local-options` there would change that track and not the next one. If you use the prefetch together with hooks, read the reference of [Hook](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/Hook.html) first.
 
-### Prefetch
+## Using mpv directly
 
-With `setPrefetchPlaylist(true)`, `Hook.prefetch` runs for the next entry:
-
-- `prefetch-open-filename` holds the URL mpv will open. Write it to open another one.
-- `prefetch-playlist-entry-id` names the entry.
-- When the entry starts, `Hook.load` sees the original URL. Write the same URL as in the prefetch, or mpv drops the early stream and opens the entry again.
-- Properties such as `path` and `file-local-options/...` still belong to the playing entry.
-
-mpv drops the early open when the current entry ends or the next one changes before you continue the hook.
-
-## Raw access
-
-Any property and command of the [mpv manual](https://mpv.io/manual/master/) is reachable directly. Prefer a typed setter when one exists. It updates `state` at once, and a raw write shows up only when libmpv reports it.
+mpv has hundreds of properties and commands, and the package has methods for those that an audio app usually needs. You can reach the rest by name. The [mpv manual](https://mpv.io/manual/master/) describes them.
 
 ```dart
-final String? codec = await player.getRawProperty('audio-codec'); // null when it fails
-final tracks = await player.getRawPropertyNode('track-list') as List?; // decoded
-
 try {
-  await player.setRawProperty('load-unsafe-playlists', 'yes'); // open every entry of a playlist file
-  await player.sendRawCommand(['ao-reload']);
+  // A setting that has no method of its own
+  await player.setRawProperty('user-agent', 'MyApp/2.1');
+
+  // A command, with its arguments
+  await player.sendRawCommand(['add', 'volume', '5']);
 } on MpvCommandException catch (e) {
-  print('libmpv rejected ${e.name}: ${e.message} (code ${e.code})');
+  debugPrint('mpv refused ${e.name}: ${e.message}');
 }
 ```
 
-`af` and `pause` belong to the player. Writes to them throw `ArgumentError`, through any property path or command, `af-command` and `loadfile` options included. Use the effects chain and `play()` or `pause()` instead. See the [Effects](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html) topic.
+Reading works in the same way. `getRawProperty` returns text, and `getRawPropertyNode` returns lists and maps for the properties that have a structure. Both return `null` when mpv has no such value:
+
+```dart
+final agent = await player.getRawProperty('user-agent');
+final names = await player.getRawPropertyNode('property-list') as List?;
+```
+
+If the package has a method for what you want, use that. It checks the value, and `player.state` is already up to date when the call returns.
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/raw.svg" width="100%" alt="A typed setter updates the state as soon as mpv confirms the write, a raw one when mpv reports the change. Writes to af and pause, the af and af-command commands and quit throw ArgumentError before they reach mpv"></picture>
+
+A few properties are closed to raw writes because the player manages them itself. To pause, call `pause()`. To add a filter that has no class of its own, use a `RawAudioEffect` in the [effects chain](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Effects-topic.html).

@@ -15,7 +15,7 @@
 # Edit this variable, then run the script:
 # =============================================================================
 
-LIB_VERSION="0.9.1"
+LIB_VERSION="0.9.2"
 
 # =============================================================================
 
@@ -57,4 +57,6 @@ sedi "s|mpv_audio_kit: \^[0-9][0-9.+-]*|mpv_audio_kit: ^$LIB_VERSION|" "$ROOT/RE
 echo "  README.md install snippet   -> $LIB_VERSION"
 
 echo ""
+echo "Not done here: the version badge of the README is a picture. Redraw"
+echo "imgs/figures/badge_pub.svg (scripts/publish.sh checks it)."
 echo "Done."
