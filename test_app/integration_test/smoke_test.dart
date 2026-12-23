@@ -68,6 +68,8 @@ void main() {
     late Player player;
     late String shortFixture;
 
+    Directory? responses;
+
     setUp(() async {
       shortFixture = await materializeFixture('sine_440hz_1s.wav');
       player = Player(
@@ -82,6 +84,10 @@ void main() {
     tearDown(() async {
       await player.stop();
       await player.dispose();
+      // Only now: the filter holds its files open, and Windows deletes none
+      // that is.
+      await responses?.delete(recursive: true);
+      responses = null;
     });
 
     testWidgets('libmpv loads and a Player can be constructed', (_) async {
@@ -243,7 +249,7 @@ void main() {
 
     testWidgets('a headphone stage plays with responses from files', (_) async {
       final dir = await Directory.systemTemp.createTemp('mak_hrir');
-      addTearDown(() => dir.delete(recursive: true));
+      responses = dir;
       Future<ImpulseResponse> hrir(int seed) async {
         final f = File('${dir.path}/h$seed.wav');
         await f.writeAsBytes(_hrirWav(seed), flush: true);
