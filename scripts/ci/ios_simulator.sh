@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Copyright © 2026 & onwards, Alessandro Di Ronza <ales.drnz@gmail.com>.
+# All rights reserved.
+# Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
+#
+# Runs the integration tests of an app on the booted iOS simulator, one file
+# at a time, from the app's directory: for .github/workflows/devices.yml and
+# for libmpv-scripts' check of the kit, which runs it from the kit it checks
+# out. UDID is the simulator, MAK_LIBMPV_RELEASE the release of the libmpv
+# under test. The logs and summary.txt go to ../logs.
+#
+# Each file gets 10 minutes and its full verbose output in logs/. A try
+# whose app never attaches ends a minute after the launch (attach_wait), and
+# one that ends before any test started is made again, twice at most. A test
+# that fails, or a timeout once tests are running, fails the job. A file
+# that never started in three tries gets a second pass on a simulator
+# erased and booted again; still nothing, it is infrastructure, not a
+# result: a line of the summary, which the Summary job of both workflows
+# does not take for green.
+#
+#   bash ../kit/scripts/ci/ios_simulator.sh
+set -e -o pipefail
+: "${UDID:?the simulator}" "${MAK_LIBMPV_RELEASE:?the release of the libmpv under test}"
+mkdir -p ../logs
+failed=()
+infra=()
+# The app launched and flutter test waits for its VM Service: in a
+# try that works the URL is in the log 2 to 7 s later, after a
+# build of up to 2 minutes. When it is not, the app is up and says so
+# in the log of the simulator, but flutter test began to read that log
+# too late, and waits for ever: 4 launches of 31 in two checks of
+# libmpv-scripts, the slow ones, at 10 minutes each. The try ends
+# MAK_ATTACH_DEADLINE (60) s after the wait began, the build not
+# counted: noattach.
+attach_wait() { # file, log, pid of flutter test
+  local since=''
+  noattach=0
+  while kill -0 "$3" 2> /dev/null; do
+    if [ -z "$since" ] && grep -q 'Waiting for VM Service port' "$2"; then
+      since=$SECONDS
+    fi
+    if [ -n "$since" ] && ! grep -q 'VM Service URL on device' "$2" &&
+      [ $((SECONDS - since)) -ge "${MAK_ATTACH_DEADLINE:-60}" ]; then
+      echo "::warning::$1: no VM Service ${MAK_ATTACH_DEADLINE:-60} s after the launch: ending the try"
+      noattach=1
+      kill -INT "$3" 2> /dev/null
+      sleep "${MAK_ATTACH_GRACE:-20}"
+      kill -KILL "$3" 2> /dev/null || true
+      return
+    fi
+    sleep "${MAK_ATTACH_POLL:-3}"
+  done
+}
+# One file, three tries at most: sets result.
+run_file() { # file, tag of its logs
+  local f=$1 tag=$2 name attempt log rc
+  name=$(basename "$f" .dart)
+  result=fail
+  for attempt in 1 2 3; do
+    log="../logs/$name.$attempt$tag.log"
+    echo "=== $f attempt $attempt$tag $(date -u +%T)"
+    set +e
+    perl -e 'alarm shift; exec @ARGV' 600 flutter test "$f" -d "$UDID" -r expanded -v \
+      --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" > "$log" 2>&1 &
+    pid=$!
+    attach_wait "$f" "$log" "$pid"
+    wait "$pid"
+    rc=$?
+    # Ended for an app that never attached: the timeout of a try
+    # that started no test (below).
+    [ "$noattach" = 1 ] && rc=142
+    set -e
+    grep -E '[0-9]+:[0-9]+ \+|All tests passed|Some tests failed|No tests ran' "$log" | tail -40 || true
+    if [ $rc -eq 0 ]; then result=pass; break; fi
+    # 79 is flutter's "no tests found": a file whose tests all
+    # return early off its platform.
+    if [ $rc -eq 79 ] && grep -q 'No tests ran' "$log"; then
+      echo "::notice::$f has no tests on iOS"; result=skip; break
+    fi
+    xcrun simctl terminate "$UDID" com.example.freshapp >/dev/null 2>&1 || true
+    xcrun simctl uninstall "$UDID" com.example.freshapp >/dev/null 2>&1 || true
+    if [ $rc -eq 142 ]; then
+      xcrun simctl spawn "$UDID" log show --last 12m --style compact --predicate 'process == "Runner"' > "../logs/$name.$attempt$tag.sim.log" 2>&1 || true
+      # Tests running: a progress line past the loading of the file.
+      if grep -E '[0-9]+:[0-9]+ \+[0-9]+[^:]*: ' "$log" | grep -qv ': loading '; then
+        echo "::error::$f timed out with tests running"; result=fail; break
+      fi
+      echo "::warning::$f timed out before any test started (attempt $attempt)"
+      result=launch-timeout
+      continue
+    fi
+    echo "::error::$f failed (exit $rc)"; tail -60 "$log"; result=fail; break
+  done
+}
+for f in integration_test/*_test.dart; do
+  run_file "$f" ''
+  echo "--- $f: $result" | tee -a ../logs/summary.txt
+  case $result in
+    pass | skip) ;;
+    launch-timeout) infra+=("$f") ;;
+    *) failed+=("$f") ;;
+  esac
+done
+# The files that never started get one more pass on a simulator
+# erased and booted again; a file that ran keeps its result. The
+# summary line says both: "pass (launch-timeout, then re-pass)",
+# or launch-timeout as it was, which the Summary job fails on.
+if [ ${#infra[@]} -gt 0 ]; then
+  echo "=== a second pass for ${#infra[@]} file(s) that never started"
+  first=("${infra[@]}")
+  infra=()
+  xcrun simctl shutdown "$UDID" || true
+  xcrun simctl erase "$UDID"
+  xcrun simctl boot "$UDID"
+  xcrun simctl bootstatus "$UDID" -b
+  for f in "${first[@]}"; do
+    run_file "$f" .repass
+    case $result in
+      launch-timeout)
+        infra+=("$f")
+        echo "::warning::$f never started on the simulator, twice: infrastructure, not a test result. Run it again before a release."
+        ;;
+      *)
+        python3 - "../logs/summary.txt" "$f" "$result" <<'PY'
+import sys
+path, name, result = sys.argv[1:]
+lines = open(path).read().splitlines()
+lines = [f'--- {name}: {result} (launch-timeout, then re-pass)' if l == f'--- {name}: launch-timeout' else l for l in lines]
+open(path, 'w').write('\n'.join(lines) + '\n')
+PY
+        [ "$result" = fail ] && failed+=("$f")
+        ;;
+    esac
+  done
+fi
+{
+  echo "### iOS simulator"
+  echo
+  echo "| file | outcome |"
+  echo "|---|---|"
+  sed -n 's/^--- \(.*\): \(.*\)$/| \1 | \2 |/p' ../logs/summary.txt
+} >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+if [ ${#infra[@]} -gt 0 ]; then printf 'NEVER STARTED: %s\n' "${infra[@]}"; fi
+if [ ${#failed[@]} -gt 0 ]; then printf 'FAILED: %s\n' "${failed[@]}"; exit 1; fi

@@ -229,20 +229,50 @@ link_lost() { ! started "$1" && { lost || ! link_ok; }; }
 # a try whose tests run: the app is up a second after its install, and
 # flutter test finds it through logcat within seconds when the device
 # works (the TV image's log once stalled and every file after waited 2x8
-# minutes). nostart says when a try ended that way.
+# minutes). An app that says its VM service listens and has no test
+# running MAK_ATTACH_DEADLINE (60) s later was missed by flutter test, and
+# ends there: in a try that works a whole file takes less (the Wear image
+# once spent 16 minutes on four such tries). nostart says when a try ended
+# in one of the two ways.
 flutter_try() { # file, log
   timeout -s INT -k 30 480 flutter test "integration_test/$1" -d emulator-5554 -r expanded "${defines[@]}" > "$2" 2>&1 &
   ftpid=$!
   ft0=$SECONDS
   nostart=0
+  listening=''
+  listened0=$(listened)
 }
-# Ends the try of log $1 when its 4 minutes to start are over.
+# How many times the app said its VM service listens, in the capture.
+listened() { grep -ac 'Dart VM service is listening' "emu-logs/logcat-$api.txt" 2> /dev/null || true; }
+# Ends the try of log $1 when its time to start is over.
 start_deadline() { # log
-  if [ $nostart = 0 ] && ! started "$1" && [ $((SECONDS - ft0)) -ge "${MAK_START_DEADLINE:-240}" ]; then
-    echo "::warning::no test started in ${MAK_START_DEADLINE:-240} s on API $api: ending the try"
+  local why=''
+  if [ $nostart = 1 ] || started "$1"; then return; fi
+  if [ -z "$listening" ] && [ "$(listened)" != "$listened0" ]; then listening=$SECONDS; fi
+  if [ -n "$listening" ] && [ $((SECONDS - listening)) -ge "${MAK_ATTACH_DEADLINE:-60}" ]; then
+    why="the app was up for ${MAK_ATTACH_DEADLINE:-60} s and flutter test never attached"
+  elif [ $((SECONDS - ft0)) -ge "${MAK_START_DEADLINE:-240}" ]; then
+    why="no test started in ${MAK_START_DEADLINE:-240} s"
+  fi
+  if [ -n "$why" ]; then
+    echo "::warning::$why on API $api: ending the try"
     kill -INT "$ftpid" 2> /dev/null
     nostart=1
   fi
+}
+# The exit of a try, $2 as flutter test gave it: 124 when this script ended
+# it, or when flutter test gave up on the app by itself before any test
+# started. It gives the VM service 5 s to answer (integration_test_device
+# of flutter_tools) and exits 1, as for a test that fails: the TV image
+# lost a complete check that way (libmpv-scripts 51213240092).
+exit_of() { # log, exit
+  if [ $nostart = 1 ]; then echo 124; return; fi
+  if [ "$2" != 0 ] && ! started "$1" &&
+    grep -q 'Failed to load .*Connecting to the VM Service timed out' "$1"; then
+    echo 124
+    return
+  fi
+  echo "$2"
 }
 # The size of the capture of logcat: a try during which it did not grow
 # had a device whose log stalled, and flutter test, which reads logcat to
@@ -269,8 +299,7 @@ run() {
     flutter_try "$name" "$log"
     while kill -0 "$ftpid" 2> /dev/null; do start_deadline "$log"; sleep 2; done
     wait "$ftpid"
-    r=$?
-    [ $nostart = 1 ] && r=124
+    r=$(exit_of "$log" $?)
     cat "$log"
     [ "$r" = 0 ] && { result=pass; break; }
     if link_lost "$log"; then recover "$name"; continue; fi
@@ -359,8 +388,7 @@ keys_try() { # input | dispatch, try
     sleep 0.2
   done
   wait $pid
-  r=$?
-  [ $nostart = 1 ] && r=124
+  r=$(exit_of "$log" $?)
   cat "$log"
   if [ $r = 0 ]; then return 0; fi
   if link_lost "$log"; then return 2; fi
@@ -476,8 +504,7 @@ calls_try() { # try
     sleep 0.2
   done
   wait $pid
-  r=$?
-  [ $nostart = 1 ] && r=124
+  r=$(exit_of "$log" $?)
   cat "$log"
   if [ $r = 0 ]; then return 0; fi
   if link_lost "$log"; then return 2; fi
@@ -524,8 +551,7 @@ run_f278() {
     fi
   fi
   wait $pid
-  r=$?
-  [ $nostart = 1 ] && r=124
+  r=$(exit_of "$log" $?)
   cat "$log"
   if [ $r = 0 ]; then
     outcome $f278 pass
