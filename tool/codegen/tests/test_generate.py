@@ -29,7 +29,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from lavfi_codegen import generate, generate_tests
+from lavfi_codegen import generate, generate_studio_catalog, generate_tests
 from lavfi_codegen.config import SHARED_ROOT, load_config
 
 HERE = Path(__file__).resolve().parent
@@ -197,6 +197,29 @@ class EnumMemberNameTest(unittest.TestCase):
         for ffmpeg, dart in cases.items():
             with self.subTest(ffmpeg=ffmpeg):
                 self.assertEqual(generate._enum_member_dart_name(ffmpeg), dart)
+
+
+class StudioCatalogTest(unittest.TestCase):
+    def test_an_option_that_asks_for_a_video_output_is_not_a_control(self):
+        flag = {"type": "bool", "default": "false"}
+        config = load_config(SHARED_ROOT / "mpv_audio_kit.toml")
+        with (
+            mock.patch.object(generate_studio_catalog, "_WIRE", config.wire),
+            mock.patch.object(
+                generate_studio_catalog, "_ENUM", config.naming.enum_name
+            ),
+        ):
+            for name, option in sorted(generate.VIDEO_OUTPUT_OPTIONS):
+                with self.subTest(filter=name):
+                    dart = generate_studio_catalog._filter_descriptor(
+                        name,
+                        {"params": {option: dict(flag), "other": dict(flag)}},
+                        "utility",
+                        False,
+                        set(),
+                    )
+                    self.assertNotIn(f"BoolParam('{option}'", dart)
+                    self.assertIn("BoolParam('other'", dart)
 
 
 if __name__ == "__main__":

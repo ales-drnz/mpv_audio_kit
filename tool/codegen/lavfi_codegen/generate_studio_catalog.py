@@ -28,6 +28,7 @@ from pathlib import Path
 
 from .config import PACKAGE_ROOT, Config, WireConfig
 from .generate import (
+    VIDEO_OUTPUT_OPTIONS,
     _bundle_default_ctor,
     _param_dart_name,
     _settings_class_name,
@@ -224,6 +225,9 @@ def _filter_descriptor(name, fdata, category, advanced, required_set):
     dflt = _bundle_default_ctor(name)
     specs = []
     for pname, p in effect_params(fdata).items():
+        # It asks for a video output, and is never sent: not a control.
+        if (name, pname) in VIDEO_OUTPUT_OPTIONS:
+            continue
         spec = _param_spec(cls, pname, p, p.get("type"), required_set)
         if spec is not None:
             specs.append("      " + spec + ",")
