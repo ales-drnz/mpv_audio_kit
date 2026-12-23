@@ -89,7 +89,8 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     });
     _loudnessMeterPipeline.stream.listen(_streams.loudnessMeter.add);
     // Paused, stopped or parked at the end, the output writes nothing: the
-    // spectrum and tap polls rest until the core plays again.
+    // spectrum and tap polls rest until the core plays again, once they have
+    // read what the output still held.
     void idle(bool playing) {
       _spectrumPipeline.setIdle(!playing);
       _filterTapPipeline.setIdle(!playing);

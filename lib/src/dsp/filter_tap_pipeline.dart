@@ -155,14 +155,17 @@ class FilterTapPipeline {
     _followRate();
   }
 
-  /// Stops the poll loop while the core is idle (mpv's `core-idle`) and
+  /// Lets the poll loop rest while the core is idle (mpv's `core-idle`) and
   /// starts it again when it plays: idle, the ring and the playback
   /// position stand still and every read returns the slices already sent.
+  /// Not at once, though: with gapless audio the core is idle as soon as
+  /// the last track is decoded, 0.2 to 0.4 s before its end is heard. The
+  /// loop stops when the slices do ([PollLoop.rest]).
   void setIdle(bool idle) {
     if (_disposed || idle == _idle) return;
     _idle = idle;
     if (idle) {
-      _loop.disarm();
+      _loop.rest();
     } else if (_active.isNotEmpty) {
       _loop.arm(_period);
     }
@@ -289,7 +292,9 @@ class FilterTapPipeline {
         final seq = ring['seq'] is int ? ring['seq'] as int : 0;
         final ptsNs = ring['pts_ns'] is int ? ring['pts_ns'] as int : 0;
         final slice = (seq: seq, ptsNs: ptsNs);
-        if (seq != 0 && _lastSlice[key] == slice) return;
+        final moved = _lastSlice[key] != slice;
+        if (seq != 0 && !moved) return;
+        if (moved) _loop.fresh();
         _lastSlice[key] = slice;
         final frame = _decodeRing(ring);
         if (frame == null) return;

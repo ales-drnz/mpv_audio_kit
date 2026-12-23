@@ -22,18 +22,30 @@ final class PollLoop {
   final Future<void> Function() _poll;
   Timer? _timer;
   bool _running = false;
+  Duration _period = Duration.zero;
+  // While resting: the time of the polls in a row that read nothing new.
+  bool _resting = false;
+  bool _fresh = false;
+  Duration _stale = Duration.zero;
+
+  /// How long a loop that rests reads nothing new before it stops. mpv
+  /// hands the output its audio in pieces of up to 100 ms or so, so a poll
+  /// or two without news are not the end.
+  static const Duration restAfter = Duration(milliseconds: 250);
 
   /// Whether the timer runs.
   bool get isArmed => _timer != null;
 
   /// Starts the timer at [period], unless it runs.
   void arm(Duration period) {
-    _timer ??= Timer.periodic(period, (_) => _tick());
+    _resting = false;
+    if (_timer == null) rearm(period);
   }
 
   /// Starts the timer at [period] again, from now.
   void rearm(Duration period) {
     _timer?.cancel();
+    _period = period;
     _timer = Timer.periodic(period, (_) => _tick());
   }
 
@@ -41,12 +53,32 @@ final class PollLoop {
   void disarm() {
     _timer?.cancel();
     _timer = null;
+    _resting = false;
   }
+
+  /// Stops the timer once the polls read nothing new ([fresh]) for
+  /// [restAfter]. [arm] takes it back.
+  void rest() {
+    if (_timer == null || _resting) return;
+    _resting = true;
+    _stale = Duration.zero;
+  }
+
+  /// Says that the poll in flight read something new.
+  void fresh() => _fresh = true;
 
   /// Starts one poll, unless the one before is still running.
   void run() {
     if (_running) return;
     _running = true;
-    unawaited(_poll().whenComplete(() => _running = false));
+    _fresh = false;
+    unawaited(_poll().whenComplete(_done));
+  }
+
+  void _done() {
+    _running = false;
+    if (!_resting) return;
+    _stale = _fresh ? Duration.zero : _stale + _period;
+    if (_stale >= restAfter) disarm();
   }
 }

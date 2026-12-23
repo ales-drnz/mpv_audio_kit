@@ -76,4 +76,37 @@ void main() {
     await waitUntil(() => ticks > 0, reason: 'the rearmed timer never ticked');
     loop.disarm();
   });
+
+  test('a loop that rests stops once its polls read nothing new', () async {
+    var polls = 0;
+    var news = true;
+    late final PollLoop loop;
+    loop = PollLoop(() => loop.run(), () async {
+      polls++;
+      if (news) loop.fresh();
+    });
+    loop
+      ..rest()
+      ..arm(period)
+      ..rest();
+    // Longer than restAfter: the polls that read something keep it going.
+    await Future<void>.delayed(PollLoop.restAfter + period * 20);
+    expect(loop.isArmed, isTrue);
+    news = false;
+    polls = 0;
+    await waitUntil(() => !loop.isArmed, reason: 'the loop never stopped');
+    expect(polls, PollLoop.restAfter.inMilliseconds ~/ period.inMilliseconds);
+  });
+
+  test('arm takes back the rest of a loop', () async {
+    late final PollLoop loop;
+    loop = PollLoop(() => loop.run(), () async {});
+    loop
+      ..arm(period)
+      ..rest()
+      ..arm(period);
+    await Future<void>.delayed(PollLoop.restAfter * 2);
+    expect(loop.isArmed, isTrue);
+    loop.disarm();
+  });
 }

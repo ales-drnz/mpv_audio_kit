@@ -109,14 +109,16 @@ class SpectrumPipeline {
     if (emitChanged && _loop.isArmed) _loop.rearm(_interval);
   }
 
-  /// Stops the poll loop while the core is idle (mpv's `core-idle`) and
+  /// Lets the poll loop rest while the core is idle (mpv's `core-idle`) and
   /// starts it again when it plays: idle, every read would return the
-  /// frame the streams already have.
+  /// frame the streams already have. The loop stops when the frames do
+  /// ([PollLoop.rest]): the end of the last track is still to be heard when
+  /// the core goes idle.
   void setIdle(bool idle) {
     if (_disposed || idle == _idle) return;
     _idle = idle;
     if (idle) {
-      _loop.disarm();
+      _loop.rest();
     } else if (_fftActive || _pcmActive) {
       _maybeStart();
     }
@@ -166,6 +168,7 @@ class SpectrumPipeline {
     final fftNew = _fftActive && ptsNs != _lastFftPtsNs;
     final pcmNew = _pcmActive && ptsNs != _lastPcmPtsNs;
     if (!fftNew && !pcmNew) return;
+    _loop.fresh();
 
     final samples = float32FromByteValue(value['samples']);
     if (samples == null) return;

@@ -10,6 +10,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+import 'package:mpv_audio_kit/src/dsp/poll_loop.dart';
 import 'package:mpv_audio_kit/src/dsp/spectrum_pipeline.dart';
 import 'package:test/test.dart';
 
@@ -148,12 +149,39 @@ void main() {
       final sub = p.fftStream.listen((_) {});
       await waitUntil(() => gets > 2, reason: 'it polls while playing');
       p.setIdle(true);
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(PollLoop.restAfter * 2);
       gets = 0;
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(gets, 0, reason: 'idle, it read $gets times');
       p.setIdle(false);
       await waitUntil(() => gets > 2, reason: 'it polls again');
+      await sub.cancel();
+      await p.dispose();
+    });
+
+    test('it reads on while the end of the track plays', () async {
+      var end = 0;
+      final p =
+          SpectrumPipeline(
+            asyncGet: (name, format) async => (
+              0,
+              {
+                'sample_rate': 48000,
+                'channels': 2,
+                'pts_ns': (end < 30 ? ++end : end) * 10000000,
+                'samples': Uint8List(4096 * 2 * 4),
+              },
+            ),
+          )..setSettings(
+            const SpectrumSettings(emitInterval: Duration(milliseconds: 10)),
+          );
+      Duration? last;
+      final sub = p.pcmStream.listen((f) => last = f.timestamp);
+      await waitUntil(() => last != null, reason: 'it polls while playing');
+      p.setIdle(true);
+      await waitUntil(() => end == 30, reason: 'the end was never read');
+      await pumpEventQueue();
+      expect(last, const Duration(milliseconds: 300));
       await sub.cancel();
       await p.dispose();
     });

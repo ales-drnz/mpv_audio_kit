@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/src/dsp/filter_tap_pipeline.dart';
+import 'package:mpv_audio_kit/src/dsp/poll_loop.dart';
 import 'package:test/test.dart';
 
 import '../../_helpers/wait_until.dart';
@@ -130,10 +131,45 @@ void main() {
     p.setIdle(false);
     await waitUntil(() => gets > 3, reason: 'it polls again');
     p.setIdle(true);
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await Future<void>.delayed(PollLoop.restAfter * 2);
     gets = 0;
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(gets, 0, reason: 'idle, it read $gets times');
+  });
+
+  test('idle, it reads on while the end of the track plays', () async {
+    // With gapless audio the core is idle once the last track is decoded:
+    // the position still walks to its end.
+    var end = 0;
+    final p = FilterTapPipeline(
+      asyncGet: (name, format) async => (
+        0,
+        {
+          'aek_tail_0': {
+            'pre': {
+              'seq': 7,
+              'pts_ns': (end < 60 ? ++end : end) * 10000000,
+              'sample_rate': 48000,
+              'channels': 1,
+              'samples': Uint8List(64),
+            },
+          },
+        },
+      ),
+      asyncSet: (name, value) async => 0,
+      pollInterval: const Duration(milliseconds: 5),
+    );
+    final got = <Duration>[];
+    final sub = p.tapPre('aek_tail_0').listen((f) => got.add(f.timestamp));
+    addTearDown(() async {
+      await sub.cancel();
+      await p.dispose();
+    });
+    await waitUntil(() => got.length > 2, reason: 'it polls while playing');
+    p.setIdle(true);
+    await waitUntil(() => end == 60, reason: 'the end was never read');
+    await pumpEventQueue();
+    expect(got.last, const Duration(milliseconds: 600));
   });
 
   group('the poll keeps up with the rate of the stage', () {
