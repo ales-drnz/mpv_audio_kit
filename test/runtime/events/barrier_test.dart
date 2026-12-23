@@ -9,6 +9,8 @@
 @TestOn('mac-os || linux || windows')
 library;
 
+import 'dart:async';
+
 import 'package:test/test.dart';
 
 import '../../_helpers/setter_test_helpers.dart';
@@ -23,12 +25,19 @@ void main() {
         final seen = <double>[];
         final sub = player.stream.volume.listen(seen.add);
         addTearDown(sub.cancel);
-        for (final v in [37.0, 64.0, 12.0]) {
-          await player.setRawProperty('volume', '$v');
+        final client = player.state.settings.audioClientName;
+        // Many rounds: a barrier that returns before the change does so in
+        // a part of them only. The write is not awaited, so mpv takes it
+        // and the first call of the barrier in one turn, as on a loaded
+        // machine.
+        for (var round = 0; round < 500; round++) {
+          final v = 5.0 + round % 90;
+          unawaited(player.setRawProperty('volume', '$v'));
           await barrier(player);
-          expect(player.state.settings.volume, v);
-          expect(seen.last, v, reason: 'the stream saw it too');
+          expect(player.state.settings.volume, v, reason: 'round $round');
+          expect(seen.last, v, reason: 'the stream, round $round');
         }
+        expect(player.state.settings.audioClientName, client);
       },
     );
   });

@@ -63,16 +63,32 @@ Future<void> expectStays<T>(
 }
 
 /// Returns once [player]'s core has run every call made before it, and
-/// the events those calls produced have reached [Player.state].
+/// the property changes those calls produced have reached [Player.state]
+/// and the streams.
 ///
-/// The read of a property is answered by the core in order with its
-/// other work, and the event isolate forwards the answer after the events
-/// that came before it. The last turn of the event loop lets the
-/// listeners of the streams see them. Use it in place of a fixed delay
-/// after a call whose effect is synchronous in the core (a property, a
-/// command); something that takes time (a file that loads, a track that
-/// ends) is a waitUntil.
+/// The answer to a read says nothing about the changes before it: mpv
+/// hands a client its queued answers first and the property changes after
+/// (`mpv_wait_event` in player/client.c), so a read of `pid` came back
+/// before the change in 28% of the calls on a loaded machine. The mark is a
+/// property change itself: the client name of the audio output, which mpv
+/// reads only when it opens one. mpv computes the changes of a client
+/// together and hands them out in turn from where it stopped, so the first
+/// mark can overtake a change computed with it, never the second one, which
+/// puts the name back.
+///
+/// Use it in place of a fixed delay after a call whose effect is
+/// synchronous in the core (a property, a command); something that takes
+/// time (a file that loads, a track that ends) is a [waitUntil].
 Future<void> barrier(Player player) async {
-  await player.getRawProperty('pid');
+  final name = player.state.settings.audioClientName;
+  for (final mark in ['$name (barrier)', name]) {
+    await player.setRawProperty('audio-client-name', mark);
+    await waitUntil(
+      () => player.state.settings.audioClientName == mark,
+      interval: Duration.zero,
+      reason: 'the mark of the barrier never reached the state',
+    );
+  }
+  // The listeners of the streams see the last change on the next turn.
   await Future<void>.delayed(Duration.zero);
 }
