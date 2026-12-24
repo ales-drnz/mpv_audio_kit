@@ -41,8 +41,10 @@ void main() {
         await player.dispose();
       });
       if (await skipBeforeRelease(player, 18)) return;
-      // What the output did and when, for a failure: on a slow simulator it
-      // took more than 10 s once.
+      // What the output did and when. It opened in 1 to 14 s on the simulators
+      // of the CI: the machine stalls, not the player. A program with the same
+      // calls and no mpv took 0.3 s, and once 7.5 s, 5.1 of them in
+      // AudioUnitInitialize.
       final clock = Stopwatch()..start();
       final said = <String>[];
       void note(String line) =>
@@ -67,8 +69,7 @@ void main() {
       try {
         await player.stream.currentAo
             .firstWhere((ao) => ao == 'audiounit')
-            // The first open of the output in a cold app: a sound one took
-            // 10.4 s on a simulator, so 30 s as in the dispose test.
+            // Room for a stalled machine, as in the dispose test.
             .timeout(const Duration(seconds: 30));
       } on Exception {
         fail(
@@ -81,11 +82,8 @@ void main() {
       print(
         'ios session: the output opened in ${clock.elapsedMilliseconds} ms',
       );
-      // 2 to 14 s on the simulators of six checks: where a slow one waited.
-      if (clock.elapsed > const Duration(seconds: 5)) {
-        // ignore: avoid_print
-        print(said.join('\n'));
-      }
+      // ignore: avoid_print
+      print(said.join('\n'));
       final raw = await _probe.invokeMethod<Map<Object?, Object?>>(
         'debugNowPlayingInfo',
       );
