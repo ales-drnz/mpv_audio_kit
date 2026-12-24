@@ -109,6 +109,9 @@ pull requests, and by hand on any branch
   (the last two with Swift Package Manager and with CocoaPods), with the
   integration tests that run on a runner: the media session on Linux and
   Windows, the smoke and codec ones on Linux.
+- **Release app**: `test_app/lib/release_entry.dart` built in release mode
+  for the same five, and played on Linux, Windows, macOS and the Android
+  emulator (`scripts/ci/release_app.sh`).
 
 Flutter moves in CI with a commit: the stable of every job is the version
 in `.github/flutter-version`. Every action is pinned by its commit and
