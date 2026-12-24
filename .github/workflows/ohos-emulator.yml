@@ -194,8 +194,13 @@ jobs:
           done
           # The media session, 2 s after the app turned it on: the one the
           # AVSession service holds for the app.
+          # The first answers of the service can be empty.
           sleep 2
-          h shell "hidumper -s AVSessionService -a '-show_session_info'" > session.txt 2>&1 || true
+          for i in $(seq 10); do
+            h shell "hidumper -s AVSessionService -a '-show_session_info'" > session.txt 2>&1 || true
+            grep -q "session tag" session.txt && break
+            sleep 1
+          done
           for i in $(seq 20); do
             h shell "hilog -x" > hilog.txt 2>&1 || true
             grep -q MAK_OHOS_SESSION hilog.txt && break
