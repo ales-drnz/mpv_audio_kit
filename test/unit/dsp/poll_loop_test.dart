@@ -90,22 +90,25 @@ void main() {
       ..arm(period)
       ..rest();
     // Longer than restAfter: the polls that read something keep it going.
-    await Future<void>.delayed(PollLoop.restAfter + period * 20);
+    final rest = PollLoop.restAfter.inMilliseconds ~/ period.inMilliseconds;
+    await waitUntil(() => polls > rest + 20, reason: 'the news did not hold');
     expect(loop.isArmed, isTrue);
     news = false;
     polls = 0;
     await waitUntil(() => !loop.isArmed, reason: 'the loop never stopped');
-    expect(polls, PollLoop.restAfter.inMilliseconds ~/ period.inMilliseconds);
+    expect(polls, rest);
   });
 
   test('arm takes back the rest of a loop', () async {
+    var polls = 0;
     late final PollLoop loop;
-    loop = PollLoop(() => loop.run(), () async {});
+    loop = PollLoop(() => loop.run(), () async => polls++);
     loop
       ..arm(period)
       ..rest()
       ..arm(period);
-    await Future<void>.delayed(PollLoop.restAfter * 2);
+    final rest = PollLoop.restAfter.inMilliseconds ~/ period.inMilliseconds;
+    await waitUntil(() => polls > rest + 20, reason: 'the loop still rested');
     expect(loop.isArmed, isTrue);
     loop.disarm();
   });

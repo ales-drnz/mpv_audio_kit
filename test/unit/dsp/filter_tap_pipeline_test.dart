@@ -130,8 +130,11 @@ void main() {
     expect(gets, 1, reason: 'one read for the new listener, then none');
     p.setIdle(false);
     await waitUntil(() => gets > 3, reason: 'it polls again');
+    // It rests: the reads of restAfter that find nothing new are the last.
+    gets = 0;
     p.setIdle(true);
-    await Future<void>.delayed(PollLoop.restAfter * 2);
+    final last = PollLoop.restAfter.inMilliseconds ~/ 5;
+    await waitUntil(() => gets >= last, reason: 'it stopped at $gets reads');
     gets = 0;
     await Future<void>.delayed(const Duration(milliseconds: 60));
     expect(gets, 0, reason: 'idle, it read $gets times');

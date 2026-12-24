@@ -281,26 +281,34 @@ class FilterTapPipeline {
         // ignore: close_sinks
         final ctrl = _controllers[key];
         if (ctrl == null || !ctrl.hasListener) return;
-        // Skip the decode + dispatch when the slice is the one dispatched
-        // last. The C side bumps the ring `seq` on every write, once per
-        // decoded frame (about 104 ms with a FLAC), and returns the slice
-        // that ends at the playback position: between two writes the same
-        // seq comes with a later `pts_ns`, a new slice. Paused or at EOF
-        // both stand still, and re-emitting the slice would only churn a
-        // Float32List + StreamController.add() for no new data.
-        // seq == 0 means "unavailable"; fall back to always emitting.
-        final seq = ring['seq'] is int ? ring['seq'] as int : 0;
-        final ptsNs = ring['pts_ns'] is int ? ring['pts_ns'] as int : 0;
-        final slice = (seq: seq, ptsNs: ptsNs);
-        final moved = _lastSlice[key] != slice;
-        if (seq != 0 && !moved) return;
-        if (moved) _loop.fresh();
-        _lastSlice[key] = slice;
+        if (!_isNewSlice(key, ring)) return;
         final frame = _decodeRing(ring);
         if (frame == null) return;
         if (!ctrl.isClosed) ctrl.add(frame);
       });
     });
+  }
+
+  /// Whether [ring] holds a slice to dispatch, not the one dispatched last.
+  ///
+  /// The C side bumps the ring `seq` on every write, once per decoded frame
+  /// (about 104 ms with a FLAC), and returns the slice that ends at the
+  /// playback position: between two writes the same seq comes with a later
+  /// `pts_ns`, a new slice. Paused or at EOF both stand still, and
+  /// re-emitting the slice would only churn a Float32List +
+  /// StreamController.add() for no new data. seq == 0 means "unavailable";
+  /// fall back to always emitting.
+  bool _isNewSlice(
+    ({String name, bool isPost}) key,
+    Map<dynamic, dynamic> ring,
+  ) {
+    final seq = ring['seq'] is int ? ring['seq'] as int : 0;
+    final ptsNs = ring['pts_ns'] is int ? ring['pts_ns'] as int : 0;
+    final slice = (seq: seq, ptsNs: ptsNs);
+    if (_lastSlice[key] == slice) return seq == 0;
+    _lastSlice[key] = slice;
+    _loop.fresh();
+    return true;
   }
 
   /// The highest sample rate of the stages in [root] with a listener, 0

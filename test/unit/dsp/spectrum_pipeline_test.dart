@@ -148,8 +148,11 @@ void main() {
           );
       final sub = p.fftStream.listen((_) {});
       await waitUntil(() => gets > 2, reason: 'it polls while playing');
+      // It rests: the reads of restAfter that find nothing new are the last.
+      gets = 0;
       p.setIdle(true);
-      await Future<void>.delayed(PollLoop.restAfter * 2);
+      final last = PollLoop.restAfter.inMilliseconds ~/ 10;
+      await waitUntil(() => gets >= last, reason: 'it stopped at $gets reads');
       gets = 0;
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(gets, 0, reason: 'idle, it read $gets times');
