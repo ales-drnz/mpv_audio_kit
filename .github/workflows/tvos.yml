@@ -39,6 +39,9 @@ on:
         description: 'libmpv-scripts Build run id to take libmpv from, instead of the pinned release'
         type: string
 
+# The release gate of libmpv-scripts finds the run of a Build by this title.
+run-name: ${{ github.event_name == 'push' && github.event.head_commit.message || format('tvOS, {0}', inputs.libmpv_scripts_run && format('Build {0}', inputs.libmpv_scripts_run) || 'the libmpv of the pin') }}
+
 concurrency:
   group: tvos-${{ github.ref }}-${{ inputs.libmpv_scripts_run }}
   cancel-in-progress: ${{ github.event_name == 'push' }}

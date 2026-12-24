@@ -169,7 +169,9 @@ A release of the package with a new libmpv:
 4. The CHANGELOG gets the version and date in its title.
 5. The commit of the release closes its issues with `closes #N`. On that
    very commit the CI is green, and so is the complete check of
-   libmpv-scripts, with the commit as its `kit_ref`. A red run has no
+   libmpv-scripts, with the commit as its `kit_ref`, and so are the tvOS,
+   Tizen, webOS and OpenHarmony workflows, started by hand on the Build
+   (`-f libmpv_scripts_run=<run>`). A red run has no
    exception: run its failed jobs alone again
    (`gh run rerun <run> --failed`) until it is green.
 6. `scripts/release.sh --publish X.Y.Z` does the rest from a checkout of
