@@ -61,7 +61,7 @@ const _sha256 = <String, String>{
   'libmpv_android-x86_64.so':
       'f9e25966c393d2ccd605a8aaffdb4b958448ed6ff1d8c6356f11ceacd0f69699',
   'libmpv_ios.xcframework.zip':
-      '269b853d9074e3ca9c04ac272a8f4f47c6aae9c54f8cda64507f6697be113336',
+      'aeae30aba8c8c4edeed4eb29e38d1b3449102235dcdf805fd87bb27236d65d33',
   'libmpv_linux-aarch64.so':
       'aedae77d67566c38267296351aaa5c0d50667474ae784cb12eab036136e32afa',
   'libmpv_linux-x86_64.so':
@@ -71,15 +71,15 @@ const _sha256 = <String, String>{
   'libmpv_ohos-x86_64.so':
       'db9c2739a2a34a26320ac0b9f5628b1bc59b001a8181d6d2e91095ea8b6a4e94',
   'libmpv_macos.xcframework.zip':
-      'd5e62e9c711608dda208b76600c332c45ed062f8592aa0b7f1d86d842c9ea05d',
+      'e16119bb3402183d91b724c584bb47006b427d3f71ec90e5d94687ae755160d1',
   'libmpv_tizen-armv7l.so':
       '7b2904d3f0c7f575ab9c927a94a719224d83371dd2fc38d2362d161c9014e8ef',
   'libmpv_tizen-x86_64.so':
       'e364ed2b2229cf84f00fc8c43424756ff16835e63d459bc7cf3208309bf3e8b9',
   'libmpv_windows-arm64.dll':
-      '555b2638ebe7e4ed14205784b31c38c74210c484531ea944285b2c30b7e9a917',
+      'c0a2c72b48d6e8a0e0809ff6842cf2f2646a74b470b8631438fe5041b5a110fa',
   'libmpv_windows-x86_64.dll':
-      'dd764cdf4bc222e73a9f7592f455a36d06f7b2f5005c9369b3538f8e56beb328',
+      '7c65af970912e4caa2aa9b5964b09fd17e347e7872c8574107268d170719fa0c',
 };
 
 /// The tizen user define, true or false. Anything else fails the build: an
