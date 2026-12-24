@@ -749,6 +749,46 @@ void main() {
     expect(out, ['group audio-params=$params']);
   });
 
+  test('a change mpv sampled before the pump read the property again is read '
+      'again', () async {
+    // The order of a gapless advance: mpv hands its queued events out before
+    // the property changes it sampled, so the params of the first file came
+    // after the ones of the second, read again at its FILE_LOADED, and
+    // stayed until mpv sampled once more, 400 ms later.
+    final params = {'samplerate': 22050};
+    final reader = _Reader({'audio-params': params, 'time-pos': 0.0});
+    final out = <String>[];
+    final logic = EventLogic(reader, (e) => out.add(_describe(e)))
+      ..observe('audio-params', MpvFormat.mpvFormatNode);
+    await logic.property('audio-params', MpvFormat.mpvFormatNode, {
+      'samplerate': 48000,
+    });
+    await _closeGroupWindow(logic);
+    await logic.dispatch(MpvEventStartFile(2));
+    await logic.property(
+      'audio-params',
+      MpvFormat.mpvFormatNone,
+      kPropertyUnavailable,
+    );
+    await logic.audioReconfig();
+    await _closeGroupWindow(logic);
+    out.clear();
+    reader.reads.clear();
+    await logic.property('audio-params', MpvFormat.mpvFormatNode, {
+      'samplerate': 48000,
+    });
+    await _closeGroupWindow(logic);
+    expect(out, isEmpty);
+    expect(reader.reads, ['audio-params']);
+    // Once: the change after it goes on as mpv sent it.
+    await logic.property('audio-params', MpvFormat.mpvFormatNode, {
+      'samplerate': 96000,
+    });
+    await _closeGroupWindow(logic);
+    expect(out, ['group audio-params={samplerate: 96000}']);
+    expect(reader.reads, ['audio-params']);
+  });
+
   test('a property unavailable between two files waits for the re-reads of '
       'the next one', () async {
     final reader = _Reader({'audio-params': null});

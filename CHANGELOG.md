@@ -7,6 +7,7 @@
 **Fixed**
 - The spectrum, `stream.pcm` and `stream.tap` go on to the end of the last track, where they stopped up to 0.4 seconds before it.
 - `stream.tap` misses far fewer samples when playback is faster than normal.
+- `stream.audioParams` no longer goes back to the format of the previous track for a moment after a track change.
 
 ## [0.9.3] - 23-12-2026
 

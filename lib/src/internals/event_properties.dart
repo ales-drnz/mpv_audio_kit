@@ -80,10 +80,10 @@ class _PropertyCache {
   /// what mpv last reported of it.
   _StartedEntry? started;
 
-  /// Whether the pump read `time-pos` itself after the last change mpv
-  /// sent for it: the next change is read again
-  /// ([_PropertyForwarder.forwardFreshTimePos]).
-  bool timePosRead = false;
+  /// The properties the pump read itself after the last change mpv sent
+  /// for them: the next change of each is read again
+  /// ([_PropertyForwarder.forwardFresh]).
+  final readByPump = <String>{};
 
   /// The last value mpv sent for `pause`: it sends the next change only
   /// for a value that differs from it.
@@ -317,7 +317,7 @@ final class _PropertyForwarder {
       // One await on a future picked first, not one per arm of a switch
       // expression (see the WebAssembly note in _EndOfContent.send).
       final value = await _readAs(name, format);
-      if (name == 'time-pos') cache.timePosRead = true;
+      cache.readByPump.add(name);
       if (value != null) _forwardValue(name, format, value);
     } catch (e) {
       _send(MpvEventInternalLog('warn', 're-reading $name failed: $e'));
@@ -337,31 +337,28 @@ final class _PropertyForwarder {
 
   /// Reads `time-pos` for the pump's own use: the payloads of FILE_LOADED
   /// and PLAYBACK_RESTART, and the park. The next change mpv sends for it is
-  /// read again ([forwardFreshTimePos]).
+  /// read again ([forwardFresh]).
   Future<double?> readTimePos() {
-    cache.timePosRead = true;
+    cache.readByPump.add('time-pos');
     return _reader.float('time-pos');
   }
 
-  /// Forwards the `time-pos` change that follows a read of it by the pump
+  /// Forwards the change of [name] that follows a read of it by the pump
   /// ([readTimePos], [rereadUnavailable]) with a fresh read in place of
-  /// mpv's value. mpv samples `time-pos` for its observers at a tick, at
-  /// most every 50 ms and none while the core is parked, and hands the
-  /// newest sample over when the pump asks for the next event. That sample
-  /// can be older than the pump's read: an entry that loads, plays out and
-  /// parks between two ticks (a short one, or one the null output plays
-  /// untimed) gives the position of its start after the park read, and
-  /// nothing moves it again while it stays parked. mpv keeps one sample per
-  /// property, so only this change can be older than the read; the ones
-  /// after it are mpv's own.
-  Future<void> forwardFreshTimePos() async {
-    cache.timePosRead = false;
-    final value = await _reader.float('time-pos');
-    dispatch(
-      'time-pos',
-      mpv.MpvFormat.mpvFormatDouble,
-      value ?? kPropertyUnavailable,
-    );
+  /// mpv's value. mpv hands its queued events out before the changes it
+  /// sampled, so that sample can be older than the pump's read: the
+  /// `audio-params` of the previous file after the ones of the file that
+  /// plays, until mpv samples again. For `time-pos` nothing may correct it:
+  /// mpv samples it at a tick, at most every 50 ms and none while the core
+  /// is parked, and an entry that loads, plays out and parks between two
+  /// ticks gives the position of its start after the park read. mpv keeps
+  /// one sample per property, so only this change can be older than the
+  /// read; the ones after it are mpv's own.
+  Future<void> forwardFresh(String name) async {
+    cache.readByPump.remove(name);
+    final format = cache.formats[name] ?? mpv.MpvFormat.mpvFormatDouble;
+    final value = await _readAs(name, format);
+    dispatch(name, format, value ?? kPropertyUnavailable);
   }
 
   /// Reads `core-idle` and forwards it even when it equals the last value

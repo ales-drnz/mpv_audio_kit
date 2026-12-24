@@ -135,11 +135,12 @@ final class EventLogic {
   /// A property change of [name] in [format], with the [value] the
   /// transport decoded, [kPropertyUnavailable] or [kPropertyUnobserved].
   /// Returns a future when the change takes reads (an end-of-content
-  /// trigger, the `time-pos` change after a read of it); the pump waits
+  /// trigger, the change after a read of it by the pump); the pump waits
   /// for it before the next event.
   Future<void>? property(String name, int format, Object? value) {
-    if (name == 'time-pos' && _cache.timePosRead) {
-      return _properties.forwardFreshTimePos();
+    if (_cache.readByPump.contains(name) &&
+        !_kEndOfContentTriggers.contains(name)) {
+      return _properties.forwardFresh(name);
     }
     _noteSent(name, value);
     if (name != 'pause' && name != 'keep-open-parked') {
