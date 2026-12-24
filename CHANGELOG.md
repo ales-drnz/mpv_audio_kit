@@ -2,6 +2,7 @@
 
 **Changed**
 - The native libraries are smaller: by about 20% on Android, 15% on Windows, HarmonyOS and Tizen, 13% on iOS, tvOS, macOS and webOS, 11 to 14% on Linux, and 6% on the web.
+- Decoding takes up to 2% more CPU on 64-bit ARM Android, and the library up to about 2 MB more memory on Linux.
 - libmpv is now [libmpv-r32](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r32).
 
 **Fixed**
