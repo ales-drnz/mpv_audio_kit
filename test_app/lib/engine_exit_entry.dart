@@ -10,9 +10,11 @@
 // destroys the engine. [engineSessionMain] asks for the OS media session
 // the test's engine may own, each time the test says so.
 
+import 'dart:async';
 import 'dart:isolate';
 import 'dart:ui';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
@@ -53,7 +55,9 @@ const engineSessionPortName = 'mpv_audio_kit_test_app/engine_session';
 /// The entrypoint of the second engine of the media session test. On each
 /// 'enable' from the test it calls setMediaSession and answers 'accepted',
 /// 'refused' (a MediaSessionException for another engine, with the state
-/// left off) or what went wrong.
+/// left off) or what went wrong. On 'enable as it goes' it asks MainActivity
+/// to destroy its engine and enables in the same turn, so the enable is in
+/// the queue of the platform thread behind the end of its engine.
 @pragma('vm:entry-point')
 Future<void> engineSessionMain() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -64,6 +68,14 @@ Future<void> engineSessionMain() async {
   MpvAudioKit.ensureInitialized(hotRestartCleanup: false);
   final player = Player();
   await for (final message in inbox) {
+    if (message == 'enable as it goes') {
+      const engine = MethodChannel('mpv_audio_kit_test_app/engine');
+      unawaited(engine.invokeMethod<void>('destroy'));
+      unawaited(
+        player.setMediaSession(const MediaSession(title: 'Second engine')),
+      );
+      continue;
+    }
     if (message != 'enable') continue;
     try {
       await player.setMediaSession(const MediaSession(title: 'Second engine'));

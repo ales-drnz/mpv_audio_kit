@@ -47,6 +47,15 @@ class MainActivity : FlutterActivity() {
                                 call.argument<String>("function")!!,
                             ),
                         )
+                        // Its own "destroy": what its Dart sends right after
+                        // is in the queue behind its end.
+                        MethodChannel(engine.dartExecutor.binaryMessenger, "mpv_audio_kit_test_app/engine")
+                            .setMethodCallHandler { own, _ ->
+                                if (own.method == "destroy") {
+                                    engine.destroy()
+                                    if (secondary === engine) secondary = null
+                                }
+                            }
                         secondary = engine
                         result.success(null)
                     }

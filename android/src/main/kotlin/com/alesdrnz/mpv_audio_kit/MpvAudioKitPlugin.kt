@@ -44,6 +44,11 @@ class MpvAudioKitPlugin : FlutterPlugin, ActivityAware {
     private lateinit var mediaSessionEventChannel: EventChannel
     private lateinit var context: Context
 
+    // A message of the engine can still be in the queue of the platform thread
+    // when the engine goes, and reaches its handler after the detach: an enable
+    // would keep the session for an engine that is gone.
+    private var attached = false
+
     /**
      * Initializes the plugin when attached to the Flutter engine.
      */
@@ -77,8 +82,9 @@ class MpvAudioKitPlugin : FlutterPlugin, ActivityAware {
         // The manager is one per process: each engine reaches it with its own
         // plugin as the token, so the detach of another engine (a workmanager
         // task) leaves alone the session this one enabled.
+        attached = true
         mediaSessionMethodChannel.setMethodCallHandler { call, result ->
-            MediaSessionManager.onMethodCall(this, call, result)
+            if (attached) MediaSessionManager.onMethodCall(this, call, result)
         }
 
         mediaSessionEventChannel = EventChannel(
@@ -86,8 +92,9 @@ class MpvAudioKitPlugin : FlutterPlugin, ActivityAware {
             "mpv_audio_kit/media_session/commands"
         )
         mediaSessionEventChannel.setStreamHandler(object : EventChannel.StreamHandler {
-            override fun onListen(arguments: Any?, events: EventChannel.EventSink) =
-                MediaSessionManager.onListen(this@MpvAudioKitPlugin, events)
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                if (attached) MediaSessionManager.onListen(this@MpvAudioKitPlugin, events)
+            }
 
             override fun onCancel(arguments: Any?) =
                 MediaSessionManager.onCancel(this@MpvAudioKitPlugin)
@@ -116,6 +123,7 @@ class MpvAudioKitPlugin : FlutterPlugin, ActivityAware {
 
     @UnstableApi
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        attached = false
         fileDescriptors.detach()
         artwork.detach()
         passthrough.detach()

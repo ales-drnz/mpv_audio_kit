@@ -19,7 +19,8 @@
 // enable is refused, setMediaSession throws MediaSessionException
 // (otherEngine) there, and the first engine's entry stays, also when the
 // second engine goes. Once the first turns it off, a new second engine
-// takes it, and its destruction turns it off. Skipped off Android.
+// takes it, and its destruction turns it off. An enable that was still
+// queued when its engine went leaves the session free. Skipped off Android.
 
 import 'dart:async';
 import 'dart:io' show Platform;
@@ -182,5 +183,22 @@ void main() {
         reader: readMediaSession,
       );
     }, timeout: const Timeout(Duration(seconds: 120)));
+
+    testWidgets('an engine destroyed with an enable on its way does not keep '
+        'the session', (_) async {
+      final player = Player(
+        configuration: const PlayerConfiguration(logLevel: LogLevel.off),
+      );
+      addTearDown(player.dispose);
+      await player.setRawProperty('ao', 'null');
+      addTearDown(() => _engine.invokeMethod<void>('destroy'));
+
+      final (second, _) = await startSecond();
+      second.send('enable as it goes');
+      await Future<void>.delayed(const Duration(seconds: 2));
+
+      await player.setMediaSession(const MediaSession(title: 'First engine'));
+      expect(player.state.settings.mediaSession, isNotNull);
+    }, timeout: const Timeout(Duration(seconds: 90)));
   });
 }
