@@ -153,7 +153,9 @@ jobs:
                   .firstWhere((p) => p > const Duration(seconds: 2))
                   .timeout(const Duration(seconds: 90));
               final driver = player.state.output.currentAo;
-              final ok = driver == 'alsa' && player.state.playback.playing;
+              // Not `playing` too: a slow runner can reach the end of the
+              // 5 s file before this line.
+              final ok = driver == 'alsa';
               print('MAK_WEBOS_RESULT ${ok ? 'PASS' : 'FAIL'} ao=$driver '
                   'position=$at params=${player.state.output.audioOutParams}');
               await player.dispose();
