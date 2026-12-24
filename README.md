@@ -1,7 +1,7 @@
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/banner.svg" width="100%" alt="mpv_audio_kit. Audio engine for Flutter, built on mpv and FFmpeg."></picture>
 
 <p>
-<a href="https://pub.dev/packages/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_pub.svg" width="94" alt="pub 0.9.3"></picture></a>
+<a href="https://pub.dev/packages/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_pub.svg" width="94" alt="pub 0.9.4"></picture></a>
 <a href="https://github.com/ales-drnz/libmpv-scripts"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_engine.svg" width="118" alt="libmpv 0.42.0"></picture></a>
 <a href="LICENSE"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
 <a href="https://github.com/ales-drnz/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_stars.svg" width="64" alt="Star"></picture></a>
@@ -76,7 +76,7 @@ await player.open(Media('https://example.com/audio.flac'), play: true);
 
 ```yaml
 dependencies:
-  mpv_audio_kit: ^0.9.3
+  mpv_audio_kit: ^0.9.4
 ```
 
 Needs Flutter 3.41 or later, and 3.47.4 to build for iOS. The first build downloads libmpv and checks its SHA-256.
