@@ -1,3 +1,13 @@
+## [0.9.4] - 24-12-2026
+
+**Changed**
+- The native libraries are smaller: by about 20% on Android, 15% on Windows, HarmonyOS and Tizen, 13% on iOS, tvOS, macOS and webOS, 11 to 14% on Linux, and 6% on the web.
+- libmpv is now [libmpv-r32](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r32).
+
+**Fixed**
+- The spectrum, `stream.pcm` and `stream.tap` go on to the end of the last track, where they stopped up to 0.4 seconds before it.
+- `stream.tap` misses far fewer samples when playback is faster than normal.
+
 ## [0.9.3] - 23-12-2026
 
 **Deprecated**
