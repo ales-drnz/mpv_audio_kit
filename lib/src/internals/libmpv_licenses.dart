@@ -10,7 +10,7 @@
 
 /// The libmpv release whose license texts [libmpvLicenses] holds, or `''`
 /// when it holds none.
-const String libmpvLicensesRelease = 'r31';
+const String libmpvLicensesRelease = 'r32';
 
 /// The license texts of the libmpv the package ships, from the
 /// `licenses.zip` of [libmpvLicensesRelease], each text once across the
@@ -19,7 +19,7 @@ const String libmpvLicensesRelease = 'r31';
 const List<(List<String>, String)> libmpvLicenses = [
   (
     ["libmpv"],
-    "libmpv r31 for android-arm64-v8a: LGPL-3.0-or-later\n"
+    "libmpv r32 for android-arm64-v8a: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -39,14 +39,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  llvm-runtimes  LLVM libc++, libc++abi, libunwind and compiler-rt of the toolchain: libcxx/LICENSE.TXT, libcxxabi/LICENSE.TXT, libunwind/LICENSE.TXT, compiler-rt/LICENSE.TXT\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -56,14 +55,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for android-armeabi-v7a: LGPL-3.0-or-later\n"
+    "libmpv r32 for android-armeabi-v7a: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -83,14 +81,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  llvm-runtimes  LLVM libc++, libc++abi, libunwind and compiler-rt of the toolchain: libcxx/LICENSE.TXT, libcxxabi/LICENSE.TXT, libunwind/LICENSE.TXT, compiler-rt/LICENSE.TXT\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -100,14 +97,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for android-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r32 for android-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -127,14 +123,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  llvm-runtimes  LLVM libc++, libc++abi, libunwind and compiler-rt of the toolchain: libcxx/LICENSE.TXT, libcxxabi/LICENSE.TXT, libunwind/LICENSE.TXT, compiler-rt/LICENSE.TXT\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -144,14 +139,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for ios: LGPL-3.0-or-later\n"
+    "libmpv r32 for ios: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -171,13 +165,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -187,14 +180,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d  https://downloads.xiph.org/releases/speex/speexdsp-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for linux-aarch64: LGPL-3.0-or-later\n"
+    "libmpv r32 for linux-aarch64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -214,7 +206,6 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  pipewire       pipewire-0.3.57: COPYING, LICENSE\n"
@@ -222,7 +213,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -232,7 +223,6 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  49f1c2038fb7b5249affa56709b117a2a8603b52  https://gitlab.freedesktop.org/pipewire/pipewire.git#0.3.57\n"
@@ -240,7 +230,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r31 for linux-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r32 for linux-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -260,7 +250,6 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  pipewire       pipewire-0.3.57: COPYING, LICENSE\n"
@@ -268,7 +257,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -278,7 +267,6 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  49f1c2038fb7b5249affa56709b117a2a8603b52  https://gitlab.freedesktop.org/pipewire/pipewire.git#0.3.57\n"
@@ -286,7 +274,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r31 for macos: LGPL-3.0-or-later\n"
+    "libmpv r32 for macos: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -306,13 +294,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -322,14 +309,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d  https://downloads.xiph.org/releases/speex/speexdsp-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for ohos-arm64-v8a: LGPL-3.0-or-later\n"
+    "libmpv r32 for ohos-arm64-v8a: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -349,13 +335,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -365,14 +350,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for ohos-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r32 for ohos-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -392,13 +376,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -408,14 +391,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for tizen-armv7l: LGPL-3.0-or-later\n"
+    "libmpv r32 for tizen-armv7l: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -435,13 +417,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -451,14 +432,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for tizen-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r32 for tizen-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -478,13 +458,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -494,14 +473,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for tvos: LGPL-3.0-or-later\n"
+    "libmpv r32 for tvos: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -521,13 +499,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -537,14 +514,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  8c777343e4a6399569c72abc38a95b24db56882c83dbdb6c6424a5f4aeb54d3d  https://downloads.xiph.org/releases/speex/speexdsp-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for web: LGPL-3.0-or-later\n"
+    "libmpv r32 for web: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -567,7 +543,7 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  musl           musl libc of Emscripten of the toolchain: COPYRIGHT\n"
         "  llvm-runtimes  LLVM libc++, libc++abi, libunwind and compiler-rt of the toolchain: libcxx/LICENSE.TXT, libcxxabi/LICENSE.TXT, libunwind/LICENSE.TXT, compiler-rt/LICENSE.TXT\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -579,7 +555,7 @@ const List<(List<String>, String)> libmpvLicenses = [
   ),
   (
     ["libmpv"],
-    "libmpv r31 for webos-armv7l: LGPL-3.0-or-later\n"
+    "libmpv r32 for webos-armv7l: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -599,13 +575,12 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
@@ -615,14 +590,13 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for windows-arm64: LGPL-3.0-or-later\n"
+    "libmpv r32 for windows-arm64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -642,7 +616,6 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  winpthreads    mingw-w64 winpthreads of the toolchain: COPYING\n"
@@ -651,24 +624,23 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
         "  bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd  https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz\n"
-        "  ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da  https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz\n"
+        "  bc4cd8185468181af0179f1c036f1a0b2f4c66d9c17f7fd67fb2717160221134  https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.gz\n"
         "  cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62  https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz\n"
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
   ),
   (
     ["libmpv"],
-    "libmpv r31 for windows-x86_64: LGPL-3.0-or-later\n"
+    "libmpv r32 for windows-x86_64: LGPL-3.0-or-later\n"
         "\n"
         "This build of libmpv is LGPL, version 3 or later (the LGPLv3 is a set of\n"
         "permissions on top of the GPLv3, so both texts are here). It lets an app\n"
@@ -688,7 +660,6 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libplacebo     libplacebo-git: LICENSE\n"
         "  libxml2        libxml2-2.15.4: Copyright\n"
         "  zlib           zlib-1.4: LICENSE\n"
-        "  bzip2          bzip2-1.0.8: LICENSE\n"
         "  xz             xz-5.8.5: COPYING, COPYING.0BSD, COPYING.GPLv2, COPYING.GPLv3, COPYING.LGPLv2.1\n"
         "  speexdsp       speexdsp-SpeexDSP-1.2.1: COPYING\n"
         "  winpthreads    mingw-w64 winpthreads of the toolchain: COPYING\n"
@@ -696,65 +667,19 @@ const List<(List<String>, String)> libmpvLicenses = [
         "  libsmb2        libsmb2: COPYING, LICENCE-LGPL-2.1.txt\n"
         "  mozilla-ca     the Mozilla CA bundle (MPL-2.0)\n"
         "\n"
-        "Source: https://github.com/ales-drnz/libmpv-scripts at commit 516892fdf25f78e337946f0875c902d454491834\n"
+        "Source: https://github.com/ales-drnz/libmpv-scripts at commit d69d0ab829579a2397b214c64e289e333c0857bf\n"
         "builds this library from the upstream sources below, pinned by SHA-256 (tarballs)\n"
         "or commit (git tags) in scripts/shared/_sources.sha256, with the patches under\n"
         "patches/ of that commit:\n"
         "  bcfebbfa2b65a6d88dc97ea18117831072373e38b5785a2afb874ed4df5070dd  https://github.com/mpv-player/mpv/archive/refs/tags/v0.42.0.tar.gz\n"
-        "  ca9648b3add91f598ae8fecdddc18d8e58adc210efff22fd14a3ed39664aa7da  https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz\n"
+        "  bc4cd8185468181af0179f1c036f1a0b2f4c66d9c17f7fd67fb2717160221134  https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.gz\n"
         "  cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62  https://github.com/openssl/openssl/releases/download/openssl-4.1.1/openssl-4.1.1.tar.gz\n"
         "  275f7dea27924cdd34ab2e6c20e448b6bc4fab65  https://code.videolan.org/videolan/libplacebo.git#v7.387.0\n"
         "  98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821  https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz\n"
         "  02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584  https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz\n"
-        "  ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  https://sourceware.org/pub/bzip2/bzip2-1.0.8.tar.gz\n"
         "  7393bd41ebac79c9817547f27b599a55db5574978f5902453f5a9e6665fec789  https://github.com/tukaani-project/xz/releases/download/v5.8.5/xz-5.8.5.tar.gz\n"
         "  d17ca363654556a4ff1d02cc13d9eb1fc5a8642c90b40bd54ce266c3807b91a7  https://github.com/xiph/speexdsp/archive/refs/tags/SpeexDSP-1.2.1.tar.gz\n"
         "  40a99d7c83c9cc0e85d94eb42fa462041abf1d0f  https://github.com/sahlberg/libsmb2.git#libsmb2-6.3.2\n",
-  ),
-  (
-    ["bzip2"],
-    "\n"
-        "--------------------------------------------------------------------------\n"
-        "\n"
-        "This program, \"bzip2\", the associated library \"libbzip2\", and all\n"
-        "documentation, are copyright (C) 1996-2019 Julian R Seward.  All\n"
-        "rights reserved.\n"
-        "\n"
-        "Redistribution and use in source and binary forms, with or without\n"
-        "modification, are permitted provided that the following conditions\n"
-        "are met:\n"
-        "\n"
-        "1. Redistributions of source code must retain the above copyright\n"
-        "   notice, this list of conditions and the following disclaimer.\n"
-        "\n"
-        "2. The origin of this software must not be misrepresented; you must \n"
-        "   not claim that you wrote the original software.  If you use this \n"
-        "   software in a product, an acknowledgment in the product \n"
-        "   documentation would be appreciated but is not required.\n"
-        "\n"
-        "3. Altered source versions must be plainly marked as such, and must\n"
-        "   not be misrepresented as being the original software.\n"
-        "\n"
-        "4. The name of the author may not be used to endorse or promote \n"
-        "   products derived from this software without specific prior written \n"
-        "   permission.\n"
-        "\n"
-        "THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS\n"
-        "OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\n"
-        "WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE\n"
-        "ARE DISCLAIMED.  IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY\n"
-        "DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\n"
-        "DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE\n"
-        "GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\n"
-        "INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,\n"
-        "WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING\n"
-        "NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS\n"
-        "SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n"
-        "\n"
-        "Julian Seward, jseward@acm.org\n"
-        "bzip2/libbzip2 version 1.0.8 of 13 July 2019\n"
-        "\n"
-        "--------------------------------------------------------------------------\n",
   ),
   (
     ["emscripten"],
