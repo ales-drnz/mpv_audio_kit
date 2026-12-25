@@ -461,6 +461,82 @@ void main() {
     expect(player.state.network.wait, NetworkWait.none);
   });
 
+  // The attempt starts after each of the reads of next(), and its
+  // START_FILE comes at the reply or once next() is done, as mpv sends it
+  // some time after it took the command.
+  group('next() while an attempt opens the entry that waits leaves it', () {
+    for (final paused in [false, true]) {
+      for (final late in [false, true]) {
+        for (var reads = 0; reads <= 4; reads++) {
+          test('after $reads reads, ${paused ? 'paused' : 'playing'}, '
+              'START_FILE ${late ? 'late' : 'at once'}', () async {
+            session.reads['playlist'] = (0, _playlist([5, 6]));
+            session.reads['idle-active'] = (0, 'yes');
+            await openFails(5, _causeNetwork);
+            if (paused) await player.pause();
+            session.commands.clear();
+            // The core as mpv runs the commands, in the order they come.
+            int? opens;
+            session.commandReply = (args) {
+              switch (args) {
+                case ['playlist-play-index', final index]:
+                  opens = [5, 6][int.parse(index)];
+                  session.reads['idle-active'] = (0, 'no');
+                  final id = opens!;
+                  if (!late) scheduleMicrotask(() => session.startFile(id));
+                case ['playlist-next', _]:
+                  opens = opens == 5 ? 6 : null;
+              }
+              return (0, null);
+            };
+            session.hold();
+            final moved = player.next();
+            await settle();
+            for (var i = 0; i < reads; i++) {
+              session.releaseNext();
+              await settle();
+            }
+            if (paused) {
+              unawaited(player.retry());
+            } else if (timers.live.isNotEmpty) {
+              timers.fire();
+            }
+            await settle();
+            session.release();
+            expect(await moved, isTrue);
+            await settle();
+            // Paused, with no attempt sent, the core stays idle and the
+            // entry it moved to is the kept one.
+            if (paused && session.commands.isEmpty) {
+              expect(player.state.playback.playlist.index, 1);
+            } else {
+              expect(opens, 6);
+            }
+            expect(player.state.network.wait, NetworkWait.none);
+          });
+        }
+      }
+    }
+  });
+
+  for (final (name, call) in <(String, Future<bool> Function(Player))>[
+    ('nextPlaylist()', (p) => p.nextPlaylist()),
+    ('previousPlaylist()', (p) => p.previousPlaylist()),
+  ]) {
+    test('$name ends the wait of the entry it leaves', () async {
+      session.reads['playlist-pos'] = (0, '0');
+      session.startFile(5);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyInt('network-held', 1));
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+      expect(await call(player), isTrue);
+      await settle();
+      expect(player.state.network.wait, NetworkWait.none);
+      expect(timers.live, isEmpty);
+    });
+  }
+
   test('retry() tries at once', () async {
     session.reads['playlist'] = (0, _playlist([5, 6]));
     await openFails(5, _causeNetwork);

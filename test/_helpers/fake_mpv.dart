@@ -66,6 +66,12 @@ base class FakeMpv implements MpvRequests {
     }
   }
 
+  /// Delivers the first held reply; the others still wait. Nothing when
+  /// none is held.
+  void releaseNext() {
+    if (_held.isNotEmpty) _held.removeAt(0).complete();
+  }
+
   Future<T> _reply<T>(T value) async {
     if (_holding) {
       final c = Completer<void>();

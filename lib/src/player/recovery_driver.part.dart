@@ -98,6 +98,10 @@ final class _RecoveryDriver {
   /// Whether the core is idle on an entry that failed to open and waits.
   bool get holdsOpen => _idleKept != null;
 
+  /// Whether an attempt asked the core to open the entry again and its
+  /// START_FILE has not come.
+  bool get opening => _opening != null;
+
   /// Whether [Player.retry] plays: the entry was given up while it played,
   /// and the pause is the give-up's, not the user's.
   bool get resumesOnRetry =>

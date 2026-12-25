@@ -54,7 +54,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
     if (!await _hasCurrentEntry()) return false;
-    return _calls.navigate(['playlist-next-playlist']);
+    return _navigated(['playlist-next-playlist']);
   }
 
   /// Jumps to the first of the previous entries whose source playlist
@@ -65,7 +65,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
     if (!await _hasCurrentEntry()) return false;
-    return _calls.navigate(['playlist-prev-playlist']);
+    return _navigated(['playlist-prev-playlist']);
   }
 
   /// [CoreCalls.navigate], and the entry that waited for the network
@@ -77,17 +77,17 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     return moved;
   }
 
-  /// Whether mpv has a current entry. Without one (idle after
-  /// `stop(keepPlaylist: true)`, or entries never started) mpv 0.42's
-  /// `playlist-next-playlist` and `playlist-prev-playlist` read the source
-  /// playlist of that missing entry and end the process.
   /// A next or previous with no file loaded: it moves the kept entry. From
   /// an entry that waits for the network, which the core keeps idle, the
-  /// wait ends, and the entry it moved to plays if the player plays.
+  /// wait ends, and the entry it moved to plays if the player plays. `null`
+  /// when the core has an entry to move from: no kept stop holds it, or an
+  /// attempt sent meanwhile opens the one that waited.
   Future<bool?> _moveFromKept(int delta) async {
     final waiting = _recovery.holdsOpen;
+    final starts = _transport.fileStarts;
     final moved = await _moveKeptStop(delta);
     if (moved != true || !waiting) return moved;
+    if (_recovery.opening || starts != _transport.fileStarts) return null;
     _recovery.reset();
     if (_state.playback.playWhenReady) {
       await _resumeKeptStop(_transport.claimIntent(true));
@@ -95,6 +95,10 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     return moved;
   }
 
+  /// Whether mpv has a current entry. Without one (idle after
+  /// `stop(keepPlaylist: true)`, or entries never started) mpv 0.42's
+  /// `playlist-next-playlist` and `playlist-prev-playlist` read the source
+  /// playlist of that missing entry and end the process.
   Future<bool> _hasCurrentEntry() async =>
       await _readString('playlist-pos') != '-1';
 
