@@ -136,7 +136,9 @@ player.stream.internalLog.listen((entry) {
 });
 ```
 
-The second one is quiet. It tells you, for example, that a source resolver threw an error or took too long.
+In both, `REDACTED` stands for the user and the password of an address, for the values of its parameters, and for headers such as `Authorization` and `Cookie`, so a log you share does not give away an account. A token that is part of the path of an address stays: check for it before you share a log.
+
+The second stream is quiet. It tells you, for example, that a source resolver threw an error or took too long.
 
 By default the engine reports warnings and errors. Ask for more while you look for a problem:
 

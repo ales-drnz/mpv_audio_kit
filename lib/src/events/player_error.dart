@@ -112,7 +112,8 @@ final class LogError extends PlayerError {
   /// The log level: either [LogLevel.error] or [LogLevel.fatal].
   final LogLevel level;
 
-  /// Raw log text from the mpv subsystem.
+  /// The log text from the mpv subsystem, with credentials hidden as in
+  /// [MpvLogEntry.text].
   final String text;
 
   /// Creates a log-derived error from an `error` or `fatal` mpv log line.

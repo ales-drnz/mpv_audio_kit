@@ -389,7 +389,11 @@ abstract class _PlayerBase {
   void _internalLog(String message, {LogLevel level = LogLevel.info}) {
     if (_streams.internalLog.isClosed) return;
     _streams.internalLog.add(
-      MpvLogEntry(prefix: 'mpv_audio_kit', level: level, text: message),
+      MpvLogEntry(
+        prefix: 'mpv_audio_kit',
+        level: level,
+        text: redactSecrets(message),
+      ),
     );
   }
 

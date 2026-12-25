@@ -30,6 +30,7 @@ import '../internals/entry_table.dart';
 import '../internals/file_boundary.dart';
 import '../internals/hook_table.dart';
 import '../internals/kept_stop.dart';
+import '../internals/log_redaction.dart';
 import '../internals/mono_clock.dart';
 import '../internals/mpv_audio_kit.dart';
 import '../internals/mpv_float.dart';

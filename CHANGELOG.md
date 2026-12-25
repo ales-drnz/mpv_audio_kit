@@ -1,6 +1,7 @@
 ## [0.9.5] - 25-12-2026
 
 **Changed**
+- `stream.error`, `stream.log` and `stream.internalLog` show `REDACTED` for the user, the password and the parameter values of an address, and for headers such as `Authorization` and `Cookie`.
 - libmpv is now [libmpv-r33](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r33).
 
 **Fixed**

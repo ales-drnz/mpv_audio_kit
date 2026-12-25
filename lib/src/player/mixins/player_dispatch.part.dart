@@ -104,8 +104,9 @@ mixin _DispatchModule
   }
 
   /// An mpv log line: on [PlayerStream.log], and on [PlayerStream.error]
-  /// too at error and fatal.
-  void _onLog(String prefix, LogLevel level, String text) {
+  /// too at error and fatal, without the credentials in it.
+  void _onLog(String prefix, LogLevel level, String line) {
+    final text = redactSecrets(line);
     _streams.log.add(MpvLogEntry(prefix: prefix, level: level, text: text));
     if (level == LogLevel.error || level == LogLevel.fatal) {
       _streams.errors.add(LogError(prefix: prefix, level: level, text: text));

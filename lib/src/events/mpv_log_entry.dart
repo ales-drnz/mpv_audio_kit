@@ -27,6 +27,11 @@ final class MpvLogEntry {
 
   /// The log message text. Trailing newlines are stripped before delivery
   /// so you can concatenate or render entries without per-line trimming.
+  ///
+  /// `REDACTED` stands for the user and the password of an address, for the
+  /// value of each of its parameters, and for the HTTP headers that carry a
+  /// credential, such as `Authorization` and `Cookie`. A secret in the path
+  /// of an address is not recognised.
   final String text;
 
   /// Creates a log entry from a single mpv log line.
