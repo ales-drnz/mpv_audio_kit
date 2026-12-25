@@ -55,7 +55,9 @@ final class WaveformData {
   final Duration start;
 
   /// Duration the bin axis spans. For a normal track this is the whole
-  /// track; for a [live] window it's the span currently held (see [start]).
+  /// track, and can be longer than the duration of the player when the file
+  /// declares a length shorter than its audio; for a [live] window it's the
+  /// span currently held (see [start]).
   final Duration duration;
 
   /// Per-bin minimum sample value, range `[-1.0, +1.0]`. Length

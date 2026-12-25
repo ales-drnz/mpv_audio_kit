@@ -117,6 +117,8 @@ void paintWave(Canvas canvas, Size size, WaveformData wave) {
 }
 ```
 
+A few files say they are shorter than they are. The waveform then covers all the audio, so place the playback position with `wave.duration` and not with the duration of the player.
+
 The stream sends `null` when a new track loads, so the old waveform does not stay on the screen. Then it sends the new one several times, more complete each time. Modern music is often so loud that the peaks fill the whole height. Drawing `rms` on top in a darker colour brings the shape back.
 
 How soon the waveform is complete depends on where the track comes from:

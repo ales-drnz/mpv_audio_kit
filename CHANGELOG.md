@@ -7,7 +7,7 @@
 **Fixed**
 - The end of a track is no longer cut by up to 0.35 seconds when the next one has a `start`, or fails to open.
 - A track cut with `end` starts at once, where it could wait up to a quarter of a second.
-- The waveform and the loudness of a track reach its last samples, also when the file declares a length shorter than its audio.
+- The waveform and the loudness of a track reach its last samples, also when the file declares a length shorter than its audio, and `WaveformData.duration` is then the measured one.
 - The waveform of a radio rolls when it is turned on while the radio plays.
 - `next()` during a network wait always leaves the track that waits, where it could return `true` and keep it.
 - `nextPlaylist()` and `previousPlaylist()` end the network wait of the track they leave.

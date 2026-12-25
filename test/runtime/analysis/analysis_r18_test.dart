@@ -116,10 +116,12 @@ void main() {
               LoudnessScanState.unavailable,
             ]),
           );
-          // mpv takes the length from the bitrate of the stereo half, so
-          // the mono half starts about two thirds in, after a gap of the
-          // encoder's padding.
-          final mono = wave.max.skip(wave.max.length * 7 ~/ 10);
+          // The mono half starts half way in, after a gap of the encoder's
+          // padding, and some of it is also at the end. (Up to libmpv-r32 at
+          // two thirds: the waveform ended at the length mpv takes from the
+          // bitrate of the stereo half, a second short.)
+          final bins = wave.max.length;
+          final mono = wave.max.take(bins * 99 ~/ 100).skip(bins * 7 ~/ 10);
           expect(
             mono.every((peak) => peak > 0.02),
             isTrue,
