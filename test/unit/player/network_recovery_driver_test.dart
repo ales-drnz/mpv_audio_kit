@@ -604,6 +604,74 @@ void main() {
     });
   }
 
+  // Entries 5 and 6 come from one playlist, 7 and 8 from another.
+  List<Map<String, Object?>> lists() => [
+    for (final (id, list) in [(5, 'a'), (6, 'a'), (7, 'b'), (8, 'b')])
+      {'filename': 'http://host/$id.flac', 'id': id, 'playlist-path': list},
+  ];
+
+  for (final (name, from, to, call)
+      in <(String, int, int, Future<bool> Function(Player))>[
+        ('nextPlaylist()', 5, 2, (p) => p.nextPlaylist()),
+        ('previousPlaylist()', 8, 0, (p) => p.previousPlaylist()),
+      ]) {
+    test('$name leaves an entry that never opened', () async {
+      session.reads['playlist'] = (0, lists());
+      session.reads['idle-active'] = (0, 'yes');
+      session.reads['playlist-pos'] = (0, '-1');
+      session.emit(MpvEventPropertyNode('playlist', lists()));
+      await openFails(from, _causeNetwork);
+      session.commands.clear();
+      expect(await call(player), isTrue);
+      await settle();
+      expect(session.commands, [
+        ['playlist-play-index', '$to'],
+      ]);
+      expect(player.state.network.wait, NetworkWait.none);
+      expect(timers.live, isEmpty);
+    });
+  }
+
+  test('nextPlaylist() with no other playlist leaves the wait', () async {
+    session.reads['playlist'] = (0, lists());
+    session.reads['idle-active'] = (0, 'yes');
+    session.reads['playlist-pos'] = (0, '-1');
+    session.emit(MpvEventPropertyNode('playlist', lists()));
+    await openFails(7, _causeNetwork);
+    session.commands.clear();
+    expect(await player.nextPlaylist(), isFalse);
+    expect(session.commands, isEmpty);
+    expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
+  });
+
+  for (final paused in [false, true]) {
+    test('two next() with no await move by two from an entry that waits'
+        '${paused ? ', paused' : ''}', () async {
+      session.reads['playlist'] = (0, _playlist([5, 6, 7]));
+      session.reads['idle-active'] = (0, 'yes');
+      session.emit(MpvEventPropertyNode('playlist', _playlist([5, 6, 7])));
+      if (paused) await player.pause();
+      await openFails(5, _causeNetwork);
+      var at = 0;
+      session.commandReply = (args) {
+        if (args case ['playlist-play-index', final index]) {
+          at = int.parse(index);
+          session.reads['idle-active'] = (0, 'no');
+        }
+        if (args.first == 'playlist-next') at++;
+        return (0, null);
+      };
+      expect(await Future.wait([player.next(), player.next()]), [true, true]);
+      await settle();
+      if (paused) {
+        expect(player.state.playback.playlist.index, 2);
+      } else {
+        expect(at, 2);
+      }
+      expect(player.state.network.wait, NetworkWait.none);
+    });
+  }
+
   test('retry() tries at once', () async {
     session.reads['playlist'] = (0, _playlist([5, 6]));
     await openFails(5, _causeNetwork);

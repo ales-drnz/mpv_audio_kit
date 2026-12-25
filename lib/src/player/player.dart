@@ -83,6 +83,7 @@ import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
 import '../types/state/network_wait.dart';
 import 'audio_output_error.dart';
+import 'kept_targets.dart';
 import 'lifecycle_transitions.dart';
 import 'load_options.dart';
 import 'media_cache.dart';

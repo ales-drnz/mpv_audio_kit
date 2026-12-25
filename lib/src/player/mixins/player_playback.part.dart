@@ -232,10 +232,10 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     return (node, node.indexWhere((e) => e is Map && e['id'] == id));
   }
 
-  /// After stop(keepPlaylist: true), moves the entry that stopped by
-  /// [delta] with no file loaded, wrapping around with [Loop.playlist]:
-  /// whether it moved, or `null` when no kept stop holds the core.
-  Future<bool?> _moveKeptStop(int delta) async {
+  /// After stop(keepPlaylist: true), moves the entry that stopped to where
+  /// [target] says, with no file loaded, wrapping around with
+  /// [Loop.playlist]: whether it moved, or `null` when no kept stop holds the core.
+  Future<bool?> _moveKeptStop(KeptTarget target) async {
     final kept = await _keptStopEntry();
     if (kept == null) return null;
     final (node, at) = kept;
@@ -245,11 +245,8 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
       _kept.drop();
       return false;
     }
-    var to = at + delta;
-    if (to < 0 || to >= node.length) {
-      if (_state.playback.loop != Loop.playlist) return false;
-      to %= node.length;
-    }
+    final to = target(node, at, _state.playback.loop == Loop.playlist);
+    if (to == null) return false;
     final entry = node[to];
     if (entry is! Map || entry['id'] is! int) return false;
     _kept.keep(entry['id'] as int);

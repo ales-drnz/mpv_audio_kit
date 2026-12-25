@@ -15,10 +15,8 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   Future<bool> next({bool force = false}) async {
     await _gate();
     await _keptStopping;
-    if (_kept.stopped != null) {
-      final moved = await _moveFromKept(1);
-      if (moved != null) return moved;
-    }
+    final moved = await _moveFromKept(neighbour(1), forward: true);
+    if (moved != null) return moved;
     // Execute in-flight transport writes (e.g. an un-awaited seek) before
     // the track change, so they apply to the OLD entry; see
     // [CoreCalls.settleWrites].
@@ -34,10 +32,8 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   Future<bool> previous({bool force = false}) async {
     await _gate();
     await _keptStopping;
-    if (_kept.stopped != null) {
-      final moved = await _moveFromKept(-1);
-      if (moved != null) return moved;
-    }
+    final moved = await _moveFromKept(neighbour(-1));
+    if (moved != null) return moved;
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
     return _navigated(['playlist-prev', force ? 'force' : 'weak']);
@@ -51,6 +47,12 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// `stop(keepPlaylist: true)`).
   Future<bool> nextPlaylist() async {
     await _gate();
+    final moved = await _moveFromKept(
+      otherPlaylist(1),
+      forward: true,
+      onlyWaiting: true,
+    );
+    if (moved != null) return moved;
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
     if (!await _hasCurrentEntry()) return false;
@@ -62,6 +64,8 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// [nextPlaylist], with the same return value.
   Future<bool> previousPlaylist() async {
     await _gate();
+    final moved = await _moveFromKept(otherPlaylist(-1), onlyWaiting: true);
+    if (moved != null) return moved;
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
     if (!await _hasCurrentEntry()) return false;
@@ -77,18 +81,43 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     return moved;
   }
 
-  /// A next or previous with no file loaded: it moves the kept entry. From
-  /// an entry that waits for the network, which the core keeps idle, the
-  /// wait ends, and the entry it moved to plays if the player plays. `null`
-  /// when the core has an entry to move from: no kept stop holds it, or an
-  /// attempt sent meanwhile opens the one that waited. When the player left
-  /// that one for the next by itself meanwhile, a next is done: one more
-  /// would skip an entry.
-  Future<bool?> _moveFromKept(int delta) async {
+  /// A move with no file loaded: it moves the kept entry to where [target]
+  /// says (see [_moveKeptStop]). From an entry that waits for the network,
+  /// which the core keeps idle, the wait ends, and the entry it moved to
+  /// plays if the player plays. With [onlyWaiting] it moves only from such
+  /// an entry. `null` when the core has an entry to move from: no kept stop
+  /// holds it, or an attempt sent meanwhile opens the one that waited. When
+  /// the player left that one for the next by itself meanwhile, a [forward]
+  /// move is done: one more would skip an entry.
+  ///
+  /// One at a time: two that read the kept entry together would move it by
+  /// one step. The second may find that the first started a file.
+  Future<bool?> _moveFromKept(
+    KeptTarget target, {
+    bool forward = false,
+    bool onlyWaiting = false,
+  }) async {
+    if (_kept.stopped == null) return null;
+    final done = _keptMoves.then(
+      (_) => _moveKept(target, forward, onlyWaiting),
+    );
+    _keptMoves = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  /// The [_moveFromKept] calls so far, failed ones included.
+  Future<void> _keptMoves = Future.value();
+
+  Future<bool?> _moveKept(
+    KeptTarget target,
+    bool forward,
+    bool onlyWaiting,
+  ) async {
     final waiting = _recovery.idleKept;
+    if (_kept.stopped == null || (onlyWaiting && waiting == null)) return null;
     final starts = _transport.fileStarts;
-    final moved = await _moveKeptStop(delta);
-    if (waiting != null && delta > 0 && _recovery.left(waiting)) {
+    final moved = await _moveKeptStop(target);
+    if (waiting != null && forward && _recovery.left(waiting)) {
       _kept.drop();
       return true;
     }
