@@ -206,6 +206,23 @@ void main() {
       });
     });
 
+    test(
+      'of two calls together only the last one puts its value again',
+      () async {
+        final put = <String>[];
+        List<(String, String, String)> secs(String value) => [
+          ('cache-secs', value, '10.000000'),
+          ('cache-pause', 'no', 'yes'),
+        ];
+        await Future.wait([
+          calls.writeBundle(secs('20.000000'), put.add, 'first', 'previous'),
+          calls.writeBundle(secs('30.000000'), put.add, 'second', 'previous'),
+        ]);
+        expect(put, ['first', 'second', 'second']);
+        expect(mpv.properties['cache-secs'], '30.000000');
+      },
+    );
+
     test('a refused write puts back what went in, then the state', () async {
       final put = <String>[];
       mpv.writeRc = (name, value) =>

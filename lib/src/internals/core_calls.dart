@@ -159,9 +159,10 @@ final class CoreCalls {
   /// Applies a settings bundle backed by several mpv properties: [writes]
   /// holds `(property, value, prior value)`. [put] gives the state [next]
   /// first, so mpv's echo of each write matches it instead of emitting a
-  /// half-applied bundle, and once more after the writes. If a write fails, the written properties go back
-  /// to their prior values and [put] gives the state [previous] before the
-  /// error is rethrown.
+  /// half-applied bundle, and once more after the writes, unless a later
+  /// call for the same bundle gave its own. If a write fails, the written
+  /// properties go back to their prior values and [put] gives the state
+  /// [previous] before the error is rethrown.
   Future<void> writeBundle<T>(
     List<(String, String, String)> writes,
     void Function(T value) put,
@@ -169,6 +170,8 @@ final class CoreCalls {
     T previous,
   ) async {
     put(next);
+    final bundle = writes.first.$1;
+    final call = _bundleCalls[bundle] = (_bundleCalls[bundle] ?? 0) + 1;
     final committed = <(String, String)>[];
     try {
       for (final (name, value, prior) in writes) {
@@ -177,7 +180,7 @@ final class CoreCalls {
       }
       // The echo of an earlier call can come before the writes and put its
       // value back until mpv sends the new one.
-      put(next);
+      if (_bundleCalls[bundle] == call) put(next);
     } catch (_) {
       for (final (name, prior) in committed.reversed) {
         await propRc(name, prior);
@@ -186,6 +189,9 @@ final class CoreCalls {
       rethrow;
     }
   }
+
+  /// How many [writeBundle] calls each bundle had, by its first property.
+  final Map<String, int> _bundleCalls = {};
 
   /// Writes [chapters] to mpv's `chapter-list`, resolving with the raw mpv
   /// rc. The property is an array of maps `{title: string, time: double
