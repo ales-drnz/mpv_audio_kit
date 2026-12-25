@@ -6,15 +6,17 @@
 
 **Fixed**
 - The end of a track is no longer cut by up to 0.35 seconds when the next one has a `start`, or fails to open.
-- A track cut with `end` starts at once, where it could wait up to a quarter of a second.
-- The waveform and the loudness of a track reach its last samples, also when the file declares a length shorter than its audio, and `WaveformData.duration` is then the measured one.
-- The waveform of a radio rolls when it is turned on while the radio plays.
-- `next()` during a network wait always leaves the track that waits, where it could return `true` and keep it.
-- `nextPlaylist()` and `previousPlaylist()` end the network wait of the track they leave.
-- A server that answers HTTP 408 or 425 is tried again, instead of ending the track.
+- A track cut with `end` after a fraction of a second starts at once, where it could wait up to a quarter of a second.
+- The waveform and the loudness of a track reach its last samples.
+- The waveform and the loudness of a file that declares a length shorter than its audio cover all of it, over HTTP when the track plays from its start and fits in the cache, and `WaveformData.duration` is then the measured one.
+- The waveform of a radio, or of another stream that does not tell its length, rolls when it is turned on during playback.
+- `next()` and `previous()` during a network wait always leave the track that waits, where they could return `true` and keep it.
+- `next()` no longer skips a track when the player leaves by itself a track that its server refuses.
+- `nextPlaylist()` and `previousPlaylist()` end the network wait of a track that had started.
+- A server that answers HTTP 408 or 425 is tried again, as after a 5xx, instead of ending the track.
 - A compressed reply with invalid data gives an error, where the track never finished opening.
 - An `https` address whose host ends with a dot opens.
-- The `adrc` and `vibrato` effects no longer play random samples.
+- The `adrc`, `apsyclip` and `vibrato` effects no longer play random samples.
 
 ## [0.9.4] - 24-12-2026
 

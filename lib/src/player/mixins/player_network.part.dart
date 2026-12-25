@@ -157,14 +157,14 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// an entry that failed to open opens it at once from there, paused or
   /// not. A stop, a load or a jump ends the wait.
   ///
-  /// An entry that its server refuses to open (an HTTP 401, 403, 429 or
-  /// 5xx) gets three attempts, then the next one plays and it ends with an
+  /// An entry that its server refuses to open (an HTTP 401, 403, 408,
+  /// 425 or 5xx) gets three attempts, then the next one plays and it ends with an
   /// [EndFileError]. When that one is refused too, or none comes after it,
   /// the player waits.
   ///
   /// Not network errors: a file that is not there (HTTP 404), or is not
   /// audio, ends the entry as before. An HTTP 401 or 403, a certificate
-  /// the system refuses, and an HTTP 5xx do wait ([NetworkCause]): a
+  /// the system refuses, and an HTTP 408, 425 or 5xx do wait ([NetworkCause]): a
   /// captive portal, a token that the app renews, or a server that
   /// restarts mend them.
   ///

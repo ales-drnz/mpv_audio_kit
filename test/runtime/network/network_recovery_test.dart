@@ -411,6 +411,12 @@ void main() {
       );
 
       test(
+        'a 408 waits as an error of the server',
+        () => playsOnTheSecondTry(408, NetworkCause.server),
+        timeout: const Timeout(Duration(seconds: 60)),
+      );
+
+      test(
         'a 403 waits as a refused request',
         () => playsOnTheSecondTry(403, NetworkCause.blocked),
         timeout: const Timeout(Duration(seconds: 60)),

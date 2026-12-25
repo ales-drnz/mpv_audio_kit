@@ -17,7 +17,7 @@ enum NetworkCause {
   /// a request the browser blocked (web).
   blocked,
 
-  /// The server failed: any HTTP 5xx.
+  /// The server cannot send the media now: any HTTP 5xx, 408 or 425.
   server,
 }
 

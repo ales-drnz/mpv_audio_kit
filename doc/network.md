@@ -36,13 +36,13 @@ Waiting helps when the network is down, but not when the server answers and says
 
 | What went wrong | What the player does |
 | :--- | :--- |
-| No network, or the server does not answer | Waits, up to five minutes |
-| The server refuses to open the track (401, 403) or fails (5xx) | Tries three more times in about seven seconds, then plays the next track |
+| No network, the server does not answer, or it asks to slow down (429) | Waits, up to five minutes |
+| The server refuses to open the track (401, 403) or cannot send it now (408, 425, 5xx) | Tries three more times in about seven seconds, then plays the next track |
 | The file is missing (404) or is not audio | Plays the next track at once |
 
 If there is no next track, or the server refuses that one too, the player waits as it does without a network.
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/refused.svg" width="100%" alt="network waits on the entry. blocked and server, such as a 403 or a 5xx, get 3 attempts, 1, 3 and 7 s after the first open, and then the next entry plays. A 404, another 4xx or a file that is not audio gives way to the next entry at once."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/refused.svg" width="100%" alt="network waits on the entry. blocked and server, such as a 403, a 408 or a 5xx, get 3 attempts, 1, 3 and 7 s after the first open, and then the next entry plays. A 404, any other 4xx or a file that is not audio gives way to the next entry at once."></picture>
 
 A 401 or 403 often means that the token in the URL has expired. You can give the player a fresh URL each time a track opens, with a source resolver. The [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html) guide shows how.
 
