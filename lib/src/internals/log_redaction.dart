@@ -10,8 +10,8 @@ const _redacted = 'REDACTED';
 /// secret that is part of a path cannot be told from one that is not.
 ///
 /// It runs on the isolate of the interface, on lines that hold whatever a
-/// playlist wrote. So each step reads the line once, from its start to its
-/// end, and no regular expression that can go back over it.
+/// playlist wrote. So each step reads the line a fixed number of times, with
+/// no regular expression that can go back over it.
 String redactSecrets(String text) {
   var out = text;
   if (out.contains('://')) out = _withoutUserInfo(out);
@@ -63,29 +63,17 @@ String _withoutValues(String text) {
   var i = 0;
   while (i < text.length) {
     final c = text.codeUnitAt(i);
-    if (_isSpace(c) || c == _doubleQuote) {
+    if (_endsAddress(c)) {
       inAddress = false;
       inQuery = false;
-    } else if (c == _slash) {
-      inAddress = inAddress || _startsAddress(text, i);
-    } else if (c == _question || c == _hash || c == _and && hasQuery) {
+    } else if (_startsAddress(text, i)) {
+      inAddress = true;
+    } else if (_startsParameter(c, hasQuery)) {
       // A bare value counts in the query, not in the fragment.
-      inQuery = c == _question || c == _and && inQuery;
+      if (c != _and) inQuery = c == _question;
       hasQuery = true;
-      final start = i + 1;
-      var end = start;
-      var equals = -1;
-      while (end < text.length && !_endsParameter(text, end)) {
-        final d = text.codeUnitAt(end);
-        // Before the value a `?` starts the query again.
-        if (d == _question && equals < 0) break;
-        if (d == _equals && equals < 0 && end > start) equals = end;
-        end++;
-      }
-      // `?c2lnbg==`: the `=` that end a value in base64 give it no name.
-      if (equals >= 0 && _isPadding(text, equals, end)) equals = -1;
-      final from = equals >= 0 ? equals + 1 : start;
-      if (from < end && (equals >= 0 || inAddress && inQuery)) {
+      final (:from, :end, :named) = _parameter(text, i + 1);
+      if (from < end && (named || inAddress && inQuery)) {
         out
           ..write(text.substring(copied, from))
           ..write(_redacted);
@@ -100,52 +88,66 @@ String _withoutValues(String text) {
   return out.toString();
 }
 
+/// The value of the parameter at [start], up to `end`, and whether a name
+/// comes before it.
+({int from, int end, bool named}) _parameter(String text, int start) {
+  var end = start;
+  var equals = -1;
+  while (end < text.length && !_endsParameter(text, end)) {
+    final c = text.codeUnitAt(end);
+    // Before the value a `?` starts the query again.
+    if (c == _question && equals < 0) break;
+    if (c == _equals && equals < 0 && end > start) equals = end;
+    end++;
+  }
+  // `?c2lnbg==`: the `=` that end a value in base64 give it no name.
+  final named = equals >= 0 && !_isPadding(text, equals, end);
+  return (from: named ? equals + 1 : start, end: end, named: named);
+}
+
 /// Without the values of the headers that carry a credential, each to the
 /// end of its line: a value can hold commas and spaces.
 String _withoutHeaders(String text) {
   final out = StringBuffer();
   var copied = 0;
-  // Where the name that may end here starts, and where it ends.
-  var name = -1;
-  var nameEnd = -1;
-  var i = 0;
-  while (i < text.length) {
-    final c = text.codeUnitAt(i);
-    if (_isWord(c) || c == _hyphen) {
-      if (name < 0 || nameEnd >= 0) name = i;
-      nameEnd = -1;
-    } else if (c == _space || c == _tab) {
-      if (name >= 0 && nameEnd < 0) nameEnd = i;
-    } else {
-      if (c == _colon && name >= 0) {
-        if (_isCredential(text.substring(name, nameEnd < 0 ? i : nameEnd))) {
-          var start = i + 1;
-          while (start < text.length &&
-              (text.codeUnitAt(start) == _space ||
-                  text.codeUnitAt(start) == _tab)) {
-            start++;
-          }
-          var end = start;
-          while (end < text.length && !_isNewline(text.codeUnitAt(end))) {
-            end++;
-          }
-          if (start < end) {
-            out
-              ..write(text.substring(copied, start))
-              ..write(_redacted);
-            copied = end;
-          }
-          i = end;
-          name = nameEnd = -1;
-          continue;
-        }
+  var colon = text.indexOf(':');
+  while (colon >= 0) {
+    var end = colon + 1;
+    if (_isCredential(_nameBefore(text, colon))) {
+      while (end < text.length && _isBlank(text.codeUnitAt(end))) {
+        end++;
       }
-      name = nameEnd = -1;
+      final start = end;
+      while (end < text.length && !_isNewline(text.codeUnitAt(end))) {
+        end++;
+      }
+      if (start < end) {
+        out
+          ..write(text.substring(copied, start))
+          ..write(_redacted);
+        copied = end;
+      }
     }
-    i++;
+    colon = text.indexOf(':', end);
   }
   out.write(text.substring(copied));
   return out.toString();
+}
+
+/// The word, with its hyphens, that ends at [colon] or at the blanks before
+/// it. It goes back to the colon before at most, so a line is read twice.
+String _nameBefore(String text, int colon) {
+  var end = colon;
+  while (end > 0 && _isBlank(text.codeUnitAt(end - 1))) {
+    end--;
+  }
+  var start = end;
+  while (start > 0 &&
+      (_isWord(text.codeUnitAt(start - 1)) ||
+          text.codeUnitAt(start - 1) == _hyphen)) {
+    start--;
+  }
+  return text.substring(start, end);
 }
 
 /// The words of a header name that say its value is a credential.
@@ -170,13 +172,19 @@ bool _isCredential(String name) {
       lower.split('-').any(_credentials.contains);
 }
 
-/// Whether the `/` at [i] is the second of a `://`, or starts the target of
-/// an HTTP request.
+/// Whether there is a `/` at [i] that is the second of a `://`, or starts
+/// the target of an HTTP request.
 bool _startsAddress(String text, int i) =>
-    i > 1 && text.startsWith(':/', i - 2) ||
-    i > 3 && text.startsWith('GET ', i - 4) ||
-    i > 4 &&
-        (text.startsWith('HEAD ', i - 5) || text.startsWith('POST ', i - 5));
+    text.codeUnitAt(i) == _slash &&
+    (i > 1 && text.startsWith(':/', i - 2) ||
+        i > 3 && text.startsWith('GET ', i - 4) ||
+        i > 4 && text.startsWith('HEAD ', i - 5) ||
+        i > 4 && text.startsWith('POST ', i - 5));
+
+bool _startsParameter(int c, bool hasQuery) =>
+    c == _question || c == _hash || c == _and && hasQuery;
+
+bool _endsAddress(int c) => c == _doubleQuote || _isSpace(c);
 
 /// Whether the parameter ends at [i]. A single quote ends it only where it
 /// closes a quote: an address can hold one.
@@ -211,6 +219,8 @@ bool _isWord(int c) =>
     c >= 0x61 && c <= 0x7a ||
     c == 0x5f;
 
+bool _isBlank(int c) => c == _space || c == _tab;
+
 bool _isNewline(int c) => c == 0x0a || c == 0x0d;
 
 bool _isSpace(int c) => c == _space || c >= _tab && c <= 0x0d;
@@ -224,7 +234,6 @@ const _and = 0x26;
 const _quote = 0x27;
 const _hyphen = 0x2d;
 const _slash = 0x2f;
-const _colon = 0x3a;
 const _equals = 0x3d;
 const _question = 0x3f;
 const _at = 0x40;
