@@ -84,9 +84,8 @@ mixin _PropertiesModule on _PlayerBase {
   /// The handlers of the properties outside the registry, whose update
   /// touches more than `(parse → reduce)`.
   late final Map<String, void Function(Object? raw)> _outOfRegistry = {
-    'loop-file': (raw) => _updateLoopFromMpv('loop-file', raw as String),
-    'loop-playlist': (raw) =>
-        _updateLoopFromMpv('loop-playlist', raw as String),
+    'loop-file': (raw) => _updateLoop(file: raw as String),
+    'loop-playlist': (raw) => _updateLoop(playlist: raw as String),
     'playlist': _updatePlaylistFromNode,
     'audio-device': (raw) => _updateActiveAudioDevice(raw as String),
     'audio-device-list': _updateDevicesFromNode,
@@ -130,9 +129,18 @@ mixin _PropertiesModule on _PlayerBase {
     }
   }
 
-  void _updateLoopFromMpv(String name, String value) {
-    final next = deriveLoop(name, value, _state.playback.loop);
-    if (next == null) return;
+  /// The last values of mpv's `loop-file` and `loop-playlist`, from its
+  /// changes and from the writes of [Player.setLoop] it took. The loop is
+  /// made of both: mpv sends the changes in the order they were observed,
+  /// so one of them alone says nothing about which came last.
+  String _loopFile = 'no';
+  String _loopPlaylist = 'no';
+
+  /// Takes the values given and shows the loop they make.
+  void _updateLoop({String? file, String? playlist}) {
+    _loopFile = file ?? _loopFile;
+    _loopPlaylist = playlist ?? _loopPlaylist;
+    final next = deriveLoop(loopFile: _loopFile, loopPlaylist: _loopPlaylist);
     _updateField((s) => s.copyWith(loop: next), _streams.loop, next);
   }
 

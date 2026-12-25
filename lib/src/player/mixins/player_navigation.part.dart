@@ -180,14 +180,26 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// intent was spent at the end. Call [Player.play] to start again.
   Future<void> setLoop(Loop loop) async {
     await _gate();
-    String loopFile(Loop l) => l == Loop.file ? 'inf' : 'no';
-    String loopPlaylist(Loop l) => l == Loop.playlist ? 'inf' : 'no';
-    final previous = state.playback.loop;
+    // One call at a time, in the order they came: the writes of two would
+    // mix, and mpv could end on neither.
+    final done = _loopWrites.then((_) => _setLoop(loop));
+    _loopWrites = done.then<void>((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  /// The [setLoop] calls so far, failed ones included.
+  Future<void> _loopWrites = Future.value();
+
+  Future<void> _setLoop(Loop loop) async {
+    final file = loop == Loop.file ? 'inf' : 'no';
+    final playlist = loop == Loop.playlist ? 'inf' : 'no';
+    final priorFile = _loopFile;
+    final priorPlaylist = _loopPlaylist;
     // Write the option that turns on first: going from file to playlist,
     // `loop-file=no` first would echo a passing Loop.off.
     final writes = [
-      ('loop-file', loopFile(loop), loopFile(previous)),
-      ('loop-playlist', loopPlaylist(loop), loopPlaylist(previous)),
+      ('loop-file', file, priorFile),
+      ('loop-playlist', playlist, priorPlaylist),
     ];
     if (loop == Loop.playlist) writes.insert(0, writes.removeAt(1));
     final done = <(String, String, String)>[];
@@ -202,13 +214,9 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
       }
       rethrow;
     }
-    // Optimistic update: `state.loop` reflects the requested mode
-    // without waiting for the two underlying observers to round-trip.
-    // After the writes, not before as [CoreCalls.writeBundle] does: the
-    // loop is derived from each echo against the mode in the state, and
-    // the echo of an earlier call's `loop-file=no` read against the new
-    // mode would pass through Loop.off.
-    _updateField((s) => s.copyWith(loop: loop), _streams.loop, loop);
+    // `state.loop` shows the new mode without waiting for the echoes of the
+    // two writes, and only once both are done.
+    _updateLoop(file: file, playlist: playlist);
   }
 
   /// Enables or disables shuffle mode.

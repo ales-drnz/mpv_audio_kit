@@ -161,6 +161,86 @@ void main() {
     await player.dispose();
   });
 
+  group('setLoop', () {
+    late FakeMpvSession session;
+    late Player player;
+    late List<Loop> seen;
+
+    setUp(() async {
+      session = FakeMpvSession();
+      player = Player.withSession(session);
+      await player.initialized;
+      seen = [];
+      player.stream.loop.skip(1).listen(seen.add);
+    });
+    tearDown(() => player.dispose());
+
+    void echo(String name, String value) =>
+        session.emit(MpvEventPropertyString(name, value));
+
+    test('an echo of the mode before shows it no more', () async {
+      await player.setLoop(Loop.playlist);
+      session.hold();
+      final done = player.setLoop(Loop.file);
+      await pumpEventQueue();
+      // mpv sends the changes in the order they were observed, not in the
+      // order they were made: loop-playlist is still the one of before.
+      session.releaseNext();
+      await pumpEventQueue();
+      echo('loop-file', 'inf');
+      echo('loop-playlist', 'inf');
+      await pumpEventQueue();
+      session.release();
+      await done;
+      echo('loop-playlist', 'no');
+      await pumpEventQueue();
+      expect(seen, [Loop.playlist, Loop.file]);
+    });
+
+    test('from file to playlist shows no mode in between', () async {
+      await player.setLoop(Loop.file);
+      session.hold();
+      final done = player.setLoop(Loop.playlist);
+      await pumpEventQueue();
+      session.releaseNext();
+      await pumpEventQueue();
+      echo('loop-playlist', 'inf');
+      session.release();
+      await done;
+      echo('loop-file', 'no');
+      await pumpEventQueue();
+      expect(seen, [Loop.file, Loop.playlist]);
+    });
+
+    test('two calls with no await end on the second one', () async {
+      session.hold();
+      final both = [player.setLoop(Loop.playlist), player.setLoop(Loop.file)];
+      for (var i = 0; i < 6; i++) {
+        await pumpEventQueue();
+        session.releaseNext();
+      }
+      session.release();
+      await Future.wait(both);
+      expect(session.properties['loop-file'], 'inf');
+      expect(session.properties['loop-playlist'], 'no');
+      expect(player.state.playback.loop, Loop.file);
+    });
+
+    test('a refused call leaves mpv, the state and the next call', () async {
+      await player.setLoop(Loop.playlist);
+      session.writeRc = (name, value) =>
+          name == 'loop-playlist' && value == 'no' ? -7 : 0;
+      final refused = player.setLoop(Loop.file);
+      final next = player.setLoop(Loop.playlist);
+      await expectLater(refused, throwsA(isA<MpvCommandException>()));
+      await next;
+      expect(session.properties['loop-file'], 'no');
+      expect(session.properties['loop-playlist'], 'inf');
+      expect(player.state.playback.loop, Loop.playlist);
+      expect(seen, [Loop.playlist]);
+    });
+  });
+
   group('END_FILE through the player', () {
     const eof = 0, stop = 2, error = 4;
     const loadingFailed = -13; // MPV_ERROR_LOADING_FAILED

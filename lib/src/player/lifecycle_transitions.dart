@@ -65,29 +65,13 @@ LifecycleResult computeLifecycle({
   );
 }
 
-/// Folds an event from one of mpv's two loop properties (`loop-file`,
-/// `loop-playlist`) into a typed [Loop]. Returns `null` when the
-/// event isn't a meaningful state change, e.g. `loop-file=no` while the
-/// active mode is [Loop.playlist], where the file-side toggle must
-/// not reset the playlist loop.
+/// The [Loop] mpv's two loop properties make: `loop-file` wins, as in mpv,
+/// which goes on to the next entry only once the file loops no more. Each
+/// takes `inf`, `no` or a count of repeats, and any count over 0 is a loop.
 @internal
-Loop? deriveLoop(String mpvName, String value, Loop prevMode) {
-  // `loop-file` and `loop-playlist` accept `'inf'`, `'no'`, or a non-negative
-  // integer (finite repeat count). Any value other than `'no'` or `'0'` is
-  // an active loop; both `'inf'` and `'N>0'` collapse into the
-  // corresponding [Loop].
-  bool isActiveLoopValue(String v) {
-    if (v == 'inf') return true;
-    if (v == 'no' || v.isEmpty) return false;
-    final n = int.tryParse(v);
-    return n != null && n > 0;
-  }
+Loop deriveLoop({required String loopFile, required String loopPlaylist}) {
+  bool loops(String v) => v == 'inf' || (int.tryParse(v) ?? 0) > 0;
 
-  return switch ((mpvName, isActiveLoopValue(value))) {
-    ('loop-file', true) => Loop.file,
-    ('loop-file', false) when prevMode == Loop.file => Loop.off,
-    ('loop-playlist', true) => Loop.playlist,
-    ('loop-playlist', false) when prevMode == Loop.playlist => Loop.off,
-    _ => null,
-  };
+  if (loops(loopFile)) return Loop.file;
+  return loops(loopPlaylist) ? Loop.playlist : Loop.off;
 }
