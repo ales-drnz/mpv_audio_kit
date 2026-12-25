@@ -811,18 +811,21 @@ void main() {
     expect(reader.reads, isEmpty);
   });
 
-  test('a repeated value is sent once, an unobserved format never', () async {
-    final out = <String>[];
-    final logic = EventLogic(_Reader({}), (e) => out.add(_describe(e)));
-    await logic.property('volume', MpvFormat.mpvFormatDouble, 50.0);
-    await logic.property('volume', MpvFormat.mpvFormatDouble, 50.0);
-    await logic.property(
-      'volume',
-      MpvFormat.mpvFormatOsdString,
-      kPropertyUnobserved,
-    );
-    expect(out, ['volume=50.0']);
-  });
+  test(
+    'a repeated value no setter writes is sent once, an unobserved format never',
+    () async {
+      final out = <String>[];
+      final logic = EventLogic(_Reader({}), (e) => out.add(_describe(e)));
+      await logic.property('audio-bitrate', MpvFormat.mpvFormatDouble, 50.0);
+      await logic.property('audio-bitrate', MpvFormat.mpvFormatDouble, 50.0);
+      await logic.property(
+        'audio-bitrate',
+        MpvFormat.mpvFormatOsdString,
+        kPropertyUnobserved,
+      );
+      expect(out, ['audio-bitrate=50.0']);
+    },
+  );
 
   group('a node is sent again', () {
     Future<List<String>> send(Object? first, Object? second) async {
@@ -1013,5 +1016,36 @@ void main() {
         expect(loaded.single.path, '/a.flac');
       }
     });
+  });
+
+  // mpv keeps one value per observed property: a write whose echo the pump
+  // did not take yet, undone by mpv (the A-B points at a change of file),
+  // leaves a change equal to the last one forwarded. The setter put the
+  // written value in the state meanwhile.
+  test('a change mpv sends goes out even when it equals the last one', () {
+    final out = <String>[];
+    final logic = EventLogic(_Reader({}), (e) => out.add(_describe(e)));
+    void change(String name, int format, Object? value) =>
+        logic.property(name, format, value);
+
+    change('ab-loop-b', MpvFormat.mpvFormatString, 'no');
+    change('ab-loop-b', MpvFormat.mpvFormatString, 'no');
+    expect(out, ['ab-loop-b=no', 'ab-loop-b=no']);
+
+    out.clear();
+    change('chapter', MpvFormat.mpvFormatNone, kPropertyUnavailable);
+    change('chapter', MpvFormat.mpvFormatNone, kPropertyUnavailable);
+    expect(out, ['chapter=none', 'chapter=none']);
+
+    out.clear();
+    change('chapter-list', MpvFormat.mpvFormatNode, <Object?>[]);
+    change('chapter-list', MpvFormat.mpvFormatNode, <Object?>[]);
+    expect(out, ['chapter-list=[]', 'chapter-list=[]']);
+
+    // The ones no setter writes stay quiet.
+    out.clear();
+    change('core-idle', MpvFormat.mpvFormatFlag, 0);
+    change('core-idle', MpvFormat.mpvFormatFlag, 0);
+    expect(out, ['core-idle=0']);
   });
 }

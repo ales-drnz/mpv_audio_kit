@@ -197,7 +197,8 @@ void main() {
       expect(mpv.requests, ['set cache-secs']);
       mpv.release();
       await done;
-      expect(put, ['next']);
+      // And after the last one: an echo may have changed it meanwhile.
+      expect(put, ['next', 'next']);
       expect(mpv.properties, {
         'cache-secs': '20.000000',
         'cache-pause': 'no',

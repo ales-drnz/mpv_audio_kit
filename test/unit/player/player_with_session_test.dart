@@ -133,6 +133,34 @@ void main() {
     });
   });
 
+  test('an A-B point mpv takes back leaves the state', () async {
+    final session = FakeMpvSession();
+    final player = Player.withSession(session);
+    await player.initialized;
+    await player.setAbLoopB(const Duration(seconds: 2));
+    expect(player.state.playback.abLoopB, const Duration(seconds: 2));
+    session.emit(MpvEventPropertyString('ab-loop-b', 'no'));
+    expect(player.state.playback.abLoopB, isNull);
+    await player.dispose();
+  });
+
+  test('a bundle holds its values at the end, whatever an earlier echo '
+      'said meanwhile', () async {
+    final session = FakeMpvSession();
+    final player = Player.withSession(session);
+    await player.initialized;
+    await player.setReplayGain(const ReplayGainSettings(preamp: -6));
+    session.hold();
+    final done = player.setReplayGain(const ReplayGainSettings(preamp: -10));
+    await pumpEventQueue();
+    // The echo of the first call, sent before the write of the second.
+    session.emit(MpvEventPropertyDouble('replaygain-preamp', -6));
+    session.release();
+    await done;
+    expect(player.state.settings.replayGain.preamp, -10);
+    await player.dispose();
+  });
+
   group('END_FILE through the player', () {
     const eof = 0, stop = 2, error = 4;
     const loadingFailed = -13; // MPV_ERROR_LOADING_FAILED

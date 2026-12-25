@@ -159,7 +159,7 @@ final class CoreCalls {
   /// Applies a settings bundle backed by several mpv properties: [writes]
   /// holds `(property, value, prior value)`. [put] gives the state [next]
   /// first, so mpv's echo of each write matches it instead of emitting a
-  /// half-applied bundle. If a write fails, the written properties go back
+  /// half-applied bundle, and once more after the writes. If a write fails, the written properties go back
   /// to their prior values and [put] gives the state [previous] before the
   /// error is rethrown.
   Future<void> writeBundle<T>(
@@ -175,6 +175,9 @@ final class CoreCalls {
         await prop(name, value);
         committed.add((name, prior));
       }
+      // The echo of an earlier call can come before the writes and put its
+      // value back until mpv sends the new one.
+      put(next);
     } catch (_) {
       for (final (name, prior) in committed.reversed) {
         await propRc(name, prior);

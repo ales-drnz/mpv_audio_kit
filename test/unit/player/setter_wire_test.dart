@@ -10,6 +10,7 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+import 'package:mpv_audio_kit/src/internals/event_logic.dart';
 
 import '../../_helpers/fake_mpv.dart';
 
@@ -245,6 +246,23 @@ void main() {
       expect(session.properties, wire);
     });
   }
+
+  // The pump sends every change of these, also one equal to the last.
+  test('kWrittenProps has the observed properties the setters write', () async {
+    final session = FakeMpvSession();
+    final player = Player.withSession(session);
+    addTearDown(player.dispose);
+    await player.initialized;
+    final observed = {for (final o in session.recipe!.observes) o.name};
+    final written = {
+      for (final (_, _, wire) in _rows)
+        for (final name in wire.keys) name.replaceFirst('options/', ''),
+      // Set through a node write and through commands.
+      'chapter-list',
+      'stream-lavf-o',
+    }.intersection(observed);
+    expect(kWrittenProps, written);
+  });
 
   test(
     'setTlsExtraCaFile adds the file to the options of the protocol',

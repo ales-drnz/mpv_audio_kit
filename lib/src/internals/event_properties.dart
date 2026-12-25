@@ -44,6 +44,71 @@ const Set<String> _kGroupedProps = {
   'audio-codec-name',
 };
 
+/// The observed properties a typed setter of the player writes. The setter
+/// puts its value in the state once mpv took the write, without waiting for
+/// the echo. mpv keeps one value per observed property: when it takes the
+/// value back before the pump read the echo (the A-B points at a change of
+/// file), the change it sends equals the last one forwarded. So their
+/// changes always go to the player, whose own cells drop the equal ones.
+/// `setter_wire_test.dart` checks that no property a setter writes is
+/// missing.
+@visibleForTesting
+const Set<String> kWrittenProps = {
+  'ab-loop-a',
+  'ab-loop-b',
+  'ab-loop-count',
+  'ao',
+  'ao-mute',
+  'ao-null-untimed',
+  'ao-volume',
+  'audio-buffer',
+  'audio-channels',
+  'audio-client-name',
+  'audio-delay',
+  'audio-device',
+  'audio-exclusive',
+  'audio-format',
+  'audio-pitch-correction',
+  'audio-samplerate',
+  'audio-set-media-role',
+  'audio-spdif',
+  'audio-stream-silence',
+  'cache',
+  'cache-on-disk',
+  'cache-pause',
+  'cache-pause-initial',
+  'cache-pause-wait',
+  'cache-secs',
+  'chapter',
+  'chapter-list',
+  'cookies',
+  'cover-art-auto',
+  'demuxer-max-back-bytes',
+  'demuxer-max-bytes',
+  'demuxer-readahead-secs',
+  'gapless-audio',
+  'hls-bitrate',
+  'http-proxy',
+  'loop-file',
+  'loop-playlist',
+  'mute',
+  'network-timeout',
+  'pitch',
+  'prefetch-playlist',
+  'replaygain',
+  'replaygain-clip',
+  'replaygain-fallback',
+  'replaygain-preamp',
+  'shuffle',
+  'speed',
+  'tls-verify',
+  'volume',
+  'volume-gain',
+  'volume-gain-max',
+  'volume-gain-min',
+  'volume-max',
+};
+
 /// How long a held [_kGroupedProps] change waits for the rest of its group.
 const int _kGroupWindowMs = 33;
 
@@ -191,13 +256,18 @@ final class _PropertyForwarder {
     if (identical(value, kPropertyUnobserved)) return;
     // Every value mpv reports, ahead of the throttle and the dedup.
     if (value is double) cache.started?.note(name, value);
-    _forwardValue(name, format, value);
+    _forwardValue(name, format, value, always: kWrittenProps.contains(name));
   }
 
   /// Forwards [value] of property [name] to the main isolate unless it equals
-  /// the last one forwarded, or it is a clock-driven property inside its
-  /// throttle window.
-  void _forwardValue(String name, int format, dynamic value) {
+  /// the last one forwarded and [always] is off, or it is a clock-driven
+  /// property inside its throttle window.
+  void _forwardValue(
+    String name,
+    int format,
+    dynamic value, {
+    bool always = false,
+  }) {
     cache.unavailable.remove(name);
     final lastValues = cache.lastValues;
 
@@ -217,7 +287,9 @@ final class _PropertyForwarder {
       cache.trailing.remove(name);
     }
 
-    if (format == mpv.MpvFormat.mpvFormatNode) {
+    if (always) {
+      // mpv sent a change: whatever it equals, the player gets it.
+    } else if (format == mpv.MpvFormat.mpvFormatNode) {
       // Dedup by structural equality against the previously decoded tree:
       // early-out on the first difference, no per-event string allocation.
       // High-churn nodes (`demuxer-cache-state` during streaming) differ on
@@ -248,16 +320,20 @@ final class _PropertyForwarder {
 
   /// The property became unavailable (`MPV_FORMAT_NONE`, `data == nullptr`):
   /// the file was unloaded, or the new one lacks the value. Forget the cached
-  /// value and tell the main isolate once, if it had seen a value. mpv does
+  /// value and tell the main isolate once, if it had seen a value or a setter
+  /// may have put one in the state ([kWrittenProps]). mpv does
   /// not always notify when such a property comes back (a change notified
   /// while it was still unavailable is not repeated), so it is also marked
   /// for [rereadUnavailable].
   void _forwardUnavailable(String name) {
     cache.lastTimestamps.remove(name);
     cache.trailing.remove(name);
-    if (!cache.lastValues.containsKey(name)) return;
-    cache.lastValues.remove(name);
-    cache.unavailable.add(name);
+    if (cache.lastValues.containsKey(name)) {
+      cache.lastValues.remove(name);
+      cache.unavailable.add(name);
+    } else if (!kWrittenProps.contains(name)) {
+      return;
+    }
     _sendProperty(name, MpvEventPropertyUnavailable(name));
   }
 
