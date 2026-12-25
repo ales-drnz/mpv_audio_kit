@@ -1,3 +1,20 @@
+## [0.9.5] - 25-12-2026
+
+**Changed**
+- libmpv is now [libmpv-r33](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r33).
+
+**Fixed**
+- The end of a track is no longer cut by up to 0.35 seconds when the next one has a `start`, or fails to open.
+- A track cut with `end` starts at once, where it could wait up to a quarter of a second.
+- The waveform and the loudness of a track reach its last samples, also when the file declares a length shorter than its audio.
+- The waveform of a radio rolls when it is turned on while the radio plays.
+- `next()` during a network wait always leaves the track that waits, where it could return `true` and keep it.
+- `nextPlaylist()` and `previousPlaylist()` end the network wait of the track they leave.
+- A server that answers HTTP 408 or 425 is tried again, instead of ending the track.
+- A compressed reply with invalid data gives an error, where the track never finished opening.
+- An `https` address whose host ends with a dot opens.
+- The `adrc` and `vibrato` effects no longer play random samples.
+
 ## [0.9.4] - 24-12-2026
 
 **Changed**
