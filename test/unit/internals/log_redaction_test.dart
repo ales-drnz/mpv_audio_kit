@@ -23,6 +23,16 @@ void main() {
     "Setting option 'http-header-fields' = 'X-Plex-Token: k, Cookie: a=b'":
         "Setting option 'http-header-fields' = 'X-Plex-Token: REDACTED",
     'edl://%30%http://u:p@h/a?t=k': 'edl://%30%http://REDACTED@h/a?t=REDACTED',
+    'http://h/a?SIGNATURE&x=1': 'http://h/a?REDACTED&x=REDACTED',
+    'http://h/a?x=1&SIGNATURE': 'http://h/a?x=REDACTED&REDACTED',
+    'http://h/a?c2lnbg==': 'http://h/a?REDACTED',
+    'http://h/a?t=c2lnbg==': 'http://h/a?t=REDACTED',
+    'http://h/a?p=my pass&u=me': 'http://h/a?p=REDACTED pass&u=REDACTED',
+    'Opening seg.ts?t=k': 'Opening seg.ts?t=REDACTED',
+    'Api-Key: k': 'Api-Key: REDACTED',
+    'CF-Access-Client-Secret: k': 'CF-Access-Client-Secret: REDACTED',
+    'apikey: k': 'apikey: REDACTED',
+    'Cookie: a=b\r\nRange: bytes=0-': 'Cookie: REDACTED\r\nRange: bytes=0-',
   };
   for (final MapEntry(:key, :value) in cases.entries) {
     test('redacts $key', () => expect(redactSecrets(key), value));
@@ -36,8 +46,33 @@ void main() {
     'equalizer=f=1000:t=q:w=1:g=2,volume=0.5',
     'The key: C minor',
     'HTTP error 403 Forbidden',
+    'Playing: /music/Rock&Roll=Life.flac',
+    'http://h/a#chapter-2',
+    'Content-Type: audio/flac',
   ];
   for (final text in kept) {
     test('keeps $text', () => expect(redactSecrets(text), text));
+  }
+  // The line is made by whoever wrote the playlist, and it is read on the
+  // isolate of the interface.
+  final long = {
+    'header names': 'http://h/${'x-auth-' * 30000}',
+    'schemes': 'a://' * 50000,
+    'letters before a scheme': '${'a' * 200000}:/',
+    'users': 'http://${'a@' * 100000}',
+    'questions': 'http://h/${'?' * 200000}',
+    'question marks after addresses': 'a://b?' * 30000,
+    'parameters': 'http://h/a?${'a=b&' * 50000}',
+    'quotes': "http://h/a?a=${"'" * 200000}",
+    'colons': 'a: ' * 60000,
+    'spaces': 'cookie${' ' * 200000}',
+    'requests': 'GET /' * 40000,
+  };
+  for (final MapEntry(:key, :value) in long.entries) {
+    test('a line of 200 KB of $key takes no time', () {
+      final watch = Stopwatch()..start();
+      redactSecrets(value);
+      expect(watch.elapsedMilliseconds, lessThan(500));
+    }, timeout: const Timeout(Duration(seconds: 20)));
   }
 }
