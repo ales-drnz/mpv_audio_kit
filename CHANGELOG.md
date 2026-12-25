@@ -1,19 +1,19 @@
 ## [0.9.5] - 25-12-2026
 
 **Changed**
-- `stream.error`, `stream.log` and `stream.internalLog` show `REDACTED` for the user, the password and the parameter values of an address, and for headers such as `Authorization` and `Cookie`.
+- `stream.error`, `stream.log` and `stream.internalLog` show `REDACTED` in place of passwords, tokens and the parameter values of an address.
 - libmpv is now [libmpv-r33](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r33).
 
 **Fixed**
-- The end of a track is no longer cut by up to 0.35 seconds when the next one has a `start`, or fails to open.
-- A track cut with `end` after a fraction of a second starts at once, where it could wait up to a quarter of a second.
+- The end of a track is no longer cut by up to 0.35 seconds when the next one has a `start` or fails to open.
+- A track cut with `end` after a fraction of a second starts up to a quarter of a second sooner.
 - The waveform and the loudness of a track reach its last samples.
-- The waveform and the loudness of a file that declares a length shorter than its audio cover all of it, over HTTP when the track plays from its start and fits in the cache, and `WaveformData.duration` is then the measured one.
-- The waveform of a radio, or of another stream that does not tell its length, rolls when it is turned on during playback.
-- `next()` and `previous()` during a network wait always leave the track that waits, where they could return `true` and keep it.
-- `next()` no longer skips a track when the player leaves by itself a track that its server refuses.
+- They also cover a file longer than it declares, over HTTP when it plays from its start and fits in the cache.
+- The waveform of a radio, or of a stream of unknown length, rolls when it is turned on during playback.
+- `next()` and `previous()` during a network wait always leave the track that waits.
+- `next()` no longer skips a track while the player leaves one that its server refused.
 - `nextPlaylist()` and `previousPlaylist()` end the network wait of a track that had started.
-- A server that answers HTTP 408 or 425 is tried again, as after a 5xx, instead of ending the track.
+- A server that answers HTTP 408 or 425 is tried again, as after a 5xx.
 - A compressed reply with invalid data gives an error, where the track never finished opening.
 - An `https` address whose host ends with a dot opens.
 - The `adrc`, `apsyclip` and `vibrato` effects no longer play random samples.
