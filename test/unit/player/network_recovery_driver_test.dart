@@ -519,6 +519,73 @@ void main() {
     }
   });
 
+  // The last attempt fails and the player goes on to 6 by itself, after
+  // each of the reads of next(): the START_FILE of 6 comes at once, or once
+  // next() is done.
+  group('next() while the player leaves the refused entry skips none', () {
+    for (final late in [false, true]) {
+      for (var reads = 0; reads <= 6; reads++) {
+        test(
+          'after $reads reads, START_FILE ${late ? 'late' : 'at once'}',
+          () async {
+            session.reads['playlist'] = (0, _playlist([5, 6, 7]));
+            session.reads['idle-active'] = (0, 'yes');
+            session.emit(
+              MpvEventPropertyNode('playlist', _playlist([5, 6, 7])),
+            );
+            var opens = 5;
+            var starts = true;
+            session.commandReply = (args) {
+              switch (args) {
+                case ['playlist-play-index', final index]:
+                  opens = [5, 6, 7][int.parse(index)];
+                case ['playlist-next', _]:
+                  opens++;
+              }
+              session.reads['idle-active'] = (0, 'no');
+              final id = opens;
+              if (starts) scheduleMicrotask(() => session.startFile(id));
+              return (0, null);
+            };
+            void fails() {
+              session.reads['idle-active'] = (0, 'yes');
+              session.endFile(
+                5,
+                reason: _error,
+                error: -13,
+                openCause: _causeBlocked,
+              );
+              session.emit(MpvEventPropertyInt('idle-active', 1));
+            }
+
+            await openFails(5, _causeBlocked);
+            for (var attempt = 0; attempt < 3; attempt++) {
+              timers.fire();
+              await settle();
+              if (attempt < 2) fails();
+              await settle();
+            }
+            starts = !late;
+            session.hold();
+            fails();
+            final moved = player.next();
+            await settle();
+            for (var i = 0; i < reads; i++) {
+              session.releaseNext();
+              await settle();
+            }
+            session.release();
+            expect(await moved, isTrue);
+            if (late) session.startFile(opens);
+            await settle();
+            expect(opens, 6);
+            expect(player.state.network.wait, NetworkWait.none);
+          },
+        );
+      }
+    }
+  });
+
   for (final (name, call) in <(String, Future<bool> Function(Player))>[
     ('nextPlaylist()', (p) => p.nextPlaylist()),
     ('previousPlaylist()', (p) => p.previousPlaylist()),

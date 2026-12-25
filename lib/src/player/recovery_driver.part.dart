@@ -82,6 +82,9 @@ final class _RecoveryDriver {
   /// server down, or a captive portal, does not run through it.
   bool _skipped = false;
 
+  /// The entry [_skip] asked the core to leave, until its START_FILE.
+  int? _leaving;
+
   /// Whether the driver shows the entry buffering ([_publish]).
   bool _buffering = false;
 
@@ -98,9 +101,16 @@ final class _RecoveryDriver {
   /// Whether the core is idle on an entry that failed to open and waits.
   bool get holdsOpen => _idleKept != null;
 
+  /// The entry that failed to open and waits, while the core is idle on it.
+  int? get idleKept => _idleKept;
+
   /// Whether an attempt asked the core to open the entry again and its
   /// START_FILE has not come.
   bool get opening => _opening != null;
+
+  /// Whether entry [id], which waited, no longer does because the driver
+  /// left it for the next one: that one starts, or did.
+  bool left(int id) => _leaving == id || _current != id;
 
   /// Whether [Player.retry] plays: the entry was given up while it played,
   /// and the pause is the give-up's, not the user's.
@@ -129,6 +139,7 @@ final class _RecoveryDriver {
   void onStartFile(int entryId) {
     final own = _opening == entryId;
     _opening = null;
+    _leaving = null;
     // The point an own open goes on from: the core keeps a seek sent while
     // the file opens for the start of its playback (patch
     // seek_while_loading), so no sample of its start plays first.
@@ -657,11 +668,14 @@ final class _RecoveryDriver {
     if (stale()) return;
     final index = node?.indexWhere((e) => e is Map && e['id'] == entryId) ?? -1;
     if (index >= 0 && index + 1 < node!.length) {
+      _leaving = entryId;
       final rc = await _player._calls.command([
         'playlist-play-index',
         '${index + 1}',
       ]);
-      if (rc >= 0 || stale()) return;
+      if (rc >= 0) return;
+      if (_leaving == entryId) _leaving = null;
+      if (stale()) return;
     }
     _idleKept = null;
     _player._transport.onIdle(true);

@@ -81,12 +81,18 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// an entry that waits for the network, which the core keeps idle, the
   /// wait ends, and the entry it moved to plays if the player plays. `null`
   /// when the core has an entry to move from: no kept stop holds it, or an
-  /// attempt sent meanwhile opens the one that waited.
+  /// attempt sent meanwhile opens the one that waited. When the player left
+  /// that one for the next by itself meanwhile, a next is done: one more
+  /// would skip an entry.
   Future<bool?> _moveFromKept(int delta) async {
-    final waiting = _recovery.holdsOpen;
+    final waiting = _recovery.idleKept;
     final starts = _transport.fileStarts;
     final moved = await _moveKeptStop(delta);
-    if (moved != true || !waiting) return moved;
+    if (waiting != null && delta > 0 && _recovery.left(waiting)) {
+      _kept.drop();
+      return true;
+    }
+    if (moved != true || waiting == null) return moved;
     if (_recovery.opening || starts != _transport.fileStarts) return null;
     _recovery.reset();
     if (_state.playback.playWhenReady) {
