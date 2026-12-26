@@ -25,36 +25,44 @@ KeptTarget neighbour(int direction) => (entries, at, loops) {
 /// source playlist, and backwards the first one of that playlist.
 @internal
 KeptTarget otherPlaylist(int direction) => (entries, at, loops) {
-  String? path(int i) => switch (entries[i]) {
-    {'playlist-path': final String path} => path,
-    _ => null,
-  };
-  bool inside(int i) => i >= 0 && i < entries.length;
-
-  final from = path(at);
-  // An entry with no source playlist counts as another one.
-  bool other(int i) => from == null || path(i) != from;
-
-  var to = at + direction;
-  while (inside(to) && !other(to)) {
-    to += direction;
-  }
-  if (!inside(to)) {
-    if (!loops) return null;
-    to = direction > 0 ? 0 : entries.length - 1;
-    if (!other(to)) return null;
-  }
-  final list = path(to);
-  if (direction > 0 || list == null) return to;
+  final from = _playlistPath(entries, at);
+  final to = _nearestOther(entries, at, direction, loops);
+  if (to == null || direction > 0) return to;
+  final list = _playlistPath(entries, to);
   // The entry just before when its playlist holds this one (a folder of
   // archives), as in mpv.
-  final holder = list.replaceFirst(RegExp(r'[/\\]$'), '');
-  if (from != null &&
-      (from.startsWith('$holder/') || from.startsWith('$holder\\'))) {
-    return to;
+  if (list == null || _holds(list, from)) return to;
+  var first = to;
+  while (first > 0 && _playlistPath(entries, first - 1) == list) {
+    first--;
   }
-  while (to > 0 && path(to - 1) == list) {
-    to--;
-  }
-  return to;
+  return first;
 };
+
+/// The source playlist of the entry at [i], `null` when it has none.
+String? _playlistPath(List<Object?> entries, int i) => switch (entries[i]) {
+  {'playlist-path': final String path} => path,
+  _ => null,
+};
+
+/// The entry nearest to [at] in [direction] that is of another source
+/// playlist. Past the end only the entry at the other end counts, when
+/// [loops].
+int? _nearestOther(List<Object?> entries, int at, int direction, bool loops) {
+  final from = _playlistPath(entries, at);
+  // An entry with no source playlist counts as another one.
+  bool other(int i) => from == null || _playlistPath(entries, i) != from;
+
+  for (var i = at + direction; i >= 0 && i < entries.length; i += direction) {
+    if (other(i)) return i;
+  }
+  final wrapped = direction > 0 ? 0 : entries.length - 1;
+  return loops && other(wrapped) ? wrapped : null;
+}
+
+/// Whether the playlist at [list] is a folder that holds the one at [from].
+bool _holds(String list, String? from) {
+  if (from == null) return false;
+  final holder = list.replaceFirst(RegExp(r'[/\\]$'), '');
+  return from.startsWith('$holder/') || from.startsWith('$holder\\');
+}

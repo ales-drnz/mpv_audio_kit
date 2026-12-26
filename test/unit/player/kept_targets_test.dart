@@ -59,4 +59,69 @@ void main() {
     final alike = _of(['foo', 'foo', 'foobar']);
     expect(otherPlaylist(-1)(alike, 2, false), 0);
   });
+
+  test('back to a Windows folder that holds this one goes beside too', () {
+    for (final folder in [r'C:\dir', r'C:\dir\']) {
+      final held = _of([folder, folder, r'C:\dir\1.zip']);
+      expect(otherPlaylist(-1)(held, 2, false), 1, reason: folder);
+    }
+    final alike = _of([r'C:\dir', r'C:\dir', r'C:\dir2\1.zip']);
+    expect(otherPlaylist(-1)(alike, 2, false), 0);
+  });
+
+  test('back around the start goes to the first entry of the last one', () {
+    final entries = _of(['a', 'b', 'c', 'c', 'c']);
+    expect(otherPlaylist(-1)(entries, 0, true), 2);
+    expect(otherPlaylist(-1)(entries, 0, false), isNull);
+  });
+
+  test('an entry with no source playlist parts two runs of one', () {
+    final entries = _of(['a', 'a', null, 'a', 'a']);
+    expect(otherPlaylist(1)(entries, 0, false), 2);
+    expect(otherPlaylist(1)(entries, 2, false), 3);
+    expect(otherPlaylist(-1)(entries, 4, false), 2);
+    expect(otherPlaylist(-1)(entries, 2, false), 0);
+  });
+
+  test('in every short playlist the move is to the nearest other one', () {
+    void check(List<String?> lists, int at, bool loops) {
+      final reason = '$lists at $at, loops $loops';
+      bool other(int i) => lists[at] == null || lists[i] != lists[at];
+      final after = [for (var i = at + 1; i < lists.length; i++) i];
+      final before = [for (var i = at - 1; i >= 0; i--) i];
+
+      final next = after.where(other).firstOrNull;
+      final start = loops && other(0) ? 0 : null;
+      expect(
+        otherPlaylist(1)(_of(lists), at, loops),
+        next ?? start,
+        reason: reason,
+      );
+
+      final last = lists.length - 1;
+      final end = loops && other(last) ? last : null;
+      final back = before.where(other).firstOrNull ?? end;
+      var first = back;
+      while (first != null &&
+          first > 0 &&
+          lists[back!] != null &&
+          lists[first - 1] == lists[back]) {
+        first--;
+      }
+      expect(otherPlaylist(-1)(_of(lists), at, loops), first, reason: reason);
+    }
+
+    void every(List<String?> lists) {
+      for (var at = 0; at < lists.length; at++) {
+        check(lists, at, false);
+        check(lists, at, true);
+      }
+      if (lists.length == 5) return;
+      for (final next in [null, 'a', 'b']) {
+        every([...lists, next]);
+      }
+    }
+
+    every([]);
+  });
 }

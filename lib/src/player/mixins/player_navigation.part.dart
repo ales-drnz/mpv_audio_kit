@@ -117,17 +117,24 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     if (_kept.stopped == null || (onlyWaiting && waiting == null)) return null;
     final starts = _transport.fileStarts;
     final moved = await _moveKeptStop(target);
-    if (waiting != null && forward && _recovery.left(waiting)) {
+    if (waiting == null) return moved;
+    if (forward && _recovery.left(waiting)) {
       _kept.drop();
       return true;
     }
-    if (moved != true || waiting == null) return moved;
+    return moved == true ? _playMoved(starts) : moved;
+  }
+
+  /// Ends the wait of the entry that a kept move left, and plays the one it
+  /// moved to if the player plays. `null` when a file started or opens
+  /// since [starts].
+  Future<bool?> _playMoved(int starts) async {
     if (_recovery.opening || starts != _transport.fileStarts) return null;
     _recovery.reset();
     if (_state.playback.playWhenReady) {
       await _resumeKeptStop(_transport.claimIntent(true));
     }
-    return moved;
+    return true;
   }
 
   /// Whether mpv has a current entry. Without one (idle after

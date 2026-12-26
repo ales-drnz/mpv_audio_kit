@@ -272,19 +272,9 @@ final class _PropertyForwarder {
     final lastValues = cache.lastValues;
 
     if (format == mpv.MpvFormat.mpvFormatDouble &&
-        _kClockThrottledProps.contains(name)) {
-      // Monotonic clock: a wall-clock jump (NTP sync, manual change) would
-      // freeze or double-fire a DateTime-based throttle.
-      final now = _throttleClock.elapsedMilliseconds;
-      final last = cache.lastTimestamps[name] ?? -_kClockThrottleMs;
-      if (now - last < _kClockThrottleMs) {
-        // Held, not dropped: mpv may send nothing more (a pause), so the
-        // newest value goes out when the window closes ([flushTrailing]).
-        cache.trailing[name] = value as double;
-        return;
-      }
-      cache.lastTimestamps[name] = now;
-      cache.trailing.remove(name);
+        _kClockThrottledProps.contains(name) &&
+        _heldByThrottle(name, value as double)) {
+      return;
     }
 
     if (always) {
@@ -316,6 +306,23 @@ final class _PropertyForwarder {
       mpv.MpvFormat.mpvFormatNode => MpvEventPropertyNode(name, value),
       _ => MpvEventPropertyInt(name, value as int),
     });
+  }
+
+  /// Whether [value] of a clock comes too soon after the last one sent. It
+  /// is held, not dropped: mpv may send nothing more (a pause), so the
+  /// newest value goes out when the window closes ([flushTrailing]).
+  bool _heldByThrottle(String name, double value) {
+    // Monotonic clock: a wall-clock jump (NTP sync, manual change) would
+    // freeze or double-fire a DateTime-based throttle.
+    final now = _throttleClock.elapsedMilliseconds;
+    final last = cache.lastTimestamps[name] ?? -_kClockThrottleMs;
+    if (now - last < _kClockThrottleMs) {
+      cache.trailing[name] = value;
+      return true;
+    }
+    cache.lastTimestamps[name] = now;
+    cache.trailing.remove(name);
+    return false;
   }
 
   /// The property became unavailable (`MPV_FORMAT_NONE`, `data == nullptr`):
