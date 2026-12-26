@@ -1,4 +1,4 @@
-## [0.9.6] - 25-12-2026
+## [0.9.6] - 26-12-2026
 
 **Changed**
 - libmpv is now [libmpv-r34](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r34).
