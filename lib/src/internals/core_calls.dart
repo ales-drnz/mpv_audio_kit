@@ -91,8 +91,14 @@ final class CoreCalls {
   }
 
   /// Writes a property and resolves with mpv's rc.
-  Future<int> propRc(String name, String value) =>
-      _mpv.setProperty(name, value);
+  Future<int> propRc(String name, String value) {
+    _lastWrite[name] = ++_writes;
+    return _mpv.setProperty(name, value);
+  }
+
+  /// The number of the last write of each property, out of [_writes].
+  final Map<String, int> _lastWrite = {};
+  int _writes = 0;
 
   /// Runs a command and resolves with mpv's rc.
   Future<int> command(List<String> args) =>
@@ -160,7 +166,8 @@ final class CoreCalls {
   /// holds `(property, value, prior value)`. [put] gives the state [next]
   /// first, so mpv's echo of each write matches it instead of emitting a
   /// half-applied bundle, and once more after the writes, unless a later
-  /// call for the same bundle gave its own. If a write fails, the written
+  /// call for the same bundle gave its own or one of the properties was
+  /// written again on its own (`setRawProperty`). If a write fails, the written
   /// properties go back to their prior values and [put] gives the state
   /// [previous] before the error is rethrown.
   Future<void> writeBundle<T>(
@@ -173,14 +180,18 @@ final class CoreCalls {
     final bundle = writes.first.$1;
     final call = _bundleCalls[bundle] = (_bundleCalls[bundle] ?? 0) + 1;
     final committed = <(String, String)>[];
+    final sent = <String, int>{};
     try {
       for (final (name, value, prior) in writes) {
-        await prop(name, value);
+        final done = prop(name, value);
+        sent[name] = _writes;
+        await done;
         committed.add((name, prior));
       }
       // The echo of an earlier call can come before the writes and put its
       // value back until mpv sends the new one.
-      if (_bundleCalls[bundle] == call) put(next);
+      final last = sent.entries.every((e) => _lastWrite[e.key] == e.value);
+      if (_bundleCalls[bundle] == call && last) put(next);
     } catch (_) {
       for (final (name, prior) in committed.reversed) {
         await propRc(name, prior);

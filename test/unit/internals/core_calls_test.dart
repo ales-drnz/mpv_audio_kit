@@ -223,6 +223,18 @@ void main() {
       },
     );
 
+    test('a property written again on its own keeps that value', () async {
+      final put = <String>[];
+      mpv.hold();
+      final done = calls.writeBundle(writes, put.add, 'next', 'previous');
+      final raw = calls.prop('cache-secs', '40.000000');
+      mpv.release();
+      await Future.wait([done, raw]);
+      expect(mpv.properties['cache-secs'], '40.000000');
+      // The state follows mpv's echo of the last write.
+      expect(put, ['next']);
+    });
+
     test('a refused write puts back what went in, then the state', () async {
       final put = <String>[];
       mpv.writeRc = (name, value) =>
