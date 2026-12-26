@@ -4,12 +4,12 @@
 - libmpv is now [libmpv-r34](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r34).
 
 **Fixed**
-- Effects go on without a break between tracks cut from one file with `start` and `end`.
+- Most effects go on without a break between tracks cut from one file with `start` and `end`.
 - A short track cut with `end` is no longer skipped with effects that look ahead, such as `superequalizer`.
 - A track cut with `end` keeps its last sample when an effect is on.
 - An MP3, AAC or Opus track with a `start` sounds right from its first sample, where up to 0.35 seconds were wrong.
 - Turning off a limiter during playback no longer makes a click.
-- The waveform and the loudness of a file longer than it declares reach its end over HTTP in every case.
+- The waveform and the loudness of a file longer than it declares reach its end over HTTP when the server supports range requests.
 - A file that a server compresses with gzip and sends in ranges or in several parts plays to its end.
 - The state no longer keeps the A-B loop points of the track before after a track change.
 - `stream.loop` no longer shows the mode before for a moment, and of two `setLoop()` calls without `await` the last one holds.

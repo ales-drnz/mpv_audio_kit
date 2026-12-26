@@ -92,7 +92,7 @@ The effect has to be in the chain and enabled, otherwise the tap sends nothing.
 
 ## Drawing the waveform of a track
 
-`stream.waveform` describes the whole track in about 2000 steps, so you can draw it as a seek bar. For each step you get the lowest and the highest sample, and in `rms` the average level:
+`stream.waveform` describes the whole track in up to 2000 steps, so you can draw it as a seek bar. For each step you get the lowest and the highest sample, and in `rms` the average level:
 
 ```dart
 _waveSubscription =
@@ -117,7 +117,7 @@ void paintWave(Canvas canvas, Size size, WaveformData wave) {
 }
 ```
 
-A few files say they are shorter than they are. The waveform then covers all the audio, so place the playback position with `wave.duration` and not with the duration of the player. It then has between 1000 and 2000 steps.
+A few files say they are shorter than they are. The waveform then covers all the audio (over HTTP, when the server supports range requests), so place the playback position with `wave.duration` and not with the duration of the player. It then has between 1000 and 2000 steps.
 
 The stream sends `null` when a new track loads, so the old waveform does not stay on the screen. Then it sends the new one several times, more complete each time. Modern music is often so loud that the peaks fill the whole height. Drawing `rms` on top in a darker colour brings the shape back.
 

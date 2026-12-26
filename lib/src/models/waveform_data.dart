@@ -6,14 +6,14 @@ import 'dart:typed_data';
 
 /// Mono min, max and RMS amplitude envelope of the audio currently loaded.
 ///
-/// Emitted on [PlayerStream.waveform] for the loaded track. The track is
-/// mixed down to mono and binned into a fixed ~2000-entry envelope. A
-/// local file is decoded in the background: partial envelopes
-/// ([decoding] true) come first, then the final one. An HTTP file that
-/// plays from its start is decoded the same way from mpv's cache as it
-/// downloads. Other network sources grow with playback (unfilled bins in
-/// [filled]), and a [live] stream is a sliding window of up to 131072
-/// bins.
+/// Emitted on [PlayerStream.waveform] for the loaded track. The track is mixed
+/// down to mono and binned into an envelope of 2000 entries, or 1000 to 2000
+/// when the file is longer than it declares. A local file is decoded in the
+/// background: partial envelopes ([decoding] true) come first, then the final
+/// one. An HTTP file that plays from its start is decoded the same way from
+/// mpv's cache as it downloads. Other network sources grow with playback
+/// (unfilled bins in [filled]), and a [live] stream is a sliding window of up
+/// to 131072 bins.
 ///
 /// Bin `i` spans the time slice
 /// `[start + i / bins * duration, start + (i + 1) / bins * duration)`.
