@@ -53,6 +53,9 @@ void main() {
   test('back to the playlist that holds this one goes to the entry before', () {
     final held = _of(['dir/', 'dir/', 'dir/1.zip']);
     expect(otherPlaylist(-1)(held, 2, false), 1);
+    // Only one separator goes, as in mpv.
+    final twice = _of(['dir//', 'dir//', 'dir/1.zip']);
+    expect(otherPlaylist(-1)(twice, 2, false), 0);
     final alike = _of(['foo', 'foo', 'foobar']);
     expect(otherPlaylist(-1)(alike, 2, false), 0);
   });

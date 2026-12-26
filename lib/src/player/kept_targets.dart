@@ -48,7 +48,7 @@ KeptTarget otherPlaylist(int direction) => (entries, at, loops) {
   if (direction > 0 || list == null) return to;
   // The entry just before when its playlist holds this one (a folder of
   // archives), as in mpv.
-  final holder = list.replaceFirst(RegExp(r'[/\\]+$'), '');
+  final holder = list.replaceFirst(RegExp(r'[/\\]$'), '');
   if (from != null &&
       (from.startsWith('$holder/') || from.startsWith('$holder\\'))) {
     return to;
