@@ -689,7 +689,7 @@ void main() {
   // The bytes of a get reply cross to the main isolate as
   // TransferableTypedData, copied once; the other payloads stay a
   // Uint8List. Natively only: the web pump runs on the main thread.
-  test('the bytes of a get reply are transferable, the others are not', () {
+  test('the bytes of a reply are transferable, those of a change are not', () {
     final h = _NativeHeap();
     try {
       final bytes = Uint8List.fromList([1, 2, 3]);
@@ -726,7 +726,7 @@ void main() {
       );
       expect(
         ((command! as Dispatch).event as MpvEventReply).result,
-        isA<Uint8List>(),
+        isA<TransferableTypedData>(),
       );
     } finally {
       h.free();

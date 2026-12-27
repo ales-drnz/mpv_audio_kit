@@ -74,6 +74,9 @@ class DefaultPropertyReactives {
     false,
   );
 
+  /// Whether the track has no end known (`source-live`).
+  final ReactiveProperty<bool> live = ReactiveProperty<bool>(false);
+
   /// mpv's own `duration-estimated`, before the hint: the cell of its spec,
   /// which sets [duration] and [durationEstimated] from it. Not a stream.
   final ReactiveProperty<bool> mpvDurationEstimated = ReactiveProperty<bool>(

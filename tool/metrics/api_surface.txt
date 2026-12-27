@@ -1024,6 +1024,14 @@ AllpassWidthType.q
 AllpassWidthType.s
 AllpassWidthType.static AllpassWidthType fromMpv(String? raw)
 AllpassWidthType: enum AllpassWidthType
+AnalysisRequest.@override String toString()
+AnalysisRequest.@override bool operator ==(Object other)
+AnalysisRequest.@override int get hashCode
+AnalysisRequest.final bool energy
+AnalysisRequest.final bool loudness
+AnalysisRequest.final bool silences
+AnalysisRequest.new const ({this.loudness = true, this.silences = true, this.energy = true})
+AnalysisRequest: final class AnalysisRequest
 AnequalizerBand.@override String toString()
 AnequalizerBand.@override bool operator ==(Object other)
 AnequalizerBand.@override int get hashCode
@@ -2443,6 +2451,11 @@ EndFileErrorX.bool get isAudioOutputError
 EndFileErrorX.bool get isFormatError
 EndFileErrorX.bool get isLoadingError
 EndFileErrorX: extension EndFileErrorX on EndFileError
+EnergyCurve.final Duration interval
+EnergyCurve.final Duration start
+EnergyCurve.final Float32List values
+EnergyCurve.new const ({required this.values, required this.interval, this.start = Duration.zero})
+EnergyCurve: final class EnergyCurve
 EqualizerEffect.@override AudioFilter get filter
 EqualizerEffect.@override String get filterName
 EqualizerEffect.@override String toFilterString()
@@ -3652,7 +3665,7 @@ PcmSourceState.waiting
 PcmSourceState: enum PcmSourceState
 PlaybackState.@override bool operator ==(Object other)
 PlaybackState.@override int get hashCode
-PlaybackState.PlaybackState copyWith({Playlist? playlist, bool? playing, bool? playWhenReady, bool? completed, Duration? position, Duration? duration, bool? durationEstimated, bool? seeking, bool? seekable, bool? partiallySeekable, double? percentPos, Duration? timeRemaining, Duration? playtimeRemaining, bool? eofReached, Duration? audioPts, Object? currentChapter = unset, Loop? loop, bool? shuffle, Object? abLoopA = unset, Object? abLoopB = unset, Object? abLoopCount = unset, Object? remainingAbLoops = unset})
+PlaybackState.PlaybackState copyWith({Playlist? playlist, bool? playing, bool? playWhenReady, bool? completed, Duration? position, Duration? duration, bool? durationEstimated, bool? live, bool? seeking, bool? seekable, bool? partiallySeekable, double? percentPos, Duration? timeRemaining, Duration? playtimeRemaining, bool? eofReached, Duration? audioPts, Object? currentChapter = unset, Loop? loop, bool? shuffle, Object? abLoopA = unset, Object? abLoopB = unset, Object? abLoopCount = unset, Object? remainingAbLoops = unset})
 PlaybackState.final Duration audioPts
 PlaybackState.final Duration duration
 PlaybackState.final Duration playtimeRemaining
@@ -3665,6 +3678,7 @@ PlaybackState.final Playlist playlist
 PlaybackState.final bool completed
 PlaybackState.final bool durationEstimated
 PlaybackState.final bool eofReached
+PlaybackState.final bool live
 PlaybackState.final bool partiallySeekable
 PlaybackState.final bool playWhenReady
 PlaybackState.final bool playing
@@ -3675,7 +3689,7 @@ PlaybackState.final double percentPos
 PlaybackState.final int? abLoopCount
 PlaybackState.final int? currentChapter
 PlaybackState.final int? remainingAbLoops
-PlaybackState.new const ({this.playlist = _kEmptyPlaylist, this.playing = false, this.playWhenReady = false, this.completed = false, this.position = Duration.zero, this.duration = Duration.zero, this.durationEstimated = false, this.seeking = false, this.seekable = false, this.partiallySeekable = false, this.percentPos = 0.0, this.timeRemaining = Duration.zero, this.playtimeRemaining = Duration.zero, this.eofReached = false, this.audioPts = Duration.zero, this.currentChapter, this.loop = Loop.off, this.shuffle = false, this.abLoopA, this.abLoopB, this.abLoopCount, this.remainingAbLoops})
+PlaybackState.new const ({this.playlist = _kEmptyPlaylist, this.playing = false, this.playWhenReady = false, this.completed = false, this.position = Duration.zero, this.duration = Duration.zero, this.durationEstimated = false, this.live = false, this.seeking = false, this.seekable = false, this.partiallySeekable = false, this.percentPos = 0.0, this.timeRemaining = Duration.zero, this.playtimeRemaining = Duration.zero, this.eofReached = false, this.audioPts = Duration.zero, this.currentChapter, this.loop = Loop.off, this.shuffle = false, this.abLoopA, this.abLoopB, this.abLoopCount, this.remainingAbLoops})
 PlaybackState: final class PlaybackState
 Player.@override Future<String?> getRawProperty(String name)
 Player.@override Future<void> open(Media media, {bool? play})
@@ -3768,6 +3782,7 @@ Player.Future<void> setVolumeMax(double limit)
 Player.Future<void> stop({bool keepPlaylist = false})
 Player.Future<void> updateAudioEffects(List<AudioEffect> Function(List<AudioEffect>) mapper)
 Player.Future<void> writeResumeConfig()
+Player.PlayerAnalysis get analysis
 Player.PlayerState get state
 Player.final PlayerConfiguration configuration
 Player.late final PlayerStream stream
@@ -3779,6 +3794,11 @@ Player.void setLogLevel(LogLevel level)
 Player.void setSpectrum(SpectrumSettings settings)
 Player.void updateSpectrum(SpectrumSettings Function(SpectrumSettings) mapper)
 Player: interface class Player extends _PlayerBase implements PlayerApi
+PlayerAnalysis.Future<TrackSamples> openTrack({int? index, bool exact = true})
+PlayerAnalysis.Stream<TrackAnalysis> analyze(int index, {AnalysisRequest request = const AnalysisRequest()})
+PlayerAnalysis.Stream<TrackAnalysis?> watch({AnalysisRequest request = const AnalysisRequest()})
+PlayerAnalysis.new const ()
+PlayerAnalysis: abstract base class PlayerAnalysis
 PlayerApi.Future<Object?> getRawPropertyNode(String name)
 PlayerApi.Future<PcmSource> openPcmStream(PcmFormat format, {bool? play, Duration maxBuffered = const Duration(seconds: 30), bool lowLatency = false, Map<String, Object?>? extras})
 PlayerApi.Future<String?> getRawProperty(String name)
@@ -3865,6 +3885,7 @@ PlayerApi.Future<void> setVolumeMax(double limit)
 PlayerApi.Future<void> stop({bool keepPlaylist = false})
 PlayerApi.Future<void> updateAudioEffects(List<AudioEffect> Function(List<AudioEffect>) mapper)
 PlayerApi.Future<void> writeResumeConfig()
+PlayerApi.PlayerAnalysis get analysis
 PlayerApi.PlayerConfiguration get configuration
 PlayerApi.PlayerState get state
 PlayerApi.PlayerStream get stream
@@ -3944,7 +3965,7 @@ PlayerState.@override String toString()
 PlayerState.@override bool operator ==(Object other)
 PlayerState.@override int get hashCode
 PlayerState.MpvPlaybackState get playbackState
-PlayerState.PlayerState copyWith({PlaybackState? playback, NetworkState? network, FileState? file, OutputState? output, PlayerSettings? settings, LibraryVersions? versions, Playlist? playlist, bool? playing, bool? playWhenReady, bool? completed, Duration? position, Duration? duration, bool? durationEstimated, bool? seeking, bool? seekable, bool? partiallySeekable, double? percentPos, Duration? timeRemaining, Duration? playtimeRemaining, bool? eofReached, Duration? audioPts, Object? currentChapter = unset, Loop? loop, bool? shuffle, Object? abLoopA = unset, Object? abLoopB = unset, Object? abLoopCount = unset, Object? remainingAbLoops = unset, bool? buffering, Duration? buffer, double? bufferingPercentage, Duration? bufferDuration, DemuxerCacheState? demuxerCacheState, bool? pausedForCache, bool? demuxerViaNetwork, bool? demuxerIdle, double? cacheSpeed, int? cacheBufferingState, Object? readError = unset, Object? skippedSegments = unset, NetworkWait? wait, Map<String, String>? metadata, Map<String, String>? chapterMetadata, List<Chapter>? chapters, List<MpvTrack>? tracks, Object? currentAudioTrack = unset, AudioParams? audioParams, Object? audioBitrate = unset, Object? coverArt = unset, String? mediaTitle, String? fileFormat, int? fileSize, String? path, String? filename, String? streamPath, String? streamOpenFilename, String? playlistPath, String? currentDemuxer, Duration? demuxerStartTime, AudioParams? audioOutParams, Device? audioDevice, List<Device>? audioDevices, AudioOutputState? audioOutputState, String? currentAo, Object? systemVolume = unset, Object? systemMute = unset, double? volume, bool? mute, double? volumeMax, double? volumeGain, double? volumeGainMin, double? volumeGainMax, double? rate, double? pitch, bool? pitchCorrection, Duration? audioDelay, Gapless? gapless, ReplayGainSettings? replayGain, List<AudioEffect>? audioEffects, SpectrumSettings? spectrum, Cover? coverArtAuto, bool? prefetchPlaylist, CacheSettings? cache, DemuxerSettings? demuxer, Duration? networkTimeout, NetworkRecovery? networkRecovery, bool? tlsVerify, String? tlsCaFile, String? tlsExtraCaFile, HlsBitrate? hlsBitrate, bool? cookies, String? httpProxy, bool? audioExclusive, bool? audioMediaRole, Duration? audioBuffer, bool? audioStreamSilence, bool? audioNullUntimed, Set<Spdif>? audioSpdif, int? audioSampleRate, Format? audioFormat, Channels? audioChannels, String? audioClientName, String? audioDriver, Object? mediaSession = unset, String? mpvVersion, String? ffmpegVersion})
+PlayerState.PlayerState copyWith({PlaybackState? playback, NetworkState? network, FileState? file, OutputState? output, PlayerSettings? settings, LibraryVersions? versions, Playlist? playlist, bool? playing, bool? playWhenReady, bool? completed, Duration? position, Duration? duration, bool? durationEstimated, bool? live, bool? seeking, bool? seekable, bool? partiallySeekable, double? percentPos, Duration? timeRemaining, Duration? playtimeRemaining, bool? eofReached, Duration? audioPts, Object? currentChapter = unset, Loop? loop, bool? shuffle, Object? abLoopA = unset, Object? abLoopB = unset, Object? abLoopCount = unset, Object? remainingAbLoops = unset, bool? buffering, Duration? buffer, double? bufferingPercentage, Duration? bufferDuration, DemuxerCacheState? demuxerCacheState, bool? pausedForCache, bool? demuxerViaNetwork, bool? demuxerIdle, double? cacheSpeed, int? cacheBufferingState, Object? readError = unset, Object? skippedSegments = unset, NetworkWait? wait, Map<String, String>? metadata, Map<String, String>? chapterMetadata, List<Chapter>? chapters, List<MpvTrack>? tracks, Object? currentAudioTrack = unset, AudioParams? audioParams, Object? audioBitrate = unset, Object? coverArt = unset, String? mediaTitle, String? fileFormat, int? fileSize, String? path, String? filename, String? streamPath, String? streamOpenFilename, String? playlistPath, String? currentDemuxer, Duration? demuxerStartTime, AudioParams? audioOutParams, Device? audioDevice, List<Device>? audioDevices, AudioOutputState? audioOutputState, String? currentAo, Object? systemVolume = unset, Object? systemMute = unset, double? volume, bool? mute, double? volumeMax, double? volumeGain, double? volumeGainMin, double? volumeGainMax, double? rate, double? pitch, bool? pitchCorrection, Duration? audioDelay, Gapless? gapless, ReplayGainSettings? replayGain, List<AudioEffect>? audioEffects, SpectrumSettings? spectrum, Cover? coverArtAuto, bool? prefetchPlaylist, CacheSettings? cache, DemuxerSettings? demuxer, Duration? networkTimeout, NetworkRecovery? networkRecovery, bool? tlsVerify, String? tlsCaFile, String? tlsExtraCaFile, HlsBitrate? hlsBitrate, bool? cookies, String? httpProxy, bool? audioExclusive, bool? audioMediaRole, Duration? audioBuffer, bool? audioStreamSilence, bool? audioNullUntimed, Set<Spdif>? audioSpdif, int? audioSampleRate, Format? audioFormat, Channels? audioChannels, String? audioClientName, String? audioDriver, Object? mediaSession = unset, String? mpvVersion, String? ffmpegVersion})
 PlayerState.final FileState file
 PlayerState.final LibraryVersions versions
 PlayerState.final NetworkState network
@@ -4034,6 +4055,7 @@ PlayerStream.final Stream<bool> demuxerIdle
 PlayerStream.final Stream<bool> demuxerViaNetwork
 PlayerStream.final Stream<bool> durationEstimated
 PlayerStream.final Stream<bool> eofReached
+PlayerStream.final Stream<bool> live
 PlayerStream.final Stream<bool> mute
 PlayerStream.final Stream<bool> partiallySeekable
 PlayerStream.final Stream<bool> pausedForCache
@@ -4114,6 +4136,27 @@ ReplayGainSettings.final double fallback
 ReplayGainSettings.final double preamp
 ReplayGainSettings.new const ({this.mode = ReplayGain.no, this.preamp = 0.0, this.clip = false, this.fallback = 0.0})
 ReplayGainSettings: final class ReplayGainSettings
+SampleRange.final Float32List samples
+SampleRange.final bool isLast
+SampleRange.final int channels
+SampleRange.final int first
+SampleRange.final int silent
+SampleRange.int get count
+SampleRange.new const ({required this.first, required this.samples, required this.channels, this.silent = 0, this.isLast = false})
+SampleRange: final class SampleRange
+SamplesUnavailableException.@override String toString()
+SamplesUnavailableException.final SamplesUnavailableReason reason
+SamplesUnavailableException.new const (this.reason)
+SamplesUnavailableException: final class SamplesUnavailableException extends PlayerException
+SamplesUnavailableReason.@override String toString()
+SamplesUnavailableReason.final String name
+SamplesUnavailableReason.static const  externalAudio = SamplesUnavailableReason._('externalAudio')
+SamplesUnavailableReason.static const  noTrack = SamplesUnavailableReason._('noTrack')
+SamplesUnavailableReason.static const  notReopenable = SamplesUnavailableReason._('notReopenable')
+SamplesUnavailableReason.static const  tooManyOpen = SamplesUnavailableReason._('tooManyOpen')
+SamplesUnavailableReason.static const  trackGone = SamplesUnavailableReason._('trackGone')
+SamplesUnavailableReason.static const  unreadable = SamplesUnavailableReason._('unreadable')
+SamplesUnavailableReason: final class SamplesUnavailableReason
 SilenceremoveDetection.String get mpvValue
 SilenceremoveDetection.avg
 SilenceremoveDetection.dev
@@ -4168,6 +4211,13 @@ SilenceremoveTimestamp.copy
 SilenceremoveTimestamp.static SilenceremoveTimestamp fromMpv(String? raw)
 SilenceremoveTimestamp.write
 SilenceremoveTimestamp: enum SilenceremoveTimestamp
+SilentRange.@override String toString()
+SilentRange.@override bool operator ==(Object other)
+SilentRange.@override int get hashCode
+SilentRange.final Duration end
+SilentRange.final Duration start
+SilentRange.new const (this.start, this.end)
+SilentRange: final class SilentRange
 SourceException.@override String toString()
 SourceException.final String message
 SourceException.final String uri
@@ -4675,6 +4725,16 @@ Track.new id const factory (int trackId)
 Track.static const Track auto = TrackAuto._()
 Track.static const Track off = TrackOff._()
 Track: sealed class Track
+TrackAnalysis.@override String toString()
+TrackAnalysis.final Duration? duration
+TrackAnalysis.final EnergyCurve? energy
+TrackAnalysis.final List<SilentRange>? silences
+TrackAnalysis.final LoudnessScan? loudness
+TrackAnalysis.final SamplesUnavailableReason? unavailable
+TrackAnalysis.final bool complete
+TrackAnalysis.final double? progress
+TrackAnalysis.new const ({this.complete = false, this.progress, this.unavailable, this.duration, this.loudness, this.silences, this.energy})
+TrackAnalysis: final class TrackAnalysis
 TrackAuto.@override String toString()
 TrackAuto: final class TrackAuto extends Track
 TrackId.@override String toString()
@@ -4684,6 +4744,19 @@ TrackId.final int trackId
 TrackId: final class TrackId extends Track
 TrackOff.@override String toString()
 TrackOff: final class TrackOff extends Track
+TrackSamples.Duration positionOf(int sample)
+TrackSamples.Duration? get duration
+TrackSamples.Future<SampleRange> read({required int first, required int count})
+TrackSamples.Future<void> close()
+TrackSamples.Media? get media
+TrackSamples.Stream<WaveformSlice> waveform({required int first, required int bins, required int samplesPerBin})
+TrackSamples.bool get seeks
+TrackSamples.int get channels
+TrackSamples.int get maxCount
+TrackSamples.int get sampleRate
+TrackSamples.int sampleAt(Duration position)
+TrackSamples.new const ()
+TrackSamples: abstract base class TrackSamples
 TrebleEffect.@override AudioFilter get filter
 TrebleEffect.@override String get filterName
 TrebleEffect.@override String toFilterString()
@@ -4818,6 +4891,15 @@ WaveformData.final int? totalBins
 WaveformData.int get bins
 WaveformData.new const ({required this.duration, required this.min, required this.max, required this.filled, this.rms, this.start = Duration.zero, this.live = false, this.decoding = false, this.coverageBins, this.totalBins})
 WaveformData: final class WaveformData
+WaveformSlice.final Float32List max
+WaveformSlice.final Float32List min
+WaveformSlice.final Float32List rms
+WaveformSlice.final int channels
+WaveformSlice.final int first
+WaveformSlice.final int samplesPerBin
+WaveformSlice.int get bins
+WaveformSlice.new const ({required this.first, required this.samplesPerBin, required this.channels, required this.min, required this.max, required this.rms})
+WaveformSlice: final class WaveformSlice
 WindowFunction.Float32List compute(int n)
 WindowFunction.blackmanHarris
 WindowFunction.hann

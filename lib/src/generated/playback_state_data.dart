@@ -17,6 +17,7 @@ mixin _$PlaybackState {
     Duration? position,
     Duration? duration,
     bool? durationEstimated,
+    bool? live,
     bool? seeking,
     bool? seekable,
     bool? partiallySeekable,
@@ -40,6 +41,7 @@ mixin _$PlaybackState {
     position: position ?? _self.position,
     duration: duration ?? _self.duration,
     durationEstimated: durationEstimated ?? _self.durationEstimated,
+    live: live ?? _self.live,
     seeking: seeking ?? _self.seeking,
     seekable: seekable ?? _self.seekable,
     partiallySeekable: partiallySeekable ?? _self.partiallySeekable,
@@ -74,6 +76,7 @@ mixin _$PlaybackState {
           other.position == _self.position &&
           other.duration == _self.duration &&
           other.durationEstimated == _self.durationEstimated &&
+          other.live == _self.live &&
           other.seeking == _self.seeking &&
           other.seekable == _self.seekable &&
           other.partiallySeekable == _self.partiallySeekable &&
@@ -99,6 +102,7 @@ mixin _$PlaybackState {
     _self.position,
     _self.duration,
     _self.durationEstimated,
+    _self.live,
     _self.seeking,
     _self.seekable,
     _self.partiallySeekable,

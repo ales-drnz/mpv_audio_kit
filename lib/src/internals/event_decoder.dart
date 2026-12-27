@@ -155,7 +155,10 @@ DecodedEvent _propertyChange(CoreMemory m, StructLayout l, int e) {
 DecodedEvent _commandReply(CoreMemory m, StructLayout l, int e) {
   final error = _error(m, l, e);
   final data = _data(m, l, e);
-  final result = error >= 0 && data != 0 ? decodeNode(m, data) : null;
+  // The samples a query reads are megabytes: copied once, as a get reply's.
+  final result = error >= 0 && data != 0
+      ? decodeNode(m, data, transfer: true)
+      : null;
   return Dispatch(MpvEventReply(_userdata(m, l, e), error, result));
 }
 

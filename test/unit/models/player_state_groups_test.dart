@@ -17,6 +17,7 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 // Added after 0.6: not among its 96 fields.
 const _groupOnly = {
   'durationEstimated',
+  'live',
   'tlsExtraCaFile',
   'wait',
   'networkRecovery',

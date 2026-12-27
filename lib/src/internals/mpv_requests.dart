@@ -4,6 +4,12 @@
 
 import 'package:meta/meta.dart';
 
+/// A command in flight that takes a while: its reply, as [MpvRequests.command]
+/// gives it, and what stops it. A command stopped replies with an error, or
+/// with what its own result says. [abort] after the reply does nothing.
+@internal
+typedef MpvQuery = ({Future<(int, Object?)> reply, void Function() abort});
+
 /// The requests the player sends to libmpv once it runs: property writes
 /// and reads, commands, hook continues and the log level. Bring-up, event
 /// dispatch and teardown use the concrete client instead.
@@ -23,6 +29,11 @@ abstract interface class MpvRequests {
   /// Runs command [args]. Resolves with mpv's rc and the command's decoded
   /// result node (`loadfile` returns its `playlist_entry_id` there).
   Future<(int, Object?)> command(List<String> args);
+
+  /// Runs command [args], which only reads and may take seconds. As
+  /// [command], but [settleWrites] does not wait for it, and it can be
+  /// stopped.
+  MpvQuery query(List<String> args);
 
   /// Reads property [name] in [format], one of mpv's format numbers.
   /// Resolves with mpv's rc and the decoded value.

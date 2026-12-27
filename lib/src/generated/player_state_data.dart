@@ -25,6 +25,7 @@ mixin _$PlayerState {
     Duration? position,
     Duration? duration,
     bool? durationEstimated,
+    bool? live,
     bool? seeking,
     bool? seekable,
     bool? partiallySeekable,
@@ -127,6 +128,7 @@ mixin _$PlayerState {
             position == null &&
             duration == null &&
             durationEstimated == null &&
+            live == null &&
             seeking == null &&
             seekable == null &&
             partiallySeekable == null &&
@@ -151,6 +153,7 @@ mixin _$PlayerState {
             position: position,
             duration: duration,
             durationEstimated: durationEstimated,
+            live: live,
             seeking: seeking,
             seekable: seekable,
             partiallySeekable: partiallySeekable,

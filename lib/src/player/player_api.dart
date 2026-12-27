@@ -2,6 +2,7 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import '../analysis/player_analysis.dart';
 import '../generated/audio_effects_settings.dart';
 import '../models/chapter.dart';
 import '../models/device.dart';
@@ -57,6 +58,11 @@ abstract interface class PlayerApi {
   /// Typed event streams for individual state fields and transient
   /// events.
   PlayerStream get stream;
+
+  /// The samples and the measures of the tracks, those that do not play yet
+  /// included: exact reads, a waveform to zoom into, silences, energy and
+  /// loudness.
+  PlayerAnalysis get analysis;
 
   // ── Lifecycle ──────────────────────────────────────────────────────
 

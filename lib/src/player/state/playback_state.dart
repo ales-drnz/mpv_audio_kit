@@ -55,8 +55,9 @@ final class PlaybackState with _$PlaybackState {
   /// Current playback position.
   final Duration position;
 
-  /// Total duration of the current track. Zero when unknown: a live
-  /// stream, nothing loaded, or a track still loading.
+  /// Total duration of the current track. Zero when unknown: nothing
+  /// loaded, or a track still loading. Of a [live] track it is how far the
+  /// cache got, and grows.
   ///
   /// When FFmpeg estimated mpv's duration from the bitrate (an MP3 without
   /// a Xing header, ADTS AAC, a length a server guessed) and the entry has
@@ -70,6 +71,15 @@ final class PlaybackState with _$PlaybackState {
   /// [position] may pass it or stop short of it. `false` for an exact
   /// duration, a hint, or no file. Mirrors mpv's `duration-estimated`.
   final bool durationEstimated;
+
+  /// Whether the track has no end known: a radio, an HLS or DASH stream on
+  /// the air, a [PcmSource]. Decided when it opens. [duration] is no length
+  /// then: mpv raises it to how far its cache got.
+  ///
+  /// A transcode that a server sends without its length looks the same as a
+  /// radio. Give its [Media] a [Media.waveformDurationHint], and it is not
+  /// live. Mirrors mpv's `source-live`.
+  final bool live;
 
   /// Whether mpv is currently seeking. Useful as a UI gate to prevent
   /// new seek commands from racing the in-flight one (slider drag
@@ -153,6 +163,7 @@ final class PlaybackState with _$PlaybackState {
     this.position = Duration.zero,
     this.duration = Duration.zero,
     this.durationEstimated = false,
+    this.live = false,
     this.seeking = false,
     this.seekable = false,
     this.partiallySeekable = false,

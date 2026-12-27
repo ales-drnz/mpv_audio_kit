@@ -48,6 +48,7 @@ class FakeMpvLibrary implements MpvLibrary {
 
   /// What [mpvCommandAsync] does.
   int Function(Pointer<MpvHandle>, int, Pointer<Pointer<Utf8>>)? commandAsync;
+  void Function(Pointer<MpvHandle>, int)? abortAsyncCommand;
 
   /// What [mpvCommandString] does.
   int Function(Pointer<MpvHandle>, Pointer<Utf8>)? commandString;
@@ -152,6 +153,10 @@ class FakeMpvLibrary implements MpvLibrary {
     int replyUserdata,
     Pointer<Pointer<Utf8>> args,
   ) => _set(commandAsync, 'mpvCommandAsync')(ctx, replyUserdata, args);
+
+  @override
+  void mpvAbortAsyncCommand(Pointer<MpvHandle> ctx, int replyUserdata) =>
+      _set(abortAsyncCommand, 'mpvAbortAsyncCommand')(ctx, replyUserdata);
 
   @override
   int mpvCommandString(Pointer<MpvHandle> ctx, Pointer<Utf8> args) =>

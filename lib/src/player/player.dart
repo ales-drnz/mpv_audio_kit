@@ -9,6 +9,9 @@ import 'package:flutter/services.dart' show RootIsolateToken;
 import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 import 'package:meta/meta.dart';
 
+import '../analysis/analysis_driver.dart';
+import '../analysis/native_track.dart';
+import '../analysis/player_analysis.dart';
 import '../backend/backend.dart';
 import '../dsp/filter_tap_pipeline.dart';
 import '../dsp/loudness_meter_pipeline.dart';
@@ -34,6 +37,7 @@ import '../internals/log_redaction.dart';
 import '../internals/mono_clock.dart';
 import '../internals/mpv_audio_kit.dart';
 import '../internals/mpv_float.dart';
+import '../internals/mpv_requests.dart' show MpvQuery;
 import '../internals/network_exception.dart';
 import '../internals/owned_source.dart';
 import '../internals/recovery_machine.dart';
@@ -96,6 +100,7 @@ import 'state/player_settings.dart';
 
 part 'effects_chain.part.dart';
 part 'lifecycle.part.dart';
+part 'mixins/player_analysis.part.dart';
 part 'mixins/player_audio.part.dart';
 part 'mixins/player_dispatch.part.dart';
 part 'mixins/player_effects.part.dart';
@@ -134,6 +139,7 @@ part 'transport.part.dart';
 interface class Player extends _PlayerBase
     with
         _PcmCutModule,
+        _AnalysisModule,
         _PropertiesModule,
         _LoadfileModule,
         _RawModule,

@@ -36,6 +36,10 @@ final class WebClient implements MpvRequests {
   final ReplyTracker _reads = ReplyTracker(
     drained: (MpvError.mpvErrorGeneric, null),
   );
+  final ReplyTracker _queries = ReplyTracker(
+    drained: (MpvError.mpvErrorGeneric, null),
+    firstId: ReplyTracker.firstQueryId,
+  );
   bool _closed = false;
 
   @override
@@ -59,7 +63,7 @@ final class WebClient implements MpvRequests {
           _m.free(slot);
         }
       }),
-    ).then((reply) => reply.$1);
+    ).$2.then((reply) => reply.$1);
   }
 
   /// The node is built in the module's memory and freed when the call
@@ -86,28 +90,44 @@ final class WebClient implements MpvRequests {
       } finally {
         allocations.forEach(_m.free);
       }
-    }).then((reply) => reply.$1);
+    }).$2.then((reply) => reply.$1);
   }
 
   @override
   Future<(int, Object?)> command(List<String> args) {
     if (_closed) return Future.value((MpvError.mpvErrorSuccess, null));
-    return _send(
-      _writes,
-      (id) => _m.withStrings(args, (p) {
-        final array = _m.malloc(4 * (p.length + 1));
-        try {
-          for (var i = 0; i < p.length; i++) {
-            _m.setU32(array + 4 * i, p[i]);
-          }
-          _m.setU32(array + 4 * p.length, 0);
-          return _m.c.mpvCommandAsync(_handle, bigInt(id), array);
-        } finally {
-          _m.free(array);
-        }
-      }),
+    return _send(_writes, (id) => _enqueue(id, args)).$2;
+  }
+
+  @override
+  MpvQuery query(List<String> args) {
+    if (_closed) {
+      return (
+        reply: Future.value((MpvError.mpvErrorGeneric, null)),
+        abort: () {},
+      );
+    }
+    final (id, reply) = _send(_queries, (id) => _enqueue(id, args));
+    return (
+      reply: reply,
+      abort: () {
+        if (!_closed) _m.c.mpvAbortAsyncCommand(_handle, bigInt(id));
+      },
     );
   }
+
+  int _enqueue(int id, List<String> args) => _m.withStrings(args, (p) {
+    final array = _m.malloc(4 * (p.length + 1));
+    try {
+      for (var i = 0; i < p.length; i++) {
+        _m.setU32(array + 4 * i, p[i]);
+      }
+      _m.setU32(array + 4 * p.length, 0);
+      return _m.c.mpvCommandAsync(_handle, bigInt(id), array);
+    } finally {
+      _m.free(array);
+    }
+  });
 
   @override
   Future<(int, Object?)> getProperty(String name, int format) {
@@ -117,12 +137,16 @@ final class WebClient implements MpvRequests {
       (id) => _m.withStrings([
         name,
       ], (p) => _m.c.mpvGetPropertyAsync(_handle, bigInt(id), p[0], format)),
-    );
+    ).$2;
   }
 
-  /// Resolves the write or command [id] with its reply.
+  /// Resolves the write, command or query [id] with its reply.
   void onReply(int id, int error, Object? result) =>
-      _writes.complete(id, error, result);
+      (id >= ReplyTracker.firstQueryId ? _queries : _writes).complete(
+        id,
+        error,
+        result,
+      );
 
   /// Resolves the read [id] with its reply.
   void onGetReply(int id, int error, Object? value) =>
@@ -137,6 +161,7 @@ final class WebClient implements MpvRequests {
     _closed = true;
     _writes.drain();
     _reads.drain();
+    _queries.drain();
   }
 
   @override
@@ -162,7 +187,7 @@ final class WebClient implements MpvRequests {
     _m.withStrings([level], (p) => _m.c.mpvRequestLogMessages(_handle, p[0]));
   }
 
-  Future<(int, Object?)> _send(
+  (int, Future<(int, Object?)>) _send(
     ReplyTracker tracker,
     int Function(int id) enqueue,
   ) {
@@ -181,7 +206,7 @@ final class WebClient implements MpvRequests {
     // Rejected client-side (a parse error, a full reply queue): no reply
     // will come.
     if (rc < 0) tracker.reject(id, rc);
-    return reply;
+    return (id, reply);
   }
 
   int _alloc(List<int> allocations, int size) {

@@ -110,6 +110,10 @@ extension type MpvExports._(JSObject _) implements JSObject {
   external int mpvGetPropertyAsync(int ctx, JSBigInt id, int name, int format);
   @JS('_mpv_command_async')
   external int mpvCommandAsync(int ctx, JSBigInt id, int args);
+
+  /// `mpv_abort_async_command`.
+  @JS('_mpv_abort_async_command')
+  external void mpvAbortAsyncCommand(int ctx, JSBigInt id);
   @JS('_mpv_hook_add')
   external int mpvHookAdd(int ctx, JSBigInt id, int name, int priority);
   @JS('_mpv_hook_continue')

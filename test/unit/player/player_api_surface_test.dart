@@ -28,6 +28,9 @@ class _ApiProbe implements PlayerApi {
   PlayerStream get stream => throw UnimplementedError();
 
   @override
+  PlayerAnalysis get analysis => const _FakeAnalysis();
+
+  @override
   Future<void> dispose() => _record('dispose');
 
   @override
@@ -431,4 +434,15 @@ void main() {
       ]);
     });
   });
+}
+
+/// A fake of the analysis written against this version: it extends the
+/// class, so a member added later throws instead of breaking the build.
+final class _FakeAnalysis extends PlayerAnalysis {
+  const _FakeAnalysis();
+
+  @override
+  Stream<TrackAnalysis?> watch({
+    AnalysisRequest request = const AnalysisRequest(),
+  }) => const Stream.empty();
 }

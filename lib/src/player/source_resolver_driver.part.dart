@@ -41,6 +41,7 @@ final class _SourceResolverDriver {
   void install(SourceResolver? resolver) {
     _installed = resolver;
     _prefetched = null;
+    _analysed.clear();
   }
 
   /// A new load attempt (START_FILE) re-arms the single retry: see
@@ -274,6 +275,54 @@ final class _SourceResolverDriver {
     _prefetched = (from: current, to: target, load: asked, entry: entry);
     if (changed) _player._mediaCache.putResolved(target, media, load: false);
   }
+
+  // The addresses the resolver gave for the analysis of entries that do not
+  // play yet, by entry: a second look at one asks nothing.
+  final Map<int, String> _analysed = {};
+
+  /// The address to open for the analysis of [entry], which does not play
+  /// yet: `null` for its own. The one the prefetch opened stands. With
+  /// [retry] the last one did not open, and the resolver is asked again.
+  Future<String?> addressOf(AnalysedEntry entry, {required bool retry}) async {
+    final resolver = _installed;
+    if (resolver == null) return null;
+    final known = retry ? null : _knownAddress(entry.id);
+    if (known != null) return known;
+    try {
+      final url = await _targetUrl(
+        resolver,
+        SourceResolveRequest(
+          media: entry.media ?? Media(entry.uri),
+          uri: entry.uri,
+          isRetry: retry,
+        ),
+        takesKept: false,
+        loading: null,
+      );
+      if (url != null && identical(resolver, _installed)) {
+        _analysed[entry.id] = url;
+      }
+      return url;
+    } catch (e, st) {
+      _player._internalLog(
+        'Source resolver threw for an analysis: $e\n$st',
+        level: LogLevel.warn,
+      );
+      return null;
+    }
+  }
+
+  String? _knownAddress(int entry) {
+    final kept = _prefetched;
+    if (kept != null && kept.entry == entry && !kept.load.superseded) {
+      return kept.to;
+    }
+    return _analysed[entry];
+  }
+
+  /// Forgets the addresses of the entries that are not among [ids].
+  void onPlaylist(Set<int> ids) =>
+      _analysed.removeWhere((id, _) => !ids.contains(id));
 
   /// The [Media] cached under [uri]. On Windows mpv hands a local path
   /// back with backslashes, so a path the resolver returned with forward

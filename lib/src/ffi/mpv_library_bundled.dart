@@ -93,6 +93,10 @@ final class BundledMpvLibrary implements MpvLibrary {
   ) => _mpvCommandAsync(ctx, replyUserdata, args);
 
   @override
+  void mpvAbortAsyncCommand(Pointer<MpvHandle> ctx, int replyUserdata) =>
+      _mpvAbortAsyncCommand(ctx, replyUserdata);
+
+  @override
   int mpvCommandString(Pointer<MpvHandle> ctx, Pointer<Utf8> args) =>
       _mpvCommandString(ctx, args);
 
@@ -217,6 +221,11 @@ external int _mpvCommandAsync(
   int replyUserdata,
   Pointer<Pointer<Utf8>> args,
 );
+
+@Native<Void Function(Pointer<MpvHandle>, Uint64)>(
+  symbol: 'mpv_abort_async_command',
+)
+external void _mpvAbortAsyncCommand(Pointer<MpvHandle> ctx, int replyUserdata);
 
 @Native<Int32 Function(Pointer<MpvHandle>, Pointer<Utf8>)>(
   symbol: 'mpv_command_string',

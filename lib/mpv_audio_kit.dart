@@ -30,6 +30,10 @@
 /// ```
 library;
 
+export 'src/analysis/player_analysis.dart'
+    show PlayerAnalysis, SampleRange, TrackSamples, WaveformSlice;
+export 'src/analysis/track_analysis.dart'
+    show AnalysisRequest, EnergyCurve, SilentRange, TrackAnalysis;
 export 'src/dsp/band_processor.dart' show BandProcessor;
 export 'src/effects/impulse_response.dart'
     show

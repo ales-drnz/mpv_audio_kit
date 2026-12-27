@@ -20,6 +20,7 @@ final Map<String, Stream<Object?> Function(PlayerStream s)> playerStreams = {
   'seekCompleted': (s) => s.seekCompleted,
   'duration': (s) => s.duration,
   'durationEstimated': (s) => s.durationEstimated,
+  'live': (s) => s.live,
   'volume': (s) => s.volume,
   'rate': (s) => s.rate,
   'pitch': (s) => s.pitch,

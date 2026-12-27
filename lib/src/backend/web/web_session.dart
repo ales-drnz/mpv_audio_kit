@@ -12,6 +12,7 @@ import '../../internals/event_decoder.dart';
 import '../../internals/event_logic.dart';
 import '../../internals/event_sequencer.dart';
 import '../../internals/libmpv_requirements.dart';
+import '../../internals/mpv_requests.dart' show MpvQuery;
 import '../../mpv_constants.dart';
 import '../mpv_session.dart';
 import 'mpv_module.dart';
@@ -407,6 +408,9 @@ final class WebSession implements MpvSession {
 
   @override
   Future<(int, Object?)> command(List<String> args) => _client.command(args);
+
+  @override
+  MpvQuery query(List<String> args) => _client.query(args);
 
   @override
   Future<(int, Object?)> getProperty(String name, int format) =>

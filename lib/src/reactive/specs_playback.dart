@@ -44,6 +44,12 @@ List<MpvPropertySpec<Object?>> _playbackSpecs(
     unavailable: (s) => hint.estimated = false,
     reduce: (v, s) => hint.apply(s),
   ),
+  MpvPropertySpec<bool>.flag(
+    name: 'source-live',
+    reactive: r.live,
+    parse: _identityBool,
+    reduce: (v, s) => s.copyWith(live: v),
+  ),
   MpvPropertySpec<Duration>.double(
     name: 'demuxer-cache-time',
     reactive: r.buffer,

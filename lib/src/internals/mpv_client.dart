@@ -34,6 +34,10 @@ final class MpvClient implements MpvRequests {
   final ReplyTracker _reads = ReplyTracker(
     drained: (MpvError.mpvErrorGeneric, null),
   );
+  final ReplyTracker _queries = ReplyTracker(
+    drained: (MpvError.mpvErrorGeneric, null),
+    firstId: ReplyTracker.firstQueryId,
+  );
   bool _closed = false;
 
   /// Whether [close] was called: no request reaches libmpv any more, and
@@ -56,7 +60,7 @@ final class MpvClient implements MpvRequests {
           v.cast(),
         );
       }),
-    ).then((reply) => reply.$1);
+    ).$2.then((reply) => reply.$1);
   }
 
   /// The node tree is built in an [Arena], and mpv deep-copies it before
@@ -79,24 +83,40 @@ final class MpvClient implements MpvRequests {
           node.cast(),
         );
       }),
-    ).then((reply) => reply.$1);
+    ).$2.then((reply) => reply.$1);
   }
 
   @override
   Future<(int, Object?)> command(List<String> args) {
     if (_closed) return Future.value((MpvError.mpvErrorSuccess, null));
-    return _send(
-      _writes,
-      (id) => using((arena) {
-        final arr = arena<Pointer<Utf8>>(args.length + 1);
-        for (var i = 0; i < args.length; i++) {
-          arr[i] = args[i].toNativeUtf8(allocator: arena);
-        }
-        arr[args.length] = nullptr;
-        return _lib.mpvCommandAsync(_handle, id, arr);
-      }),
+    return _send(_writes, (id) => _enqueue(id, args)).$2;
+  }
+
+  @override
+  MpvQuery query(List<String> args) {
+    if (_closed) {
+      return (
+        reply: Future.value((MpvError.mpvErrorGeneric, null)),
+        abort: () {},
+      );
+    }
+    final (id, reply) = _send(_queries, (id) => _enqueue(id, args));
+    return (
+      reply: reply,
+      abort: () {
+        if (!_closed) _lib.mpvAbortAsyncCommand(_handle, id);
+      },
     );
   }
+
+  int _enqueue(int id, List<String> args) => using((arena) {
+    final arr = arena<Pointer<Utf8>>(args.length + 1);
+    for (var i = 0; i < args.length; i++) {
+      arr[i] = args[i].toNativeUtf8(allocator: arena);
+    }
+    arr[args.length] = nullptr;
+    return _lib.mpvCommandAsync(_handle, id, arr);
+  });
 
   @override
   Future<(int, Object?)> getProperty(String name, int format) {
@@ -111,12 +131,16 @@ final class MpvClient implements MpvRequests {
           format,
         ),
       ),
-    );
+    ).$2;
   }
 
-  /// Resolves the write or command [id] with its reply.
+  /// Resolves the write, command or query [id] with its reply.
   void onReply(int id, int error, Object? result) =>
-      _writes.complete(id, error, result);
+      (id >= ReplyTracker.firstQueryId ? _queries : _writes).complete(
+        id,
+        error,
+        result,
+      );
 
   /// Resolves the read [id] with its reply.
   void onGetReply(int id, int error, Object? value) =>
@@ -132,6 +156,7 @@ final class MpvClient implements MpvRequests {
     _closed = true;
     _writes.drain();
     _reads.drain();
+    _queries.drain();
   }
 
   @override
@@ -161,7 +186,7 @@ final class MpvClient implements MpvRequests {
     if (rc < 0) debugLog('mpv_audio_kit: log level $level refused: rc=$rc');
   }
 
-  Future<(int, Object?)> _send(
+  (int, Future<(int, Object?)>) _send(
     ReplyTracker tracker,
     int Function(int id) enqueue,
   ) {
@@ -177,7 +202,7 @@ final class MpvClient implements MpvRequests {
     // Rejected client-side (a parse error, a full reply queue): no reply
     // will come.
     if (rc < 0) tracker.reject(id, rc);
-    return reply;
+    return (id, reply);
   }
 }
 

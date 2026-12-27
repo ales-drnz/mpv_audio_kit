@@ -134,3 +134,54 @@ final class MediaSessionException extends PlayerException {
   @override
   String toString() => 'MediaSessionException(${reason.name}): $message';
 }
+
+/// Why the samples of a track cannot be read.
+///
+/// The constants are the reasons this version knows. A later one can add
+/// others, so a `switch` over them needs a default.
+///
+/// {@category Visualizer and analysis}
+final class SamplesUnavailableReason {
+  const SamplesUnavailableReason._(this.name);
+
+  /// No track is loaded, or it has no audio.
+  static const noTrack = SamplesUnavailableReason._('noTrack');
+
+  /// The source cannot be opened a second time: a live stream, HLS or DASH,
+  /// an address that does not seek, a `PcmSource`.
+  static const notReopenable = SamplesUnavailableReason._('notReopenable');
+
+  /// The audio that plays comes from a file of its own, added to the entry.
+  static const externalAudio = SamplesUnavailableReason._('externalAudio');
+
+  /// Too many tracks are open: close one first.
+  static const tooManyOpen = SamplesUnavailableReason._('tooManyOpen');
+
+  /// The file of the track ended, or its entry left the playlist.
+  static const trackGone = SamplesUnavailableReason._('trackGone');
+
+  /// The source did not open or stopped being readable: a file that is not
+  /// there, a refused request, a connection that dropped.
+  static const unreadable = SamplesUnavailableReason._('unreadable');
+
+  /// The name of the constant.
+  final String name;
+
+  @override
+  String toString() => 'SamplesUnavailableReason.$name';
+}
+
+/// The samples of a track cannot be read or measured: see
+/// [PlayerAnalysis].
+///
+/// {@category Visualizer and analysis}
+final class SamplesUnavailableException extends PlayerException {
+  /// Creates the exception for [reason].
+  const SamplesUnavailableException(this.reason);
+
+  /// Why.
+  final SamplesUnavailableReason reason;
+
+  @override
+  String toString() => 'SamplesUnavailableException(${reason.name})';
+}

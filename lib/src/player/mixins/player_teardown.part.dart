@@ -8,7 +8,7 @@ part of '../player.dart';
 /// place: the steps before the first await (refuse new calls, continue the
 /// pending hooks, end the live sources), the release of the OS media
 /// session, then the core, the pipelines and the streams.
-mixin _TeardownModule on _PlayerBase, _MediaSessionModule {
+mixin _TeardownModule on _PlayerBase, _AnalysisModule, _MediaSessionModule {
   @override
   Future<void> _disposeImpl() async {
     // New calls are refused from the first line, as the teardown order
@@ -26,6 +26,7 @@ mixin _TeardownModule on _PlayerBase, _MediaSessionModule {
     for (final (mpvId, name) in _hooks.takeAll()) {
       _continueMpvHook(mpvId, name);
     }
+    _analysis.dispose();
     // An attempt of the recovery would only find the player gone; its
     // timer goes now.
     _recovery.dispose();
@@ -67,8 +68,7 @@ mixin _TeardownModule on _PlayerBase, _MediaSessionModule {
       unawaited(_calls.command(['quit']));
       _session.requestStop();
       // The taps after the quit: their streams are the app's own, and
-      // nothing a listener does may keep mpv alive. The analyzer-taps write
-      // still reaches the core, which serves it before the destroy below.
+      // nothing a listener does may keep mpv alive.
       await _filterTapPipeline.dispose();
       final exited = await _session.stop();
       // A registerHook may still be running mpv_hook_add against this

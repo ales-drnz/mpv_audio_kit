@@ -104,6 +104,27 @@ base class FakeMpv implements MpvRequests {
     return _reply(commandReply(args));
   }
 
+  /// The queries sent, answered by [queryReply], and which were aborted.
+  final List<List<String>> queries = [];
+
+  /// The indices in [queries] of those stopped.
+  final List<int> aborted = [];
+
+  /// The reply of a query: refused unless the test says otherwise.
+  FutureOr<(int, Object?)> Function(List<String> args) queryReply = (_) =>
+      (MpvError.mpvErrorInvalidParameter, null);
+
+  @override
+  MpvQuery query(List<String> args) {
+    requests.add('query ${args.join(' ')}');
+    final index = queries.length;
+    queries.add(args);
+    return (
+      reply: Future.sync(() => queryReply(args)),
+      abort: () => aborted.add(index),
+    );
+  }
+
   @override
   Future<(int, Object?)> getProperty(String name, int format) {
     requests.add('get $name');

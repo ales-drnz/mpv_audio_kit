@@ -8,7 +8,7 @@ part of '../player.dart';
 /// few the registry does not hold (the playlist, the devices, the
 /// metadata, the cache state and the two loop options) to the custom
 /// node and derived handlers here.
-mixin _PropertiesModule on _PlayerBase {
+mixin _PropertiesModule on _PlayerBase, _AnalysisModule {
   /// The property events of [_dispatchEvent]. The replies were completed
   /// before the dispose fence and never reach here.
   void _dispatchPropertyEvent(MpvPropertyEvent event) {
@@ -155,6 +155,7 @@ mixin _PropertiesModule on _PlayerBase {
       // ahead of the playlist notifications): it stays.
       _entries.onPlaylist(raw);
       _recovery.onPlaylist(raw);
+      _onAnalysedPlaylist(raw);
       _mediaCache.prune(
         raw,
         _entries.media.values,

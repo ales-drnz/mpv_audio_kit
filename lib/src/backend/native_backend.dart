@@ -163,7 +163,7 @@ final class _NativeSession implements MpvSession, MpvHookContinueOffMain {
 
   @override
   void onReply(int id, int error, Object? result) =>
-      _client.onReply(id, error, result);
+      _client.onReply(id, error, materializeBytes(result));
 
   @override
   void onGetReply(int id, int error, Object? value) =>
@@ -277,6 +277,9 @@ final class _NativeSession implements MpvSession, MpvHookContinueOffMain {
 
   @override
   Future<(int, Object?)> command(List<String> args) => _client.command(args);
+
+  @override
+  MpvQuery query(List<String> args) => _client.query(args);
 
   @override
   Future<(int, Object?)> getProperty(String name, int format) =>

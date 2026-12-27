@@ -88,6 +88,11 @@ final class OpenedMpvLibrary implements MpvLibrary {
             Int32 Function(Pointer<MpvHandle>, Uint64, Pointer<Pointer<Utf8>>),
             int Function(Pointer<MpvHandle>, int, Pointer<Pointer<Utf8>>)
           >('mpv_command_async'),
+      _mpvAbortAsyncCommand = lib
+          .lookupFunction<
+            Void Function(Pointer<MpvHandle>, Uint64),
+            void Function(Pointer<MpvHandle>, int)
+          >('mpv_abort_async_command'),
       _mpvCommandString = lib
           .lookupFunction<
             Int32 Function(Pointer<MpvHandle>, Pointer<Utf8>),
@@ -162,6 +167,7 @@ final class OpenedMpvLibrary implements MpvLibrary {
 
   final int Function(Pointer<MpvHandle>, int, Pointer<Pointer<Utf8>>)
   _mpvCommandAsync;
+  final void Function(Pointer<MpvHandle>, int) _mpvAbortAsyncCommand;
 
   final int Function(Pointer<MpvHandle>, Pointer<Utf8>) _mpvCommandString;
 
@@ -245,6 +251,10 @@ final class OpenedMpvLibrary implements MpvLibrary {
     int replyUserdata,
     Pointer<Pointer<Utf8>> args,
   ) => _mpvCommandAsync(ctx, replyUserdata, args);
+
+  @override
+  void mpvAbortAsyncCommand(Pointer<MpvHandle> ctx, int replyUserdata) =>
+      _mpvAbortAsyncCommand(ctx, replyUserdata);
 
   @override
   int mpvCommandString(Pointer<MpvHandle> ctx, Pointer<Utf8> args) =>

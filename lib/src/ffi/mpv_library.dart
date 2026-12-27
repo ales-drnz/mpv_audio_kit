@@ -135,6 +135,10 @@ abstract interface class MpvLibrary {
     Pointer<Pointer<Utf8>> args,
   );
 
+  /// `mpv_abort_async_command`: asks the asynchronous commands tagged with
+  /// [replyUserdata] to stop. Takes no lock of the core; each still replies.
+  void mpvAbortAsyncCommand(Pointer<MpvHandle> ctx, int replyUserdata);
+
   /// `mpv_command_string`: runs a command from a single command-line
   /// string.
   int mpvCommandString(Pointer<MpvHandle> ctx, Pointer<Utf8> args);

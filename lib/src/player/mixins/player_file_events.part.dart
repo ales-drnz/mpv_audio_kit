@@ -8,7 +8,7 @@ part of '../player.dart';
 /// (position, chapters, embedded cover, source path, playlist),
 /// PLAYBACK_RESTART, END_FILE and the end-of-content reads taken by the
 /// event isolate.
-mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
+mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
   /// MPV_EVENT_PLAYBACK_RESTART at [timePos].
   void _onPlaybackRestart(double? timePos) {
     // A restart is a seek that landed: it left the park, even when
@@ -129,6 +129,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       _waveformPipeline.reset(sameFile: samePath);
       // The offline loudness scan rides the same native decode pass.
       _loudnessScanPipeline.reset(sameFile: samePath);
+      _onAnalysedFile();
     }
   }
 
@@ -147,6 +148,7 @@ mixin _FileEventsModule on _PlayerBase, _PropertiesModule {
       :openRetryAfter,
     ) = ended;
     final media = _entries.onEndFile(entryId);
+    _analysis.onEndFile();
     _releaseSettled();
     final outcome = reduceEndFile(
       reason: reason,

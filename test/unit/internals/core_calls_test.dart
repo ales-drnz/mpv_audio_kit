@@ -351,6 +351,8 @@ final class _OffMainMpv implements MpvHookContinueOffMain {
   @override
   Future<(int, Object?)> command(List<String> args) => _mpv.command(args);
   @override
+  MpvQuery query(List<String> args) => _mpv.query(args);
+  @override
   Future<(int, Object?)> getProperty(String name, int format) =>
       _mpv.getProperty(name, format);
   @override

@@ -14,18 +14,22 @@ import 'package:meta/meta.dart';
 /// tracker's lifetime (a Dart int does not wrap).
 class ReplyTracker {
   /// Creates a tracker whose [drain] resolves every pending request with
-  /// [drained].
-  ReplyTracker({required this.drained});
+  /// [drained], and whose ids start at [firstId].
+  ReplyTracker({required this.drained, int firstId = 1}) : _nextId = firstId;
 
   /// What [drain] resolves a pending request with.
   final (int, Object?) drained;
 
-  int _nextId = 1;
+  int _nextId;
   final Map<int, Completer<(int, Object?)>> _pending = {};
 
   /// Whether any request is still waiting for its reply.
   @visibleForTesting
   bool get hasPending => _pending.isNotEmpty;
+
+  /// The first id of the queries, far past those of the writes: both reply
+  /// with the same event.
+  static const int firstQueryId = 0x10000000000;
 
   /// Starts a request: returns its id and the future its reply resolves.
   (int, Future<(int, Object?)>) open() {

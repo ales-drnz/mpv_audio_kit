@@ -110,6 +110,10 @@ final class CoreCalls {
     return _mpv.command(args);
   }
 
+  /// Runs command [args], which only reads and may take seconds: see
+  /// [MpvRequests.query].
+  MpvQuery query(List<String> args) => _mpv.query(args);
+
   /// Whether [args] can move the indices of the playlist entries: every
   /// command that removes, moves, inserts or reorders them, and a load
   /// that does not append.

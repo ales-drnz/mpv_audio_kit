@@ -108,6 +108,7 @@ interface class PlayerStream {
        position = reactives.position.stream,
        duration = reactives.duration.stream,
        durationEstimated = reactives.durationEstimated.stream,
+       live = reactives.live.stream,
        buffer = reactives.buffer.stream,
        volume = reactives.volume.stream,
        rate = reactives.rate.stream,
@@ -262,8 +263,9 @@ interface class PlayerStream {
   /// `MPV_EVENT_PLAYBACK_RESTART` signal.
   final Stream<void> seekCompleted;
 
-  /// Emits the duration of the current track. Zero when unknown: a live
-  /// stream, nothing loaded, or a track still loading. The entry's
+  /// Emits the duration of the current track. Zero when unknown: nothing
+  /// loaded, or a track still loading. Of a [live] track it is how far the
+  /// cache got, and grows. The entry's
   /// [Media.waveformDurationHint] over a duration estimated from the
   /// bitrate, as [PlaybackState.duration].
   final Stream<Duration> duration;
@@ -271,6 +273,10 @@ interface class PlayerStream {
   /// Emits whether the duration is an estimate from the bitrate, with no
   /// hint to replace it ([PlaybackState.durationEstimated]).
   final Stream<bool> durationEstimated;
+
+  /// Emits whether the track has no end known: a radio, a live HLS or DASH
+  /// stream, a [PcmSource] ([PlaybackState.live]).
+  final Stream<bool> live;
 
   /// Emits the current soft volume in percent (0 to 1000, 100 is unity).
   final Stream<double> volume;
@@ -684,10 +690,6 @@ interface class PlayerStream {
   /// displayed state until playback resumes. When the stream gets its
   /// first listener while paused, that listener receives the last frame
   /// once.
-  ///
-  /// The tap behind [fft] and [pcm] is one per process: with several
-  /// players, the streams of each show the audio the last output wrote,
-  /// also on a player that is paused or stopped.
   final Stream<FftFrame> fft;
 
   /// Real-time raw PCM samples of the audio currently playing through
@@ -717,11 +719,7 @@ interface class PlayerStream {
   /// The tap is **lazy**: the engine activates the matching hook in
   /// the audio chain only while at least one listener is attached,
   /// and tears down on the last cancel. Multiple subscribers to the
-  /// same `(filter, instance, side)` share a single underlying tap. The
-  /// native tap state is one per process: two players tapping the same
-  /// stage read one mixed feed, and at most eight stages are tapped
-  /// across all players. The players of one isolate keep that list
-  /// together. A player in another isolate replaces it with its own.
+  /// same `(filter, instance, side)` share a single underlying tap.
   ///
   /// [filter] names the stage's filter and [instance] which of its
   /// occurrences in [PlayerSettings.audioEffects] (0, the default, for the
@@ -792,21 +790,8 @@ interface class PlayerStream {
   /// the same result.
   ///
   /// **Listener-gated**: the native analyzer runs and the pipeline
-  /// polls only while a listener is attached. With no listener on any
-  /// player, a waveform costs nothing.
-  ///
-  /// **Single active analysis per process.** The background analyzer is a
-  /// process-global singleton: the most recent `open()` wins, so with
-  /// multiple [Player]s alive only the last-loaded file's waveform is
-  /// computed, and the stream of every listening player with a file loaded
-  /// shows it, also when another player loaded that file; a player with
-  /// nothing loaded shows none. While one player listens, the files
-  /// of a player with no listener are decoded too. An envelope that grows
-  /// from playback takes in the audio of every player. This matches the
-  /// single-player-per-app usage this package targets; don't rely on
-  /// concurrent waveforms across players. The analyzer stays on while a
-  /// player of this isolate listens: another player's cancel or dispose
-  /// does not turn it off.
+  /// polls only while a listener is attached. With no listener, a waveform
+  /// costs nothing.
   final Stream<WaveformData?> waveform;
 
   /// Live EBU R128 loudness measurements ([Loudness]: momentary,
@@ -863,14 +848,7 @@ interface class PlayerStream {
   /// with no `null`.
   ///
   /// **Lazy**: the native scan runs only while a listener is
-  /// attached; with no listener on any player it costs nothing. Like the
-  /// [waveform] analyzer, it stays on while a player of this isolate
-  /// listens.
-  ///
-  /// **Single active scan per process**, as for [waveform]: with several
-  /// players the last `open()` wins, and the stream of every listening
-  /// player with a file loaded shows that file. The gain example above
-  /// assumes one player.
+  /// attached; with no listener it costs nothing.
   final Stream<LoudnessScan?> loudnessScan;
 
   // ── Media session ──────────────────────────────────────────────────
