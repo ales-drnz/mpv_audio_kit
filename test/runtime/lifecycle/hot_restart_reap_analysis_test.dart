@@ -16,10 +16,11 @@ import 'package:mpv_audio_kit/src/mpv_bindings.dart';
 import '../../_helpers/setter_test_helpers.dart';
 
 void main() {
-  // The waveform, the loudness scan and the analyzer taps are switched on
-  // and off process-wide in libmpv. A Hot Restart skips the old VM's
-  // dispose, so whatever its listeners armed stayed on for the new VM,
-  // whose players then decoded every file they opened for nobody.
+  // The waveform, the loudness scan and the analyzer taps were switched on
+  // and off process-wide in libmpv up to r34. A Hot Restart skips the old
+  // VM's dispose, so whatever its listeners armed stayed on for the new VM,
+  // whose players then decoded every file they opened for nobody. Now each
+  // core has its own.
   // The cores here stand for the old VM's leaked player and the new one.
   analysisSuite(() {
     late MpvLibrary lib;
@@ -63,30 +64,29 @@ void main() {
       return s;
     });
 
-    test('the reap turns off the analysis the old VM left on', () async {
-      final old = core();
-      set(old, 'waveform-enabled', 'yes');
-      set(old, 'loudness-scan-enabled', 'yes');
-      set(old, 'analyzer-taps', 'eq');
-      expect(get(old, 'analyzer-taps'), 'eq');
+    test(
+      'the new VM starts with no analysis on, whatever the old one left',
+      () async {
+        final old = core();
+        set(old, 'waveform-enabled', 'yes');
+        set(old, 'loudness-scan-enabled', 'yes');
+        set(old, 'analyzer-taps', 'eq');
+        expect(get(old, 'analyzer-taps'), 'eq');
 
-      // The new VM's first player comes up while the reap waits to destroy.
-      final reaping = reapOrphanedHandles(lib, [
-        old,
-      ], delay: const Duration(milliseconds: 200));
-      final fresh = core();
-      try {
-        expect(get(fresh, 'waveform-enabled'), 'no');
-        expect(get(fresh, 'loudness-scan-enabled'), 'no');
-        expect(get(fresh, 'analyzer-taps'), anyOf(isNull, isEmpty));
-      } finally {
-        await reaping;
-        // Process-wide: leave them off for the next test of this process.
-        set(fresh, 'loudness-scan-enabled', 'no');
-        set(fresh, 'waveform-enabled', 'no');
-        set(fresh, 'analyzer-taps', '');
-        lib.mpvTerminateDestroy(fresh);
-      }
-    });
+        // The new VM's first player comes up while the reap waits to destroy.
+        final reaping = reapOrphanedHandles(lib, [
+          old,
+        ], delay: const Duration(milliseconds: 200));
+        final fresh = core();
+        try {
+          expect(get(fresh, 'waveform-enabled'), 'no');
+          expect(get(fresh, 'loudness-scan-enabled'), 'no');
+          expect(get(fresh, 'analyzer-taps'), anyOf(isNull, isEmpty));
+        } finally {
+          await reaping;
+          lib.mpvTerminateDestroy(fresh);
+        }
+      },
+    );
   });
 }

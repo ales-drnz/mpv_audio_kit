@@ -15,7 +15,6 @@ import 'dart:js_interop_unsafe';
 
 import 'package:meta/meta.dart';
 
-import '../../internals/analysis_commands.dart';
 import 'mpv_module.dart';
 
 @JS('globalThis')
@@ -68,9 +67,8 @@ void Function(int handle)? debugWebReapTrace;
 ///
 /// The cores the record holds belong to the program a Hot Restart replaced:
 /// with [reap] they are destroyed first, on the instance that runs them,
-/// with what that program left on: the analysis switches (per module, like
-/// libmpv's per process), the live PCM sources, the webaudio output's
-/// AudioContext. Without [reap] they are left alone.
+/// with what that program left on: the live PCM sources, the webaudio
+/// output's AudioContext. Without [reap] they are left alone.
 @internal
 void registerModule(String url, MpvModule module, {required bool reap}) {
   final previous = _record;
@@ -110,9 +108,6 @@ void _reap(MpvModule m, List<_Core> cores, {required bool closeOutput}) {
     try {
       m.detachWakeup(core.reads, core.readsBridge);
       m.detachWakeup(core.handle, core.handleBridge);
-      for (final command in analysisOffCommands) {
-        m.withStrings([command], (p) => c.mpvCommandString(core.handle, p[0]));
-      }
       c.mpvDestroy(core.reads);
       c.mpvTerminateDestroy(core.handle);
     } catch (_) {}

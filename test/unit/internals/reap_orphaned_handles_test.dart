@@ -38,7 +38,6 @@ void main() {
           spy,
           [h1, h2],
           delay: Duration.zero,
-          stopAnalysis: false,
           destroy: spy.destroy,
         );
 
@@ -62,7 +61,6 @@ void main() {
         spy,
         [h],
         delay: const Duration(milliseconds: 50),
-        stopAnalysis: false,
         destroy: spy.destroy,
       );
 
@@ -100,56 +98,8 @@ void main() {
 
       // Every command was attempted (best-effort, swallowed), and both
       // handles were still destroyed.
-      expect(spy.commandStringCalls, 8);
+      expect(spy.commandStringCalls, 2);
       expect(spy.terminateDestroyCalls, 2);
-    });
-
-    // The waveform, the loudness scan and the analyzer taps are switched
-    // process-wide in libmpv, and the previous VM never ran the dispose
-    // that turns them off. The loudness scan goes off first: the
-    // waveform off restarts a running pass for a scan still on.
-    test(
-      'turns the analysis off before each quit, before any destroy',
-      () async {
-        final spy = _SpyMpvLibrary();
-        final h1 = Pointer<MpvHandle>.fromAddress(0x31);
-        final h2 = Pointer<MpvHandle>.fromAddress(0x32);
-
-        final reaping = reapOrphanedHandles(
-          spy,
-          [h1, h2],
-          delay: const Duration(milliseconds: 50),
-          destroy: spy.destroy,
-        );
-        // All of it runs before the first await, so before the new VM's
-        // first player can exist.
-        List<String> phase1(Pointer<MpvHandle> h) => [
-          'set loudness-scan-enabled no:${h.address}',
-          'set waveform-enabled no:${h.address}',
-          'set analyzer-taps "":${h.address}',
-          'quit:${h.address}',
-        ];
-        expect(spy.events, [...phase1(h1), ...phase1(h2)]);
-
-        await reaping;
-        expect(spy.events.skip(8), [
-          'terminate:${h1.address}',
-          'terminate:${h2.address}',
-        ]);
-      },
-    );
-
-    test('without stopAnalysis only quits', () async {
-      final spy = _SpyMpvLibrary();
-      final h = Pointer<MpvHandle>.fromAddress(0x41);
-      await reapOrphanedHandles(
-        spy,
-        [h],
-        delay: Duration.zero,
-        stopAnalysis: false,
-        destroy: spy.destroy,
-      );
-      expect(spy.events, ['quit:${h.address}', 'terminate:${h.address}']);
     });
 
     test('empty reference list is a no-op', () async {

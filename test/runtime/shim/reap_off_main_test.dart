@@ -67,7 +67,7 @@ void main() {
         final start = sw.elapsed;
         await reapOrphanedHandles(lib, [
           orphan,
-        ], stopAnalysis: false).timeout(const Duration(seconds: 20));
+        ]).timeout(const Duration(seconds: 20));
         took = sw.elapsed - start;
         await Future<void>.delayed(const Duration(milliseconds: 50));
       } finally {

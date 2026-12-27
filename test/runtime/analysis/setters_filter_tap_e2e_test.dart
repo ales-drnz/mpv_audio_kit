@@ -143,7 +143,8 @@ void main() {
       test(
         'a second player taps a stage and goes, the first keeps its tap',
         () async {
-          // analyzer-taps is one list per process, replaced by each write.
+          // analyzer-taps is a list per player: up to r34 it was one for the
+          // process, replaced by each write.
           final a = await buildPlayer();
           final b = await buildPlayer();
           var bGone = false;
@@ -169,8 +170,8 @@ void main() {
                 return waitUntil(() => frames > from + 2, reason: reason);
               }
 
-              Future<void> listed(String csv) => waitUntil(
-                () async => await a.getRawProperty('analyzer-taps') == csv,
+              Future<void> listed(Player p, String csv) => waitUntil(
+                () async => await p.getRawProperty('analyzer-taps') == csv,
                 reason: () => 'analyzer-taps is not $csv',
               );
 
@@ -180,7 +181,8 @@ void main() {
                   .listen((_) {});
               await Future<void>.delayed(const Duration(milliseconds: 100));
               await flowing('the tap stopped when the second player tapped');
-              await listed('aek_equalizer_0,aek_bass_0');
+              await listed(a, 'aek_equalizer_0');
+              await listed(b, 'aek_bass_0');
 
               // The second player goes with its listener attached.
               await b.dispose();
@@ -188,7 +190,7 @@ void main() {
               await bass.cancel();
               await Future<void>.delayed(const Duration(milliseconds: 100));
               await flowing('the tap stopped when the second player went');
-              await listed('aek_equalizer_0');
+              await listed(a, 'aek_equalizer_0');
             } finally {
               await eq.cancel();
             }

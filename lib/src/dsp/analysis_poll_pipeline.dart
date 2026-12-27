@@ -9,7 +9,6 @@ import 'package:meta/meta.dart';
 import '../mpv_constants.dart';
 import 'dsp_async_io.dart';
 import 'poll_loop.dart';
-import 'shared_property_writer.dart';
 
 /// The polling shared by the per-file analyses (waveform, loudness scan).
 ///
@@ -19,12 +18,10 @@ import 'shared_property_writer.dart';
 /// timer. On the last cancel the property goes back to `false` and the
 /// timer stops, so an idle analysis costs nothing.
 ///
-/// The enable property is a static of the libmpv process, shared by every
-/// player: it stays on while a pipeline of this isolate holds it, and the
-/// last one to let go (a cancel, or [dispose]) turns it off. A listener
-/// that comes back while the file's result stands gets it from the
-/// player's replay, and the property stays off until the next file
-/// ([reset]): writing it on would decode the whole file again.
+/// Each player's core has its own enable property. A listener that comes
+/// back while the file's result stands gets it from the player's replay,
+/// and the property stays off until the next file ([reset]): writing it on
+/// would decode the whole file again.
 ///
 /// A subclass decodes each poll in [onData]: it [emit]s partial values and
 /// calls [finish] with the final one, which stops polling until the next
@@ -65,13 +62,6 @@ abstract class AnalysisPollPipeline<T extends Object> {
   bool _enabled = false;
   // Whether this pipeline holds the native enable property on.
   bool _nativeOn = false;
-  late final _Switch _switch = _switches.putIfAbsent(
-    _enabledProperty,
-    () => _Switch(_enabledProperty),
-  );
-
-  // The enable properties, one per analysis, by name.
-  static final Map<String, _Switch> _switches = {};
   bool _disposed = false;
   // No file loaded (after [clear]): mpv still holds the last file's
   // analysis, so nothing is polled until the next [reset].
@@ -146,8 +136,7 @@ abstract class AnalysisPollPipeline<T extends Object> {
     if (_disposed) return;
     _disposed = true;
     stopPolling();
-    // The flag outlives this player: left on, the next player in the
-    // process would analyze every file it loads.
+    // The core may take a while to go: a pass that runs stops now.
     _setNative(false);
     if (!_ctrl.isClosed) await _ctrl.close();
   }
@@ -155,21 +144,9 @@ abstract class AnalysisPollPipeline<T extends Object> {
   void _setNative(bool on) {
     if (on == _nativeOn) return;
     _nativeOn = on;
-    final sw = _switch;
-    if (on) {
-      sw.holders++;
-      // Written on every enable, held already or not: on a core with a
-      // file loaded it starts the analysis of that file, so it goes
-      // through this player's core.
-      sw.writer.write(_asyncSet, () => _nativeOn ? 'yes' : null);
-    } else if (--sw.holders == 0) {
-      // Off only when no other player of this isolate holds it.
-      sw.writer.write(
-        _asyncSet,
-        () => sw.holders == 0 ? 'no' : null,
-        anyCore: true,
-      );
-    }
+    // mpv runs the writes of one core in order. A closed core refuses them:
+    // its analysis is gone with it.
+    _asyncSet(_enabledProperty, on ? 'yes' : 'no').ignore();
   }
 
   /// Decodes one reply of the data property, a map.
@@ -259,13 +236,4 @@ abstract class AnalysisPollPipeline<T extends Object> {
       _clearedHeld = false;
     }
   }
-}
-
-/// One enable property: how many pipelines of this isolate hold it on, and
-/// the writer that orders their writes across the players' cores.
-final class _Switch {
-  _Switch(String property) : writer = SharedPropertyWriter(property);
-
-  final SharedPropertyWriter writer;
-  int holders = 0;
 }

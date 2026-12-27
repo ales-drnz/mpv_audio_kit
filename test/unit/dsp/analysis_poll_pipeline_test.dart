@@ -3,10 +3,10 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 
-// The per-file analyses (waveform, loudness scan) drive process-wide native
-// flags: `waveform-enabled` and `loudness-scan-enabled` are statics of the
-// libmpv process, not of one core. These pin the writes the pipelines make
-// against a fake mpv, with no libmpv loaded.
+// The per-file analyses (waveform, loudness scan) drive a native flag of
+// the player's core each: `waveform-enabled` and `loudness-scan-enabled`.
+// These pin the writes the pipelines make against a fake mpv, with no
+// libmpv loaded.
 
 import 'dart:async';
 import 'dart:typed_data';
@@ -328,54 +328,35 @@ void main() {
   });
 
   group('two players', () {
-    test('one player\'s cancel or dispose leaves the other\'s on', () async {
-      final a = _FakeMpv();
-      final b = _FakeMpv();
-      final pa = WaveformPipeline(asyncGet: a.get, asyncSet: a.set);
-      final pb = WaveformPipeline(asyncGet: b.get, asyncSet: b.set);
-      pa.setEnabled(true);
-      pb.setEnabled(true);
-      await _settle();
-      pb.setEnabled(false);
-      pb.setEnabled(true);
-      await pb.dispose();
-      await _settle();
-      expect(a.sets, ['waveform-enabled=yes']);
-      expect(b.sets, ['waveform-enabled=yes', 'waveform-enabled=yes']);
-
-      // The last one to let go turns it off.
-      pa.setEnabled(false);
-      await _settle();
-      expect(a.sets.last, 'waveform-enabled=no');
-      await pa.dispose();
-    });
-
-    test('an enable waits for the other player\'s disable', () async {
-      // B's core is busy: its no must land before A's yes.
-      final reply = Completer<int>();
+    test('each one writes its own flag through its own core', () async {
+      // B's core is busy: A's writes do not wait for it.
       final a = _FakeMpv();
       final bSets = <String>[];
-      final pa = LoudnessScanPipeline(asyncGet: a.get, asyncSet: a.set);
-      final pb = LoudnessScanPipeline(
+      final pa = WaveformPipeline(asyncGet: a.get, asyncSet: a.set);
+      final pb = WaveformPipeline(
         asyncGet: a.get,
         asyncSet: (name, value) {
           bSets.add('$name=$value');
-          return reply.future;
+          return Completer<int>().future;
         },
       );
       pb.setEnabled(true);
-      pb.setEnabled(false);
       pa.setEnabled(true);
-      await _settle();
-      expect(bSets, ['loudness-scan-enabled=yes', 'loudness-scan-enabled=no']);
-      expect(a.sets, isEmpty);
-      reply.complete(0);
-      await _settle();
-      expect(a.sets, ['loudness-scan-enabled=yes']);
-      await pa.dispose();
+      pa.setEnabled(false);
       await pb.dispose();
+      expect(a.sets, ['waveform-enabled=yes', 'waveform-enabled=no']);
+      expect(bSets, ['waveform-enabled=yes', 'waveform-enabled=no']);
+      await pa.dispose();
+    });
+
+    test('a write the core closes on is no error', () async {
+      final p = WaveformPipeline(
+        asyncGet: (name, format) async => (-8, null),
+        asyncSet: (name, value) async => throw StateError('disposed'),
+      );
+      p.setEnabled(true);
+      await p.dispose();
       await _settle();
-      expect(a.sets.last, 'loudness-scan-enabled=no');
     });
   });
 }

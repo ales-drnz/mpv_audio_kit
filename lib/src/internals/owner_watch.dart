@@ -11,11 +11,8 @@ import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
 import '../mpv_bindings.dart';
-import 'analysis_commands.dart';
 import 'debug_log.dart';
 import 'orphan_handle_tracker.dart';
-
-export 'analysis_commands.dart';
 
 /// Stops the players of an isolate that exits without disposing them.
 ///
@@ -104,11 +101,9 @@ void sendCoreCommands(
 
 /// Frees the core of a player whose owner isolate exited without dispose,
 /// from its event isolate once the loop has left `mpv_wait_event`: nobody
-/// else will. The analysis switches go off too: libmpv keeps them per
-/// process, and the listeners that armed them are gone.
+/// else will.
 @internal
 void releaseOrphan(MpvLibrary lib, Pointer<MpvHandle> handle) {
-  sendCoreCommands(lib, handle, analysisOffCommands);
   // A debug build lists the handle for Hot Restart cleanup: the next VM
   // of the process must not free it again.
   OrphanHandleTracker.instance.forget(handle);

@@ -10,7 +10,6 @@ import '../models/pcm_frame.dart';
 import '../mpv_constants.dart';
 import 'dsp_async_io.dart';
 import 'poll_loop.dart';
-import 'shared_property_writer.dart';
 
 /// Upper bound on the channel count reported by the native filter tap.
 ///
@@ -41,8 +40,7 @@ const Duration _kMinPollInterval = Duration(milliseconds: 8);
 ///      comma-separated list of the chain labels currently needed to
 ///      `analyzer-taps`. The C side activates the matching hook in
 ///      `user_wrapper_process` only for those labels, at most
-///      [_kMaxActiveTaps] of them. The list is one per process, so it
-///      holds the labels of every player of this isolate.
+///      [_kMaxActiveTaps] of them.
 ///   2. polls `audio-tap-frames` every 33 ms, or more often when the
 ///      stages run above 96 kHz or play faster than 1x
 ///      ([_followRate]), while at least one
@@ -84,22 +82,15 @@ class FilterTapPipeline {
   // A broadcast controller calls onListen and onCancel only for its first
   // and last listener, so membership is all there is to count.
   final Set<_TapKey> _active = {};
-  // The labels this pipeline adds to [_tapped].
+  // The labels tapped, in the order they were first tapped: a new one never
+  // pushes out one already captured (the C side keeps the first
+  // [_kMaxActiveTaps]).
   final Set<String> _labels = {};
 
-  // analyzer-taps is a static of the libmpv process, and a write replaces
-  // the whole list: every player of this isolate writes the labels of all.
-  // Each label counts the pipelines that tap it, in the order it was first
-  // tapped, so a new label never pushes out one already captured (the C
-  // side keeps the first [_kMaxActiveTaps]).
-  static final Map<String, int> _tapped = {};
   // The list last written, empty as mpv starts. `null` once a write
-  // failed: what the process holds is not known, and the next list is
+  // failed: what the core holds is not known, and the next list is
   // written whatever it is.
-  static String? _written = '';
-  static final SharedPropertyWriter _writer = SharedPropertyWriter(
-    'analyzer-taps',
-  );
+  String? _written = '';
   // The slice last dispatched per (name, side): the ring's write
   // generation (`seq`) and the slice's end (`pts_ns`). Lets the poll loop
   // skip a redundant decode + add() when neither moved (e.g. while paused
@@ -194,59 +185,38 @@ class FilterTapPipeline {
     if (_active.isEmpty) _loop.disarm();
   }
 
-  /// Builds the `analyzer-taps` CSV from the union of every distinct
-  /// chain label with a pre or post listener, in this pipeline and in the
-  /// other players' of this isolate, and pushes it to mpv. The C side
-  /// replaces its active set on every write; an empty CSV disables every
-  /// tap.
-  void _writeActiveList() {
-    final labels = {for (final k in _active) k.name};
-    for (final label in _labels.difference(labels)) {
-      _untap(label);
-    }
-    for (final label in labels.difference(_labels)) {
-      _tapped.update(label, (n) => n + 1, ifAbsent: () => 1);
-    }
-    _labels
-      ..clear()
-      ..addAll(labels);
-    if (_tapped.length > _kMaxActiveTaps) {
-      _warn?.call(
-        '${_tapped.length} stages are tapped; libmpv captures '
-        '$_kMaxActiveTaps at a time, so the others stay silent.',
-      );
-    }
-    _publish();
-  }
-
-  static void _untap(String label) {
-    final n = _tapped[label]! - 1;
-    if (n == 0) {
-      _tapped.remove(label);
-    } else {
-      _tapped[label] = n;
-    }
-  }
-
-  /// Writes the labels of every player, unless mpv has them already (the
-  /// other side of a tapped label leaves the list as it is).
+  /// Writes the `analyzer-taps` CSV, every distinct chain label with a pre
+  /// or post listener, unless mpv has it already (the other side of a
+  /// tapped label leaves the list as it is). The C side replaces its active
+  /// set on every write; an empty CSV disables every tap.
   ///
   /// The list counts as written while its write is in flight, so the same
   /// list is not sent twice. A write that fails (mpv refused it, or the
-  /// core closed on it) leaves the process with a list from before.
-  void _publish() => _writer.write(
-    _asyncSet,
-    () {
-      final csv = _tapped.keys.join(',');
-      if (csv == _written) return null;
-      _written = csv;
-      return csv;
-    },
-    anyCore: true,
-    onFailed: (csv) {
+  /// core closed on it) leaves mpv with a list from before.
+  void _writeActiveList() {
+    final labels = {for (final k in _active) k.name};
+    _labels
+      ..retainAll(labels)
+      ..addAll(labels);
+    if (_labels.length > _kMaxActiveTaps) {
+      _warn?.call(
+        '${_labels.length} stages are tapped; libmpv captures '
+        '$_kMaxActiveTaps at a time, so the others stay silent.',
+      );
+    }
+    final csv = _labels.join(',');
+    if (csv == _written) return;
+    _written = csv;
+    void failed() {
       if (_written == csv) _written = null;
-    },
-  );
+    }
+
+    unawaited(
+      _asyncSet('analyzer-taps', csv).then<void>((rc) {
+        if (rc < 0) failed();
+      }, onError: (Object _) => failed()),
+    );
+  }
 
   void _poll() {
     if (_disposed) return;
@@ -371,12 +341,7 @@ class FilterTapPipeline {
     if (_disposed) return;
     _disposed = true;
     _loop.disarm();
-    // This player's labels leave the list, the other players' stay. The
-    // player disposes the taps after its quit: the core still serves this
-    // write before it is destroyed.
-    _labels.forEach(_untap);
-    _labels.clear();
-    _publish();
+    // Nothing to write: the taps go with the core.
     // Not awaited: the controllers are the app's own subscriptions, and a
     // paused one takes the done only when it resumes, so waiting would
     // hold the player's dispose forever. An active one gets it right after.

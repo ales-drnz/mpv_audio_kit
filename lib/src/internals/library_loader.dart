@@ -41,25 +41,16 @@ const Duration _kOrphanReapDelay = Duration(milliseconds: 500);
 /// isolate still inside the syscall (use-after-free). The default destroys
 /// off the main isolate, which keeps running the new VM meanwhile.
 /// Completes once every handle is destroyed.
-///
-/// With [stopAnalysis], phase 1 first turns off the waveform, the loudness
-/// scan and the analyzer taps. libmpv keeps them per process, not per core,
-/// and the previous VM never ran the dispose that turns them off: left on,
-/// every file the new VM opens is decoded for nobody.
 @internal
 Future<void> reapOrphanedHandles(
   MpvLibrary lib,
   List<Pointer<MpvHandle>> references, {
   Duration delay = _kOrphanReapDelay,
-  bool stopAnalysis = true,
   Future<void> Function(Pointer<MpvHandle> handle) destroy =
       terminateDestroyOffMain,
 }) async {
   for (final ref in references) {
-    sendCoreCommands(lib, ref, [
-      if (stopAnalysis) ...analysisOffCommands,
-      'quit',
-    ]);
+    sendCoreCommands(lib, ref, ['quit']);
   }
 
   await Future<void>.delayed(delay);
@@ -195,14 +186,9 @@ void startNativeBackend({String? libmpv, required bool hotRestartCleanup}) {
       debugLog('$tag cannot reopen libmpv: ${e.message}');
       return;
     }
-    // The analysis switches are process-wide, like the PCM sources below:
-    // only the root isolate a Hot-Restart replaced turns them off.
     _orphansReleased = reapOrphanedHandles(
       lib,
       references,
-      stopAnalysis: releasesPcmSourcesAtInit(
-        restarted: OrphanHandleTracker.instance.restarted,
-      ),
       destroy: (handle) => terminateDestroyOffMain(handle, libraryPath: libmpv),
     );
   });

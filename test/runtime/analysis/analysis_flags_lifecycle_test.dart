@@ -3,9 +3,9 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 
-// The waveform and the loudness scan share one native decode pass and two
-// process-wide flags (`waveform-enabled`, `loudness-scan-enabled`). These
-// pin how the flags follow the listeners across a dispose, a cancel in the
+// The waveform and the loudness scan of a player share one native decode
+// pass, and have a flag each (`waveform-enabled`, `loudness-scan-enabled`).
+// These pin how the flags follow the listeners across a dispose, a cancel in the
 // middle of a scan and a listener that comes back to a finished result.
 
 @TestOn('mac-os || linux || windows')
@@ -58,8 +58,8 @@ void main() {
           await b.getRawProperty('waveform-enabled'),
           'no',
           reason:
-              'the flag is a process static: left on, every file the '
-              'next player opens is decoded for a waveform nobody reads',
+              'left on, every file the next player opens is decoded for '
+              'a waveform nobody reads',
         );
         expect(await b.getRawProperty('loudness-scan-enabled'), 'no');
       } finally {
@@ -192,7 +192,7 @@ void main() {
           );
           await flags('yes');
 
-          // The last listener of the isolate turns them off.
+          // Its own last listener turns them off.
           await aWave.cancel();
           await aScan.cancel();
           await flags('no');
@@ -204,10 +204,9 @@ void main() {
       timeout: const Timeout(Duration(seconds: 60)),
     );
 
-    // The result is one per process: a player that has loaded nothing has
-    // none of its own, and showed the one of another player (on the
-    // Windows runner, of the player the test before disposed: check
-    // 40328562509).
+    // The result was one per process up to r34: a player that had loaded
+    // nothing showed the one of another player (on the Windows runner, of
+    // the player the test before disposed: check 40328562509).
     test('a player with no file loaded shows no analysis of another '
         'player', () async {
       final a = await buildPlayer();
@@ -231,8 +230,8 @@ void main() {
         await aScanned.future.timeout(const Duration(seconds: 10));
         expect(
           ((await b.getRawPropertyNode('waveform-data')) as Map?)?['state'],
-          'ready',
-          reason: 'the result of A is the one of the process',
+          isNot('ready'),
+          reason: 'the result of A is its own',
         );
 
         final waves = <WaveformData?>[];

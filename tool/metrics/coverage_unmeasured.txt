@@ -25,7 +25,6 @@ web lib/src/web/mpv_audio_kit_web.dart
 
 none lib/mpv_audio_kit.dart
 none lib/src/backend/backend.dart
-none lib/src/internals/analysis_commands.dart
 none lib/src/internals/build_mode.dart
 none lib/src/internals/debug_log.dart
 none lib/src/internals/libmpv_release.dart

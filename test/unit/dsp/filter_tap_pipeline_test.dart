@@ -335,16 +335,14 @@ void main() {
     });
   });
 
-  group('two players', () {
-    // analyzer-taps is a static of the libmpv process: each player writes
-    // it through its own core, and a write replaces the whole list.
+  group('the list of the tapped stages', () {
     final sets = <String>[];
-    FilterTapPipeline player(String who, {Future<int>? reply}) =>
+    FilterTapPipeline player(String who, {Future<int> Function()? reply}) =>
         FilterTapPipeline(
           asyncGet: (name, format) async => (-10, null),
           asyncSet: (name, value) {
             sets.add('$who $value');
-            return reply ?? Future.value(0);
+            return reply?.call() ?? Future.value(0);
           },
           pollInterval: const Duration(milliseconds: 5),
         );
@@ -353,25 +351,33 @@ void main() {
 
     setUp(sets.clear);
 
-    test('one player keeps its taps when another taps or goes', () async {
-      final a = player('A');
+    test('each player has its own', () async {
+      // A's core is busy (an audio output opening): B's write goes anyway.
+      final a = player('A', reply: () => Completer<int>().future);
       final b = player('B');
       final eq = a.tapPre('aek_equalizer_0').listen((_) {});
-      await settle();
       final bass = b.tapPost('aek_bass_0').listen((_) {});
-      await settle();
-      expect(sets.last, 'B aek_equalizer_0,aek_bass_0');
+      expect(sets, ['A aek_equalizer_0', 'B aek_bass_0']);
       // B goes with its listener still attached.
       await b.dispose();
-      await settle();
-      expect(sets.last, 'B aek_equalizer_0');
       await bass.cancel();
+      expect(sets, hasLength(2), reason: 'its taps go with its core');
       await eq.cancel();
-      await settle();
       expect(sets.last, 'A ');
       await a.dispose();
-      await settle();
-      expect(sets.last, 'A ', reason: 'nothing left to write');
+    });
+
+    test('a new stage comes after those already tapped', () async {
+      final a = player('A');
+      final eq = a.tapPre('aek_equalizer_0').listen((_) {});
+      final bass = a.tapPre('aek_bass_0').listen((_) {});
+      expect(sets.last, 'A aek_equalizer_0,aek_bass_0');
+      await eq.cancel();
+      final again = a.tapPost('aek_equalizer_0').listen((_) {});
+      expect(sets.last, 'A aek_bass_0,aek_equalizer_0');
+      await bass.cancel();
+      await again.cancel();
+      await a.dispose();
     });
 
     for (final (how, failure) in [
@@ -382,53 +388,19 @@ void main() {
       ),
     ]) {
       test('a write $how is not taken as written', () async {
-        // A's write of the list fails: the process still has the list from
-        // before. B then listens to the same label, and must write it.
-        final a = FilterTapPipeline(
-          asyncGet: (name, format) async => (-10, null),
-          asyncSet: (name, value) {
-            sets.add('A $value');
-            return failure();
-          },
-          pollInterval: const Duration(milliseconds: 5),
-        );
-        final b = player('B');
-        final eq = a.tapPre('aek_equalizer_0').listen((_) {});
+        // The list fails to land: mpv still has the one from before. The
+        // other side of the same stage writes it again.
+        final a = player('A', reply: failure);
+        final pre = a.tapPre('aek_equalizer_0').listen((_) {});
         await settle();
-        expect(sets, ['A aek_equalizer_0']);
-        final same = b.tapPost('aek_equalizer_0').listen((_) {});
+        final post = a.tapPost('aek_equalizer_0').listen((_) {});
+        expect(sets, ['A aek_equalizer_0', 'A aek_equalizer_0']);
         await settle();
-        expect(sets.last, 'B aek_equalizer_0');
-        await eq.cancel();
-        await same.cancel();
-        await settle();
-        expect(sets.last, 'B ');
+        await pre.cancel();
+        await post.cancel();
         await a.dispose();
-        await b.dispose();
-        await settle();
-        expect(sets.last, 'B ', reason: 'nothing left to write');
       });
     }
-
-    test('a write joins the core already writing', () async {
-      // A's core is busy (an audio output opening): B's list must not
-      // land before A's.
-      final reply = Completer<int>();
-      final a = player('A', reply: reply.future);
-      final b = player('B');
-      final eq = a.tapPre('aek_equalizer_0').listen((_) {});
-      final bass = b.tapPost('aek_bass_0').listen((_) {});
-      expect(sets, ['A aek_equalizer_0', 'A aek_equalizer_0,aek_bass_0']);
-      reply.complete(0);
-      await settle();
-      await bass.cancel();
-      expect(sets.last, 'B aek_equalizer_0');
-      await eq.cancel();
-      await a.dispose();
-      await b.dispose();
-      await settle();
-      expect(sets.last, 'A ');
-    });
   });
 }
 
