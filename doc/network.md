@@ -118,6 +118,8 @@ await player.open(Media(
 
 The option on the last lines is for stations that close the connection now and then. Without it, the player thinks that the track has finished. Use it for live streams only, since an ordinary file could start again from the beginning.
 
+`state.playback.live` is true while a station plays, so your app can show it without a seek bar.
+
 `setCache` and `setDemuxer` apply to every track that follows. If your app plays other things too, set them back when the user leaves the radio.
 
 ## Listening offline

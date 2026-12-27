@@ -1,4 +1,6 @@
-The player can show you the sound it plays: a spectrum that moves with the music, the waveform of a whole track, a loudness meter. It can also measure how loud a track is, so that you can play all of them at the same level. Each of these is a stream. The work starts when you listen and stops when you cancel, so an app that uses none of them pays nothing.
+The player can show you the sound it plays: a spectrum that moves with the music, the waveform of a whole track, a loudness meter. It can also read and measure a track before it plays: how loud it is, where it is silent, and its exact samples at any point.
+
+There are two ways in. The streams, such as `stream.fft` and `stream.waveform`, follow what plays. `player.analysis` works on any entry of the playlist, apart from playback. The work starts when you ask for it and stops when you cancel, so an app that uses none of this pays nothing.
 
 ## Drawing a spectrum
 
@@ -151,9 +153,35 @@ player.stream.loudnessScan.listen((scan) async {
 });
 ```
 
-Leave ReplayGain off when you do this, or the two corrections add up. The volume changes when the scan is ready, which can be a moment after the track has started. To avoid that, save the result and set the gain yourself when the same track comes again.
+Leave ReplayGain off when you do this, or the two corrections add up. The volume changes when the scan is ready, which can be a moment after the track has started.
 
-HLS, DASH and live streams cannot be read ahead, so their scan ends with `unavailable`. The [LoudnessScan](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/LoudnessScan-class.html) reference describes the other results, such as the peaks.
+To have the right volume from the first note, measure the next track while this one plays. The player remembers the result, so `watch` has it as soon as the track starts:
+
+```dart
+const target = -18.0; // LUFS
+
+player.analysis.watch().listen((result) async {
+  if (result == null) return; // a new track, not measured yet
+  if (!result.complete && result.unavailable == null) return;
+  final measured = result.loudness?.integrated;
+  final gain = measured == null ? 0.0 : target - measured;
+  await player.setVolumeGain(gain.clamp(-24.0, 6.0));
+});
+
+player.stream.playlist.listen((playlist) async {
+  final next = playlist.index + 1;
+  if (next >= playlist.items.length) return;
+  try {
+    await player.analysis.analyze(next).last;
+  } on SamplesUnavailableException {
+    // A live stream, for example: it plays without a correction.
+  }
+});
+```
+
+Use this in place of `stream.loudnessScan`, not beside it. Over the network it downloads each track once more. [Measuring a track before it plays](#measuring-a-track-before-it-plays) tells what else `analyze` gives you.
+
+HLS, DASH and live streams cannot be read ahead, so the scan of `stream.loudnessScan` ends with `unavailable`. The [LoudnessScan](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/LoudnessScan-class.html) reference describes the other results, such as the peaks.
 
 ## Showing a loudness meter
 
@@ -189,6 +217,8 @@ drawSamples(range.samples, channels: range.channels);
 
 await track.close();
 ```
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/analysis.svg" width="100%" alt="player.analysis.analyze(1) on a test signal of 24 s: its energy ten times a second, three silences, at the start, at 13 s and at the end, and a loudness of -19.9 LUFS. openTrack() then gives the waveform of all of it, of one second, and the exact samples of 10 ms."></picture>
 
 `openTrack(index: 3)` opens another entry of the playlist. Two tracks can be open at a time, so close them when you are done.
 
@@ -238,7 +268,17 @@ try {
 
 A silence is a tenth of a second or more below -60 dB. To show the progress, listen to the stream instead of waiting for `last`. To stop it, cancel the subscription. One track is measured at a time, and a second call waits for the first. If you pause a subscription, it keeps its turn.
 
-`player.analysis.watch()` does the same for the track that plays, and for each one after it:
+With the silences you can skip the quiet seconds some tracks begin with:
+
+```dart
+final result = await player.analysis.analyze(index).last;
+final first = result.silences?.firstOrNull;
+if (first != null && first.start == Duration.zero) {
+  await player.seek(first.end);
+}
+```
+
+Here `index` is the track that plays. `player.analysis.watch()` measures that one without asking for it, and then each one after it:
 
 ```dart
 player.analysis.watch().listen((result) {

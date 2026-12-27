@@ -114,7 +114,7 @@ await player.setReplayGain(const ReplayGainSettings(
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/gain.svg" width="100%" alt="Two curves. ReplayGain, here 4 dB, is held under 1 over the peak of the tag when clip is false. The volume is cubic: 50 is -18.1 dB, 100 is 0 dB, 130 is +6.8 dB. setVolume, ReplayGain and setVolumeGain multiply, and give the output."></picture>
 
-If most of your files have no tags, `LoudnormEffect(i: -16, tp: -1.5)` measures the sound as it plays and adjusts it. It works on anything, radio included, but it also reduces the difference between the loud and the quiet parts of a piece.
+If most of your files have no tags, `LoudnormEffect(i: -16, tp: -1.5)` measures the sound as it plays and adjusts it. It works on anything, radio included, but it also reduces the difference between the loud and the quiet parts of a piece. To keep that difference, measure each track before it plays, as the [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html) guide shows.
 
 ## Rooms, speakers and headphones
 

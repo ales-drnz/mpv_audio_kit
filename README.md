@@ -59,8 +59,8 @@ await player.open(Media('https://example.com/audio.flac'), play: true);
 <tr>
 <td width="50%" valign="top">
 <h3><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/icon_5.svg" width="28" align="absmiddle" alt=""></picture> Spectrum, PCM and loudness</h3>
-<p><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/feature_5.svg" width="100%" alt="Two charts: the 64 bands of stream.fft from 20 Hz to 20 kHz in dB, measured on a test signal, and the waveform of a whole file, peaks with the RMS inside. Two more streams: pcm and loudnessScan"></picture></p>
-<p>Streams of FFT bands and raw samples of what plays, and of the waveform and the loudness of the whole file.</p>
+<p><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/feature_5.svg" width="100%" alt="Two charts: the 64 bands of stream.fft from 20 Hz to 20 kHz in dB, measured on a test signal, and the waveform of a whole file, peaks with the RMS inside. Below, stream.pcm, and player.analysis with loudness, silences and exact samples"></picture></p>
+<p>Streams of FFT bands and raw samples of what plays, and of the waveform and the loudness of the whole file. <code>player.analysis</code> measures a track before it plays.</p>
 </td>
 <td width="50%" valign="top">
 <h3><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/icon_6.svg" width="28" align="absmiddle" alt=""></picture> System media controls</h3>
@@ -152,7 +152,16 @@ player.stream.fft.listen((frame) => paintSpectrum(frame.bands));
 player.stream.waveform.listen(paintWaveform);
 ```
 
-The waveform of the whole file comes from the bytes playback already downloads. Each stream works only while it has a listener. `player.analysis` reads the exact samples of a track, and measures an entry of the playlist before it plays. See [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html).
+The waveform of the whole file comes from the bytes playback already downloads. Each stream works only while it has a listener.
+
+`player.analysis` reads the exact samples of a track at any zoom, and measures any entry of the playlist before it plays:
+
+```dart
+final next = await player.analysis.analyze(1).last;
+print('${next.loudness?.integrated} LUFS, ${next.silences?.length} silences');
+```
+
+See [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html).
 
 ### <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/title_lock.svg" width="28" align="absmiddle" alt=""></picture> Lock screen and media keys
 
@@ -210,7 +219,7 @@ Each platform has its details in [Platforms](https://pub.dev/documentation/mpv_a
 
 ## How it works
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/architecture.svg" width="100%" alt="Player calls libmpv through dart:ffi with asynchronous functions, so no call waits. In libmpv the sound goes from the source to the cache, the decoder, the effects, the volume and the audio driver. Waveform and loudness scan read HTTP files from the cache and open local and SMB files again, tap() reads a stage of the effects, fft and pcm read the sound after the volume. Events and replies come back through one event isolate per player. MediaSession talks to the platform plugin, which drives the system controls"></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/architecture.svg" width="100%" alt="Player calls libmpv through dart:ffi with asynchronous functions, so no call waits. In libmpv the sound goes from the source to the cache, the decoder, the effects, the volume and the audio driver. Waveform and loudness scan read HTTP files from the cache and open local and SMB files again, player.analysis always opens the source by itself, tap() reads a stage of the effects, fft and pcm read the sound after the volume. Events and replies come back through one event isolate per player. MediaSession talks to the platform plugin, which drives the system controls"></picture>
 
 ---
 
@@ -235,7 +244,7 @@ The guides:
 - [State and streams](https://pub.dev/documentation/mpv_audio_kit/latest/topics/State%20and%20streams-topic.html): reading and following the player
 - [Errors and logs](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Errors%20and%20logs-topic.html): typed errors, end of file and logs
 - [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html): the source resolver, mpv hooks and raw properties
-- [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html): spectrum, PCM, waveform and loudness
+- [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html): spectrum, PCM, waveform, loudness, silences and exact samples
 - [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html): lock screen, notification and system controls
 - [Platforms](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Platforms-topic.html): the output, the media session and the features of each platform
 - [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html): serving the page, autoplay and the browser's limits
