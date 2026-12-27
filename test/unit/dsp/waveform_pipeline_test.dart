@@ -5,12 +5,11 @@
 
 // The waveform poll against a fake mpv, with no libmpv loaded.
 
-import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/dsp/waveform_pipeline.dart';
-import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _ticks(int n, Duration tick) =>
     Future<void>.delayed(tick * n + const Duration(milliseconds: 5));

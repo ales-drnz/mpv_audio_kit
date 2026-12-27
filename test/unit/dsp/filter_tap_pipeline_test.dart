@@ -9,9 +9,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/src/dsp/filter_tap_pipeline.dart';
 import 'package:mpv_audio_kit/src/dsp/poll_loop.dart';
-import 'package:flutter_test/flutter_test.dart';
 
 import '../../_helpers/wait_until.dart';
 
