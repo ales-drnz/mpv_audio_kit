@@ -113,6 +113,13 @@ pull requests, and by hand on any branch
   for the same five, and played on Linux, Windows, macOS and the Android
   emulator (`scripts/ci/release_app.sh`).
 
+The tests and the builds are skipped when a complete run already passed on
+the same content with the same libraries. The content is every file but the
+ones of `.github/not-tested.txt` (the documents and the images), and
+`scripts/ci/fingerprint.sh` prints its number. Analyze and Quality run on
+every commit. A run by hand does everything, unless it is started with
+`-f scope=auto`.
+
 Flutter moves in CI with a commit: the stable of every job is the version
 in `.github/flutter-version`. Every action is pinned by its commit and
 every job has a timeout; `test/ci/workflows_test.sh` holds both.

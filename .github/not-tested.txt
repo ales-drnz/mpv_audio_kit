@@ -1,0 +1,18 @@
+# The files no test, no build and no device run reads: a path, or a folder
+# with a slash at its end. A commit that changes these alone keeps the
+# result of the complete run before it (scripts/ci/fingerprint.sh), and only
+# Analyze and Quality run on it again.
+#
+# Everything else counts, a new file too: one left out of this list costs a
+# run, one put here by mistake would cost a check. The jobs that test and
+# build delete these files first (scripts/ci/without_docs.sh), so a test
+# that starts to read one fails on the commit that makes it.
+#
+# The release gate of libmpv-scripts reads this list too.
+CHANGELOG.md
+CONTRIBUTING.md
+MIGRATION.md
+README.md
+doc/
+imgs/
+tool/diagrams/

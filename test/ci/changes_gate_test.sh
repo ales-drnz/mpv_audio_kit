@@ -3,18 +3,22 @@
 # All rights reserved.
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
-# Tests scripts/ci/changes_gate.sh on a scratch git history, with the fake
-# gh of test/ci/bin serving the CI runs of each commit.
+# Tests scripts/ci/changes_gate.sh, fingerprint.sh and without_docs.sh on a
+# scratch git history, with the fake gh of test/ci/bin.
 #
 #   bash test/ci/changes_gate_test.sh
 set -euo pipefail
 source "$(dirname "$0")/harness.sh"
 gate="$repo_root/scripts/ci/changes_gate.sh"
+fingerprint="$repo_root/scripts/ci/fingerprint.sh"
 
 export GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@example.com
 export GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@example.com
 git init -q "$scratch/repo"
 cd "$scratch/repo"
+mkdir -p .github lib tool/codegen
+cp "$repo_root/.github/not-tested.txt" .github/
+echo '{"source": {"run": "77"}}' > tool/codegen/libmpv_manifest.json
 
 commit() { # message, then the files it touches
   local message="$1" file
@@ -28,144 +32,106 @@ commit() { # message, then the files it touches
   git rev-parse HEAD
 }
 
-# c0 the start, c1 code, c2 docs only, c3 code and docs.
-c0="$(commit start lib/a.dart README.md)"
-c1="$(commit code lib/a.dart)"
-c2="$(commit docs CHANGELOG.md doc/guide.md imgs/a.png tool/diagrams/a.py)"
-c3="$(commit mixed lib/a.dart README.md)"
-zero=0000000000000000000000000000000000000000
+# ── The fingerprint ──────────────────────────────────────────────────────────
 
+c1="$(commit code lib/a.dart README.md doc/keep.md)"
+docs="$(commit docs CHANGELOG.md README.md doc/guide.md imgs/a.png tool/diagrams/a.py)"
+print="$("$fingerprint" "$c1")"
+expect_eq "documents and images keep the fingerprint" "$print" "$("$fingerprint" "$docs")"
+
+# Each of these is a commit on top of the docs, and none may keep it.
+other() { # what, command
+  git checkout -q --detach "$docs"
+  eval "$2"
+  local sha
+  sha="$(commit "$1")"
+  expect_eq "$1: another fingerprint" no \
+    "$([[ "$("$fingerprint" "$sha")" == "$print" ]] && echo same || echo no)"
+}
+other "one byte of lib" 'printf x >> lib/a.dart'
+other "a file of lib moved into doc" 'git mv lib/a.dart doc/a.md'
+other "a document moved into lib" 'git mv doc/keep.md lib/keep.md'
+other "the executable bit alone" 'chmod +x lib/a.dart'
+other "a new file nobody listed" 'echo x > NEW.md'
+other "a name that only begins like a listed one" 'echo x > README.md.dart'
+other "a folder that only begins like a listed one" 'mkdir docs; echo x > docs/a.md'
+other "the list itself" 'echo lib/ >> .github/not-tested.txt'
+
+git checkout -q --detach "$c1"
+merge="$(git commit-tree -p "$c1" -p "$docs" -m merge "$c1^{tree}")"
+expect_eq "a merge with the same files keeps it" "$print" "$("$fingerprint" "$merge")"
+
+# ── The gate ─────────────────────────────────────────────────────────────────
+
+code="$(git checkout -q --detach "$docs"; commit "more code" lib/a.dart)"
 # Runs the gate as the changes job does (this run is 500) and prints its
 # code output, or how it failed.
-gate() { # event, base, sha
+gate() { # sha, scope, libmpv run
   local status=0
   : > "$FAKE_GH/output"
-  EVENT="$1" BASE="$2" SHA="$3" RUN_ID=500 REPO=owner/kit \
+  SHA="$1" SCOPE="${2:-auto}" LIBMPV_RUN="${3:-}" RUN_ID=500 REPO=owner/kit \
     GITHUB_OUTPUT="$FAKE_GH/output" "$gate" > "$FAKE_GH/log" 2>&1 || status=$?
-  if (( status )); then
-    echo "exit $status"
-  else
-    sed -n 's/^code=//p' "$FAKE_GH/output"
-  fi
+  if (( status )); then echo "exit $status"; else sed -n 's/^code=//p' "$FAKE_GH/output"; fi
+}
+# A complete run on commit $1: its id, its event, its conclusion, its Build.
+ran() { # sha, id, event, conclusion, build
+  local name conclusion="\"$4\""
+  [[ "$4" == null ]] && conclusion=null
+  name="ci-complete-$("$fingerprint" "$1" | cut -c1-20)-${5:-77}"
+  mkdir -p "$FAKE_GH/artifacts"
+  echo "$2" >> "$FAKE_GH/artifacts/$name"
+  echo "{\"event\":\"$3\",\"status\":\"in_progress\",\"conclusion\":$conclusion}" > "$FAKE_GH/run/$2.json"
 }
 
 new_gh
-expect_eq "a code push runs" true "$(gate push "$c0" "$c1")"
+expect_eq "content never tested runs" true "$(gate "$code")"
+expect_eq "and names what it leaves" "artifact=ci-complete-$("$fingerprint" "$code" | cut -c1-20)-77" \
+  "$(grep '^artifact=' "$FAKE_GH/output")"
 
-new_gh
-expect_eq "a code and docs push runs" true "$(gate push "$c2" "$c3")"
+new_gh; ran "$c1" 400 push success
+expect_eq "documents on a green run are skipped" false "$(gate "$docs")"
+expect_log "and the log names the run" "Run 400 already passed"
+expect_eq "the same commit is too" false "$(gate "$c1")"
+expect_eq "and a merge with the same files" false "$(gate "$merge")"
+expect_eq "code on top of it runs" true "$(gate "$code")"
+expect_eq "a complete run asked for runs" true "$(gate "$docs" full)"
+expect_eq "the same content on another Build runs" true "$(gate "$docs" auto 78)"
 
-new_gh
-runs_of "$c1" 400:push:success
-expect_eq "a docs-only push after a green run is skipped" false "$(gate push "$c1" "$c2")"
-expect_log "and says so" "Only docs changed"
+new_gh; ran "$c1" 400 workflow_dispatch success 78
+expect_eq "a Build given by hand counts for that Build" false "$(gate "$docs" auto 78)"
+expect_eq "and not for the pinned one" true "$(gate "$docs")"
 
-new_gh
-runs_of "$c0" 400:push:cancelled
-expect_eq "a code push after a cancelled run runs" true "$(gate push "$c0" "$c1")"
+for conclusion in failure cancelled null; do
+  new_gh; ran "$c1" 400 push "$conclusion"
+  expect_eq "documents on a run that is $conclusion run" true "$(gate "$docs")"
+  expect_log "and the log says so" "not green (run 400"
+  new_gh; ran "$c1" 400 push success; ran "$docs" 401 push "$conclusion"
+  expect_eq "a newer run that is $conclusion wins over a green one" true "$(gate "$docs")"
+done
+new_gh; ran "$c1" 400 push failure; ran "$c1" 401 push success
+expect_eq "a green run after a red one is enough" false "$(gate "$docs")"
 
-# The diff is measured from the last pushed commit, not the last tested
-# one: docs on top of untested code must not skip the code with them.
-new_gh
-runs_of "$c1" 400:push:cancelled
-expect_eq "a docs-only push after a cancelled run runs" true "$(gate push "$c1" "$c2")"
-expect_log "and says why" "$c1 has no green run"
+new_gh; ran "$c1" 400 pull_request success
+expect_eq "a pull request leaves nothing that counts" true "$(gate "$docs")"
+new_gh; ran "$c1" 400 push success; ran "$c1" 401 pull_request failure
+expect_eq "nor does a red one undo a push" false "$(gate "$docs")"
 
-new_gh
-runs_of "$c1" 400:push:failure 401:push:cancelled
-expect_eq "a docs-only push after a failed run runs" true "$(gate push "$c1" "$c2")"
+new_gh; ran "$c1" 500 push success
+expect_eq "a run does not count for itself" true "$(gate "$c1")"
 
-new_gh
-runs_of "$c1" 400:push:null
-expect_eq "a docs-only push while its parent still runs runs" true \
-  "$(gate push "$c1" "$c2")"
-
-new_gh
-expect_eq "a docs-only push after an untested commit runs" true "$(gate push "$c1" "$c2")"
-
-new_gh
-runs_of "$c1" 400:pull_request:success
-expect_eq "a green pull request run does not test the commit itself" true \
-  "$(gate push "$c1" "$c2")"
-
-new_gh
-runs_of "$c1" 400:workflow_dispatch:success
-expect_eq "a green manual run does" false "$(gate push "$c1" "$c2")"
-
-new_gh
-runs_of "$c1" 400:push:failure
-expect_eq "a pull request with docs only on a red base runs" true \
-  "$(gate pull_request "$c1" "$c2")"
-
-new_gh
-touch "$FAKE_GH/down"
-expect_eq "a docs-only pull request runs when GitHub cannot be asked" true \
-  "$(gate pull_request "$c1" "$c2")"
+new_gh; ran "$c1" 400 push success; touch "$FAKE_GH/down"
+expect_eq "everything runs when GitHub cannot be asked" true "$(gate "$docs")"
 expect_log "with a warning" "::warning::"
 
-new_gh
-expect_eq "a push that opens a branch runs" true "$(gate push "$zero" "$c2")"
+# ── without_docs.sh ──────────────────────────────────────────────────────────
 
-new_gh
-expect_eq "a push after a force push runs" true \
-  "$(gate push 1234567890123456789012345678901234567890 "$c2")"
-
-new_gh
-expect_eq "a manual run runs" true "$(gate workflow_dispatch "" "$c2")"
-expect_eq "without looking for other runs" "" "$(cat "$FAKE_GH/calls")"
-
-new_gh
-runs_of "$c3" 600:push:success 400:pull_request:success
-expect_eq "a pull request with code runs" true "$(gate pull_request "$c1" "$c3")"
-expect_eq "without looking for other runs" "" "$(cat "$FAKE_GH/calls")"
-
-new_gh
-runs_of "$c1" 400:push:success
-expect_eq "a pull request with docs only is skipped" false \
-  "$(gate pull_request "$c1" "$c2")"
-
-new_gh
-runs_of "$c3" 400:push:success
-expect_eq "a commit green on another branch is skipped" false "$(gate push "$c2" "$c3")"
-expect_log "and says so" "already"
-
-new_gh
-runs_of "$c3" 400:push:cancelled
-expect_eq "a commit cancelled on another branch runs" true "$(gate push "$c2" "$c3")"
-
-new_gh
-runs_of "$c3" 400:push:failure
-expect_eq "a commit failed on another branch runs" true "$(gate push "$c2" "$c3")"
-
-# A run still going may yet fail or be cancelled, and nothing would come
-# back to test the commit: only a green run counts.
-new_gh
-runs_of "$c3" 400:push:null 500:push:null
-expect_eq "a commit still running on another branch runs" true "$(gate push "$c2" "$c3")"
-
-new_gh
-runs_of "$c3" 400:push:failure 401:push:success 500:push:null
-expect_eq "a commit green on a rerun is skipped" false "$(gate push "$c2" "$c3")"
-
-new_gh
-runs_of "$c3" 400:pull_request:success
-expect_eq "a green pull request run of the commit does not count" true \
-  "$(gate push "$c2" "$c3")"
-
-new_gh
-runs_of "$c1" 400:push:success
-runs_of "$c2" 450:push:success
-expect_eq "a commit green after a docs-only skip is skipped" false \
-  "$(gate push "$c0" "$c2")"
-
-new_gh
-touch "$FAKE_GH/down"
-expect_eq "a push runs when GitHub cannot be asked" true "$(gate push "$c2" "$c3")"
-expect_log "with a warning" "::warning::"
-
-new_gh
-touch "$FAKE_GH/down"
-expect_eq "a docs-only push runs when GitHub cannot be asked" true \
-  "$(gate push "$c1" "$c2")"
+git checkout -q --detach "$docs"
+mkdir -p scripts/ci
+cp "$repo_root/scripts/ci/without_docs.sh" scripts/ci/
+status=0; CI='' bash scripts/ci/without_docs.sh 2> /dev/null || status=$?
+expect_eq "nothing is deleted off CI" "2 yes" "$status $([[ -f README.md ]] && echo yes || echo no)"
+CI=true bash scripts/ci/without_docs.sh
+expect_eq "on CI the documents go and the rest stays" "lib/a.dart tool/codegen/libmpv_manifest.json" \
+  "$(git ls-files | while read -r f; do [[ -f "$f" ]] && echo "$f"; done | grep -v '^\.' | tr '\n' ' ' | sed 's/ $//')"
 
 finish

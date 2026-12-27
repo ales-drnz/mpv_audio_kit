@@ -45,6 +45,21 @@ expect_eq "a job without a timeout is found" "$scratch/w.yml: without" \
 expect_eq "every job has a timeout-minutes" "" \
   "$(no_timeout .github/workflows/*.yml)"
 
+# The jobs behind the changes gate that keep the documents: a test of theirs
+# could read a file .github/not-tested.txt says nobody reads.
+with_docs() {
+  awk '
+    function flush() { if (gated && !deleted) print job }
+    /^  [A-Za-z0-9_-]+:[ \t]*$/ { flush(); job = $1; sub(/:$/, "", job); gated = deleted = 0 }
+    /^    if: needs\.changes\.outputs\.code == / { gated = 1 }
+    /^      - run: bash scripts\/ci\/without_docs\.sh$/ { deleted = 1 }
+    END { flush() }
+  ' "$1"
+}
+printf 'jobs:\n  a:\n    if: needs.changes.outputs.code == 1\n  b:\n    if: other\n' > "$scratch/d.yml"
+expect_eq "a job that keeps the documents is found" a "$(with_docs "$scratch/d.yml")"
+expect_eq "no job behind the gate of ci.yml keeps them" "" "$(with_docs .github/workflows/ci.yml)"
+
 uses="$(grep -rnE '^\s*(- )?uses:' .github/workflows .github/actions)"
 expect_eq "every action from outside is pinned by its commit, with the version" "" \
   "$(grep -vE 'uses: \./' <<<"$uses" |

@@ -1,4 +1,5 @@
 name: CI
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('CI, Build {0}', inputs.libmpv_scripts_run || 'found by itself') || '' }}
 
 on:
   push:
@@ -10,6 +11,11 @@ on:
         description: libmpv-scripts run whose libmpv-release artifact the jobs bundle (empty for the repository variable, else the Build found by itself)
         type: string
         default: ''
+      scope:
+        description: full tests and builds everything; auto skips what already passed on the same content
+        type: choice
+        options: [full, auto]
+        default: full
 
 # A pull request cancels the run its next push makes stale. Pushes to main
 # and the release branches are never cancelled: each pushed commit has a
@@ -54,18 +60,17 @@ permissions:
 
 jobs:
   # Decides whether the tests and the builds have anything to check. They
-  # are skipped, not left out, so the required checks still report: for a
-  # change to the docs alone (README, CHANGELOG, MIGRATION, imgs, doc,
-  # tool/diagrams) on top of a commit that passed, and for a commit that
-  # already passed on another branch (the same commit pushed to main and to
-  # a release branch runs once). The rules live in
-  # scripts/ci/changes_gate.sh.
+  # are skipped, not left out, so the required checks still report, when a
+  # complete run already passed on the same content with the same libraries:
+  # a change to the documents and images of .github/not-tested.txt alone, a
+  # merge with the same files, the same commit on another branch. The rules
+  # live in scripts/ci/changes_gate.sh. Analyze and Quality always run.
   changes:
     name: Changes
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      code: ${{ steps.gate.outputs.code }}
       # The libmpv-scripts run the jobs bundle, empty for the pinned release.
       libmpv_run: ${{ steps.libmpv.outputs.run }}
     steps:
@@ -73,20 +78,11 @@ jobs:
         with:
           fetch-depth: 0
           filter: blob:none
-      - id: diff
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
-          SHA: ${{ github.sha }}
-          RUN_ID: ${{ github.run_id }}
-          REPO: ${{ github.repository }}
-        run: scripts/ci/changes_gate.sh
       # The libmpv-scripts Build the jobs bundle, if the release they need
-      # is not published: found once here, for every job.
+      # is not published: found once here, for every job. Quality uses it
+      # even when the tests are skipped, for Red by machine.
       - name: libmpv-scripts run
         id: libmpv
-        if: steps.diff.outputs.code == 'true'
         env:
           LIBMPV_SCRIPTS_RUN: ${{ inputs.libmpv_scripts_run || vars.LIBMPV_SCRIPTS_RUN }}
           GH_TOKEN: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
@@ -94,16 +90,36 @@ jobs:
         run: |
           run="$(scripts/ci/resolve_libmpv_run.sh)"
           echo "run=$run" >> "$GITHUB_OUTPUT"
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCOPE: ${{ inputs.scope || 'auto' }}
+          SHA: ${{ github.sha }}
+          LIBMPV_RUN: ${{ steps.libmpv.outputs.run }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: scripts/ci/changes_gate.sh
       # The libmpv the jobs will bundle must be there: one error here
       # instead of each job failing on its own, minutes in.
       - name: Preflight
-        if: steps.diff.outputs.code == 'true'
+        if: steps.gate.outputs.code == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           LIBMPV_SCRIPTS_RUN: ${{ steps.libmpv.outputs.run }}
           LIBMPV_SCRIPTS_TOKEN: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           FORK: ${{ github.event.pull_request.head.repo.fork }}
         run: scripts/ci/preflight.sh
+      # What a later run, and the release gate of libmpv-scripts, find this
+      # one by: its name is the content and the Build. Uploaded before the
+      # tests, so a run that is cut short is seen as one that did not pass.
+      - if: steps.gate.outputs.code == 'true'
+        run: echo "$GITHUB_SHA" > "$RUNNER_TEMP/ci-complete.txt"
+      - if: steps.gate.outputs.code == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.gate.outputs.artifact }}
+          path: ${{ runner.temp }}/ci-complete.txt
+          retention-days: 30
 
   # Flutter comes from .github/actions/flutter in every job: stable is the
   # version of .github/flutter-version, floor the lower bound pubspec.yaml
@@ -256,6 +272,16 @@ jobs:
         run: |
           flutter pub get
           bash test/docs/dartdoc_test.sh
+      # The versions of the dependencies, which git does not hold: the
+      # release gate asks that a light run resolved the ones of the complete
+      # run it stands on.
+      - id: lock
+        run: echo "name=ci-lock-$(sha256sum pubspec.lock | cut -c1-20)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.lock.outputs.name }}
+          path: pubspec.lock
+          retention-days: 30
       - name: Red and green of the fix commits
         id: trailers
         env:
@@ -295,6 +321,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       - uses: ./.github/actions/flutter
         with:
           cache: true
@@ -361,6 +388,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       - uses: ./.github/actions/flutter
         with:
           cache: true
@@ -404,6 +432,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       # No Flutter cache off Linux: the macOS and Windows entries weigh 1.5
       # to 2 GB each and pushed the NDK and Gradle caches out of the 10 GB
       # the repository gets.
@@ -440,6 +469,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       - uses: ./.github/actions/flutter
         with:
           cache: false
@@ -488,6 +518,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       - uses: ./.github/actions/flutter
         with:
           version: floor
@@ -538,6 +569,7 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       # The pubspec too: flutter test --platform chrome builds the hook for
       # the host, which downloads a pinned release not published yet.
       - id: run
@@ -686,6 +718,7 @@ jobs:
               ../scripts/ci/check_apple_frameworks.sh --expect-plugin build/ios/iphonesimulator/Runner.app/Frameworks
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.name == 'Android'
         with:
@@ -878,6 +911,7 @@ jobs:
           - {name: Android, os: ubuntu-24.04, build: apk}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: matrix.name == 'Android'
         with:

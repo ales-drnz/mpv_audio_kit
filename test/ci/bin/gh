@@ -8,7 +8,9 @@
 #   runs/<sha>.json     the ci.yml runs of a commit (none by default); an
 #                       event= in the query keeps only that event, as
 #                       GitHub does
-#   run/<id>.json       a workflow run of another repository (404 by default)
+#   run/<id>.json       a workflow run (404 by default)
+#   artifacts/<name>    the runs that left an artifact of that name, one id
+#                       a line (none by default)
 #   release/<tag>.json  a release (404 by default)
 #   builds.json         the build.yml runs of libmpv-scripts, a JSON array
 #                       newest first (none by default); branch=, event=,
@@ -78,6 +80,10 @@ case "${path%%\?*}" in
       | {total_count: length,
          workflow_runs: .[:(if $per_page == "" then 30 else ($per_page | tonumber) end)]}
     ' <<<"$builds")"
+    ;;
+  repos/*/actions/artifacts)
+    file="$root/artifacts/$(param name)"
+    body="$(cat "$file" 2> /dev/null | jq -s '{artifacts: map({expired: false, workflow_run: {id: .}})}')"
     ;;
   repos/*/actions/runs/*)
     file="$root/run/${path##*/}.json"
