@@ -62,6 +62,22 @@ void main() {
     expect(fake.calls.last, '_mpv_terminate_destroy');
   });
 
+  test('an init that crashed comes out though the module takes no more '
+      'calls', () async {
+    final fake = FakeModule()..aborts = (name, _) => name == '_mak_web_call';
+    final session = WebSession(() async => MpvModule(fake.instance));
+    await expectLater(
+      session.start(_recipe, (_) {}),
+      throwsA(
+        isA<PlayerInitException>().having(
+          (e) => e.message,
+          'message',
+          startsWith('init crashed: '),
+        ),
+      ),
+    );
+  });
+
   group('a core the module refuses', () {
     /// Starts a session on [fake] and returns the exception of the
     /// bring-up.

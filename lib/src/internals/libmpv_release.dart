@@ -12,4 +12,4 @@ const String libmpvRelease = 'r34';
 /// drives: the exports it calls, the struct layout it decodes, the wakeup
 /// bridge and `Module.makWebAudio`. The module states its own at load, and
 /// scripts/update_libmpv.sh refuses a release whose manifest names another.
-const int webModuleAbi = 3;
+const int webModuleAbi = 4;

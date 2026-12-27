@@ -49,7 +49,7 @@ const _beforeAbi = [
 void main() {
   group('checkWebModuleAbi', () {
     test('takes the ABI of the package', () {
-      expect(webModuleAbi, 3);
+      expect(webModuleAbi, 4);
       checkWebModuleAbi(webModuleAbi);
     });
 
@@ -60,7 +60,7 @@ void main() {
           isA<StateError>().having(
             (e) => e.message,
             'message',
-            allOf(contains('has ABI 1'), contains('needs ABI 3')),
+            allOf(contains('has ABI 1'), contains('needs ABI 4')),
           ),
         ),
       );

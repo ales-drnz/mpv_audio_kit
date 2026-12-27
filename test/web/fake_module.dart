@@ -10,11 +10,13 @@
 // malloc that never reuses an address, and every export recorded in
 // [FakeModule.calls].
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
+import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
 import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
 import 'package:mpv_audio_kit/src/internals/struct_layout.dart';
 
@@ -71,10 +73,36 @@ final class FakeModule {
         return 0;
       });
     }
+    // Runs the calls of WebCall at once, and answers later as its thread.
+    _export('_mak_web_call', 3, (args) {
+      final [kind, handle, reads] = args;
+      int run(String name) =>
+          instance.callMethod<JSNumber?>(name.toJS, handle.toJS)?.toDartInt ??
+          0;
+      if (kind == WebCall.destroy.index && reads != 0) {
+        instance.callMethod<JSAny?>('_mpv_destroy'.toJS, reads.toJS);
+      }
+      final result = switch (WebCall.values[kind]) {
+        WebCall.started => 0,
+        WebCall.initialize => run('_mpv_initialize'),
+        WebCall.destroy => run('_mpv_terminate_destroy'),
+      };
+      scheduleMicrotask(
+        () => instance.callMethod<JSAny?>(
+          'onMakWebCall'.toJS,
+          handle.toJS,
+          result.toJS,
+        ),
+      );
+      return 0;
+    });
     // The 64-bit arguments are BigInts, and so is a 64-bit result.
     instance['_mak_pcm_write'] = ((JSAny? id, JSNumber data, JSAny? length) {
       calls.add('_mak_pcm_write');
       return length;
+    }).toJS;
+    instance['_mpv_abort_async_command'] = ((JSNumber ctx, JSAny? id) {
+      aborted.add(bigIntValue(id! as JSBigInt));
     }).toJS;
     instance['_mpv_command_async'] = ((JSNumber ctx, JSAny? id, JSNumber a) {
       calls.add('_mpv_command_async');
@@ -92,6 +120,9 @@ final class FakeModule {
 
   /// The mpv and mak calls so far, each with its arguments.
   final List<(String, List<int>)> arguments = [];
+
+  /// The commands aborted so far, by reply id.
+  final List<int> aborted = [];
 
   /// The pointers freed so far.
   final List<int> freed = [];

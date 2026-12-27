@@ -72,10 +72,11 @@ const Map<String, String> _kWebDefaults = {
 /// player's client alone, so its events wait in mpv's queue as they do
 /// behind the native pump's blocking reads.
 ///
-/// The calls that lock the core (`mpv_initialize`, `mpv_hook_add`,
-/// `mpv_hook_continue`, `mpv_terminate_destroy`) run on the main thread,
-/// where Emscripten waits for the lock with a busy loop; their longest
-/// runs are kept in [webCallMaxMicros].
+/// The calls that wait for other threads of the core (`mpv_initialize`,
+/// `mpv_terminate_destroy`) run on a thread of their own ([WebCall]). The
+/// ones that only lock it (`mpv_hook_add`, `mpv_hook_continue`) run on the
+/// main thread, where Emscripten waits for the lock with a busy loop; their
+/// longest runs are kept in [webCallMaxMicros].
 @internal
 final class WebSession implements MpvSession {
   /// A session over the module [_module] resolves with.
@@ -117,6 +118,8 @@ final class WebSession implements MpvSession {
     final h = timedCall('mpv_create', () => c.mpvCreate());
     if (h == 0) throw const PlayerInitException('mpv_create() returned NULL');
     try {
+      // An option takes the lock that the core's thread gives.
+      await _m.call(WebCall.started, h);
       for (final option in {
         ..._kWebDefaults,
         ...recipe.preInitOptions,
@@ -130,9 +133,9 @@ final class WebSession implements MpvSession {
       if (level != null) {
         _m.withStrings([level], (p) => c.mpvRequestLogMessages(h, p[0]));
       }
-      final rc = timedCall('mpv_initialize', () => c.mpvInitialize(h));
+      final rc = await _m.call(WebCall.initialize, h);
       if (rc < 0) {
-        timedCall('mpv_terminate_destroy', () => c.mpvTerminateDestroy(h));
+        _abandon(h);
         throw PlayerInitException('mpv_initialize() failed: rc=$rc');
       }
       // Synchronous like the native recipe: the core is idle this early.
@@ -168,9 +171,9 @@ final class WebSession implements MpvSession {
     } catch (e, st) {
       // The player gets no core from a failed init, so the one created
       // above is destroyed here or never.
-      if (_reads != 0) c.mpvDestroy(_reads);
+      final reads = _reads;
       _reads = 0;
-      timedCall('mpv_terminate_destroy', () => c.mpvTerminateDestroy(h));
+      _abandon(h, reads: reads);
       Error.throwWithStackTrace(
         PlayerInitException('init crashed: $e', cause: e),
         st,
@@ -353,46 +356,16 @@ final class WebSession implements MpvSession {
     _reads = 0;
     _m.detachWakeup(reads, _readsBridge);
     if (_handleBridge != 0) _m.detachWakeup(h, _handleBridge);
-    await _awaitShutdown(reads, const Duration(seconds: 1));
-    timedCall('mpv_destroy', () => _m.c.mpvDestroy(reads));
-    timedCall('mpv_terminate_destroy', () => _m.c.mpvTerminateDestroy(h));
+    await _m.call(WebCall.destroy, h, reads: reads);
   }
 
-  /// Sends `quit` on the read client and drains its queue, without
-  /// blocking, until mpv's SHUTDOWN, for up to [bound]. The core has then
-  /// ended the file and answered the reads still in flight, and the
-  /// destroys take its lock at once. Without it they waited for that end
-  /// with Emscripten's busy loop on the main thread: a frame or more with
-  /// a heavy filter chain. The player sent `quit` already; a second one is
-  /// harmless, and stands in for it where the player sent none (a module
-  /// of another release).
-  Future<void> _awaitShutdown(int reads, Duration bound) async {
+  /// Destroys the core of an init that failed. Nothing waits for it: a
+  /// module that crashed may never answer, and the failure must come out.
+  void _abandon(int h, {int reads = 0}) {
     try {
-      _m.withStrings(['quit'], (p) {
-        final array = _m.malloc(8);
-        try {
-          _m.setU32(array, p[0]);
-          _m.setU32(array + 4, 0);
-          _m.c.mpvCommandAsync(reads, bigInt(0), array);
-        } finally {
-          _m.free(array);
-        }
-      });
-    } on WebOutOfMemory {
-      // No room for the command: the player's own `quit` ends the core,
-      // or the destroys wait for it.
-    }
-    final waited = Stopwatch()..start();
-    while (waited.elapsed < bound) {
-      var id = _m.i32(_m.c.mpvWaitEvent(reads, 0));
-      for (
-        ;
-        id != MpvEventId.mpvEventNone;
-        id = _m.i32(_m.c.mpvWaitEvent(reads, 0))
-      ) {
-        if (id == MpvEventId.mpvEventShutdown) return;
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 4));
+      _m.call(WebCall.destroy, h, reads: reads).ignore();
+    } on Object catch (_) {
+      // The module takes no more calls: its memory goes with the page.
     }
   }
 

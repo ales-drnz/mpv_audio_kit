@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
 import 'package:mpv_audio_kit/src/backend/web/web_client.dart';
 import 'package:mpv_audio_kit/src/backend/web/web_pcm.dart';
+import 'package:mpv_audio_kit/src/internals/reply_tracker.dart';
 import 'package:mpv_audio_kit/src/mpv_constants.dart';
 import 'package:mpv_audio_kit/src/pcm/pcm_native.dart';
 
@@ -57,6 +58,19 @@ void main() {
     expect(rc, PcmNative.errNoMemory);
     expect(fake.bytes.sublist(0, 32), everyElement(0));
     expect(fake.calls, isNot(contains('_mak_pcm_write')));
+  });
+
+  test('a query is aborted by its own id, and not once closed', () {
+    final fake = FakeModule();
+    final client = WebClient(MpvModule(fake.instance), 1);
+    client.command(['seek', '10']).ignore();
+    client.query(['mak-track-close', '1']).reply.ignore();
+    final second = client.query(['mak-track-open']);
+    second.abort();
+    expect(fake.aborted, [ReplyTracker.firstQueryId + 1]);
+    client.close();
+    second.abort();
+    expect(fake.aborted, hasLength(1));
   });
 
   test('a command resolves with MPV_ERROR_NOMEM, and the writes '

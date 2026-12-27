@@ -33,9 +33,10 @@ JSBigInt bigInt(int value) => _bigInt(value.toJS);
 int bigIntValue(JSBigInt value) => _number(value).toDartInt;
 
 /// The longest run so far of each call that waits for the core on the
-/// main thread (`mpv_initialize`, `mpv_hook_add`, `mpv_hook_continue`,
-/// `mpv_terminate_destroy` and the like), in microseconds, by C name: the
-/// measure behind running them there rather than on a service thread.
+/// main thread (`mpv_hook_add`, `mpv_hook_continue`,
+/// `mpv_set_property_string` and the like), in microseconds, by C name: the
+/// measure behind running them there rather than on a thread of their own,
+/// as [WebCall] does.
 @visibleForTesting
 final Map<String, int> webCallMaxMicros = {};
 
@@ -124,6 +125,8 @@ extension type MpvExports._(JSObject _) implements JSObject {
   external int wakeupAttach(int ctx);
   @JS('_mak_web_wakeup_detach')
   external void wakeupDetach(int bridge);
+  @JS('_mak_web_call')
+  external int webCall(int kind, int handle, int reads);
   @JS('_mak_web_abi_version')
   external int abiVersion();
   @JS('_mak_web_layout')
@@ -190,6 +193,22 @@ extension type MakWebAudio._(JSObject _) implements JSObject {
   external JSObject? get context;
 }
 
+/// The calls that wait for other threads of a core, by their number in
+/// mak_web.c. In a browser a thread can need the main thread's event loop to
+/// start, so a call that waited for it there would freeze the page for good:
+/// these run on a thread of their own ([MpvModule.call]).
+@internal
+enum WebCall {
+  /// The core's thread runs: after `mpv_create`, before any option.
+  started,
+
+  /// `mpv_initialize`.
+  initialize,
+
+  /// `mpv_destroy` of the read client, then `mpv_terminate_destroy`.
+  destroy,
+}
+
 /// One instance of the libmpv module: its exports, its memory, and the
 /// wakeup bridge that calls back into Dart.
 @internal
@@ -218,6 +237,9 @@ final class MpvModule implements CoreMemory {
         _wakeups[h]?.call();
       });
     }).toJS;
+    _m['onMakWebCall'] = ((JSNumber handle, JSNumber result) {
+      _calls.remove(handle.toDartInt)?.complete(result.toDartInt);
+    }).toJS;
   }
 
   /// The module instance, as the factory resolved it.
@@ -229,6 +251,7 @@ final class MpvModule implements CoreMemory {
   final MpvExports _m;
   final Map<int, void Function()> _wakeups = {};
   final Set<int> _scheduled = {};
+  final Map<int, Completer<int>> _calls = {};
 
   /// The exported C functions.
   MpvExports get c => _m;
@@ -244,6 +267,23 @@ final class MpvModule implements CoreMemory {
       values.add(v);
     }
     return values;
+  }
+
+  /// Runs [call] on core [handle], and on its read client [reads] when it
+  /// has one, and completes with its result once it ended. One at a time for
+  /// each core, which nothing else may use meanwhile.
+  Future<int> call(WebCall call, int handle, {int reads = 0}) {
+    final ended = Completer<int>();
+    _calls[handle] = ended;
+    try {
+      if (_m.webCall(call.index, handle, reads) != 0) {
+        throw StateError('${call.name}: the module made no thread');
+      }
+    } catch (_) {
+      _calls.remove(handle);
+      rethrow;
+    }
+    return ended.future;
   }
 
   /// Calls [onWakeup] on the main thread whenever mpv wakes client
