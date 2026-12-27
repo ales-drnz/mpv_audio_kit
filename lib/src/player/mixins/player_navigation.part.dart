@@ -125,6 +125,17 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
       _kept.drop();
       return true;
     }
+    return _leaveWaiting(waiting, target, starts, moved);
+  }
+
+  /// What a kept move that [moved] the kept entry does with entry [waiting],
+  /// which waited for the network.
+  Future<bool?> _leaveWaiting(
+    int waiting,
+    KeptTarget target,
+    int starts,
+    bool? moved,
+  ) async {
     if (moved == null && _recovery.active) {
       return _leaveAttempt(waiting, target);
     }

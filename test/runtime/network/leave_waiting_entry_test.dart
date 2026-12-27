@@ -56,14 +56,16 @@ void main() {
               await waitUntil(
                 () => player.state.network.wait == NetworkWait.none,
               );
-              await Future<void>.delayed(const Duration(milliseconds: 100));
-              expect(
-                (
+              await barrier(player);
+              // A late attempt of the entry it left would move it back.
+              await expectStays(
+                () async => (
                   await player.getRawProperty('playlist-pos'),
                   player.state.playback.playlist.index,
                   player.state.network.wait,
                 ),
-                ('$to', to, NetworkWait.none),
+                equals(('$to', to, NetworkWait.none)),
+                window: const Duration(milliseconds: 100),
                 reason: 'after $gap us',
               );
             } finally {
