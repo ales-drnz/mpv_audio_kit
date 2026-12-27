@@ -55,6 +55,7 @@ static int (*real_mpv_set_property_async)(void *, uint64_t, const char *, int,
                                           void *);
 static int (*real_mpv_get_property_async)(void *, uint64_t, const char *, int);
 static int (*real_mpv_command_async)(void *, uint64_t, const char **);
+static void (*real_mpv_abort_async_command)(void *, uint64_t);
 
 #define RESOLVE(name)                                                        \
   do {                                                                       \
@@ -98,6 +99,7 @@ void mak_shim_configure(const char *real_path, int get_us) {
     RESOLVE(mpv_set_property_async);
     RESOLVE(mpv_get_property_async);
     RESOLVE(mpv_command_async);
+    RESOLVE(mpv_abort_async_command);
   }
   get_delay_us = get_us;
 }
@@ -848,6 +850,10 @@ int mpv_command_async(void *h, uint64_t ud, const char **args) {
   if (defer(h, COMMAND_REPLY, ud, args)) return 0;
   note_request(COMMAND_REPLY, ud, args[0]);
   return real_mpv_command_async(h, ud, args);
+}
+
+void mpv_abort_async_command(void *h, uint64_t ud) {
+  real_mpv_abort_async_command(h, ud);
 }
 
 static void send_request(struct kept_request *r) {
