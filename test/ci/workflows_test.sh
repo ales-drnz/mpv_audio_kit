@@ -60,6 +60,14 @@ printf 'jobs:\n  a:\n    if: needs.changes.outputs.code == 1\n  b:\n    if: othe
 expect_eq "a job that keeps the documents is found" a "$(with_docs "$scratch/d.yml")"
 expect_eq "no job behind the gate of ci.yml keeps them" "" "$(with_docs .github/workflows/ci.yml)"
 
+# Every named step of Analyze and Quality is a check of scripts/prepush.sh,
+# or a line of what that leaves to CI.
+steps="$(sed -n '/^  analyze:/,/^  test-linux:/s/^      - name: //p' .github/workflows/ci.yml)"
+here="$(tr '\n' ' ' < scripts/prepush.sh | sed 's/ # / /g')"
+missing="$(while read -r step; do [[ "$here" == *"$step"* ]] || echo "$step"; done <<<"$steps")"
+expect_eq "Analyze and Quality have steps" yes "$([[ "$(wc -l <<<"$steps")" -gt 8 ]] && echo yes)"
+expect_eq "each of them is in prepush.sh" "" "$missing"
+
 # A Build of libmpv-scripts is downloaded with tries, and checked.
 expect_eq "no workflow downloads a Build without fetch_libs.sh" "" \
   "$(grep -rnE '^[^#]*gh run download' .github || true)"

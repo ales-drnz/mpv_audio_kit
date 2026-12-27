@@ -120,6 +120,9 @@ ones of `.github/not-tested.txt` (the documents and the images), and
 every commit. A run by hand does everything, unless it is started with
 `-f scope=auto`.
 
+Before a push, `scripts/prepush.sh` runs what Analyze and Quality check, on
+half of the cores. `--quick` takes about a minute.
+
 Flutter moves in CI with a commit: the stable of every job is the version
 in `.github/flutter-version`. Every action is pinned by its commit and
 every job has a timeout; `test/ci/workflows_test.sh` holds both.
