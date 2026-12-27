@@ -11,7 +11,7 @@ import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/src/dsp/filter_tap_pipeline.dart';
 import 'package:mpv_audio_kit/src/dsp/poll_loop.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../_helpers/wait_until.dart';
 
@@ -107,7 +107,11 @@ void main() {
     await p.dispose();
   });
 
-  test('no read while the core is idle, the poll comes back after', () async {
+  testWidgets('no read while the core is idle, the poll comes back after', (
+    tester,
+  ) async {
+    // On the clock of the test: on a loaded machine the reads that count
+    // here came at any time.
     // Paused or stopped, the ring and the playback position stand
     // still. A new listener still gets one read, the slice held now.
     var gets = 0;
@@ -126,17 +130,18 @@ void main() {
       await sub.cancel();
       await p.dispose();
     });
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 60));
     expect(gets, 1, reason: 'one read for the new listener, then none');
     p.setIdle(false);
-    await waitUntil(() => gets > 3, reason: 'it polls again');
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(gets, greaterThan(3), reason: 'it polls again');
     // It rests: the reads of restAfter that find nothing new are the last.
     gets = 0;
     p.setIdle(true);
-    final last = PollLoop.restAfter.inMilliseconds ~/ 5;
-    await waitUntil(() => gets >= last, reason: 'it stopped at $gets reads');
+    await tester.pump(PollLoop.restAfter * 2);
+    expect(gets, PollLoop.restAfter.inMilliseconds ~/ 5);
     gets = 0;
-    await Future<void>.delayed(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 60));
     expect(gets, 0, reason: 'idle, it read $gets times');
   });
 

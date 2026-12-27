@@ -10,7 +10,7 @@ import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/dsp/waveform_pipeline.dart';
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _ticks(int n, Duration tick) =>
     Future<void>.delayed(tick * n + const Duration(milliseconds: 5));
@@ -32,7 +32,10 @@ void main() {
     };
 
     for (final state in ['progressive', 'rolling']) {
-      test('$state: an unchanged envelope is emitted once', () async {
+      // On the clock of the test: a loaded machine polled too few times.
+      testWidgets('$state: an unchanged envelope is emitted once', (
+        tester,
+      ) async {
         var current = node(state, 100);
         var gets = 0;
         final p = WaveformPipeline(
@@ -46,21 +49,21 @@ void main() {
         final got = <WaveformData?>[];
         p.stream.listen(got.add);
         p.setEnabled(true);
-        await _ticks(6, const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 65));
         expect(gets, greaterThan(3), reason: 'it keeps polling');
         expect(got.whereType<WaveformData>(), hasLength(1));
 
         // One bin changes in place: a new emission.
         current = node(state, 100);
         (current['max']! as Uint8List).buffer.asFloat32List()[99] = 0.9;
-        await _ticks(3, const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 35));
         final waves = got.whereType<WaveformData>().toList();
         expect(waves, hasLength(2));
         expect(waves.last.max[99], closeTo(0.9, 1e-6));
 
         // It grows: a new emission.
         current = node(state, 101);
-        await _ticks(3, const Duration(milliseconds: 10));
+        await tester.pump(const Duration(milliseconds: 35));
         expect(got.whereType<WaveformData>(), hasLength(3));
         await p.dispose();
       });

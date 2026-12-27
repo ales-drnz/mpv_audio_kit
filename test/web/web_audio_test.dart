@@ -135,15 +135,20 @@ void main() {
       addTearDown(player.dispose);
       await player.ready;
       final before = await _consumed();
-      final clock = Stopwatch()..start();
       await player.open(
         Media(testUrl('fixtures/sine_stereo_1s.flac')),
         play: true,
       );
+      // From the first frame played: the start of the player and of the
+      // output takes as long as the machine lets it.
+      while (await _consumed() == before) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+      final clock = Stopwatch()..start();
       await waitUntil(() => player.state.playback.completed, what: 'the end');
       final seconds = clock.elapsedMilliseconds / 1000;
       expect(player.state.output.currentAo, 'webaudio');
-      expect(seconds, inInclusiveRange(0.9, 3.0));
+      expect(seconds, inInclusiveRange(0.8, 2.0));
       final rate = ((await _context())['sampleRate'] as JSNumber).toDartInt;
       expect(await _consumed() - before, greaterThan(rate * 0.8));
     });
