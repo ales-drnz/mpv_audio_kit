@@ -1,4 +1,4 @@
-## [0.10.0] - 28-12-2026
+## [0.10.0] - 27-12-2026
 
 **Breaking**
 - `SamplesUnavailableException` is a new kind of `PlayerException`, so a `switch` over all of them needs a case for it.
