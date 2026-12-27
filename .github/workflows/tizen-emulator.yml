@@ -130,7 +130,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/libmpv"
           run="$(kit/scripts/ci/resolve_libmpv_run.sh)"
           if [[ -n "$run" ]]; then
-            gh run download "$run" -R ales-drnz/libmpv-scripts -n tizen-x86_64 -D "$RUNNER_TEMP/libmpv"
+            kit/scripts/ci/fetch_libs.sh "$run" tizen-x86_64 "$RUNNER_TEMP/libmpv"
             echo "MAK_LIBMPV_DEFINE=$RUNNER_TEMP/libmpv" >> "$GITHUB_ENV"
           else
             release="libmpv-$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" kit/lib/src/internals/libmpv_release.dart)"

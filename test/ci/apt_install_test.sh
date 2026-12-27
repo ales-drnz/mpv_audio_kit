@@ -28,12 +28,14 @@ printf '#!/usr/bin/env bash\necho "dpkg $*" >> "$FAKE_LOG.dpkg"\n' > "$scratch/d
 chmod +x "$scratch/dpkg"
 
 
-run() { # mode
+run() { # mode, the mirrors
+  printf '%b' "${2-http://cloud/\\tpriority:1\\nhttp://archive/\\tpriority:2\\n}" > "$scratch/mirrors"
   export FAKE_APT="$1" FAKE_LOG="$scratch/log"
   : > "$FAKE_LOG"
   rm -f "$FAKE_LOG.once" "$FAKE_LOG.dpkg"
   status=0
-  out="$(MAK_APT_GET="$fake" MAK_DPKG="$scratch/dpkg" MAK_APT_TRY_SECONDS=2 MAK_APT_PAUSE=0 bash "$script" pkg-a pkg-b 2>&1)" || status=$?
+  out="$(MAK_APT_GET="$fake" MAK_DPKG="$scratch/dpkg" MAK_APT_FIRST_SECONDS=1 MAK_APT_TRY_SECONDS=2 MAK_APT_PAUSE=0 \
+    MAK_APT_MIRRORS="$scratch/mirrors" MAK_SUDO= bash "$script" pkg-a pkg-b 2>&1)" || status=$?
 }
 
 run works
@@ -44,7 +46,10 @@ expect_eq "works: the packages and the timeouts reach apt-get" 1 \
 
 run hangs-once
 expect_eq "a hung update: tried again, exit 0" 0 "$status"
-expect_eq "a hung update: said so" 1 "$(grep -c 'ran past 2 s (try 1 of 3)' <<<"$out")"
+expect_eq "a hung update: said so" 1 "$(grep -c 'ran past 1 s (try 1 of 3)' <<<"$out")"
+expect_eq "a hung update: the mirror of the cloud is left out" "http://archive/" "$(cut -f1 "$scratch/mirrors")"
+run hangs-once 'http://cloud/\tpriority:1\n'
+expect_eq "the only mirror is never left out" "http://cloud/" "$(cut -f1 "$scratch/mirrors")"
 
 run install-fails-once
 expect_eq "an install cut short: dpkg is put back in order before the next try" \

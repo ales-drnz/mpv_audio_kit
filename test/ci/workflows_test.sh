@@ -60,6 +60,12 @@ printf 'jobs:\n  a:\n    if: needs.changes.outputs.code == 1\n  b:\n    if: othe
 expect_eq "a job that keeps the documents is found" a "$(with_docs "$scratch/d.yml")"
 expect_eq "no job behind the gate of ci.yml keeps them" "" "$(with_docs .github/workflows/ci.yml)"
 
+# A Build of libmpv-scripts is downloaded with tries, and checked.
+expect_eq "no workflow downloads a Build without fetch_libs.sh" "" \
+  "$(grep -rnE '^[^#]*gh run download' .github || true)"
+expect_eq "the libmpv of a Build comes through fetch_libs.sh" 4 \
+  "$(grep -rlE 'scripts/ci/fetch_libs\.sh' .github | wc -l | tr -d ' ')"
+
 uses="$(grep -rnE '^\s*(- )?uses:' .github/workflows .github/actions)"
 expect_eq "every action from outside is pinned by its commit, with the version" "" \
   "$(grep -vE 'uses: \./' <<<"$uses" |

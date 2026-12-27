@@ -105,7 +105,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/libmpv"
           run="$(kit/scripts/ci/resolve_libmpv_run.sh)"
           if [[ -n "$run" ]]; then
-            gh run download "$run" -R ales-drnz/libmpv-scripts -n ohos-x86_64 -D "$RUNNER_TEMP/libmpv"
+            kit/scripts/ci/fetch_libs.sh "$run" ohos-x86_64 "$RUNNER_TEMP/libmpv"
           else
             release="libmpv-$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" kit/lib/src/internals/libmpv_release.dart)"
             sha="$(grep -A1 "^  '$asset':" kit/hook/build.dart | grep -oE '[0-9a-f]{64}' || true)"

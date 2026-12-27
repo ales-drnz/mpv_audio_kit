@@ -113,7 +113,7 @@ jobs:
         run: |
           run="$(kit/scripts/ci/resolve_libmpv_run.sh)"
           if [[ -n "$run" ]]; then
-            gh run download "$run" -R ales-drnz/libmpv-scripts -n webos-armv7l -D "$RUNNER_TEMP/libmpv"
+            kit/scripts/ci/fetch_libs.sh "$run" webos-armv7l "$RUNNER_TEMP/libmpv"
             ls -la "$RUNNER_TEMP/libmpv"
             echo "MPV_AUDIO_KIT_LIBMPV=$RUNNER_TEMP/libmpv/libmpv_webos-armv7l.so" >> "$GITHUB_ENV"
           else
