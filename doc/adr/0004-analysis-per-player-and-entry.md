@@ -48,26 +48,48 @@ replace it), or one member with an object of its own.
 
 ## Decision outcome
 
-* **State.** One `mak_core` per core, counted by reference. A detached
-  thread carries the core and the generation together, never a generation
-  alone. Inside it, results are kept by entry: the one that plays and the one
-  asked for next. The wait for the threads at the exit and the registry of
+* **State.** One `mak_core` per core, reached from `mpv_global` and freed
+  after the audio output and the filters. An analysis is an object of its
+  own, counted by reference: its results, their lock and whether it was
+  cancelled. The core points at two of them, the one of the entry that plays
+  and the one asked for next, and a detached thread holds the analysis, never
+  the core. A late result lands in an object nobody reads. The wait for the
+  threads at the exit, the limit on their number and the registry of
   `mak-pcm://` stay of the process.
 * **Samples.** Asynchronous commands. The reader stays open between two
   blocks, and closes with the track, with `close()` or with the player.
+  `openTrack(index:)` reads an entry of the queue too.
 * **Sample N** is the N-th of a decode from the start, without the delay and
   the padding of the encoder. PCM, FLAC, ALAC, WavPack, TTA and MP3 are read
-  with a seek; the other formats from the start, since a seek gives other
-  values in AAC and AC-3. `exact: false` seeks in them too, and says so.
+  with a seek, when the time base of the file tells one sample from the next;
+  the other formats from the start, since a seek gives other values in AAC
+  and AC-3. To go back in those, the reader opens the decoder again: a flush
+  leaves state behind. A broken frame is silence of its length.
+  `exact: false` seeks in every format: the values may differ, the position
+  never does.
+* **One decoder.** The scan, the cache and the reader open it as mpv does,
+  so that they measure what is heard.
 * **An entry before it plays.** `analyze(index)` takes the entry at the index
   when it is called, and stays with it when the playlist changes. It ends
-  when the entry leaves the playlist or the player is disposed. It runs only
-  when the app asks, since over HTTP it is a second download, and never opens
-  again a source that cannot be: a live stream, HLS, DASH, a transcode.
+  when the entry leaves the playlist, when the app stops listening or when
+  the player is disposed. It uses the address the resolver gives, asked for
+  once, and the network options of that entry, never those of the one that
+  plays. It runs only when the app asks, since over HTTP it is a second
+  download, and never opens again a source that cannot be: a live stream,
+  HLS, DASH, a transcode. The result passes on to playback only when the
+  track, the start and the length are the same.
 * **Interface.** One new member, `analysis`, on `PlayerApi`. `PlayerAnalysis`
   and `TrackSamples` are `abstract base` classes whose bodies throw
-  `UnsupportedError`: a method added later breaks no fake that extends them.
-  The results are final classes with optional fields.
+  `UnsupportedError`: a method added later breaks no fake that extends them,
+  while a new parameter does. So `analyze` and `watch` take an
+  `AnalysisRequest`, which says what to measure and can grow, and both are
+  streams, with the progress on the way. The results are final classes with
+  optional fields: null is "not measured". `SamplesUnavailableException` is a
+  `PlayerException`, and its reasons are constants, not an enum, so that a
+  new one breaks no `switch`.
+* **What stays.** `stream.waveform`, `stream.loudnessScan` and
+  `stream.loudnessMeter` keep their place: they follow playback, live streams
+  included.
 
 ### Consequences
 
@@ -78,4 +100,6 @@ replace it), or one member with an object of its own.
   member, and `implements PlayerAnalysis` does not compile: MIGRATION.md.
 * Bad, because `fft` and `pcm` of a player no longer show the output of
   another one, which the documentation told.
+* Bad, because a `switch` over every `PlayerException` needs a new case:
+  MIGRATION.md.
 * Neutral, because a second player on the same file scans it again.
