@@ -13,7 +13,8 @@
 # whose app never attaches ends a minute after the launch (attach_wait), and
 # one that ends before any test started is made again, twice at most. A test
 # that fails, a timeout once tests are running, or a crash of the app before
-# them, fails the job. A file
+# them, fails the job. Every try that is not green leaves the log of the
+# simulator and the crash reports of the app in logs/. A file
 # that never started in three tries gets a second pass on a simulator
 # erased and booted again; still nothing, it is infrastructure, not a
 # result: a line of the summary, which the Summary job of both workflows
@@ -61,6 +62,24 @@ crash_reports() {
   find "${MAK_CRASH_REPORTS:-$HOME/Library/Logs/DiagnosticReports}" \
     -name 'Runner*.ips' -newer "$1" 2> /dev/null || true
 }
+# What a try that was not green leaves, before the app is ended: the log of
+# the simulator and the crash reports, which macOS writes some seconds after
+# the crash. Sets crash.
+keep_evidence() { # the logs' path, without its end
+  local n
+  xcrun simctl spawn "$UDID" log show --last 12m --style compact --predicate 'process == "Runner"' > "$1.sim.log" 2>&1 || true
+  crash=
+  for n in 1 2 3 4 5; do
+    crash=$(crash_reports ../logs/.began)
+    [ -z "$crash" ] || break
+    sleep "${MAK_CRASH_POLL:-3}"
+  done
+  [ -n "$crash" ] || return 0
+  while read -r report; do cp "$report" "$1.$(basename "$report")"; done <<< "$crash"
+  echo "::warning::the app crashed: $(basename "$1").*.ips in the logs"
+}
+# Whether a test began: a progress line past the loading of the file.
+tests_ran() { grep -E '[0-9]+:[0-9]+ \+[0-9]+[^:]*: ' "$1" | grep -qv ': loading '; }
 # One file, three tries at most: sets result.
 run_file() { # file, tag of its logs
   local f=$1 tag=$2 name attempt log rc crash
@@ -84,22 +103,20 @@ run_file() { # file, tag of its logs
     grep -E '[0-9]+:[0-9]+ \+|All tests passed|Some tests failed|No tests ran' "$log" | tail -40 || true
     if [ $rc -eq 0 ]; then result=pass; break; fi
     # 79 is flutter's "no tests found": a file whose tests all
-    # return early off its platform.
-    if [ $rc -eq 79 ] && grep -q 'No tests ran' "$log"; then
+    # return early off its platform. An app that vanishes with a test
+    # running ends with 79 too, and that is a failure.
+    if [ $rc -eq 79 ] && grep -q 'No tests ran' "$log" && ! tests_ran "$log"; then
       echo "::notice::$f has no tests on iOS"; result=skip; break
     fi
+    keep_evidence "../logs/$name.$attempt$tag"
     xcrun simctl terminate "$UDID" com.example.freshapp >/dev/null 2>&1 || true
     xcrun simctl uninstall "$UDID" com.example.freshapp >/dev/null 2>&1 || true
     if [ $rc -eq 142 ]; then
-      xcrun simctl spawn "$UDID" log show --last 12m --style compact --predicate 'process == "Runner"' > "../logs/$name.$attempt$tag.sim.log" 2>&1 || true
-      # Tests running: a progress line past the loading of the file.
-      if grep -E '[0-9]+:[0-9]+ \+[0-9]+[^:]*: ' "$log" | grep -qv ': loading '; then
+      if tests_ran "$log"; then
         echo "::error::$f timed out with tests running"; result=fail; break
       fi
       # An app that crashed never attaches either, and that is a result.
-      crash=$(crash_reports ../logs/.began)
       if [ -n "$crash" ]; then
-        while read -r report; do cp "$report" "../logs/$name.$attempt$tag.$(basename "$report")"; done <<< "$crash"
         echo "::error::$f: the app crashed before its tests started"; result=fail; break
       fi
       echo "::warning::$f timed out before any test started (attempt $attempt)"

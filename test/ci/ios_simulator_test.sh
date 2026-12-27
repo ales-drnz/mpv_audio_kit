@@ -28,6 +28,8 @@ echo '[+1900 ms] VM Service URL on device: http://127.0.0.1:1/'
 case ${what:-pass} in
   pass) echo '00:00 +0: a test'; echo '00:01 +1: All tests passed!' ;;
   fail) echo '00:00 +0: a test'; echo '00:01 +0 -1: Some tests failed.'; exit 1 ;;
+  vanish) echo '00:00 +0: a test'; touch "$FAKE/reports/Runner-$n.ips"; echo 'No tests ran.'; exit 79 ;;
+  none) echo 'No tests ran.'; exit 79 ;;
   slow) echo '00:00 +0: a test'; sleep 4; echo '00:04 +1: All tests passed!' ;;
 esac
 SH
@@ -46,7 +48,7 @@ simulator() {
   ${extra:-true}
   exit=0
   (cd "$FAKE/app" && env -u GITHUB_STEP_SUMMARY PATH="$bin:$PATH" UDID=sim MAK_LIBMPV_RELEASE=31 \
-    MAK_ATTACH_DEADLINE=1 MAK_ATTACH_GRACE=0.1 MAK_ATTACH_POLL=0.1 \
+    MAK_ATTACH_DEADLINE=1 MAK_ATTACH_GRACE=0.1 MAK_ATTACH_POLL=0.1 MAK_CRASH_POLL=0.1 \
     MAK_CRASH_REPORTS="$FAKE/reports" \
     bash "$repo_root/scripts/ci/ios_simulator.sh" > "$FAKE/log" 2>&1) || exit=$?
 }
@@ -73,6 +75,16 @@ simulator a_test=fail,pass
 expect_eq 'a test that failed stays a failure' 'fail 1' "$(line a_test) $(tries a_test)"
 expect_eq 'the other files still run' pass "$(line b_test)"
 expect_eq 'red' 1 "$exit"
+
+expect_eq 'the log of the simulator is kept' 1 "$(find "$FAKE/logs" -name 'a_test.1.sim.log' | wc -l | tr -d ' ')"
+
+simulator a_test=vanish,pass
+expect_eq 'an app that vanished with a test running is a failure' 'fail 1' "$(line a_test) $(tries a_test)"
+expect_eq 'its report is kept too' 1 "$(find "$FAKE/logs" -name 'a_test.1.*.ips' | wc -l | tr -d ' ')"
+expect_eq 'red for that' 1 "$exit"
+
+simulator a_test=none
+expect_eq 'a file without tests on iOS is no failure' 'skip 0' "$(line a_test) $exit"
 
 simulator a_test=slow
 expect_eq 'a test that runs past the deadline is left alone' 'pass 1' "$(line a_test) $(tries a_test)"
