@@ -115,10 +115,12 @@ Future<CodecResult> verifyCodec(
   // values instead: poll the state, and hand back what it holds when the
   // deadline passes, for the caller to assert on.
   final deadline = DateTime.now().add(const Duration(seconds: 10));
+  // The length of a raw stream grows while mpv reads it, from the 833 us
+  // of one TrueHD block: the callers check whole milliseconds, so wait for one.
   // mpv reports a Windows path with backslashes.
   bool settled() =>
       p.state.file.path.replaceAll(r'\', '/') == path.replaceAll(r'\', '/') &&
-      p.state.playback.duration > Duration.zero &&
+      p.state.playback.duration.inMilliseconds > 0 &&
       _matches(p.state.file.audioParams, expected);
   while (!settled() && DateTime.now().isBefore(deadline)) {
     await Future<void>.delayed(const Duration(milliseconds: 20));
