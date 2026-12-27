@@ -1,11 +1,12 @@
 # Migrating to 0.10.0
 
-You need to change your code if it does a `switch` over every `PlayerException`, if your tests have a class that implements `PlayerApi` or `PlayerStream`, or if you set one of the three options that did nothing. Everything else keeps building.
+You need to change your code if it does a `switch` over every `PlayerException`, if your tests have a class that implements `Player`, `PlayerApi` or `PlayerStream`, if you save the loudness of AC-3 files, or if you set one of the three options that did nothing. Everything else keeps building.
 
 - **A new exception.** `SamplesUnavailableException` says that a track cannot be read by `player.analysis`. Add a case for it to a `switch` over `PlayerException` with no `default`.
-- **A new member in your fakes.** `PlayerApi` has `analysis`, and `PlayerStream` has `live`. If you do not use the first in a test, return a class that extends `PlayerAnalysis` with an empty body. Extend it and do not implement it, so that what later versions add does not break your tests.
+- **A new member in your fakes.** `PlayerApi` has `analysis`, and `PlayerStream` has `live`. A class that implements `Player` itself needs `analysis` too. If your tests do not use it, `final class FakeAnalysis extends PlayerAnalysis {}` is enough. Extend it and do not implement it, so that what later versions add does not break your tests.
 - **Three options are gone.** Delete `AiirEffect.response`, `AnequalizerEffect.curves` and `Ebur128Effect.video` from your code. They have done nothing since 0.9.3.
 - **Each player shows its own sound.** With several players, `stream.fft`, `stream.pcm`, `stream.tap`, `stream.waveform` and `stream.loudnessScan` used to show whichever player came last. If you listened to one player to see the sound of another, listen to the one that plays.
+- **Measure AC-3 and E-AC-3 again.** `stream.loudnessScan` and `stream.waveform` used to count a compression that playback leaves out, so many of these files measured quieter than they sound. If you saved their loudness, delete it and measure them once more.
 
 # Migrating to 0.9.0
 

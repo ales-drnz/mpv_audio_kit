@@ -65,8 +65,8 @@ replace it), or one member with an object of its own.
   the other formats from the start, since a seek gives other values in AAC
   and AC-3. To go back in those, the reader opens the decoder again: a flush
   leaves state behind. A broken frame is silence of its length.
-  `exact: false` seeks in every format: the values may differ, the position
-  never does.
+  `exact: false` seeks in AAC inside MP4 too: the values may differ, the
+  position never does. Ogg, Matroska and ADTS still go from the start.
 * **Waveform.** A close look decodes its part. A wide one fills a summary the
   reader keeps: the lowest, the highest and the RMS of every 256 samples, and
   twice as many whenever a channel would pass 262,144 of them. There is one
@@ -79,7 +79,9 @@ replace it), or one member with an object of its own.
 * **An entry before it plays.** `analyze(index)` takes the entry at the index
   when it is called, and stays with it when the playlist changes. It ends
   when the entry leaves the playlist, when the app stops listening or when
-  the player is disposed. It uses the address the resolver gives, asked for
+  the player is disposed. The core closes the readers of a file that ends,
+  so an entry skipped meanwhile is measured again from its start, and one
+  whose file loads is waited for. It uses the address the resolver gives, asked for
   once, and the network options of that entry, never those of the one that
   plays. It runs only when the app asks, since over HTTP it is a second
   download, and never opens again a source that cannot be: a live stream,

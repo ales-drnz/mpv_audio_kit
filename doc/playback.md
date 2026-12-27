@@ -102,13 +102,15 @@ StreamBuilder<Duration>(
     return Slider(
       max: 100,
       value: playback.percentPos.clamp(0, 100),
-      onChanged: playback.duration > Duration.zero ? player.seekToPercent : null,
+      onChanged: playback.live || playback.duration == Duration.zero
+          ? null
+          : player.seekToPercent,
     );
   },
 );
 ```
 
-The duration is zero while a track loads and for live streams, so the slider is disabled then. Seeking with nothing loaded throws an `MpvCommandException`.
+The duration is zero while a track loads. A live stream has no end, and its duration grows as it plays. The slider is disabled in both cases. Seeking with nothing loaded throws an `MpvCommandException`.
 
 ### Volume and speed
 

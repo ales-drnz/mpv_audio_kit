@@ -31,7 +31,7 @@ If your server needs more than 15 seconds to prepare a track, give it longer:
 await player.setSourceResolver(resolve, timeout: const Duration(seconds: 40));
 ```
 
-With the prefetch on, the resolver runs for the next track while the current one still plays, so two calls can overlap. If your server allows only one at a time, make the second wait for the first. `setSourceResolver(null)` removes the resolver.
+With the prefetch on, the resolver runs for the next track while the current one still plays. It also runs when `player.analysis` reads a track that does not play yet. So two calls can overlap. If your server allows only one at a time, make the second wait for the first. `setSourceResolver(null)` removes the resolver.
 
 ## Stepping in while a track loads
 

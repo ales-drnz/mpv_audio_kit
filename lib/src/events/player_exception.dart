@@ -16,6 +16,7 @@
 ///     case MpvCommandException(:final name, :final code):
 ///     case SourceException(:final uri):
 ///     case MediaSessionException(:final reason):
+///     case SamplesUnavailableException(:final reason):
 ///   }
 /// }
 /// ```

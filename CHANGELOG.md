@@ -1,5 +1,10 @@
 ## [0.10.0] - 28-12-2026
 
+**Breaking**
+- `SamplesUnavailableException` is a new kind of `PlayerException`, so a `switch` over all of them needs a case for it.
+- A class of yours that implements `PlayerApi` needs `analysis`, and one that implements `PlayerStream` needs `live`.
+- [MIGRATION.md](MIGRATION.md) shows what to change.
+
 **Added**
 - `player.analysis` reads the exact samples of a track at any point, with `openTrack()`.
 - `TrackSamples.waveform()` gives the waveform of any part of a track at any zoom.
@@ -17,6 +22,7 @@
 **Fixed**
 - `next()` or `previous()` right after `play()`, `retry()` or `seek()` during a network wait no longer goes back to the first track.
 - The waveform and the loudness of AC-3 and E-AC-3 files are those of the sound you hear.
+- On the web, a new `Player` no longer freezes the page when other players keep every worker busy.
 
 ## [0.9.6] - 27-12-2026
 

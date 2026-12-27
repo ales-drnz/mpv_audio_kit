@@ -74,6 +74,8 @@ try {
     case MpvCommandException():
     case MediaSessionException():
       debugPrint('$e');
+    case SamplesUnavailableException(:final reason):
+      debugPrint('This track cannot be analysed: $reason');
     case PlayerDisposedException():
       break; // the user has left the screen
   }
@@ -88,6 +90,7 @@ You rarely need all of them. This is when each one comes:
 | `PlayerInitException` | The native library did not start. Every call on that player throws it |
 | `MpvCommandException` | The engine refused the call, for example a seek with nothing open |
 | `MediaSessionException` | Another player already has the media controls of the system, or yours is not in the main isolate |
+| `SamplesUnavailableException` | `player.analysis` cannot read the track, for example a live stream |
 | `PlayerDisposedException` | You used the player after `dispose()` |
 
 A value outside its range, such as a negative volume, throws a `RangeError`. That is a mistake in the code, so fix it there and do not catch it. `next()` and `previous()` do not throw at the ends of the playlist, they return `false`.

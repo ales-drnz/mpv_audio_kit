@@ -192,15 +192,20 @@ await track.close();
 
 `openTrack(index: 3)` opens another entry of the playlist. Two tracks can be open at a time, so close them when you are done.
 
-Every value is the one the file holds. In WAV, FLAC, ALAC, WavPack, TTA and MP3 a read is quick anywhere. In the other formats, such as AAC and Opus, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. If an approximate value is enough, `openTrack(exact: false)` skips that wait.
+Right after `player.open()` the file still loads. `openTrack` then waits for it, so you do not have to.
+
+Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3 file a read is quick anywhere. In most others, such as AAC and Opus, and in Matroska and WebM files, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. `track.seeks` tells you which of the two it is. For AAC in an M4A or MP4 file, `openTrack(exact: false)` skips that wait when an approximate value is enough.
 
 ### A waveform to zoom into
 
 `stream.waveform` has at most 2000 steps for the whole track. An editor or a DJ screen needs more detail, so ask for the part on the screen, at the zoom on the screen:
 
 ```dart
+const step = 256; // start at a multiple of it, see below
+final start = max(0, track.sampleAt(visibleStart)) ~/ step * step;
+
 await for (final slice in track.waveform(
-  first: track.sampleAt(visibleStart),
+  first: start,
   bins: widthInPixels,
   samplesPerBin: 512,
 )) {
@@ -208,25 +213,42 @@ await for (final slice in track.waveform(
 }
 ```
 
-The slices arrive as they are decoded, so you can draw them one by one. After the first look at a wide part, the player remembers a summary of the track, and the next looks come at once if `first` and `samplesPerBin` are multiples of 256. Tracks longer than about 25 minutes need multiples of 512, and so on.
+The slices arrive as they are decoded, so you can draw them one by one. `max` comes from `dart:math`. After the first look at a wide part, the player remembers a summary of the track, and the next looks come at once if `first` and `samplesPerBin` are multiples of 256. Long tracks need multiples of 512, and so on: at 44.1 kHz from about 25 minutes, at 96 kHz from about 11.
 
 ## Measuring a track before it plays
 
 `analyze` measures any entry of the playlist: its loudness, its silences and how its energy changes.
 
 ```dart
-final next = await player.analysis.analyze(player.state.playback.playlist.index + 1).last;
+final playlist = player.state.playback.playlist;
+final next = playlist.index + 1;
+if (next >= playlist.items.length) return; // this is the last track
 
-print('Loudness: ${next.loudness?.integrated} LUFS');
-for (final silence in next.silences ?? const []) {
-  print('Silence from ${silence.start} to ${silence.end}');
+try {
+  final result = await player.analysis.analyze(next).last;
+  print('Loudness: ${result.loudness?.integrated} LUFS');
+  for (final silence in result.silences ?? const <SilentRange>[]) {
+    print('Silence from ${silence.start} to ${silence.end}');
+  }
+  drawEnergy(result.energy!.values); // ten values a second
+} on SamplesUnavailableException catch (e) {
+  print('Not measured: ${e.reason}');
 }
-drawEnergy(next.energy!.values); // ten values a second
 ```
 
-A silence is a tenth of a second or more below -60 dB. To show the progress, listen to the stream instead of waiting for `last`. To stop it, cancel the subscription.
+A silence is a tenth of a second or more below -60 dB. To show the progress, listen to the stream instead of waiting for `last`. To stop it, cancel the subscription. One track is measured at a time, and a second call waits for the first. If you pause a subscription, it keeps its turn.
 
-`player.analysis.watch()` does the same for the track that plays, and for each one after it. A track you measured before it started is complete at once.
+`player.analysis.watch()` does the same for the track that plays, and for each one after it:
+
+```dart
+player.analysis.watch().listen((result) {
+  if (result == null) return clearAnalysis(); // a new track
+  if (result.unavailable != null) return showNoAnalysis();
+  if (result.complete) drawEnergy(result.energy!.values);
+});
+```
+
+The player remembers the last 16 results, so a track you measured shortly before it started is complete at once.
 
 If you need only a part of it, say so and the rest is not kept:
 
@@ -234,7 +256,9 @@ If you need only a part of it, say so and the rest is not kept:
 player.analysis.analyze(4, request: const AnalysisRequest(energy: false));
 ```
 
-Two things to know before you use it over the network. The track is downloaded a second time, so do it when the user asks for it or on a connection that has room. And a source that the server sends only once cannot be measured this way: a radio, HLS, DASH, or a track converted while it is sent. You then get a `SamplesUnavailableException`, and `reason` says why.
+Two things to know before you use it over the network. The track is downloaded once more, and twice more if you also ask an open track for a wide waveform, so do it when the user asks for it or on a connection that has room. And a source that the server sends only once cannot be measured this way: a radio, HLS, DASH, or a track converted while it is sent. `openTrack` and `analyze` then give you a `SamplesUnavailableException`, whose `reason` says why, and `watch` gives a result with the same reason in `unavailable`.
+
+With a [source resolver](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html), the player asks it for the URL of a track that does not play yet. Hooks do not run for an analysis, so a header set in a hook is missing there: use `Media.httpHeaders` for it.
 
 ## With more than one player
 
