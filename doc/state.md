@@ -90,7 +90,9 @@ StreamBuilder<Duration>(
 )
 ```
 
-The duration is zero while the track loads, and stays zero for a live stream. Check for it before you divide, and hide the bar for live radio.
+The duration is zero while the track loads, so check for it before you divide.
+
+A radio has no end. `state.playback.live` is then true, and the duration is only how far the player has downloaded. Hide the bar, or show the word "live" in its place. A track that a server converts while it sends it looks like a radio too, unless you give its length as below.
 
 Some files do not say how long they are, and the duration is then worked out from the bitrate. It can be wrong by a lot, so `durationEstimated` tells you when this is the case. If your app knows the real length, for example from a music server, pass it when you open the track:
 

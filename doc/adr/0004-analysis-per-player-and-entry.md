@@ -67,6 +67,13 @@ replace it), or one member with an object of its own.
   leaves state behind. A broken frame is silence of its length.
   `exact: false` seeks in every format: the values may differ, the position
   never does.
+* **Waveform.** A close look decodes its part. A wide one fills a summary the
+  reader keeps: the lowest, the highest and the RMS of every 256 samples, and
+  twice as many whenever a channel would pass 262,144 of them. There is one
+  level, not a pyramid: adding up its bins for a whole screen takes less than
+  a frame.
+* **A measure** runs in slices of 0.25 s of work, each a command, so it can
+  be paused and stopped, and tells how far it got.
 * **One decoder.** The scan, the cache and the reader open it as mpv does,
   so that they measure what is heard.
 * **An entry before it plays.** `analyze(index)` takes the entry at the index
@@ -102,4 +109,7 @@ replace it), or one member with an object of its own.
   another one, which the documentation told.
 * Bad, because a `switch` over every `PlayerException` needs a new case:
   MIGRATION.md.
+* Bad, because over the network a measure downloads the track a second time,
+  also of the track that plays: the cache of playback feeds one reader, the
+  waveform and the scan.
 * Neutral, because a second player on the same file scans it again.

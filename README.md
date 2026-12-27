@@ -152,7 +152,7 @@ player.stream.fft.listen((frame) => paintSpectrum(frame.bands));
 player.stream.waveform.listen(paintWaveform);
 ```
 
-The waveform of the whole file comes from the bytes playback already downloads. Each stream works only while it has a listener. See [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html).
+The waveform of the whole file comes from the bytes playback already downloads. Each stream works only while it has a listener. `player.analysis` reads the exact samples of a track, and measures an entry of the playlist before it plays. See [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html).
 
 ### <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/title_lock.svg" width="28" align="absmiddle" alt=""></picture> Lock screen and media keys
 
@@ -217,7 +217,7 @@ Each platform has its details in [Platforms](https://pub.dev/documentation/mpv_a
 ## Limits
 
 - Audio only, and no persistent cache. For offline listening, download the file and open its path.
-- One player per process owns the media session, and the spectrum and the waveform are shared by the process too.
+- One player per process owns the media session.
 - No `smb2://` on the web, where the browser fetches the sources.
 - Effects, volume and analysis do not apply to a track passed through to a receiver (AC3, DTS).
 

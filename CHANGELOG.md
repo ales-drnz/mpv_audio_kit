@@ -1,3 +1,23 @@
+## [0.10.0] - 28-12-2026
+
+**Added**
+- `player.analysis` reads the exact samples of a track at any point, with `openTrack()`.
+- `TrackSamples.waveform()` gives the waveform of any part of a track at any zoom.
+- `player.analysis.analyze()` measures the loudness, the silences and the energy of any entry of the playlist before it plays.
+- `player.analysis.watch()` does the same for the track that plays.
+- `state.playback.live` and `stream.live` tell a radio or another live stream from a track with an end.
+
+**Changed**
+- The spectrum, the samples, the taps, the waveform and the loudness scan belong to each player, where several players shared one.
+- libmpv is now [libmpv-r35](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r35).
+
+**Removed**
+- `AiirEffect.response`, `AnequalizerEffect.curves` and `Ebur128Effect.video`, which did nothing since 0.9.3.
+
+**Fixed**
+- `next()` or `previous()` right after `play()`, `retry()` or `seek()` during a network wait no longer goes back to the first track.
+- The waveform and the loudness of AC-3 and E-AC-3 files are those of the sound you hear.
+
 ## [0.9.6] - 27-12-2026
 
 **Changed**

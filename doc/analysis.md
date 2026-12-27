@@ -176,6 +176,66 @@ player.stream.loudnessMeter.listen((loudness) {
 
 The meter measures the sound after the effects that come before it in the chain, and without the volume.
 
+## Reading a track at any point
+
+The streams above follow what plays. `player.analysis` reads a track apart from playback, at any point and before it plays. Open a track to get its exact samples:
+
+```dart
+final track = await player.analysis.openTrack();
+
+final start = track.sampleAt(const Duration(seconds: 90));
+final range = await track.read(first: start, count: 4096);
+drawSamples(range.samples, channels: range.channels);
+
+await track.close();
+```
+
+`openTrack(index: 3)` opens another entry of the playlist. Two tracks can be open at a time, so close them when you are done.
+
+Every value is the one the file holds. In WAV, FLAC, ALAC, WavPack, TTA and MP3 a read is quick anywhere. In the other formats, such as AAC and Opus, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. If an approximate value is enough, `openTrack(exact: false)` skips that wait.
+
+### A waveform to zoom into
+
+`stream.waveform` has at most 2000 steps for the whole track. An editor or a DJ screen needs more detail, so ask for the part on the screen, at the zoom on the screen:
+
+```dart
+await for (final slice in track.waveform(
+  first: track.sampleAt(visibleStart),
+  bins: widthInPixels,
+  samplesPerBin: 512,
+)) {
+  addToWaveform(slice.first, slice.min, slice.max, slice.rms);
+}
+```
+
+The slices arrive as they are decoded, so you can draw them one by one. After the first look at a wide part, the player remembers a summary of the track, and the next looks come at once if `first` and `samplesPerBin` are multiples of 256. Tracks longer than about 25 minutes need multiples of 512, and so on.
+
+## Measuring a track before it plays
+
+`analyze` measures any entry of the playlist: its loudness, its silences and how its energy changes.
+
+```dart
+final next = await player.analysis.analyze(player.state.playback.playlist.index + 1).last;
+
+print('Loudness: ${next.loudness?.integrated} LUFS');
+for (final silence in next.silences ?? const []) {
+  print('Silence from ${silence.start} to ${silence.end}');
+}
+drawEnergy(next.energy!.values); // ten values a second
+```
+
+A silence is a tenth of a second or more below -60 dB. To show the progress, listen to the stream instead of waiting for `last`. To stop it, cancel the subscription.
+
+`player.analysis.watch()` does the same for the track that plays, and for each one after it. A track you measured before it started is complete at once.
+
+If you need only a part of it, say so and the rest is not kept:
+
+```dart
+player.analysis.analyze(4, request: const AnalysisRequest(energy: false));
+```
+
+Two things to know before you use it over the network. The track is downloaded a second time, so do it when the user asks for it or on a connection that has room. And a source that the server sends only once cannot be measured this way: a radio, HLS, DASH, or a track converted while it is sent. You then get a `SamplesUnavailableException`, and `reason` says why.
+
 ## With more than one player
 
-The analysis is shared by all the players of an app. `fft` and `pcm` show the player that wrote sound last, and the waveform and the scan belong to the track that was opened last. If your app plays two things at once, show them for one player only.
+Each player has its own analysis. Two players that play at once show each its own spectrum, waveform and loudness.

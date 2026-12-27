@@ -1,3 +1,12 @@
+# Migrating to 0.10.0
+
+You need to change your code if it does a `switch` over every `PlayerException`, if your tests have a class that implements `PlayerApi` or `PlayerStream`, or if you set one of the three options that did nothing. Everything else keeps building.
+
+- **A new exception.** `SamplesUnavailableException` says that a track cannot be read by `player.analysis`. Add a case for it to a `switch` over `PlayerException` with no `default`.
+- **A new member in your fakes.** `PlayerApi` has `analysis`, and `PlayerStream` has `live`. If you do not use the first in a test, return a class that extends `PlayerAnalysis` with an empty body. Extend it and do not implement it, so that what later versions add does not break your tests.
+- **Three options are gone.** Delete `AiirEffect.response`, `AnequalizerEffect.curves` and `Ebur128Effect.video` from your code. They have done nothing since 0.9.3.
+- **Each player shows its own sound.** With several players, `stream.fft`, `stream.pcm`, `stream.tap`, `stream.waveform` and `stream.loudnessScan` used to show whichever player came last. If you listened to one player to see the sound of another, listen to the one that plays.
+
 # Migrating to 0.9.0
 
 You need to change your code if it does a `switch` over `PlayerError`, or if it reconnects by itself when the network drops. Everything else keeps building. The package needs Flutter 3.41 or later.
