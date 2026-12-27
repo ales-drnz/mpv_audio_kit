@@ -64,6 +64,12 @@ case \${what:-pass} in
     echo "00:00 +0 -1: loading \$2 [E]"
     echo "  Failed to load \"\$2\": Connecting to the VM Service timed out."
     echo '00:00 +0 -1: Some tests failed.'; exit 1 ;;
+  no-log | crash-log)
+    [ "\$what" = crash-log ] &&
+      echo 'I/am_crash( 9): [1,0,com.alesdrnz.mpv_audio_kit_test_app,0,Native crash,Segmentation fault]' >> emu-logs/logcat-34.txt
+    echo 'Error waiting for a debug connection: The log reader stopped unexpectedly'
+    echo "  Failed to load \"\$2\": Unable to start the app on the device."
+    echo '00:00 +0 -1: Some tests failed.'; exit 1 ;;
   no-dds | crash)
     [ "\$what" = crash ] &&
       echo 'I/am_crash( 9): [1,0,com.alesdrnz.mpv_audio_kit_test_app,0,Native crash,Segmentation fault]' >> emu-logs/logcat-34.txt
@@ -112,6 +118,10 @@ emulator "$t=no-dds,pass"
 expect_eq 'flutter could not start its service: tried again' 'pass 2' "$(line $t) $(tries $t)"
 expect_eq 'the job is green too' 0 "$exit"
 
+emulator "$t=no-log,pass"
+expect_eq 'a try whose log reader stopped is made again' 'pass 2' "$(line $t) $(tries $t)"
+emulator "$t=crash-log,pass"
+expect_eq 'an app that crashed under a stopped log reader is a failure' 'fail 1' "$(line $t) $(tries $t)"
 emulator "$t=crash,pass"
 expect_eq 'an app that crashed is a failure, not tried again' 'fail 1' "$(line $t) $(tries $t)"
 expect_eq 'the job is red for it' 1 "$exit"

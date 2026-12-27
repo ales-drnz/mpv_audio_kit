@@ -282,7 +282,8 @@ relaunched() {
 # started. It gives the VM service 5 s to answer (integration_test_device
 # of flutter_tools), or cannot start its Dart Development Service on it, and
 # exits 1, as for a test that fails: both lost a complete check with the app
-# up and listening (libmpv-scripts 51213240092 and 51332464759). An app that
+# up and listening (libmpv-scripts 51213240092 and 51332464759). The same when
+# its adb logcat ends before the app speaks (52152285022). An app that
 # crashed is a failure, whatever flutter test says of it.
 exit_of() { # log, exit
   if ! started "$1" && [ "$2" != 0 ] && crashed; then
@@ -292,7 +293,8 @@ exit_of() { # log, exit
   fi
   if [ $nostart = 1 ]; then echo 124; return; fi
   if [ "$2" != 0 ] && ! started "$1" &&
-    grep -qE 'Failed to load .*(Connecting to the VM Service timed out|Failed to start Dart Development Service)' "$1"; then
+    grep -qE -e 'Failed to load .*(Connecting to the VM Service timed out|Failed to start Dart Development Service)' \
+      -e 'Error waiting for a debug connection: The log reader stopped unexpectedly' "$1"; then
     echo 124
     return
   fi
