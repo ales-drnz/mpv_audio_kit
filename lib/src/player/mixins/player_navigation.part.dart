@@ -85,10 +85,11 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
   /// says (see [_moveKeptStop]). From an entry that waits for the network,
   /// which the core keeps idle, the wait ends, and the entry it moved to
   /// plays if the player plays. With [onlyWaiting] it moves only from such
-  /// an entry. `null` when the core has an entry to move from: no kept stop
-  /// holds it, or an attempt sent meanwhile opens the one that waited. When
-  /// the player left that one for the next by itself meanwhile, a [forward]
-  /// move is done: one more would skip an entry.
+  /// an entry. While an attempt opens the one that waited, the move leaves
+  /// the attempt (see [_leaveAttempt]). `null` when the core has an entry
+  /// to move from. When the player left the one that waited for the next by
+  /// itself meanwhile, a [forward] move is done: one more would skip an
+  /// entry.
   ///
   /// One at a time: two that read the kept entry together would move it by
   /// one step. The second may find that the first started a file.
@@ -97,7 +98,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     bool forward = false,
     bool onlyWaiting = false,
   }) async {
-    if (_kept.stopped == null) return null;
+    if (_kept.stopped == null && _recovery.attempting == null) return null;
     final done = _keptMoves.then(
       (_) => _moveKept(target, forward, onlyWaiting),
     );
@@ -113,6 +114,8 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     bool forward,
     bool onlyWaiting,
   ) async {
+    final attempt = _recovery.attempting;
+    if (attempt != null) return _leaveAttempt(attempt, target);
     final waiting = _recovery.idleKept;
     if (_kept.stopped == null || (onlyWaiting && waiting == null)) return null;
     final starts = _transport.fileStarts;
@@ -122,18 +125,38 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
       _kept.drop();
       return true;
     }
-    return moved == true ? _playMoved(starts) : moved;
+    if (moved == null && _recovery.active) {
+      return _leaveAttempt(waiting, target);
+    }
+    return moved == true ? _playMoved(waiting, target, starts) : moved;
   }
 
-  /// Ends the wait of the entry that a kept move left, and plays the one it
-  /// moved to if the player plays. `null` when a file started or opens
-  /// since [starts].
-  Future<bool?> _playMoved(int starts) async {
-    if (_recovery.opening || starts != _transport.fileStarts) return null;
+  /// Ends the wait of entry [waiting] that a kept move left, and plays the
+  /// one it moved to if the player plays. When a file started or opens since
+  /// [starts], the move leaves that attempt.
+  Future<bool?> _playMoved(int waiting, KeptTarget target, int starts) async {
+    if (_recovery.opening || starts != _transport.fileStarts) {
+      return _leaveAttempt(waiting, target);
+    }
     _recovery.reset();
     if (_state.playback.playWhenReady) {
       await _resumeKeptStop(_transport.claimIntent(true));
     }
+    return true;
+  }
+
+  /// A move from entry [id] while an attempt opens it. The attempt can fail
+  /// before a relative command reaches the core, which then has no current
+  /// entry to move from: the move names the entry it goes to.
+  Future<bool?> _leaveAttempt(int id, KeptTarget target) async {
+    final node = await _readPlaylist();
+    final at = node?.indexWhere((e) => e is Map && e['id'] == id) ?? -1;
+    if (at < 0) return null;
+    final to = target(node!, at, _state.playback.loop == Loop.playlist);
+    if (to == null) return false;
+    await _calls.commandChecked(['playlist-play-index', '$to']);
+    _recovery.reset();
+    _kept.drop();
     return true;
   }
 

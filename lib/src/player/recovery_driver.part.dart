@@ -108,6 +108,14 @@ final class _RecoveryDriver {
   /// START_FILE has not come.
   bool get opening => _opening != null;
 
+  /// The entry an attempt opens again now, from the command of the attempt
+  /// to the end of its open.
+  int? get attempting =>
+      _opening ??
+      (_idleKept == null && _machine.mode == RecoveryMode.open
+          ? _machine.entryId
+          : null);
+
   /// Whether entry [id], which waited, no longer does because the driver
   /// left it for the next one: that one starts, or did.
   bool left(int id) => _leaving == id || _current != id;

@@ -165,7 +165,7 @@ void main() {
       await settle();
     }
     expect(
-      session.commands.where((c) => c.first == 'playlist-play-index'),
+      session.commands.where((c) => c.join(' ') == 'playlist-play-index 0'),
       isEmpty,
       reason: 'the entry the user moved to plays',
     );
