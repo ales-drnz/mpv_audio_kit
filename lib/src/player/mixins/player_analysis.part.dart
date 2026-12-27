@@ -11,6 +11,17 @@ mixin _AnalysisModule on _PlayerBase {
   // is told.
   int? _analysedTrack;
 
+  // The files that loaded or ended, and who waits for the next.
+  int _filesSettled = 0;
+  Completer<void>? _nextSettled;
+
+  /// A file loaded or ended.
+  void _onFileSettled() {
+    _filesSettled++;
+    _nextSettled?.complete();
+    _nextSettled = null;
+  }
+
   AnalysisDriver _createAnalysis() {
     _reactives.currentAudioTrack.changes.listen((track) {
       final id = track?.id;
@@ -53,7 +64,7 @@ mixin _AnalysisModule on _PlayerBase {
 final class _AnalysisHost implements AnalysisHost {
   _AnalysisHost(this._player);
 
-  final _PlayerBase _player;
+  final _AnalysisModule _player;
 
   @override
   bool get disposed => _player._disposed;
@@ -66,21 +77,38 @@ final class _AnalysisHost implements AnalysisHost {
     await _player._gate();
     if (index == null) {
       final media = _player._entries.playing;
-      return (id: 0, media: media, playing: true, uri: media?.uri ?? '');
+      return (id: 0, media: media, uri: media?.uri ?? '');
     }
     final playlist = await _player._readPlaylist();
     _player._checkNotDisposed();
     final entries = playlist ?? const [];
-    RangeError.checkValidIndex(index, entries, 'index');
-    final entry = entries[index];
+    final kept = _player._kept;
+    final count = kept.fromCoreCount(entries.length);
+    RangeError.checkValidIndex(index, entries, 'index', count);
+    final entry = entries[kept.toCore(index)];
     final id = entry is Map ? entry['id'] : null;
     if (entry is! Map || id is! int) throw trackGone;
     return (
       id: id,
       media: _player._entries.mediaOf(id),
-      playing: entry['playing'] == true,
       uri: entry['filename'] as String? ?? '',
     );
+  }
+
+  @override
+  bool plays(int id) => id == 0 || id == _player._entries.playingId;
+
+  @override
+  Media? mediaOf(int id) =>
+      plays(id) ? _player._entries.playing : _player._entries.mediaOf(id);
+
+  @override
+  int get filesSettled => _player._filesSettled;
+
+  @override
+  Future<void> fileSettled(int settled) async {
+    if (_player._filesSettled != settled) return;
+    await (_player._nextSettled ??= Completer<void>()).future;
   }
 
   @override

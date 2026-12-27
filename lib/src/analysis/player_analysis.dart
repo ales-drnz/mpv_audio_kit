@@ -12,7 +12,9 @@ import 'track_analysis.dart';
 /// not play yet included: [Player.analysis].
 ///
 /// It decodes a track apart from playback, which never waits for it. Over
-/// the network that is a second download of the track.
+/// the network that is another download of the track. A track that does not
+/// play yet goes through the resolver of [Player.setSourceResolver], but not
+/// through the hooks of [Player.registerHook].
 ///
 /// To replace it in a test, extend it: a member a later version adds then
 /// throws [UnsupportedError] instead of breaking the test.
@@ -26,11 +28,13 @@ abstract base class PlayerAnalysis {
   /// track that plays without one.
   ///
   /// With [exact], sample N has the value a decode of the whole file from
-  /// its start gives it. PCM, FLAC, ALAC, WavPack, TTA and MP3 are read at
-  /// once anywhere; the other formats decode from the start up to the
-  /// samples wanted, so a read late in a long track takes longer. Without
-  /// [exact] those are read at once too: the values may differ slightly,
-  /// never the position.
+  /// its start gives it. PCM, FLAC, ALAC, WavPack, TTA and MP3 in a file of
+  /// their own are read at once anywhere. Most others decode from the start
+  /// up to the samples wanted, so a read late in a long track takes longer:
+  /// [TrackSamples.seeks] tells. Without [exact] AAC in an MP4 file is read
+  /// at once too: the values may differ slightly, never the position.
+  ///
+  /// While the file of the track loads, it waits for that.
   ///
   /// Up to two tracks can be open at a time. Close each with
   /// [TrackSamples.close]. It also closes when the file of the track ends
@@ -47,7 +51,9 @@ abstract base class PlayerAnalysis {
   ///
   /// It gives `null` when a track starts and when none is loaded, then the
   /// [TrackAnalysis] as it goes on, the last one [TrackAnalysis.complete].
-  /// A track [analyze] measured before it played is complete at once.
+  /// A track [analyze] measured before it played is complete at once: the
+  /// last 16 results are kept. It never throws: a track that cannot be
+  /// measured has a [TrackAnalysis.unavailable].
   Stream<TrackAnalysis?> watch({
     AnalysisRequest request = const AnalysisRequest(),
   }) => throw UnsupportedError('watch');
@@ -58,8 +64,9 @@ abstract base class PlayerAnalysis {
   /// It stays with that entry when the playlist changes. The stream gives
   /// the [TrackAnalysis] as it goes on and ends after the one that is
   /// [TrackAnalysis.complete], so `await analyze(index).last` is the
-  /// result. To stop it, stop listening. One entry is measured at a time:
-  /// another call waits for its turn.
+  /// result. When the entry stops playing meanwhile, the measure begins
+  /// again. To stop it, stop listening. One entry is measured at a time:
+  /// another call waits for its turn, also for one whose listener paused.
   ///
   /// The stream ends with a [SamplesUnavailableException] when the track
   /// cannot be measured or leaves the playlist, and with a [RangeError] for
@@ -129,8 +136,8 @@ abstract base class TrackSamples {
   /// ends. Fewer bins come where the track ends. The first wide look
   /// decodes the track up to there; the player keeps a summary, and the
   /// next ones come at once when [first] and [samplesPerBin] are multiples
-  /// of 256 (of 512 past about 25 minutes, and so on). To stop it, stop
-  /// listening.
+  /// of 256 (of 512 past about 25 minutes at 44.1 kHz, and so on). To stop
+  /// it, stop listening.
   ///
   /// Throws as [read] does.
   Stream<WaveformSlice> waveform({

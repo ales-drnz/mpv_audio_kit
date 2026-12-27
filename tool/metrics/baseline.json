@@ -1,14 +1,14 @@
 {
-  "loc": 21427,
-  "test_per_lib_permille": 2657,
-  "test_fixed_waits": 249,
+  "loc": 21562,
+  "test_per_lib_permille": 2664,
+  "test_fixed_waits": 250,
   "complexity_over_15": 3,
   "complexity_over_10": 40,
   "player_base_fields": 31,
   "player_base_non_final": 7,
   "player_base_abstract": 3,
   "functions_over_10": {
-    "lib/src/backend/web/web_session.dart|WebSession.start": 14,
+    "lib/src/backend/web/web_session.dart|WebSession.start": 13,
     "lib/src/dsp/band_processor.dart|BandProcessor._runFftOnRing": 13,
     "lib/src/dsp/band_processor.dart|BandProcessor.process": 15,
     "lib/src/dsp/spectrum_pipeline.dart|SpectrumPipeline._doPoll": 12,

@@ -289,7 +289,7 @@ final class _SourceResolverDriver {
     final known = retry ? null : _knownAddress(entry.id);
     if (known != null) return known;
     try {
-      final url = await _targetUrl(
+      final asked = _targetUrl(
         resolver,
         SourceResolveRequest(
           media: entry.media ?? Media(entry.uri),
@@ -299,6 +299,9 @@ final class _SourceResolverDriver {
         takesKept: false,
         loading: null,
       );
+      // The deadline a load gives it.
+      final limit = _player._hooks.timeouts[Hook.load.mpvValue];
+      final url = await (limit == null ? asked : asked.timeout(limit));
       if (url != null && identical(resolver, _installed)) {
         _analysed[entry.id] = url;
       }

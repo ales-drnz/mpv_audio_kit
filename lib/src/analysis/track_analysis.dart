@@ -49,8 +49,9 @@ final class AnalysisRequest {
 
 /// What an analysis knows of a track, so far or at its end.
 ///
-/// A measure is `null` until the analysis is [complete], and stays `null`
-/// when the [AnalysisRequest] did not ask for it. All times are positions
+/// A measure is `null` until the analysis is [complete], but for the
+/// [loudness], which tells its progress meanwhile. It stays `null` when the
+/// [AnalysisRequest] did not ask for it. All times are positions
 /// in the track, as [PlayerStream.position] tells them. The analysis covers
 /// the whole file, also where [Media.start] and [Media.end] cut it.
 ///
@@ -136,7 +137,7 @@ final class EnergyCurve {
   });
 
   /// The RMS level of all channels together over each [interval], linear:
-  /// 1 is a full-scale square wave.
+  /// 1 is a full-scale square wave. The list cannot be changed.
   final Float32List values;
 
   /// How much of the track each value covers.

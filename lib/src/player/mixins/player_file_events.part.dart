@@ -131,6 +131,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       _loudnessScanPipeline.reset(sameFile: samePath);
       _onAnalysedFile();
     }
+    _onFileSettled();
   }
 
   /// MPV_EVENT_END_FILE: the entry ended, finished, stopped or failed.
@@ -148,7 +149,8 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       :openRetryAfter,
     ) = ended;
     final media = _entries.onEndFile(entryId);
-    _analysis.onEndFile();
+    _analysis.onEndFile(entryId);
+    _onFileSettled();
     _releaseSettled();
     final outcome = reduceEndFile(
       reason: reason,

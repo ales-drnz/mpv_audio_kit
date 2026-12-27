@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 
@@ -35,11 +36,17 @@ final class AnalysisDriver extends PlayerAnalysis {
 
   int _opening = 0;
   final Set<PlayerTrackSamples> _open = {};
-  // What is analysed, by the entry once it is known.
+  // What is opened or analysed, by the entry once it is known.
   final Map<AnalysisJob, int> _analysing = {};
   Future<void> _turn = Future.value();
   final Map<int, ({TrackKey key, TrackAnalysis result})> _kept = {};
   late final _Watch _watch = _Watch(this);
+  // The playlist as last told, and the newest entry it ever held: a newer
+  // one was not told yet.
+  Set<int> _listed = const {};
+  int _newest = -1;
+
+  bool _left(int entry) => entry <= _newest && !_listed.contains(entry);
 
   @override
   Future<TrackSamples> openTrack({int? index, bool exact = true}) async {
@@ -49,17 +56,24 @@ final class AnalysisDriver extends PlayerAnalysis {
       );
     }
     _opening++;
+    final job = AnalysisJob();
+    _analysing[job] = 0;
     try {
-      final entry = await _host.entryAt(index);
-      final reader = await NativeTrack.open(
-        _host,
-        entry,
-        AnalysisJob(),
-        exact: exact,
-      );
+      final asked = await _host.entryAt(index);
+      job.check();
+      _analysing[job] = asked.id;
+      final reader = await NativeTrack.open(_host, asked, job, exact: exact);
+      if (_left(reader.entry)) {
+        reader.close();
+        throw trackGone;
+      }
+      // The entry the core opened, which for the one that plays can be the
+      // next one already.
+      final media = _host.mediaOf(reader.entry);
+      final entry = (id: reader.entry, media: media, uri: asked.uri);
       final track = PlayerTrackSamples(
         reader,
-        entry.media,
+        media,
         (job) => NativeTrack.open(_host, entry, job, exact: exact),
         _open.remove,
         web: _web,
@@ -67,6 +81,7 @@ final class AnalysisDriver extends PlayerAnalysis {
       _open.add(track);
       return track;
     } finally {
+      _analysing.remove(job);
       _opening--;
     }
   }
@@ -95,7 +110,7 @@ final class AnalysisDriver extends PlayerAnalysis {
           _analysing[job] = entry.id;
           await before;
           job.check();
-          emit(await measure(entry, request, job, emit));
+          emit(await _measureEntry(entry, request, job, emit));
         } finally {
           done.complete();
         }
@@ -103,6 +118,25 @@ final class AnalysisDriver extends PlayerAnalysis {
       onStart: (job) => _analysing[job] = 0,
       onDone: _analysing.remove,
     );
+  }
+
+  // [measure], begun again when the entry stops playing meanwhile: the core
+  // closes the readers of a file that ends, and the entry is still there.
+  Future<TrackAnalysis> _measureEntry(
+    AnalysedEntry entry,
+    AnalysisRequest request,
+    AnalysisJob job,
+    void Function(TrackAnalysis) onProgress,
+  ) async {
+    for (var again = 2; ; again--) {
+      try {
+        return await measure(entry, request, job, onProgress);
+      } on SamplesUnavailableException catch (e) {
+        final ended = e.reason == SamplesUnavailableReason.trackGone;
+        if (!ended || again == 0 || _left(entry.id)) rethrow;
+        job.check();
+      }
+    }
   }
 
   /// Measures [entry] for [job], telling [onProgress] on the way. A result
@@ -180,7 +214,7 @@ final class AnalysisDriver extends PlayerAnalysis {
           ),
       ]),
       energy: EnergyCurve(
-        values: floatsOf(map['energy']),
+        values: floatsOf(map['energy']).asUnmodifiableView(),
         interval: _kEnergyInterval,
         start: track.positionOf(0),
       ),
@@ -190,7 +224,11 @@ final class AnalysisDriver extends PlayerAnalysis {
   LoudnessScan _loudness(Map<Object?, Object?> map) {
     final integrated = map['integrated_lufs'];
     if (integrated is! num) {
-      return const LoudnessScan(state: LoudnessScanState.failed);
+      return LoudnessScan(
+        state: map['loudness'] == 'unavailable'
+            ? LoudnessScanState.unavailable
+            : LoudnessScanState.failed,
+      );
     }
     double of(String name) => (map[name] as num? ?? 0).toDouble();
     return LoudnessScan(
@@ -215,11 +253,18 @@ final class AnalysisDriver extends PlayerAnalysis {
   /// A file loaded, or the audio track that plays changed.
   void onTrack() => _watch.restart();
 
-  /// The file ended: the core closed its readers.
-  void onEndFile() => _watch.clear();
+  /// The file of [entry] ended: the core closed its readers.
+  void onEndFile(int entry) {
+    _watch.clear();
+    for (final track in _open.toList()) {
+      if (track.entry == entry) track.closeFor(trackGone);
+    }
+  }
 
   /// The playlist holds the entries [ids] now.
   void onPlaylist(Set<int> ids) {
+    _listed = ids;
+    _newest = ids.fold(_newest, math.max);
     _kept.removeWhere((id, _) => !ids.contains(id));
     for (final MapEntry(key: job, value: id) in _analysing.entries.toList()) {
       if (id != 0 && !ids.contains(id)) job.stop(trackGone);

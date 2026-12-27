@@ -7,6 +7,7 @@ import 'dart:math' as math;
 
 import 'package:meta/meta.dart';
 
+import '../events/player_exception.dart';
 import '../models/media.dart';
 import 'native_track.dart';
 import 'player_analysis.dart';
@@ -46,6 +47,9 @@ final class PlayerTrackSamples extends TrackSamples {
   int _measured = 0;
   int _base = _kBase;
   bool _ended = false;
+  // The entry plays another audio track now: the core has no second reader
+  // of this one, and every bin comes from the samples.
+  bool _noSummary = false;
 
   final Set<AnalysisJob> _jobs = {};
   Future<void> _last = Future.value();
@@ -143,13 +147,11 @@ final class PlayerTrackSamples extends TrackSamples {
       final n = math.max(1, math.min(_kSliceSamples ~/ perBin, max));
       return _bins(job, _reader, first, math.min(bins, n), perBin);
     }
-    final summary = _summary ??= await _openSummary(job);
+    final summary = _summary ?? await _beginSummary(job);
+    if (summary == null) return null;
     final want = first + math.min(bins, max) * perBin;
     if (!_ended && _measured < want) {
-      final map = await summary.ask(job, 'mak-track-measure', [want]);
-      _measured = map['samples'] as int? ?? 0;
-      _base = map['base'] as int? ?? _base;
-      _ended = map['end'] == true;
+      await _measure(job, summary, want);
       // The points are coarser now than the bins: the samples say the rest.
       if (!_usesSummary(first, bins, perBin, wide)) return null;
     }
@@ -159,9 +161,40 @@ final class PlayerTrackSamples extends TrackSamples {
     return _bins(job, summary, first, math.min(ready, max), perBin);
   }
 
+  // The second reader, `null` when it does not read the same track.
+  Future<NativeTrack?> _beginSummary(AnalysisJob job) async {
+    final summary = await _openSummary(job);
+    if (summary.key == _reader.key) return _summary = summary;
+    summary.close();
+    _noSummary = true;
+    return null;
+  }
+
+  // Goes on with the summary, to the sample [until] or for a moment. A
+  // listener that leaves does not abort it: the reader of a measure that was
+  // cut measures no more. One that failed leaves the next look a new one.
+  Future<void> _measure(AnalysisJob job, NativeTrack summary, int until) async {
+    try {
+      final map = await summary.ask(job, 'mak-track-measure', [
+        until,
+      ], finishes: true);
+      _measured = map['samples'] as int? ?? 0;
+      _base = map['base'] as int? ?? _base;
+      _ended = map['end'] == true;
+    } on SamplesUnavailableException {
+      summary.close();
+      _summary = null;
+      _measured = 0;
+      _base = _kBase;
+      _ended = false;
+      rethrow;
+    }
+  }
+
   // Whether the summary answers: for bins its points add up to, in a wide
   // look or where it is measured already.
   bool _usesSummary(int first, int bins, int perBin, bool wide) =>
+      !_noSummary &&
       first % _base == 0 &&
       perBin % _base == 0 &&
       (wide || _ended || first + bins * perBin <= _measured);
@@ -198,6 +231,10 @@ final class PlayerTrackSamples extends TrackSamples {
         await before;
         job.check();
         return await work(job);
+      } on SamplesUnavailableException catch (e) {
+        // The core closed the reader with its file.
+        if (e.reason == SamplesUnavailableReason.trackGone) closeFor(e);
+        rethrow;
       } finally {
         _jobs.remove(job);
         done.complete();

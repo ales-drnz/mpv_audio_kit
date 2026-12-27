@@ -45,6 +45,25 @@ final class _Readers {
   /// Answers an open with this status instead, while it lasts.
   final List<String> openStatus = [];
 
+  /// The entry that plays, which goes by 0 too, and the audio track of it.
+  int playing = 11;
+  int stream = 0;
+
+  /// The entry whose file loads: it has no track yet.
+  int? loading;
+
+  /// The entries whose file does not open under its own name.
+  final Set<int> unresolved = {};
+
+  /// Why a track has no loudness.
+  String? noLoudness;
+
+  /// The readers whose measure was aborted: they measure no more.
+  final Set<int> spent = {};
+
+  /// Held answers of the open, while it is set.
+  Completer<void>? openGate;
+
   /// Held answers of the measure, while it is set.
   Completer<void>? gate;
 
@@ -56,6 +75,20 @@ final class _Readers {
 
   final Map<int, int> measured = {};
   final Set<int> open = {};
+  final Map<int, int> entries = {};
+
+  /// The file of the entry that plays ends, and [next] plays: the core
+  /// closes the readers of the first.
+  void plays(int next) {
+    final last = playing;
+    open.removeWhere((id) => entries[id] == last);
+    playing = next;
+    session
+      ..endFile(last, reason: 0)
+      ..startFile(next)
+      ..emit(MpvEventFileLoaded(path: '/$next.flac'));
+  }
+
   int _last = 0;
 
   List<String> commands(String name) => [
@@ -71,14 +104,26 @@ final class _Readers {
   }
 
   Future<(int, Object?)> _answer(List<String> args) async {
-    if (args.first == 'mak-track-open') return (0, _opened(args));
+    if (args.first == 'mak-track-open') {
+      final opened = _opened(args);
+      await openGate?.future;
+      return (0, opened);
+    }
     final id = int.parse(args[1]);
     if (args.first == 'mak-track-close') {
       open.remove(id);
       return (0, null);
     }
+    final index = session.queries.length - 1;
     await gate?.future;
     if (!open.contains(id)) return (0, {'status': 'closed'});
+    if (args.first == 'mak-track-measure') {
+      if (spent.contains(id)) return (0, {'status': 'failed'});
+      if (session.aborted.contains(index)) {
+        spent.add(id);
+        return (0, {'status': 'cancelled'});
+      }
+    }
     return (
       0,
       switch (args.first) {
@@ -95,13 +140,22 @@ final class _Readers {
 
   Map<String, Object?> _opened(List<String> args) {
     if (openStatus.isNotEmpty) return {'status': openStatus.removeAt(0)};
-    final entry = int.parse(args[2]);
+    final asked = int.parse(args[2]);
+    final entry = asked == 0 ? playing : asked;
+    if (entry == loading) return {'status': 'loading'};
+    if (entry != playing) {
+      if (playlist.every((e) => e['id'] != entry)) return {'status': 'closed'};
+      if (args[3].isEmpty && unresolved.contains(entry)) {
+        return {'status': 'failed'};
+      }
+    }
     open.add(++_last);
+    entries[_last] = entry;
     return {
       'status': 'ok',
       'id': _last,
-      'entry': entry == 0 ? 11 : entry,
-      'stream': 0,
+      'entry': entry,
+      'stream': stream,
       'rate': 1000,
       'channels': 1,
       'offset': offset,
@@ -145,7 +199,9 @@ final class _Readers {
       'end': end,
       if (end) 'silences': _int64s([0, 200, 900, 1000]),
       if (end) 'energy': _floats([0, 0.5]),
-      if (end && loudness == 'yes') ...{
+      if (end && loudness == 'yes' && noLoudness != null)
+        'loudness': noLoudness
+      else if (end && loudness == 'yes') ...{
         'integrated_lufs': -14.0,
         'lra_lu': 3.0,
         'sample_peak': 0.9,
@@ -180,6 +236,7 @@ void main() {
 
   // The file of entry [id] loads.
   void load(int id) {
+    readers.playing = id;
     session
       ..startFile(id)
       ..emit(MpvEventFileLoaded(path: '/$id.flac'));
@@ -271,6 +328,57 @@ void main() {
       expect(readers.open, isEmpty);
     });
 
+    test('makes room once its file ended', () async {
+      load(11);
+      await player.analysis.openTrack();
+      await player.analysis.openTrack();
+      readers.plays(12);
+      await pumpEventQueue();
+      final track = await player.analysis.openTrack();
+      expect(track.media, isNull);
+      expect(readers.entries[3], 12);
+    });
+
+    test('waits for a file that loads', () async {
+      readers.loading = 11;
+      session.startFile(11);
+      TrackSamples? track;
+      final opening = player.analysis.openTrack().then((t) => track = t);
+      await pumpEventQueue();
+      expect(track, isNull);
+      readers.loading = null;
+      session.emit(MpvEventFileLoaded(path: '/a.flac'));
+      expect((await opening).sampleRate, 1000);
+    });
+
+    test('says the track is gone when its entry left meanwhile', () async {
+      final gate = readers.openGate = Completer<void>();
+      final gone = expectLater(
+        player.analysis.openTrack(index: 1),
+        throwsA(_unavailable(SamplesUnavailableReason.trackGone)),
+      );
+      await waitUntil(
+        () => readers.commands('mak-track-open').isNotEmpty,
+        reason: 'the core opens it',
+      );
+      readers.told([readers.playlist.first]);
+      gate.complete();
+      await gone;
+      await pumpEventQueue();
+      expect(readers.open, isEmpty);
+    });
+
+    test('ends with the player while the resolver is asked', () async {
+      await player.setSourceResolver((_) => Completer<String>().future);
+      final opening = expectLater(
+        player.analysis.openTrack(index: 1),
+        throwsA(isA<PlayerDisposedException>()),
+      );
+      await pumpEventQueue();
+      await player.dispose();
+      await opening.timeout(const Duration(seconds: 5));
+    });
+
     test('does not hold back a load', () async {
       final track = await player.analysis.openTrack();
       final gate = readers.gate = Completer<void>();
@@ -315,6 +423,67 @@ void main() {
       expect(readers.commands('mak-track-measure'), hasLength(measures));
       // The samples are still there beside it.
       expect((await track.read(first: 7, count: 1)).samples, [7]);
+    });
+
+    // A look at the whole of a long track, by its summary.
+    Stream<WaveformSlice> whole(TrackSamples track) =>
+        track.waveform(first: 0, bins: 1000, samplesPerBin: 2560);
+
+    test('a wide look left in its middle does not spoil the next', () async {
+      readers
+        ..length = 2560000
+        ..step = 600000;
+      final track = await player.analysis.openTrack();
+      final gate = readers.gate = Completer<void>();
+      final leaving = whole(track).listen((_) {});
+      await waitUntil(
+        () => readers.commands('mak-track-measure').isNotEmpty,
+        reason: 'the measure begins',
+      );
+      await leaving.cancel();
+      readers.gate = null;
+      gate.complete();
+      final slices = await whole(track).toList();
+      expect(slices.fold(0, (n, s) => n + s.bins), 1000);
+    });
+
+    test('a measure that fails is begun again by the next look', () async {
+      readers
+        ..length = 2560000
+        ..step = 600000;
+      final track = await player.analysis.openTrack();
+      // It fails after the first slices.
+      await whole(track)
+          .forEach((_) => readers.spent.add(2))
+          .then((_) {}, onError: (Object _) {});
+      final slices = await whole(track).toList();
+      expect(slices.fold(0, (n, s) => n + s.bins), 1000);
+    });
+
+    test('never of the track that plays after it', () async {
+      readers.length = 2560000;
+      load(11);
+      final track = await player.analysis.openTrack();
+      readers.plays(12);
+      await expectLater(
+        whole(track),
+        emitsError(_unavailable(SamplesUnavailableReason.trackGone)),
+      );
+    });
+
+    test('of its own audio track when another one plays now', () async {
+      readers
+        ..length = 2560000
+        ..step = 600000;
+      final track = await player.analysis.openTrack();
+      readers.stream = 1;
+      final slices = await whole(track).toList();
+      expect(slices.fold(0, (n, s) => n + s.bins), 1000);
+      // From the reader of the track, not from the one of the other.
+      expect(
+        readers.commands('mak-track-bins').every((c) => c.startsWith('1 ')),
+        isTrue,
+      );
     });
 
     test('ends where the track does', () async {
@@ -444,6 +613,84 @@ void main() {
         ..told([readers.playlist.first])
         ..gate!.complete();
       await ended;
+    });
+
+    test('waits for an entry that loads', () async {
+      readers.loading = 11;
+      session.startFile(11);
+      final analysed = player.analysis.analyze(0).last;
+      await pumpEventQueue();
+      expect(readers.commands('mak-track-measure'), isEmpty);
+      readers.loading = null;
+      session.emit(MpvEventFileLoaded(path: '/a.flac'));
+      expect((await analysed).complete, isTrue);
+    });
+
+    test('goes on when its entry is skipped', () async {
+      load(11);
+      final gate = readers.gate = Completer<void>();
+      final analysed = player.analysis.analyze(0).last;
+      await waitUntil(
+        () => readers.commands('mak-track-measure').isNotEmpty,
+        reason: 'the measure begins',
+      );
+      readers.plays(12);
+      readers.gate = null;
+      gate.complete();
+      expect((await analysed).complete, isTrue);
+    });
+
+    test('of an entry that played when it was asked, by its address '
+        'now', () async {
+      await player.setSourceResolver((_) => 'https://example.com/a');
+      readers.unresolved.add(11);
+      load(11);
+      final gate = readers.gate = Completer<void>();
+      final before = player.analysis.analyze(1).last;
+      final analysed = player.analysis.analyze(0).last;
+      await waitUntil(
+        () => readers.commands('mak-track-measure').isNotEmpty,
+        reason: 'the first measure begins',
+      );
+      readers.plays(13);
+      readers.gate = null;
+      gate.complete();
+      await before;
+      expect((await analysed).complete, isTrue);
+      expect(
+        readers.commands('mak-track-open').last,
+        'yes 11 https://example.com/a',
+      );
+    });
+
+    test('a resolver that does not answer holds nobody', () async {
+      var asked = 0;
+      await player.setSourceResolver(
+        (_) => asked++ == 0 ? Completer<String>().future : 'https://b.com',
+      );
+      final leaving = player.analysis.analyze(1).listen((_) {});
+      await waitUntil(() => asked == 1, reason: 'the resolver is asked');
+      await leaving.cancel();
+      final next = player.analysis.analyze(2).last;
+      expect((await next.timeout(const Duration(seconds: 5))).complete, isTrue);
+    });
+
+    test('says when the loudness cannot be measured', () async {
+      for (final (why, state) in [
+        ('unavailable', LoudnessScanState.unavailable),
+        ('failed', LoudnessScanState.failed),
+      ]) {
+        readers.noLoudness = why;
+        // Another entry each time: the result of one is kept.
+        final index = why == 'failed' ? 2 : 1;
+        final last = await player.analysis.analyze(index).last;
+        expect(last.loudness!.state, state);
+      }
+    });
+
+    test('its curve is the listener\'s to read only', () async {
+      final last = await player.analysis.analyze(1).last;
+      expect(() => last.energy!.values[0] = 9, throwsUnsupportedError);
     });
 
     test('ends with the player', () async {

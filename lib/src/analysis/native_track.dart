@@ -19,7 +19,7 @@ const trackGone = SamplesUnavailableException(
 
 /// An entry of the playlist, or the track that plays ([id] 0).
 @internal
-typedef AnalysedEntry = ({int id, Media? media, bool playing, String uri});
+typedef AnalysedEntry = ({int id, Media? media, String uri});
 
 /// What the analysis needs of the player.
 @internal
@@ -35,6 +35,19 @@ abstract interface class AnalysisHost {
   /// plays for `null`. Throws [RangeError] outside the playlist.
   Future<AnalysedEntry> entryAt(int? index);
 
+  /// Whether entry [id] plays or loads now, as far as the player was told:
+  /// always for the 0 of the one that plays.
+  bool plays(int id);
+
+  /// What the entry [id] was loaded with, `null` when it is not known.
+  Media? mediaOf(int id);
+
+  /// How many files loaded or ended so far.
+  int get filesSettled;
+
+  /// Completes once a file loaded or ended after the first [settled].
+  Future<void> fileSettled(int settled);
+
   /// The address to open for [entry], which does not play yet: `null` for
   /// its own. With [retry] the last one did not open.
   Future<String?> addressOf(AnalysedEntry entry, {required bool retry});
@@ -45,17 +58,20 @@ abstract interface class AnalysisHost {
 final class AnalysisJob {
   Object? _stopped;
   void Function()? _abort;
+  bool _finishes = false;
+  final Completer<void> _end = Completer<void>();
   Completer<void>? _paused;
 
   /// Whether [stop] was called.
   bool get stopped => _stopped != null;
 
   /// Ends the work, which throws [why] from its next step, and aborts the
-  /// command in flight.
+  /// command in flight, unless a listener left one that is to finish.
   void stop(Object why) {
     if (stopped) return;
     _stopped = why;
-    _abort?.call();
+    if (!_finishes || why is! AnalysisCancelled) _abort?.call();
+    _end.complete();
     resume();
   }
 
@@ -82,9 +98,19 @@ final class AnalysisJob {
     if (why != null) throw why;
   }
 
-  /// Runs [query] so that [stop] aborts it.
-  Future<(int, Object?)> run(MpvQuery query) async {
+  /// Waits for [other], which nothing can abort, or for [stop].
+  Future<T> wait<T>(Future<T> other) async {
+    check();
+    await Future.any<void>([other, _end.future]);
+    check();
+    return other;
+  }
+
+  /// Runs [query] so that [stop] aborts it. With [finishes] a listener that
+  /// leaves does not.
+  Future<(int, Object?)> run(MpvQuery query, {bool finishes = false}) async {
     _abort = query.abort;
+    _finishes = finishes;
     try {
       return await query.reply;
     } finally {
@@ -136,7 +162,7 @@ final class NativeTrack {
       ? Duration(microseconds: key.durationMicros)
       : null;
 
-  /// Opens [entry] for [job]. One that does not play yet goes through the
+  /// Opens [entry] for [job]. One that does not play goes through the
   /// source resolver, asked once more when the address did not open.
   static Future<NativeTrack> open(
     AnalysisHost host,
@@ -144,8 +170,19 @@ final class NativeTrack {
     AnalysisJob job, {
     bool exact = true,
   }) async {
-    if (entry.playing) return _openAt(host, entry, null, job, exact);
-    final url = await host.addressOf(entry, retry: false);
+    if (host.plays(entry.id)) {
+      try {
+        return await _openAt(host, entry, null, job, exact);
+      } on SamplesUnavailableException catch (e) {
+        // It stopped playing before the core got the command, which then
+        // opened the name of the entry.
+        final left =
+            e.reason == SamplesUnavailableReason.unreadable &&
+            !host.plays(entry.id);
+        if (!left) rethrow;
+      }
+    }
+    final url = await job.wait(host.addressOf(entry, retry: false));
     try {
       return await _openAt(host, entry, url, job, exact);
     } on SamplesUnavailableException catch (e) {
@@ -153,11 +190,28 @@ final class NativeTrack {
           url != null && e.reason == SamplesUnavailableReason.unreadable;
       if (!again) rethrow;
     }
-    final fresh = await host.addressOf(entry, retry: true);
+    final fresh = await job.wait(host.addressOf(entry, retry: true));
     return _openAt(host, entry, fresh, job, exact);
   }
 
   static Future<NativeTrack> _openAt(
+    AnalysisHost host,
+    AnalysedEntry entry,
+    String? url,
+    AnalysisJob job,
+    bool exact,
+  ) async {
+    while (true) {
+      final settled = host.filesSettled;
+      final map = await _tryOpen(host, entry, url, job, exact);
+      if (map != null) return NativeTrack._of(host, map);
+      // Its file loads: it has a track once that is done.
+      await job.wait(host.fileSettled(settled));
+    }
+  }
+
+  // The answer of the core, `null` while the file of the entry loads.
+  static Future<Map<Object?, Object?>?> _tryOpen(
     AnalysisHost host,
     AnalysedEntry entry,
     String? url,
@@ -185,9 +239,10 @@ final class NativeTrack {
       rethrow;
     }
     final map = _map(reply);
+    if (map['status'] == 'loading') return null;
     final status = _status(host, reply.$1, map);
     if (status != null) throw status;
-    return NativeTrack._of(host, map);
+    return map;
   }
 
   factory NativeTrack._of(AnalysisHost host, Map<Object?, Object?> map) {
@@ -205,15 +260,18 @@ final class NativeTrack {
     ), map['seeks'] == true);
   }
 
-  /// Runs command [name] on the reader for [job] and gives its answer.
+  /// Runs command [name] on the reader for [job] and gives its answer. With
+  /// [finishes] a listener that leaves does not abort it.
   Future<Map<Object?, Object?>> ask(
     AnalysisJob job,
     String name,
-    List<Object> args,
-  ) async {
+    List<Object> args, {
+    bool finishes = false,
+  }) async {
     job.check();
     final reply = await job.run(
       _host.query([name, '$_id', for (final a in args) '$a']),
+      finishes: finishes,
     );
     final map = _map(reply);
     final status = _status(_host, reply.$1, map);

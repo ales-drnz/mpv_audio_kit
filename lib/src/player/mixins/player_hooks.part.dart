@@ -205,6 +205,9 @@ mixin _HooksModule on _PlayerBase {
   /// again for the load, and the URL of the prefetch is dropped with a
   /// warning on [PlayerStream.internalLog].
   ///
+  /// [Player.analysis] asks it too, for an entry that does not play yet,
+  /// with the same [timeout].
+  ///
   /// Composes with [registerHook]: when the consumer has registered
   /// `Hook.load` or `Hook.prefetch` themselves, the resolver runs FIRST,
   /// then the event surfaces on [PlayerStream.hook] with the rewritten URL

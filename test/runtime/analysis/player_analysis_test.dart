@@ -17,6 +17,7 @@ import '../../_helpers/setter_test_helpers.dart';
 import '../../_helpers/wav_builder.dart';
 
 const _rate = 48000;
+const _five = Duration(seconds: 5);
 
 Matcher _unavailable(SamplesUnavailableReason reason) =>
     isA<SamplesUnavailableException>().having(
@@ -172,6 +173,115 @@ void main() {
           );
         },
       );
+
+      test('a result kept from before is not measured again', () async {
+        // Ten minutes, which take more than one answer to measure.
+        final long = File(file('long.wav'));
+        final bytes = wav([Float32List(_rate * 600)], bits: 8, isFloat: false);
+        long.writeAsBytesSync(bytes);
+        await player.openAll([Media(file('b.wav')), Media(long.path)]);
+        await waitUntil(
+          () => player.state.playback.duration > Duration.zero,
+          reason: 'the first file is loaded',
+        );
+        var answers = 0;
+        await player.analysis.analyze(1).forEach((_) => answers++);
+        expect(answers, greaterThan(1));
+        final first = player.analysis
+            .watch()
+            .firstWhere((a) => (a?.duration ?? Duration.zero) > _five)
+            .timeout(const Duration(seconds: 10));
+        await player.jump(1);
+        expect((await first)!.complete, isTrue);
+      });
+
+      // The scan of the file that plays reads them with the same decoders:
+      // the compression of AC-3 and E-AC-3 as the player applies it.
+      for (final name in const [
+        'codec/mp3_44100_stereo.mp3',
+        'codec/aac_lc_44100.m4a',
+        'codec/mka_flac.mka',
+        'codec/ac3_48000_stereo.ac3',
+        'codec/eac3_48000_stereo.eac3',
+        'codec/vorbis_44100_stereo.ogg',
+        'analysis/mp3_stereo_then_mono.mp3',
+      ]) {
+        test('the loudness is that of the scan: $name', () async {
+          final scan = player.stream.loudnessScan.firstWhere(
+            (s) =>
+                s != null &&
+                s.state != LoudnessScanState.idle &&
+                s.state != LoudnessScanState.scanning,
+          );
+          await player.open(Media('test/fixtures/$name'));
+          final whole = (await scan.timeout(const Duration(seconds: 10)))!;
+          final own = (await player.analysis.analyze(0).last).loudness!;
+          expect(own.state, whole.state);
+          if (whole.state != LoudnessScanState.ready) return;
+          expect(own.integrated, closeTo(whole.integrated!, 0.05));
+          expect(own.samplePeak, closeTo(whole.samplePeak!, 1e-3));
+        });
+      }
+
+      test('right after open() it waits for the file', () async {
+        await player.openAll([Media(file('a.wav')), Media(file('b.wav'))]);
+        final (track, result) = await (
+          player.analysis.openTrack(),
+          player.analysis.analyze(0).last,
+        ).wait;
+        expect(track.media?.uri, file('a.wav'));
+        expect((await track.read(first: 12345, count: 1)).samples, [
+          left[12345],
+          right[12345],
+        ]);
+        expect(result.duration, const Duration(seconds: 30));
+      });
+
+      test('an entry skipped while it is measured is measured all the '
+          'same', () async {
+        await openBoth();
+        TrackAnalysis? last;
+        final done = Completer<void>();
+        player.analysis.analyze(0).listen((a) {
+          // Once, at the first progress.
+          if (last == null && !a.complete) unawaited(player.jump(1));
+          last = a;
+        }, onDone: done.complete);
+        await done.future.timeout(const Duration(seconds: 20));
+        expect(last!.complete, isTrue);
+        expect(last!.duration, const Duration(seconds: 30));
+      });
+
+      test('a wide waveform left in its middle does not spoil the '
+          'next', () async {
+        await openBoth();
+        final track = await player.analysis.openTrack();
+        Stream<WaveformSlice> whole() =>
+            track.waveform(first: 0, bins: 1125, samplesPerBin: 1280);
+        final leaving = whole().listen((_) {});
+        // The summary is measured now.
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await leaving.cancel();
+        var bins = 0;
+        await for (final slice in whole()) {
+          bins += slice.bins;
+        }
+        expect(bins, 1125);
+      });
+
+      test('the samples of a track are never those of the next', () async {
+        await openBoth();
+        final track = await player.analysis.openTrack();
+        final jumped = player.stream.duration.firstWhere(
+          (d) => d == const Duration(seconds: 5),
+        );
+        await player.jump(1);
+        await jumped;
+        await expectLater(
+          track.waveform(first: 0, bins: 100, samplesPerBin: 12800),
+          emitsError(_unavailable(SamplesUnavailableReason.trackGone)),
+        );
+      });
 
       test('a live source says why not', () async {
         final source = await player.openPcmStream(

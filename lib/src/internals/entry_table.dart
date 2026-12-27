@@ -181,6 +181,9 @@ final class EntryTable {
   /// The [Media] of the file mpv plays or loads, `null` without one.
   Media? get playing => _started?.$2 ?? mediaOf(_started?.$1);
 
+  /// The id of the entry mpv plays or loads, `null` without one.
+  int? get playingId => _started?.$1;
+
   /// The files mpv started (START_FILE) so far: a call that awaits the
   /// core tells by it whether a file started meanwhile.
   int get starts => _starts;
