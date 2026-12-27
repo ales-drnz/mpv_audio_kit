@@ -22,7 +22,7 @@ final class AnalysisRequest {
   });
 
   /// Whether to measure [TrackAnalysis.loudness]. It is the one that costs
-  /// time: without it an analysis takes about half as long.
+  /// time: without it an analysis is about five times faster.
   final bool loudness;
 
   /// Whether to give [TrackAnalysis.silences].
