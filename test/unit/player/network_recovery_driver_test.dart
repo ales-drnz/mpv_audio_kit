@@ -672,6 +672,39 @@ void main() {
     });
   }
 
+  for (final (name, move) in [
+    ('next', (Player p) => p.next(force: true)),
+    ('previous', (Player p) => p.previous(force: true)),
+  ]) {
+    test('$name(force: true) past the end stops the player while an attempt '
+        'opens the entry', () async {
+      session.reads['playlist'] = (0, _playlist([5]));
+      await openFails(5, _causeNetwork);
+      timers.fire();
+      await settle();
+      session.startFile(5);
+      await settle();
+      await move(player);
+      expect(
+        session.commands.where((c) => c.first.startsWith('playlist-')).last,
+        [name == 'next' ? 'playlist-next' : 'playlist-prev', 'force'],
+      );
+    });
+  }
+
+  test('next() once the entry opened again moves as from any other', () async {
+    session.reads['playlist'] = (0, _playlist([5, 6]));
+    await openFails(5, _causeNetwork);
+    timers.fire();
+    await settle();
+    session
+      ..startFile(5)
+      ..emit(MpvEventFileLoaded(path: 'http://host/5.flac'));
+    await settle();
+    await player.next();
+    expect(session.commands.map((c) => c.first), contains('playlist-next'));
+  });
+
   test('retry() tries at once', () async {
     session.reads['playlist'] = (0, _playlist([5, 6]));
     await openFails(5, _causeNetwork);

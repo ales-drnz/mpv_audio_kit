@@ -16,7 +16,7 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     await _gate();
     await _keptStopping;
     final moved = await _moveFromKept(neighbour(1), forward: true);
-    if (moved != null) return moved;
+    if (moved != null && !_stopsAttempt(moved, force)) return moved;
     // Execute in-flight transport writes (e.g. an un-awaited seek) before
     // the track change, so they apply to the OLD entry; see
     // [CoreCalls.settleWrites].
@@ -33,11 +33,16 @@ mixin _NavigationModule on _PlayerBase, _QueueModule, _PlaybackModule {
     await _gate();
     await _keptStopping;
     final moved = await _moveFromKept(neighbour(-1));
-    if (moved != null) return moved;
+    if (moved != null && !_stopsAttempt(moved, force)) return moved;
     // See [next]: in-flight transport writes apply to the old entry.
     await _calls.settleWrites();
     return _navigated(['playlist-prev', force ? 'force' : 'weak']);
   }
+
+  /// Whether a move with [force] that found no entry ([moved]) goes to the
+  /// core, which has one while an attempt opens it, and stops it.
+  bool _stopsAttempt(bool moved, bool force) =>
+      !moved && force && _recovery.attempting != null;
 
   /// Jumps to the next entry whose source playlist (`playlist-path`) differs
   /// from the current one, for navigating across concatenated playlists

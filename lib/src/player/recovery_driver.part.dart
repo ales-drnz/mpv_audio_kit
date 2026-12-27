@@ -112,7 +112,7 @@ final class _RecoveryDriver {
   /// to the end of its open.
   int? get attempting =>
       _opening ??
-      (_idleKept == null && _machine.mode == RecoveryMode.open
+      (_loading && _idleKept == null && _machine.mode == RecoveryMode.open
           ? _machine.entryId
           : null);
 
