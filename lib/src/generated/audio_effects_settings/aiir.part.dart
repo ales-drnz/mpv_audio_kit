@@ -11,7 +11,7 @@
 // LGPL, version 2.1 or later (FFmpeg's LICENSE.md), and for the option help of
 // deesser, arnndn and hdcd the MIT or BSD terms of their source files; the BSD
 // 3-Clause license above covers the rest of this file.
-// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings, deprecated_member_use_from_same_package
+// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings
 
 part of '../audio_effects_settings.dart';
 
@@ -32,7 +32,6 @@ part of '../audio_effects_settings.dart';
 /// - [precision]: set filtering precision (range 0..3, default 0)
 /// - [process]: set kind of processing (range 0..2, default 1)
 /// - [rate]: set video rate (range 0..2147483647, default "25")
-/// - [response]: show IR frequency response (range 0..1, default 0, DEPRECATED)
 /// - [size]: set video size (range 0..0, default "hd720")
 /// - [wet]: set wet gain (range 0..1, default 1)
 /// - [zeros]: Set B/numerator/zeros/reflection coefficients. (range 0..0, default "1+0i 1-0i")
@@ -108,12 +107,6 @@ final class AiirEffect extends AudioEffect {
   /// set video rate
   final String rate;
 
-  /// show IR frequency response
-  @Deprecated(
-    'It has no effect: it asks for a video output. It goes away in 0.10.0.',
-  )
-  final bool response;
-
   /// set video size
   final String size;
 
@@ -138,10 +131,6 @@ final class AiirEffect extends AudioEffect {
     this.precision = AiirPrecision.dbl,
     this.process = AiirProcess.s,
     this.rate = '25',
-    @Deprecated(
-      'It has no effect: it asks for a video output. It goes away in 0.10.0.',
-    )
-    this.response = false,
     this.size = 'hd720',
     this.wet = 1.0,
     this.zeros = '1+0i 1-0i',
@@ -166,7 +155,6 @@ final class AiirEffect extends AudioEffect {
     AiirPrecision? precision,
     AiirProcess? process,
     String? rate,
-    bool? response,
     String? size,
     double? wet,
     String? zeros,
@@ -182,7 +170,6 @@ final class AiirEffect extends AudioEffect {
     precision: precision ?? this.precision,
     process: process ?? this.process,
     rate: rate ?? this.rate,
-    response: response ?? this.response,
     size: size ?? this.size,
     wet: wet ?? this.wet,
     zeros: zeros ?? this.zeros,
@@ -203,7 +190,6 @@ final class AiirEffect extends AudioEffect {
           other.precision == precision &&
           other.process == process &&
           other.rate == rate &&
-          other.response == response &&
           other.size == size &&
           other.wet == wet &&
           other.zeros == zeros);
@@ -221,7 +207,6 @@ final class AiirEffect extends AudioEffect {
     precision,
     process,
     rate,
-    response,
     size,
     wet,
     zeros,
@@ -229,7 +214,7 @@ final class AiirEffect extends AudioEffect {
 
   @override
   String toString() =>
-      'AiirEffect(enabled: $enabled, channel: $channel, dry: $dry, format: $format, gains: $gains, mix: $mix, normalize: $normalize, poles: $poles, precision: $precision, process: $process, rate: $rate, response: $response, size: $size, wet: $wet, zeros: $zeros)';
+      'AiirEffect(enabled: $enabled, channel: $channel, dry: $dry, format: $format, gains: $gains, mix: $mix, normalize: $normalize, poles: $poles, precision: $precision, process: $process, rate: $rate, size: $size, wet: $wet, zeros: $zeros)';
 
   /// Returns the audio chain entry for this effect.
   /// Only non-default parameters are emitted.

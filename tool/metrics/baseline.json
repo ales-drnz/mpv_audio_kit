@@ -1,7 +1,6 @@
 {
   "loc": 21427,
-  "test_per_lib_permille": 2651,
-  "test_per_lib_drop": "from 2734 to 2651: the documentation of the new API counts as lines of lib, and the tests of the analysis shared by the players went with it",
+  "test_per_lib_permille": 2657,
   "test_fixed_waits": 249,
   "complexity_over_15": 3,
   "complexity_over_10": 40,

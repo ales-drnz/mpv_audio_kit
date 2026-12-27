@@ -11,7 +11,7 @@
 // LGPL, version 2.1 or later (FFmpeg's LICENSE.md), and for the option help of
 // deesser, arnndn and hdcd the MIT or BSD terms of their source files; the BSD
 // 3-Clause license above covers the rest of this file.
-// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings, deprecated_member_use_from_same_package
+// ignore_for_file: unnecessary_ignore, non_constant_identifier_names, constant_identifier_names, camel_case_types, curly_braces_in_flow_control_structures, prefer_adjacent_string_concatenation, prefer_interpolation_to_compose_strings
 
 part of '../audio_effects_settings.dart';
 
@@ -54,7 +54,6 @@ part of '../audio_effects_settings.dart';
 /// - [scale]: sets display method for the stats (range 0..1, default 0)
 /// - [size]: Set the video size. This option is for video only. For the syntax of this option, check the video size syntax. Default and minimum resolution is `640x480`. (range 0..0, default "640x480")
 /// - [target]: set a specific target level in LUFS (-23 to 0) (range -23..0, default -23)
-/// - [video]: Activate the video output. The audio stream is passed unchanged whether this option is set or no. The video stream will be the first output stream if activated. Default is `0`. (range 0..1, default 0, DEPRECATED)
 final class Ebur128Effect extends AudioEffect {
   /// Default value for [meter].
   static const int meterDefault = 9;
@@ -118,12 +117,6 @@ final class Ebur128Effect extends AudioEffect {
   /// set a specific target level in LUFS (-23 to 0)
   final int target;
 
-  /// set video output
-  @Deprecated(
-    'It has no effect: it asks for a video output. It goes away in 0.10.0.',
-  )
-  final bool video;
-
   /// Creates an [Ebur128Effect] with the given parameter values.
   ///
   /// Each parameter defaults to its ffmpeg default.
@@ -139,10 +132,6 @@ final class Ebur128Effect extends AudioEffect {
     this.scale = Ebur128Scaletype.absolute,
     this.size = '640x480',
     this.target = -23,
-    @Deprecated(
-      'It has no effect: it asks for a video output. It goes away in 0.10.0.',
-    )
-    this.video = false,
   });
 
   @override
@@ -164,7 +153,6 @@ final class Ebur128Effect extends AudioEffect {
     Ebur128Scaletype? scale,
     String? size,
     int? target,
-    bool? video,
   }) => Ebur128Effect(
     enabled: enabled ?? this.enabled,
     dualmono: dualmono ?? this.dualmono,
@@ -179,7 +167,6 @@ final class Ebur128Effect extends AudioEffect {
     scale: scale ?? this.scale,
     size: size ?? this.size,
     target: target ?? this.target,
-    video: video ?? this.video,
   );
 
   @override
@@ -196,8 +183,7 @@ final class Ebur128Effect extends AudioEffect {
           _setEq(peak, other.peak) &&
           other.scale == scale &&
           other.size == size &&
-          other.target == target &&
-          other.video == video);
+          other.target == target);
 
   @override
   int get hashCode => Object.hash(
@@ -212,12 +198,11 @@ final class Ebur128Effect extends AudioEffect {
     scale,
     size,
     target,
-    video,
   );
 
   @override
   String toString() =>
-      'Ebur128Effect(enabled: $enabled, dualmono: $dualmono, framelog: $framelog, gauge: $gauge, metadata: $metadata, meter: $meter, panlaw: $panlaw, peak: $peak, scale: $scale, size: $size, target: $target, video: $video)';
+      'Ebur128Effect(enabled: $enabled, dualmono: $dualmono, framelog: $framelog, gauge: $gauge, metadata: $metadata, meter: $meter, panlaw: $panlaw, peak: $peak, scale: $scale, size: $size, target: $target)';
 
   /// Returns the audio chain entry for this effect.
   /// Only non-default parameters are emitted.

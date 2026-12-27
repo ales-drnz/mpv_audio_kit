@@ -867,7 +867,7 @@ AiirEffect.@override String toFilterString()
 AiirEffect.@override String toString()
 AiirEffect.@override bool operator ==(Object other)
 AiirEffect.@override int get hashCode
-AiirEffect.AiirEffect copyWith({bool? enabled, int? channel, double? dry, AiirFormat? format, String? gains, double? mix, bool? normalize, String? poles, AiirPrecision? precision, AiirProcess? process, String? rate, bool? response, String? size, double? wet, String? zeros})
+AiirEffect.AiirEffect copyWith({bool? enabled, int? channel, double? dry, AiirFormat? format, String? gains, double? mix, bool? normalize, String? poles, AiirPrecision? precision, AiirProcess? process, String? rate, String? size, double? wet, String? zeros})
 AiirEffect.final AiirFormat format
 AiirEffect.final AiirPrecision precision
 AiirEffect.final AiirProcess process
@@ -878,12 +878,11 @@ AiirEffect.final String size
 AiirEffect.final String zeros
 AiirEffect.final bool enabled
 AiirEffect.final bool normalize
-AiirEffect.final bool response
 AiirEffect.final double dry
 AiirEffect.final double mix
 AiirEffect.final double wet
 AiirEffect.final int channel
-AiirEffect.new const ({this.enabled = true, this.channel = 0, this.dry = 1.0, this.format = AiirFormat.zp, this.gains = '1|1', this.mix = 1.0, this.normalize = true, this.poles = '1+0i 1-0i', this.precision = AiirPrecision.dbl, this.process = AiirProcess.s, this.rate = '25', @Deprecated('It has no effect: it asks for a video output. It goes away in 0.10.0.') this.response = false, this.size = 'hd720', this.wet = 1.0, this.zeros = '1+0i 1-0i'})
+AiirEffect.new const ({this.enabled = true, this.channel = 0, this.dry = 1.0, this.format = AiirFormat.zp, this.gains = '1|1', this.mix = 1.0, this.normalize = true, this.poles = '1+0i 1-0i', this.precision = AiirPrecision.dbl, this.process = AiirProcess.s, this.rate = '25', this.size = 'hd720', this.wet = 1.0, this.zeros = '1+0i 1-0i'})
 AiirEffect.static const double dryDefault = 1.0
 AiirEffect.static const double dryMax = 1.0
 AiirEffect.static const double dryMin = 0.0
@@ -1060,15 +1059,14 @@ AnequalizerEffect.@override String toFilterString()
 AnequalizerEffect.@override String toString()
 AnequalizerEffect.@override bool operator ==(Object other)
 AnequalizerEffect.@override int get hashCode
-AnequalizerEffect.AnequalizerEffect copyWith({bool? enabled, String? colors, bool? curves, AnequalizerFscale? fscale, double? mgain, String? params, String? size})
+AnequalizerEffect.AnequalizerEffect copyWith({bool? enabled, String? colors, AnequalizerFscale? fscale, double? mgain, String? params, String? size})
 AnequalizerEffect.final AnequalizerFscale fscale
 AnequalizerEffect.final String colors
 AnequalizerEffect.final String params
 AnequalizerEffect.final String size
-AnequalizerEffect.final bool curves
 AnequalizerEffect.final bool enabled
 AnequalizerEffect.final double mgain
-AnequalizerEffect.new const ({this.enabled = true, this.colors = 'red|green|blue|yellow|orange|lime|pink|magenta|brown', @Deprecated('It has no effect: it asks for a video output. It goes away in 0.10.0.') this.curves = false, this.fscale = AnequalizerFscale.log, this.mgain = 60.0, this.params = '', this.size = 'hd720'})
+AnequalizerEffect.new const ({this.enabled = true, this.colors = 'red|green|blue|yellow|orange|lime|pink|magenta|brown', this.fscale = AnequalizerFscale.log, this.mgain = 60.0, this.params = '', this.size = 'hd720'})
 AnequalizerEffect.static const double mgainDefault = 60.0
 AnequalizerEffect.static const double mgainMax = 900.0
 AnequalizerEffect.static const double mgainMin = -900.0
@@ -2386,7 +2384,7 @@ Ebur128Effect.@override String toFilterString()
 Ebur128Effect.@override String toString()
 Ebur128Effect.@override bool operator ==(Object other)
 Ebur128Effect.@override int get hashCode
-Ebur128Effect.Ebur128Effect copyWith({bool? enabled, bool? dualmono, Object? framelog = unset, Ebur128Gaugetype? gauge, bool? metadata, int? meter, double? panlaw, Set<Ebur128Mode>? peak, Ebur128Scaletype? scale, String? size, int? target, bool? video})
+Ebur128Effect.Ebur128Effect copyWith({bool? enabled, bool? dualmono, Object? framelog = unset, Ebur128Gaugetype? gauge, bool? metadata, int? meter, double? panlaw, Set<Ebur128Mode>? peak, Ebur128Scaletype? scale, String? size, int? target})
 Ebur128Effect.final Ebur128Gaugetype gauge
 Ebur128Effect.final Ebur128Level? framelog
 Ebur128Effect.final Ebur128Scaletype scale
@@ -2395,11 +2393,10 @@ Ebur128Effect.final String size
 Ebur128Effect.final bool dualmono
 Ebur128Effect.final bool enabled
 Ebur128Effect.final bool metadata
-Ebur128Effect.final bool video
 Ebur128Effect.final double panlaw
 Ebur128Effect.final int meter
 Ebur128Effect.final int target
-Ebur128Effect.new const ({this.enabled = true, this.dualmono = false, this.framelog, this.gauge = Ebur128Gaugetype.momentary, this.metadata = false, this.meter = 9, this.panlaw = -3.01029995663978, this.peak = const <Ebur128Mode>{}, this.scale = Ebur128Scaletype.absolute, this.size = '640x480', this.target = -23, @Deprecated('It has no effect: it asks for a video output. It goes away in 0.10.0.') this.video = false})
+Ebur128Effect.new const ({this.enabled = true, this.dualmono = false, this.framelog, this.gauge = Ebur128Gaugetype.momentary, this.metadata = false, this.meter = 9, this.panlaw = -3.01029995663978, this.peak = const <Ebur128Mode>{}, this.scale = Ebur128Scaletype.absolute, this.size = '640x480', this.target = -23})
 Ebur128Effect.static const double panlawDefault = -3.01029995663978
 Ebur128Effect.static const double panlawMax = 0.0
 Ebur128Effect.static const double panlawMin = -10.0
