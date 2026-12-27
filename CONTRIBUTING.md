@@ -130,8 +130,9 @@ every job has a timeout; `test/ci/workflows_test.sh` holds both.
 Three more workflows do not run on pull requests. `tizen-emulator.yml` and
 `webos-headless.yml` build and start the package on the TVs, on the
 `release/*` and `wip/*-tv` branches when their files change. `network.yml`
-(the tests tagged `network`, weekly) and `mutation.yml` (mutation testing
-of the hot files, weekly) report and gate nothing.
+(the tests tagged `network`, weekly), `mutation.yml` (mutation testing of
+the hot files, weekly) and `repeat.yml` (the state tests, hundreds of times
+each night) report and gate nothing.
 
 The ratchet fails when a number gets worse: the lines of test per line of
 lib, the complexity of a function, the fields of the player, and any
@@ -169,6 +170,11 @@ requests are for outside contributors.
 
 A release of the package with a new libmpv:
 
+Everything but steps 1 and 2 is done before the final Build: the version,
+the CHANGELOG with its date, the documents, the figures, and a green CI on
+the branch. The Build then leaves one commit to add, the pin, and one round
+of checks. A later change of documents or images takes the light CI alone.
+
 1. libmpv-scripts builds the binaries on its `release/rN` branch and
    publishes `libmpv-rN` (see its guide).
 2. `scripts/update_libmpv.sh rN` writes the release into
@@ -180,13 +186,10 @@ A release of the package with a new libmpv:
 3. `scripts/bump_version.sh`, after setting `LIB_VERSION` at its top,
    writes the version into every platform file.
 4. The CHANGELOG gets the version and date in its title.
-5. The commit of the release closes its issues with `closes #N`. On that
-   very commit the CI is green, and so is the complete check of
-   libmpv-scripts, with the commit as its `kit_ref`, and so are the tvOS,
-   Tizen, webOS and OpenHarmony workflows, started by hand on the Build
-   (`-f libmpv_scripts_run=<run>`). A red run has no
-   exception: run its failed jobs alone again
-   (`gh run rerun <run> --failed`) until it is green.
+5. The commit of the release closes its issues with `closes #N`. In the
+   libmpv-scripts checkout, `.github/ci/release_checks.py <Build> <commit>
+   --ref <branch>` runs every check on it and asks the release gate. A red
+   test has no exception: read its log first.
 6. `scripts/release.sh --publish X.Y.Z` does the rest from a checkout of
    that commit, and stops at the first step that fails: it checks the
    package and asks the release gate, moves `main` forward to the commit,
