@@ -186,6 +186,9 @@ final class ServerEvent {
       '${kind == ServerEventKind.cut || kind == ServerEventKind.aborted || kind == ServerEventKind.completed ? ' $bytes B' : ''}';
 }
 
+/// SO_SNDBUF of Linux.
+const _soSndbuf = 7;
+
 /// A loopback server for in-memory files. See the file comment.
 final class RangeHttpServer {
   RangeHttpServer._(this._socket, this._files, this.mode)
@@ -200,6 +203,12 @@ final class RangeHttpServer {
   /// Body bytes per second for every answer, or `null` for no limit. Read
   /// on each chunk, so a test can lift it while a body is being sent.
   int? bytesPerSecond;
+
+  /// The send buffer of every connection from now on, in bytes, or `null`
+  /// for the one of the system, which takes megabytes a client never reads.
+  /// With a small one and [bytesPerSecond], [ServedRequest.bytesSent] is
+  /// near what the client got. Linux only.
+  int? sendBuffer;
 
   /// When set, the next GET has its connection closed after this many body
   /// bytes; the GETs after it are served in full.
@@ -418,6 +427,11 @@ final class RangeHttpServer {
       return;
     }
     _open.add(client);
+    if (sendBuffer case final size?) {
+      client.setRawOption(
+        RawSocketOption.fromInt(RawSocketOption.levelSocket, _soSndbuf, size),
+      );
+    }
     final head = BytesBuilder(copy: false);
     var handled = false;
     var gone = false;

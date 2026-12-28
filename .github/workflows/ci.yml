@@ -398,18 +398,22 @@ jobs:
           token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           pubspecs: pubspec.yaml
       - name: Install libmpv runtime dependencies and ffmpeg
-        run: scripts/ci/apt_install.sh libasound2t64 ffmpeg
+        run: scripts/ci/apt_install.sh libasound2t64 ffmpeg flac
       - name: Long fixtures
-        run: bash tool/netlab/fixtures.sh "$RUNNER_TEMP/netlab"
+        run: |
+          bash tool/netlab/fixtures.sh "$RUNNER_TEMP/netlab"
+          bash tool/netlab/seek_cost_fixtures.sh "$RUNNER_TEMP/seek_cost"
       - name: Keep native crashes
         run: scripts/ci/native_crash.sh setup
       - name: Network lab
         env:
           MAK_NETLAB: ${{ runner.temp }}/netlab
+          MAK_SEEK_COST: ${{ runner.temp }}/seek_cost
         run: |
           ulimit -c unlimited
           flutter test -r expanded test/runtime/network/netlab_test.dart \
-            test/runtime/network/netlab_matrix_test.dart
+            test/runtime/network/netlab_matrix_test.dart \
+            test/runtime/network/seek_cost_test.dart
       - name: Native backtraces of crashed test processes
         if: failure()
         run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
