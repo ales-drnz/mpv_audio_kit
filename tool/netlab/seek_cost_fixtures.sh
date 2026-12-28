@@ -20,9 +20,10 @@ ff() { ffmpeg -nostdin -loglevel error -y "$@"; }
 ff -f lavfi -i "anoisesrc=color=pink:amplitude=0.3:sample_rate=44100:duration=600:seed=7" -c:a pcm_s16le "$d/plain.wav"
 ff -i "$d/plain.wav" -c:a libmp3lame -b:a 128k "$d/cbr.mp3" &
 ff -i "$d/plain.wav" -c:a libmp3lame -q:a 2 "$d/vbr.mp3" &
-# A point every ten seconds, as the flac command writes it; ffmpeg writes none.
+# The flac command writes both: the frames of ffmpeg change with its version,
+# and with them where a seek without a table looks.
 flac --silent --force --seekpoint=10s -o "$d/table.flac" "$d/plain.wav" &
-ff -i "$d/plain.wav" -c:a flac "$d/no_table.flac" &
+flac --silent --force --no-seektable -o "$d/no_table.flac" "$d/plain.wav" &
 wait
 ff -i "$d/plain.wav" -c:a libopus -b:a 96k "$d/opus.opus" &
 ff -i "$d/plain.wav" -c:a libvorbis -q:a 4 "$d/vorbis.ogg" &

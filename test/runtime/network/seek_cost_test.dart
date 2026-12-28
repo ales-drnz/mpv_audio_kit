@@ -36,7 +36,7 @@ const _expected = <String, ({NetworkCost open, NetworkCost seek})>{
   'table.flac': (open: (requests: 1, kib: 80), seek: (requests: 23, kib: 1433)),
   'no_table.flac': (
     open: (requests: 1, kib: 80),
-    seek: (requests: 7, kib: 217),
+    seek: (requests: 23, kib: 1433),
   ),
   'flac.mka': (open: (requests: 3, kib: 66), seek: (requests: 1, kib: 208)),
   'opus.opus': (open: (requests: 4, kib: 159), seek: (requests: 7, kib: 112)),
