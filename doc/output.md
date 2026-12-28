@@ -56,13 +56,15 @@ When the cause is gone, `reloadAudio()` closes the output and opens it again.
 
 ## Sending the sound untouched to a DAC
 
-Normally the system mixes your sound with that of the other apps, and may convert its sample rate. In exclusive mode the player has the device for itself, and on Windows and macOS it also switches the device to the sample rate of the track, if the device supports it:
+Normally the system mixes your sound with that of the other apps, and may convert its sample rate. In exclusive mode the player asks for the device for itself, and on Windows and macOS it also switches the device to the sample rate of the track, if the device supports it:
 
 ```dart
 await player.setAudioExclusive(true);
 ```
 
 Offer it as an option, off by default, because other apps go silent. The player keeps the device even while paused. To give it back, call `setAudioExclusive(false)` or `stop()`.
+
+The player does not always get it. On macOS another app may have the device already, or another player of your own app. The music then goes on through the system, with the sample rate the device has. Once the device is free, `reloadAudio()` asks for it again. On Windows the output does not open at all when exclusive mode is refused.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/exclusive.svg" width="100%" alt="wasapi asks for exclusive mode and coreaudio for hog mode: other apps go silent. pipewire asks for PW_STREAM_FLAG_EXCLUSIVE and takes them off the sink. aaudio asks for exclusive sharing and the others keep playing. Every other driver ignores the setting."></picture>
 
