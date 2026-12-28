@@ -79,9 +79,16 @@ void main() {
 
       await player.pause();
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      final paused = await timePos();
+      final stopped = await timePos();
       await Future<void>.delayed(const Duration(seconds: 1));
-      expect(await timePos(), paused, reason: 'the position while paused');
+      final paused = await timePos();
+      // opensles has no pause: mpv drops what the device held, 0.25 s, and the
+      // position goes on to where the sound starts again.
+      expect(
+        paused - stopped,
+        inInclusiveRange(0, driver == 'opensles' ? 0.26 : 0),
+        reason: 'the position while paused',
+      );
 
       final resumed = Stopwatch()..start();
       await player.play();
