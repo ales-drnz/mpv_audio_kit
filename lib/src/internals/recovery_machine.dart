@@ -803,7 +803,7 @@ final class RecoveryMachine {
       }
       return _begin(next, paused);
     }
-    e.retryAfter = retryAfter;
+    _asked(e, retryAfter);
     // The cache ran dry while the read was tried again: the core holds the
     // entry now. Not the other way: the core reports the read error with
     // the hold, or after it, and a read again from the end of the cache
@@ -822,6 +822,16 @@ final class RecoveryMachine {
     if (e.inFlight || e.confirming) return _fail(e);
     // Held now, the budget runs: it may end before the attempt that waits.
     return rebudget();
+  }
+
+  // The server asked for a wait of [retryAfter]: an attempt that waits for
+  // less comes after it. The core tells the same one again with the hold that
+  // follows a read error.
+  void _asked(_Episode e, Duration retryAfter) {
+    if (retryAfter == e.retryAfter) return;
+    e.retryAfter = retryAfter;
+    final until = _now().add(retryAfter);
+    if (e.attemptAt?.isBefore(until) ?? false) e.attemptAt = until;
   }
 
   // A new episode [next], in place of the one in course: its first attempt

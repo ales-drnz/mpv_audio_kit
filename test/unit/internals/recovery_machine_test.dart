@@ -1217,6 +1217,26 @@ void main() {
     expect(r.delay, lessThanOrEqualTo(_s * 5));
   });
 
+  test('a Retry-After told while an attempt waits puts it off', () {
+    final r = _Rig();
+    // The connection drops and the protocol connects again by itself: the
+    // answer to that comes while the first attempt waits.
+    r.run(r.m.readError(7, resumeAt: _s * 42));
+    expect(r.delay, _s);
+    r.run(
+      r.m.readError(
+        7,
+        resumeAt: _s * 42,
+        cause: NetworkCause.server,
+        retryAfter: _s * 9,
+      ),
+    );
+    expect(r.delay, _s * 9);
+    // A shorter one does not bring it forward.
+    r.run(r.m.held(7, at: _s * 42, retryAfter: _s * 2));
+    expect(r.m.wait.nextRetryAt, r.clock.add(_s * 9));
+  });
+
   test('no next attempt is told while one is in flight', () {
     final r = _Rig();
     r.run(r.m.held(7, at: _s * 42));

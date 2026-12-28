@@ -21,6 +21,7 @@
 - After a seek in an MP3, the sound matches the position shown.
 - After a seek while paused, the position is the one you asked for.
 - In an A-B loop, the position no longer goes below A.
+- After a cut connection, a server that asks to wait with `Retry-After` is not asked again before that time.
 - With a limiter on, a change from a 16-bit to a 24-bit track no longer adds 5 ms of silence.
 - `SampleRange.isLast` is true for a read that stops on the last sample.
 
