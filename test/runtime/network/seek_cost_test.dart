@@ -31,9 +31,9 @@ final _tracks = Platform.environment['MAK_SEEK_COST'];
 
 /// The cost of the open and of the seek of each track.
 const _expected = <String, ({NetworkCost open, NetworkCost seek})>{
-  'cbr.mp3': (open: (requests: 1, kib: 32), seek: (requests: 0, kib: 7488)),
+  'cbr.mp3': (open: (requests: 1, kib: 32), seek: (requests: 1, kib: 48)),
   'vbr.mp3': (open: (requests: 1, kib: 32), seek: (requests: 0, kib: 5280)),
-  'table.flac': (open: (requests: 1, kib: 80), seek: (requests: 23, kib: 1433)),
+  'table.flac': (open: (requests: 1, kib: 80), seek: (requests: 1, kib: 96)),
   'no_table.flac': (
     open: (requests: 1, kib: 80),
     seek: (requests: 23, kib: 1433),

@@ -55,31 +55,31 @@ const _baseUrl =
 /// SHA-256 of every release asset, from the release's manifest.json.
 const _sha256 = <String, String>{
   'libmpv_android-arm64-v8a.so':
-      '07e4075916828d716f380262a38402fb15d67582f7f4a0d43c0989d283d6e76e',
+      'de63838a39d201d0ccd92965f221254f8b0019a396f40470d3b5d64649bccea2',
   'libmpv_android-armeabi-v7a.so':
-      'e91d3d5915bfd2043f23c7c61274e4a040c2f07553736cac968619f0b10e01a7',
+      '51c9113f53fe8da7ec563898bb5a7600ec8b8bf2612ac0afa746e90add28d4fd',
   'libmpv_android-x86_64.so':
-      'cee2bc8ab74814d6a6d2dbc3a915fff0afd52f0d8eaa0585308243a7437b4a2e',
+      'bf6d8edbc951e4236312934cca0a75e07e632d3a7b8f9ac3384b00a5ec262127',
   'libmpv_ios.xcframework.zip':
-      '8c43f4c32155abc6378777d682c6034773eb9f26faa710019ecb4a07e413ae4b',
+      '316f24ccdf015678bf5a971b2b6c2a1032ddebf1919f95516e7d8a9d50656ba6',
   'libmpv_linux-aarch64.so':
-      '41573bf83873eed104fc4617fc59c1354d98055d5813805e034e140e25ebb19c',
+      '531de48229a9938d1aeabed8457ca86571e46c1eb87b57999938c4e872d3c9f6',
   'libmpv_linux-x86_64.so':
-      'd541b7ba966d8d06766aca1f6132d271ac9e89212afcf4a7847934ece8676353',
+      'd6b128c5e1450d7855d0a273d3f56f14db31340520fd7d2fbc5bcf1d051eedd5',
   'libmpv_ohos-arm64-v8a.so':
-      '859ded65b1db7ad1210e01f80b71c8c57921839e6113932180a0f35dc2bbc639',
+      '38cfeaba3ef341ca98262f98fada3aba2d33179f6411ce54bfa6d10f5471303b',
   'libmpv_ohos-x86_64.so':
-      '9e7b127192caf9eb11634964557246c4050f3235764041cc70798314d60faca3',
+      'f9943983edfd77ce963b03db5ed281b411799015c8ecc2833fd2c74ea86a29fc',
   'libmpv_macos.xcframework.zip':
-      '396832a013d5a1c593cb059851e8681f6b4a653e711d78d64d7b28eb09464d7f',
+      '172243cab3c909b3ff55a4017a654d7f514d7d743059a16395d991dbd8a11953',
   'libmpv_tizen-armv7l.so':
-      '22d702e17a66ac37acc6bf3b952dc5697000aac796cbbfe164f83a26e63edb32',
+      'acb3643a14a42f40141d336703aeaa93adc59661de24594cd21c48849b4ff7d5',
   'libmpv_tizen-x86_64.so':
-      'ce2a011fa264418f62c94439812c3ef7240bb82caee109fb2a507f1e8fadffa2',
+      'f478758f360d89ac0d9b74a0339baaa5a6a80967b2399bbf59ea4c8176f9f441',
   'libmpv_windows-arm64.dll':
-      '822a5b886c3ee601a2d7d0a51c49f2ba898172d9546bdb784e61b4a044f57a22',
+      'd87e7c49edcc0dc5662ee16af62e232e3f3c252486057e62011284d8366a8459',
   'libmpv_windows-x86_64.dll':
-      'd19da14078e846e81dc6aec864158f6bb5324a332dda2e18c22fa12f1839125c',
+      'b52094d256e2dc654f4a762a987266cf326caa236e6fd709ae298bcddfa85e40',
 };
 
 /// The tizen user define, true or false. Anything else fails the build: an
