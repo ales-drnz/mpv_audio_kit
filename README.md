@@ -3,7 +3,7 @@
 <p>
 <a href="https://pub.dev/packages/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_pub.svg" width="94" alt="pub 0.10.1"></picture></a>
 <a href="https://github.com/ales-drnz/libmpv-scripts"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_engine.svg" width="118" alt="libmpv 0.42.0"></picture></a>
-<a href="LICENSE"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
+<a href="https://pub.dev/packages/mpv_audio_kit/license"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
 <a href="https://github.com/ales-drnz/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_stars.svg" width="64" alt="Star"></picture></a>
 <a href="https://discord.gg/g2Qf4Mq9MP"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_discord.svg" width="86" alt="Discord"></picture></a>
 <a href="https://www.patreon.com/cw/ales_drnz"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_patreon.svg" width="86" alt="Patreon"></picture></a>
@@ -253,8 +253,8 @@ The guides:
 And also:
 
 - [API reference](https://pub.dev/documentation/mpv_audio_kit/latest/): every class and method
-- [Example app](example/) and [mpv_studio](https://github.com/ales-drnz/mpv_studio), a full player
-- [CHANGELOG](CHANGELOG.md) and [MIGRATION](MIGRATION.md)
+- [Example app](https://pub.dev/packages/mpv_audio_kit/example) and [mpv_studio](https://github.com/ales-drnz/mpv_studio), a full player
+- [CHANGELOG](https://pub.dev/packages/mpv_audio_kit/changelog) and [MIGRATION](https://github.com/ales-drnz/mpv_audio_kit/blob/main/MIGRATION.md)
 
 ---
 
@@ -274,7 +274,7 @@ The four packages share one style and work on their own. Together they take a tr
 
 ## License
 
-BSD-3-Clause. The bundled libmpv is LGPL, version 3 or later, and your app keeps its own license. [LICENSES.md](LICENSES.md) has what your app should include.
+BSD-3-Clause. The bundled libmpv is LGPL, version 3 or later, and your app keeps its own license. [LICENSES.md](https://github.com/ales-drnz/mpv_audio_kit/blob/main/LICENSES.md) has what your app should include.
 
 Jellyfin, Plex and Samba are trademarks of their respective owners. mpv_audio_kit is not affiliated with them.
 

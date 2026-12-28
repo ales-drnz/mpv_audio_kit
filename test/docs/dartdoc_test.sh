@@ -13,6 +13,8 @@
 # 0.8.0: [PlaybackState.position], not [PlayerState.position]. Nor does a
 # doc comment of lib read one in its prose or in an example:
 # `state.playback.position`, not `state.position`, which no longer compiles.
+# And the README has no relative link: pub.dev repeats it on the first page of
+# the API docs, where such a link leads nowhere.
 #
 #   bash test/docs/dartdoc_test.sh      (after flutter pub get)
 set -euo pipefail
@@ -36,4 +38,6 @@ while read -r topic; do
   grep -rqF "{@category $topic}" lib --include='*.dart' || empty+="${empty:+, }$topic"
 done < <(sed -nE '/^  categories:/,/^  [a-zA-Z]+:$/s/^    "([^"]+)":$/\1/p' dartdoc_options.yaml)
 [[ -z "$empty" ]] || echo "topics with no element, so no page: $empty"
-[[ "$summary" == "Found 0 warnings and 0 errors." && -z "$deprecated" && -z "$flat_docs" && -z "$empty" ]]
+relative="$(grep -oE '\]\([^)[:space:]]+\)|href="[^"]+"' README.md | grep -vE '^(\]\(|href=")(https://|#)' || true)"
+[[ -z "$relative" ]] || { echo "relative links in the README:"; echo "$relative"; }
+[[ "$summary" == "Found 0 warnings and 0 errors." && -z "$deprecated" && -z "$flat_docs" && -z "$empty" && -z "$relative" ]]
