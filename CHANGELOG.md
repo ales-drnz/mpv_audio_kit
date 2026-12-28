@@ -1,8 +1,5 @@
 ## [0.10.1] - 28-12-2026
 
-**Contributions**
-- [@cxx1234](https://github.com/cxx1234) reported that exclusive mode fails without a word on macOS ([0x4D-music-player#21](https://github.com/cxx1234/0x4D-music-player/issues/21)).
-
 **Added**
 - `state.output.exclusive` tells whether the player has the audio device for itself, and why not.
 
