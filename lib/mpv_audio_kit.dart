@@ -231,6 +231,7 @@ export 'src/types/settings/network_recovery.dart' show NetworkRecovery;
 export 'src/types/settings/replay_gain_settings.dart' show ReplayGainSettings;
 export 'src/types/settings/spectrum_settings.dart' show SpectrumSettings;
 export 'src/types/state/audio_output_state.dart' show AudioOutputState;
+export 'src/types/state/exclusive_output.dart' show ExclusiveOutput;
 export 'src/types/state/loudness_scan_state.dart' show LoudnessScanState;
 export 'src/types/state/mpv_playback_state.dart' show MpvPlaybackState;
 export 'src/types/state/network_wait.dart'

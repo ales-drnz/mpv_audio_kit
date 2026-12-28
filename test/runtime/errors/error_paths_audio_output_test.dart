@@ -147,5 +147,50 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 300));
       expect(errors, isEmpty);
     }, timeout: const Timeout(Duration(seconds: 20)));
+
+    test('an exclusive mode the player does not have is in the state and on '
+        'stream.error', () async {
+      final player = Player(
+        configuration: const PlayerConfiguration(logLevel: LogLevel.off),
+      );
+      addTearDown(player.dispose);
+      final errors = <PlayerError>[];
+      final sub = player.stream.error.listen(errors.add);
+      addTearDown(sub.cancel);
+      for (final (raw, state, count) in [
+        ('active', ExclusiveOutput.active, 0),
+        ('lost', ExclusiveOutput.lost, 1),
+        ('in-use', ExclusiveOutput.inUse, 2),
+        ('refused', ExclusiveOutput.refused, 3),
+        ('unsupported', ExclusiveOutput.unsupported, 3),
+        ('off', ExclusiveOutput.off, 3),
+      ]) {
+        player.debugDispatchProperty('audio-exclusive-state', raw);
+        await pumpEventQueue();
+        expect(player.state.output.exclusive, state);
+        expect(errors.whereType<LogError>(), hasLength(count), reason: raw);
+      }
+    });
+
+    libmpvReleaseGroup(36, 'state.output.exclusive', () {
+      test('says that the null output has no exclusive mode', () async {
+        final player = await buildPlayer();
+        addTearDown(player.dispose);
+        final errors = <PlayerError>[];
+        final sub = player.stream.error.listen(errors.add);
+        addTearDown(sub.cancel);
+        await openAndWaitForLoad(player, defaultFixturePath());
+        expect(player.state.output.exclusive, ExclusiveOutput.off);
+        await player.setAudioExclusive(true);
+        await waitUntil(
+          () => player.state.output.exclusive == ExclusiveOutput.unsupported,
+        );
+        await player.setAudioExclusive(false);
+        await waitUntil(
+          () => player.state.output.exclusive == ExclusiveOutput.off,
+        );
+        expect(errors, isEmpty);
+      }, timeout: const Timeout(Duration(seconds: 20)));
+    });
   });
 }

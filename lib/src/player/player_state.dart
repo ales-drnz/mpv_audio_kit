@@ -23,6 +23,7 @@ import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
+import '../types/state/exclusive_output.dart';
 import '../types/state/mpv_playback_state.dart';
 import '../types/state/network_wait.dart';
 import 'mpv_playback_state_derive.dart';

@@ -21,6 +21,10 @@ mixin _OutputModule on _PlayerBase, _PropertiesModule {
 
   /// Requests exclusive use of the audio device (mpv's `audio-exclusive`).
   ///
+  /// When the player does not get it the music goes on through the system
+  /// mixer, `state.output.exclusive` says why, and [PlayerStream.error] has a
+  /// [LogError]. [reloadAudio] asks for it again.
+  ///
   /// - WASAPI (Windows) and CoreAudio (macOS) take the device for the
   ///   player and switch it to the track's rate when it supports it, so
   ///   the system mixer neither resamples nor sets the volume. Other apps

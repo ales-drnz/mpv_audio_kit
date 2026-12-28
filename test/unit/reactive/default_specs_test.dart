@@ -647,7 +647,7 @@ void main() {
         'cover-art-auto',
         // Patched / stream-only
         'prefetch-state', 'prefetch-cache-duration', 'audio-output-state',
-        'prefetch-playlist',
+        'audio-exclusive-state', 'prefetch-playlist',
         // Playback timing extras
         'audio-pts', 'time-remaining', 'playtime-remaining', 'eof-reached',
         // Stream capability

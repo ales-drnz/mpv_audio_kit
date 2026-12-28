@@ -21,6 +21,7 @@ import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
+import '../types/state/exclusive_output.dart';
 import '../types/state/network_wait.dart';
 import '../types/state/prefetch_state.dart';
 import 'reactive_property.dart';
@@ -308,6 +309,10 @@ class DefaultPropertyReactives {
   /// Audio output lifecycle state (`audio-output-state`).
   final ReactiveProperty<AudioOutputState> audioOutputState =
       ReactiveProperty<AudioOutputState>(AudioOutputState.closed);
+
+  /// Whether the output has the device for itself (`audio-exclusive-state`).
+  final ReactiveProperty<ExclusiveOutput> exclusive =
+      ReactiveProperty<ExclusiveOutput>(ExclusiveOutput.off);
 
   /// Policy for scanning sidecar cover-art files (`cover-art-auto`).
   final ReactiveProperty<Cover> coverArtAuto = ReactiveProperty<Cover>(

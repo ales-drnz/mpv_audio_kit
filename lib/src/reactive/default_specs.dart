@@ -21,6 +21,7 @@ import '../types/settings/cache_settings.dart';
 import '../types/settings/demuxer_settings.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/state/audio_output_state.dart';
+import '../types/state/exclusive_output.dart';
 import '../types/state/prefetch_state.dart';
 import 'default_reactives.dart';
 import 'duration_hint.dart';
@@ -48,10 +49,13 @@ part 'specs_playback.dart';
 /// - [onAudioOutputState]: fires on every transition of
 ///   `audio-output-state`; the player uses it to surface a typed
 ///   error when the AO fails to initialise.
+/// - [onExclusive]: the same for `audio-exclusive-state`, and an exclusive
+///   mode the player asked for and does not have.
 List<MpvPropertySpec<Object?>> buildDefaultSpecs(
   DefaultPropertyReactives r, {
   required void Function(bool idle) onIdleActive,
   required void Function(AudioOutputState state) onAudioOutputState,
+  void Function(ExclusiveOutput state)? onExclusive,
   void Function(Duration position)? onPosition,
   void Function(Duration end)? onCached,
   void Function(bool held)? onNetworkHeld,
@@ -67,7 +71,7 @@ List<MpvPropertySpec<Object?>> buildDefaultSpecs(
     ..._audioParamsSpecs(r),
     ..._gainSpecs(r),
     ..._networkSpecs(r, onNetworkHeld, onReadError, onStarved),
-    ..._outputSpecs(r, onAudioOutputState),
+    ..._outputSpecs(r, onAudioOutputState, onExclusive),
     ..._playbackExtraSpecs(r),
     ..._fileSpecs(r),
   ];

@@ -34,4 +34,16 @@ void main() {
       expect(isLog, isTrue);
     });
   });
+
+  test('buildExclusiveError tells what keeps the exclusive mode away', () {
+    final texts = {
+      for (final state in ExclusiveOutput.values)
+        state: buildExclusiveError(state)?.text,
+    };
+    expect(texts[ExclusiveOutput.inUse], contains('another app or player'));
+    expect(texts[ExclusiveOutput.lost], contains('released'));
+    expect(texts[ExclusiveOutput.refused], contains('does not allow it'));
+    // Not asked for, given, or a driver that ignores the setting.
+    expect(texts.values.nonNulls, hasLength(3));
+  });
 }

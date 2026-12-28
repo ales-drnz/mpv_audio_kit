@@ -6,6 +6,7 @@ import '../../internals/unset_sentinel.dart';
 import '../../models/audio_params.dart';
 import '../../models/device.dart';
 import '../../types/state/audio_output_state.dart';
+import '../../types/state/exclusive_output.dart';
 
 part '../../generated/output_state_data.dart';
 
@@ -34,6 +35,10 @@ final class OutputState with _$OutputState {
   /// `failed`. See [AudioOutputState].
   final AudioOutputState audioOutputState;
 
+  /// Whether the player has the device for itself, and why not, once
+  /// [Player.setAudioExclusive] asked for it. See [ExclusiveOutput].
+  final ExclusiveOutput exclusive;
+
   /// Name of the audio output driver in use (e.g. `coreaudio`, `pulse`,
   /// `wasapi`). Differs from [PlayerSettings.audioDriver] (which is the
   /// requested driver, empty for the automatic choice): this is what mpv
@@ -59,6 +64,7 @@ final class OutputState with _$OutputState {
     this.audioDevice = _kAutoDevice,
     this.audioDevices = _kDefaultDevices,
     this.audioOutputState = AudioOutputState.closed,
+    this.exclusive = ExclusiveOutput.off,
     this.currentAo = '',
     this.systemVolume,
     this.systemMute,

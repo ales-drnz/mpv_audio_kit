@@ -7,6 +7,7 @@ import 'package:meta/meta.dart';
 import '../events/player_error.dart';
 import '../types/enums/log_level.dart';
 import '../types/state/audio_output_state.dart';
+import '../types/state/exclusive_output.dart';
 
 /// Maps an [AudioOutputState] transition to an optional [LogError] for
 /// `Player.stream.error`. Only [AudioOutputState.failed] produces an error;
@@ -34,6 +35,27 @@ const LogError nullOutputError = LogError(
       'No audio device could be opened: playback goes on silently on the '
       'null output',
 );
+
+/// The [LogError] for an exclusive mode that the app asked for and the player
+/// does not have, `null` for every other [state]. A driver without the mode is
+/// no error: [Player.setAudioExclusive] says which ones ignore it.
+@internal
+LogError? buildExclusiveError(ExclusiveOutput state) {
+  final why = switch (state) {
+    ExclusiveOutput.inUse => 'another app or player has the audio device',
+    ExclusiveOutput.lost => 'this app released the audio device',
+    ExclusiveOutput.refused => 'the audio device does not allow it',
+    ExclusiveOutput.off ||
+    ExclusiveOutput.active ||
+    ExclusiveOutput.unsupported => null,
+  };
+  if (why == null) return null;
+  return LogError(
+    prefix: 'mpv_audio_kit',
+    level: LogLevel.error,
+    text: 'No exclusive mode: $why. Playback goes on in shared mode',
+  );
+}
 
 /// Whether the `ao` option [value] names the null driver: the app chose
 /// it, alone or as a fallback of its own.

@@ -13,6 +13,7 @@ import 'package:mpv_audio_kit/src/types/enums/mpv_value.dart';
 import 'package:mpv_audio_kit/src/types/enums/replay_gain.dart';
 import 'package:mpv_audio_kit/src/types/enums/spdif.dart';
 import 'package:mpv_audio_kit/src/types/state/audio_output_state.dart';
+import 'package:mpv_audio_kit/src/types/state/exclusive_output.dart';
 import 'package:mpv_audio_kit/src/types/state/loudness_scan_state.dart';
 import 'package:mpv_audio_kit/src/types/state/prefetch_state.dart';
 import 'package:test/test.dart';
@@ -32,6 +33,12 @@ final _typed = <(List<dynamic>, dynamic Function(String), dynamic, String)>[
     AudioOutputState.fromMpv,
     AudioOutputState.closed,
     'AudioOutputState',
+  ),
+  (
+    ExclusiveOutput.values,
+    ExclusiveOutput.fromMpv,
+    ExclusiveOutput.off,
+    'ExclusiveOutput',
   ),
   (HlsBitrate.values, HlsBitrate.fromMpv, HlsBitrate.max, 'HlsBitrate'),
   (Format.values, Format.fromMpv, Format.auto, 'Format'),

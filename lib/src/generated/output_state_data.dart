@@ -14,6 +14,7 @@ mixin _$OutputState {
     Device? audioDevice,
     List<Device>? audioDevices,
     AudioOutputState? audioOutputState,
+    ExclusiveOutput? exclusive,
     String? currentAo,
     Object? systemVolume = unset,
     Object? systemMute = unset,
@@ -22,6 +23,7 @@ mixin _$OutputState {
     audioDevice: audioDevice ?? _self.audioDevice,
     audioDevices: audioDevices ?? _self.audioDevices,
     audioOutputState: audioOutputState ?? _self.audioOutputState,
+    exclusive: exclusive ?? _self.exclusive,
     currentAo: currentAo ?? _self.currentAo,
     systemVolume: identical(systemVolume, unset)
         ? _self.systemVolume
@@ -39,6 +41,7 @@ mixin _$OutputState {
           other.audioDevice == _self.audioDevice &&
           _dataListEq(_self.audioDevices, other.audioDevices) &&
           other.audioOutputState == _self.audioOutputState &&
+          other.exclusive == _self.exclusive &&
           other.currentAo == _self.currentAo &&
           other.systemVolume == _self.systemVolume &&
           other.systemMute == _self.systemMute);
@@ -49,6 +52,7 @@ mixin _$OutputState {
     _self.audioDevice,
     Object.hashAll(_self.audioDevices),
     _self.audioOutputState,
+    _self.exclusive,
     _self.currentAo,
     _self.systemVolume,
     _self.systemMute,

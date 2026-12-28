@@ -76,6 +76,7 @@ mixin _$PlayerState {
     Device? audioDevice,
     List<Device>? audioDevices,
     AudioOutputState? audioOutputState,
+    ExclusiveOutput? exclusive,
     String? currentAo,
     Object? systemVolume = unset,
     Object? systemMute = unset,
@@ -245,6 +246,7 @@ mixin _$PlayerState {
             audioDevice == null &&
             audioDevices == null &&
             audioOutputState == null &&
+            exclusive == null &&
             currentAo == null &&
             identical(systemVolume, unset) &&
             identical(systemMute, unset)
@@ -254,6 +256,7 @@ mixin _$PlayerState {
             audioDevice: audioDevice,
             audioDevices: audioDevices,
             audioOutputState: audioOutputState,
+            exclusive: exclusive,
             currentAo: currentAo,
             systemVolume: systemVolume,
             systemMute: systemMute,

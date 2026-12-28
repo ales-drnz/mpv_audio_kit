@@ -1197,6 +1197,7 @@ String _className(String source) => RegExp(
 /// `wait` and `networkRecovery` came with 0.9.0.
 const _since070 = {
   'durationEstimated',
+  'exclusive',
   'live',
   'tlsExtraCaFile',
   'wait',

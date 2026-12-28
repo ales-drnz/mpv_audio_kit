@@ -230,6 +230,7 @@ abstract class _PlayerBase {
           onReadError: _recovery.onReadError,
           onStarved: _recovery.onStarved,
           onAudioOutputState: _onAudioOutputState,
+          onExclusive: _onExclusive,
           durationHint: _durationHint,
         ),
       );
@@ -362,6 +363,14 @@ abstract class _PlayerBase {
     if (state == AudioOutputState.active) {
       unawaited(_reportNullFallback());
     }
+  }
+
+  /// mpv reported whether the output has the device for itself: an exclusive
+  /// mode the app asked for and does not have is an error on
+  /// [PlayerStream.error].
+  void _onExclusive(ExclusiveOutput state) {
+    final err = buildExclusiveError(state);
+    if (err != null) _streams.errors.add(err);
   }
 
   /// The output just opened. With `audio-fallback-to-null` (pre-init

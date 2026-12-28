@@ -12,8 +12,12 @@
 - libmpv is now [libmpv-r36](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r36).
 
 **Fixed**
-- On macOS, `stream.error` tells when another app or another player keeps exclusive mode from working.
+- `stream.error` tells when exclusive mode was asked for and the player does not have it.
 - On macOS, two players in exclusive mode no longer take the device from each other.
+- On Windows, the music goes on when exclusive mode is refused, where it went silent.
+- On Linux with PipeWire, exclusive mode no longer goes silent when another app is playing.
+- A volume below 18 sounds right with 16-bit and 24-bit files, where up to 12 it was silent.
+- With `setPrefetchPlaylist(true)`, the next track is opened ahead also after a change of the queue.
 - After a seek in an MP3, the sound matches the position shown.
 - After a seek while paused, the position is the one you asked for.
 - In an A-B loop, the position no longer goes below A.

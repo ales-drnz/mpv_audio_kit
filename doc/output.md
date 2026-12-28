@@ -64,7 +64,18 @@ await player.setAudioExclusive(true);
 
 Offer it as an option, off by default, because other apps go silent. The player keeps the device even while paused. To give it back, call `setAudioExclusive(false)` or `stop()`.
 
-The player does not always get it. On macOS another app may have the device already, or another player of your own app. The music then goes on through the system, with the sample rate the device has. Once the device is free, `reloadAudio()` asks for it again. On Windows the output does not open at all when exclusive mode is refused.
+The player does not always get it: another app may have the device already, or another player of your own app. The music then goes on through the system, `stream.error` gets a `LogError`, and `state.output.exclusive` says why:
+
+| `state.output.exclusive` | What happened |
+| --- | --- |
+| `off` | You did not ask for it, or no output is open. |
+| `active` | The player has the device for itself. |
+| `inUse` | Another app or another player has it. Once it is free, `reloadAudio()` asks for it again. |
+| `lost` | The player had it, and something in your app released it. `reloadAudio()` asks for it again. |
+| `refused` | The device or the system does not allow it. On Windows the user can turn it off for each device. |
+| `unsupported` | The driver ignores the setting. |
+
+Show the user this value rather than the setting itself, which only says what was asked for.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/exclusive.svg" width="100%" alt="wasapi asks for exclusive mode and coreaudio for hog mode: other apps go silent. pipewire asks for PW_STREAM_FLAG_EXCLUSIVE and takes them off the sink. aaudio asks for exclusive sharing and the others keep playing. Every other driver ignores the setting."></picture>
 

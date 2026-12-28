@@ -68,10 +68,12 @@ List<MpvPropertySpec<Object?>> _audioParamsSpecs(DefaultPropertyReactives r) =>
     ];
 
 /// The audio output and its driver, the tracks, the cover art policy, the
-/// prefetch and the `audio-output-state` that calls [onAudioOutputState].
+/// prefetch, the `audio-output-state` that calls [onAudioOutputState] and the
+/// `audio-exclusive-state` that calls [onExclusive].
 List<MpvPropertySpec<Object?>> _outputSpecs(
   DefaultPropertyReactives r,
   void Function(AudioOutputState state) onAudioOutputState,
+  void Function(ExclusiveOutput state)? onExclusive,
 ) => [
   MpvPropertySpec<Duration>.double(
     name: 'audio-buffer',
@@ -196,6 +198,13 @@ List<MpvPropertySpec<Object?>> _outputSpecs(
     parse: (raw, _) => AudioOutputState.fromMpv(raw),
     reduce: (v, s) => s.copyWith(audioOutputState: v),
     onChange: onAudioOutputState,
+  ),
+  MpvPropertySpec<ExclusiveOutput>.string(
+    name: 'audio-exclusive-state',
+    reactive: r.exclusive,
+    parse: (raw, _) => ExclusiveOutput.fromMpv(raw),
+    reduce: (v, s) => s.copyWith(exclusive: v),
+    onChange: onExclusive,
   ),
   MpvPropertySpec<bool>.flag(
     name: 'prefetch-playlist',

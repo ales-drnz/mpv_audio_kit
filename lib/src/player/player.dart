@@ -85,6 +85,7 @@ import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
+import '../types/state/exclusive_output.dart';
 import '../types/state/network_wait.dart';
 import 'audio_output_error.dart';
 import 'kept_targets.dart';
