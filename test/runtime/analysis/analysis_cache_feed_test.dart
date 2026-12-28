@@ -957,16 +957,21 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 600));
         expect(server.gets('/$wavName').last.completed, isFalse);
         final before = watch!.waves.length;
-        // The second track takes a while to open. Until it has, the analysis
-        // that ended with the first one reads as failed, and clears its
-        // envelope: that is not the boundary yet.
+        // The second track opens once the analysis that ended with the first
+        // one reads as failed. That one clears its envelope too, which is not
+        // the boundary yet.
+        final opens = Completer<void>();
         server
           ..bytesPerSecond = null
-          ..hold = Future<void>.delayed(const Duration(milliseconds: 500));
-        await _openAndLoad(
-          player!,
-          () async => expect(await player!.next(), isTrue),
-        );
+          ..hold = opens.future;
+        await _openAndLoad(player!, () async {
+          expect(await player!.next(), isTrue);
+          await waitFor(
+            () => watch!.loudness?.state == LoudnessScanState.failed,
+            'the first track did not end its analysis',
+          );
+          opens.complete();
+        });
         expect(
           watch!.waves.skip(before),
           contains(null),
