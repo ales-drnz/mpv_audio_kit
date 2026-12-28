@@ -166,9 +166,11 @@ final class Media {
   /// file from its beginning. It wins over a resume point saved with
   /// [Player.writeResumeConfig], whose other values (speed, volume and so
   /// on) still apply, and the load uses that point up as any resume does.
-  /// With [Player.setPrefetchPlaylist] on, an entry whose
-  /// options differ from the playing entry's, a start included, is not
-  /// opened ahead, so the change to it is not gapless.
+  /// With [Player.setPrefetchPlaylist] on, the entry is read ahead from
+  /// here. A stream that cannot seek, such as a transcode, is read from its
+  /// beginning, and the change to it waits up to 10 seconds for this point.
+  /// Past that, or without the prefetch, such a stream plays from its
+  /// beginning.
   ///
   /// Must not be negative. Past the end of the file the entry ends at
   /// once. Like the other per-entry options it does not apply to
@@ -185,10 +187,8 @@ final class Media {
   /// [PlaybackState.duration], `timeRemaining` and `percentPos` still
   /// describe the whole file. [Loop.file] and [Player.play] at the end of
   /// the queue start the file again from its beginning, and stop at [end]
-  /// again. With [Player.setPrefetchPlaylist] on, an entry with an end is
-  /// opened ahead only when the playing entry has the same options, and
-  /// the entry after one that ends early only once mpv has read its file
-  /// to the end.
+  /// again. With [Player.setPrefetchPlaylist] on, the entry after one that
+  /// ends early opens ahead only once mpv has read its file to the end.
   ///
   /// Must be later than [start], or than zero when [start] is null. Like
   /// [start] it does not apply to [Player.openPlaylistFile], and a live
