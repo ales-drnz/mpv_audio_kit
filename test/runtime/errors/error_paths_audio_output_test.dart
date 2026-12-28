@@ -157,19 +157,24 @@ void main() {
       final errors = <PlayerError>[];
       final sub = player.stream.error.listen(errors.add);
       addTearDown(sub.cancel);
-      for (final (raw, state, count) in [
-        ('active', ExclusiveOutput.active, 0),
-        ('lost', ExclusiveOutput.lost, 1),
-        ('in-use', ExclusiveOutput.inUse, 2),
-        ('refused', ExclusiveOutput.refused, 3),
-        ('unsupported', ExclusiveOutput.unsupported, 3),
-        ('off', ExclusiveOutput.off, 3),
+      // In one go: the first value of mpv, off, can come at any await.
+      for (final (raw, state) in [
+        ('active', ExclusiveOutput.active),
+        ('lost', ExclusiveOutput.lost),
+        ('in-use', ExclusiveOutput.inUse),
+        ('refused', ExclusiveOutput.refused),
+        ('unsupported', ExclusiveOutput.unsupported),
+        ('off', ExclusiveOutput.off),
       ]) {
         player.debugDispatchProperty('audio-exclusive-state', raw);
-        await pumpEventQueue();
         expect(player.state.output.exclusive, state);
-        expect(errors.whereType<LogError>(), hasLength(count), reason: raw);
       }
+      await pumpEventQueue();
+      expect(errors.whereType<LogError>().map((e) => e.text), [
+        contains('released the audio device'),
+        contains('another app or player'),
+        contains('does not allow it'),
+      ]);
     });
 
     libmpvReleaseGroup(36, 'state.output.exclusive', () {
