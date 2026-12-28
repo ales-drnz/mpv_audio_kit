@@ -40,9 +40,13 @@ void main() {
         await player.remove(1);
       }
       await player.add(Media(alias(shortFixture, 21), extras: {'n': 21}));
+      // Two entries alone may still be the ones of the add before this one.
       await waitUntil(
-        () => player.state.playback.playlist.items.length == 2,
-        reason: 'the playlist never listed the two entries',
+        () =>
+            player.state.playback.playlist.items.lastOrNull?.extras?['n'] == 21,
+        reason: () =>
+            'the playlist never listed the last entry: '
+            '${player.state.playback.playlist.items}',
       );
       await waitUntil(
         () => debugMediaCacheKeys(player).length <= 4,
@@ -51,6 +55,7 @@ void main() {
             'for 2 entries',
       );
       // The entries still there keep their Media.
+      expect(player.state.playback.playlist.items, hasLength(2));
       expect(player.state.playback.playlist.items[1].extras, {'n': 21});
     }, timeout: const Timeout(Duration(seconds: 60)));
 
