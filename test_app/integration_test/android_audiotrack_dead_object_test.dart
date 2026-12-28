@@ -3,10 +3,11 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 //
-// The audiotrack output of libmpv-r18 after audioserver dies. Up to
-// r17 the output recreated its AudioTrack on the spot, while audioserver
-// was still down, and stayed silent when that failed. Now it asks mpv to
-// reload the output.
+// The outputs of Android after audioserver dies, a player on each of them:
+// audiotrack, aaudio from Android 8 on, and opensles. Up to libmpv-r17
+// audiotrack recreated its AudioTrack on the spot, while audioserver was
+// still down, and stayed silent when that failed. Now it asks mpv to reload
+// the output.
 //
 // Needs a host that kills audioserver: scripts/ci/android_emulator.sh waits for
 // the "[f278] playing" line this test prints, kills audioserver with adb
@@ -32,34 +33,40 @@ void main() {
     MpvAudioKit.ensureInitialized(hotRestartCleanup: false);
   });
 
-  group('Android audiotrack after audioserver dies', () {
+  group('The Android outputs after audioserver dies', () {
     if (!Platform.isAndroid) return;
 
-    testWidgets('the output reopens and the position runs again', (_) async {
-      final player = Player();
-      addTearDown(() async {
-        await player.stop();
-        await player.dispose();
-      });
-      if (await skipBeforeRelease(player, 18)) return;
-      await player.setVolume(0);
+    testWidgets('they open again and the position runs again', (_) async {
       final tone = await writeToneWav('tone_120s.wav', 120);
-      final states = <AudioOutputState>[];
-      final sub = player.stream.audioOutputState.listen(states.add);
-      addTearDown(sub.cancel);
-      await player.open(Media(tone), play: true);
-      await player.stream.currentAo
-          .firstWhere((ao) => ao == 'audiotrack')
-          .timeout(const Duration(seconds: 10));
-      await player.stream.position
-          .firstWhere((p) => p > const Duration(milliseconds: 500))
-          .timeout(const Duration(seconds: 10));
+      final outputs = <String, Player>{};
+      final states = <String, List<AudioOutputState>>{};
+      for (final driver in [
+        'audiotrack',
+        if (await androidApi() >= 26) 'aaudio',
+        'opensles',
+      ]) {
+        final player = outputs[driver] = Player();
+        final seen = states[driver] = [];
+        final sub = player.stream.audioOutputState.listen(seen.add);
+        addTearDown(() async {
+          await sub.cancel();
+          await player.stop();
+          await player.dispose();
+        });
+        if (await skipBeforeRelease(player, 18)) return;
+        await player.setVolume(0);
+        await player.setAudioDriver(driver);
+        await player.open(Media(tone), play: true);
+        await player.stream.position
+            .firstWhere((p) => p > const Duration(milliseconds: 500))
+            .timeout(const Duration(seconds: 10));
+        expect(player.state.output.currentAo, driver);
+      }
 
       final killed = File(
         '${(await getTemporaryDirectory()).path}/f278_killed',
       );
       if (killed.existsSync()) killed.deleteSync();
-      final seen = states.length;
 
       // The cue for the script, which kills audioserver once it reads it.
       // ignore: avoid_print
@@ -75,32 +82,31 @@ void main() {
         }
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
-      // Reloaded by the output when the states left active, restored
-      // by Android's AudioTrack when they did not.
-      final reloaded = states
-          .skip(seen)
-          .any((s) => s != AudioOutputState.active);
+      // An output reloaded when its states left active; Android's AudioTrack
+      // can also restore the track by itself.
       // ignore: avoid_print
-      print(
-        '[f278] kill seen at ${player.state.playback.position}, states $states, '
-        '${reloaded ? 'reloaded' : 'no stop yet'}',
-      );
+      print('[f278] kill seen, states $states');
 
-      // Back: the output active again, and the position past where it was.
-      final stopAt = player.state.playback.position;
+      // Back: each output active again, and its position past where it was.
       final back = DateTime.now().add(const Duration(seconds: 20));
-      while (!(player.state.output.audioOutputState ==
-              AudioOutputState.active &&
-          player.state.playback.position >
-              stopAt + const Duration(seconds: 1))) {
-        if (DateTime.now().isAfter(back)) {
-          fail(
-            'the output did not come back: state '
-            '${player.state.output.audioOutputState}, position '
-            '${player.state.playback.position} (stopped at $stopAt), states $states',
-          );
+      for (final MapEntry(key: driver, value: player) in outputs.entries) {
+        final stopAt = player.state.playback.position;
+        while (!(player.state.output.audioOutputState ==
+                AudioOutputState.active &&
+            player.state.playback.position >
+                stopAt + const Duration(seconds: 1))) {
+          if (DateTime.now().isAfter(back)) {
+            fail(
+              '$driver did not come back: state '
+              '${player.state.output.audioOutputState}, position '
+              '${player.state.playback.position} (stopped at $stopAt), '
+              'states ${states[driver]}',
+            );
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 100));
         }
-        await Future<void>.delayed(const Duration(milliseconds: 100));
+        // Not on the null output, whose position runs too.
+        expect(player.state.output.currentAo, driver);
       }
       expect(threadExists(audiotrackThread), isTrue);
     }, timeout: const Timeout(Duration(minutes: 3)));

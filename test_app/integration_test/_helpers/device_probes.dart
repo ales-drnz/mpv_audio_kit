@@ -92,6 +92,12 @@ Future<String> writeToneWav(String name, int seconds) async {
   return file.path;
 }
 
+/// The API level of the Android device.
+Future<int> androidApi() async {
+  final prop = await Process.run('getprop', ['ro.build.version.sdk']);
+  return int.parse('${prop.stdout}'.trim());
+}
+
 /// The libmpv-scripts release of the libmpv [player] runs on, from
 /// `mpv-version` ("mpv v0.41.0+r17" gives 17), or `null` without a stamp.
 Future<int?> libmpvRelease(Player player) async {

@@ -5,8 +5,9 @@
 #
 # Runs test_app's Android integration tests on the booted emulator, from
 # test_app, for .github/workflows/devices.yml: the audiotrack ones (F277,
-# F276, F278), the players of an exiting isolate or engine (F170), the media
-# session through Media3 (media_session_test), the media keys of a remote
+# F276, F278), aaudio and opensles beside it (android_outputs_test), the
+# players of an exiting isolate or engine (F170), the media session through
+# Media3 (media_session_test), the media keys of a remote
 # (android_remote_keys_test) and its service through a call
 # (android_focus_foreground_test, F172). <api> names the logs: 36-tv for
 # the Android TV image, 34-wear for the Wear OS one. libmpv-scripts' check
@@ -350,6 +351,7 @@ run() {
 }
 run android_audiotrack_test.dart
 run android_audiotrack_pause_test.dart
+run android_outputs_test.dart
 run android_owner_exit_test.dart
 run android_engine_exit_test.dart
 run media_session_test.dart
