@@ -32,7 +32,8 @@ abstract base class PlayerAnalysis {
   /// their own are read at once anywhere. Most others decode from the start
   /// up to the samples wanted, so a read late in a long track takes longer:
   /// [TrackSamples.seeks] tells. Without [exact] AAC in an MP4 file is read
-  /// at once too: the values may differ slightly, never the position.
+  /// at once too, and the values may differ slightly. In a file joined from
+  /// several without encoding it again, the position may differ as well.
   ///
   /// While the file of the track loads, it waits for that.
   ///
@@ -46,8 +47,9 @@ abstract base class PlayerAnalysis {
   Future<TrackSamples> openTrack({int? index, bool exact = true}) =>
       throw UnsupportedError('openTrack');
 
-  /// Measures the track that plays, and each one after it, while the stream
-  /// has a listener.
+  /// Measures the track that plays, and then each one that follows, while
+  /// the stream has a listener. Each of them is read once more for it, also
+  /// from the network. [analyze] measures one entry alone.
   ///
   /// It gives `null` when a track starts and when none is loaded, then the
   /// [TrackAnalysis] as it goes on, the last one [TrackAnalysis.complete].

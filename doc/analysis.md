@@ -2,6 +2,14 @@ The player can show you the sound it plays: a spectrum that moves with the music
 
 There are two ways in. The streams, such as `stream.fft` and `stream.waveform`, follow what plays. `player.analysis` works on any entry of the playlist, apart from playback. The work starts when you ask for it and stops when you cancel, so an app that uses none of this pays nothing.
 
+| To get | Use | For | Over the network |
+| :--- | :--- | :--- | :--- |
+| A waveform as a seek bar | `stream.waveform` | The track that plays | Uses what the player downloads |
+| The loudness of a track | `stream.loudnessScan` | The track that plays | Uses what the player downloads |
+| Loudness, silences and energy | `player.analysis.analyze()` | One entry, before or while it plays | Downloads the track once more |
+| The same, without asking each time | `player.analysis.watch()` | The track that plays, then every one that follows | Downloads each track once more |
+| Exact samples, or a waveform to zoom into | `player.analysis.openTrack()` | One entry, before or while it plays | Downloads the parts you read |
+
 ## Drawing a spectrum
 
 A spectrum shows how much of each frequency there is, with the bass on the left and the treble on the right. `stream.fft` sends about 30 frames a second, and each one has 64 bars ready to draw:
@@ -224,7 +232,7 @@ await track.close();
 
 Right after `player.open()` the file still loads. `openTrack` then waits for it, so you do not have to.
 
-Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3 file a read is quick anywhere. In most others, such as AAC and Opus, and in Matroska and WebM files, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. `track.seeks` tells you which of the two it is. For AAC in an M4A or MP4 file, `openTrack(exact: false)` skips that wait when an approximate value is enough.
+Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3 file a read is quick anywhere. In most others, such as AAC and Opus, and in Matroska and WebM files, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. `track.seeks` tells you which of the two it is. For AAC in an M4A or MP4 file, `openTrack(exact: false)` skips that wait when an approximate value is enough. In an M4A joined from several files without encoding them again, the position can be off as well.
 
 ### A waveform to zoom into
 
@@ -278,7 +286,7 @@ if (first != null && first.start == Duration.zero) {
 }
 ```
 
-Here `index` is the track that plays. `player.analysis.watch()` measures that one without asking for it, and then each one after it:
+Here `index` is the track that plays. `player.analysis.watch()` measures that one without asking for it, and then every track that follows, until you cancel the subscription:
 
 ```dart
 player.analysis.watch().listen((result) {
