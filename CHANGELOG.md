@@ -1,4 +1,4 @@
-## [0.10.1] - DD-MM-YYYY
+## [0.10.1] - 28-12-2026
 
 **Contributions**
 - [@cxx1234](https://github.com/cxx1234) reported that exclusive mode fails without a word on macOS ([0x4D-music-player#21](https://github.com/cxx1234/0x4D-music-player/issues/21)).
@@ -21,7 +21,7 @@
 - After a seek in an MP3, the sound matches the position shown.
 - After a seek while paused, the position is the one you asked for.
 - In an A-B loop, the position no longer goes below A.
-- After a cut connection, a server that asks to wait with `Retry-After` is not asked again before that time.
+- A server that asks to wait with `Retry-After` just after a cut connection is no longer asked again too early.
 - With a limiter on, a change from a 16-bit to a 24-bit track no longer adds 5 ms of silence.
 - `SampleRange.isLast` is true for a read that stops on the last sample.
 
