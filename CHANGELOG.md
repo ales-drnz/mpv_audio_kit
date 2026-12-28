@@ -1,3 +1,25 @@
+## [0.10.1] - DD-MM-YYYY
+
+**Contributions**
+- [@cxx1234](https://github.com/cxx1234) reported that exclusive mode fails without a word on macOS ([0x4D-music-player#21](https://github.com/cxx1234/0x4D-music-player/issues/21)).
+
+**Added**
+- `state.output.exclusive` tells whether the player has the audio device for itself, and why not.
+
+**Changed**
+- A seek in an MP3 of constant bitrate or in a FLAC with a seek table downloads a small part of the file, where it downloaded megabytes.
+- With `setPrefetchPlaylist(true)`, a track with a `start` or an `end` is opened ahead as the others are.
+- libmpv is now [libmpv-r36](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r36).
+
+**Fixed**
+- On macOS, `stream.error` tells when another app or another player keeps exclusive mode from working.
+- On macOS, two players in exclusive mode no longer take the device from each other.
+- After a seek in an MP3, the sound matches the position shown.
+- After a seek while paused, the position is the one you asked for.
+- In an A-B loop, the position no longer goes below A.
+- With a limiter on, a change from a 16-bit to a 24-bit track no longer adds 5 ms of silence.
+- `SampleRange.isLast` is true for a read that stops on the last sample.
+
 ## [0.10.0] - 27-12-2026
 
 **Breaking**
