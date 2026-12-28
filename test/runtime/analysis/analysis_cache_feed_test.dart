@@ -957,14 +957,22 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 600));
         expect(server.gets('/$wavName').last.completed, isFalse);
         final before = watch!.waves.length;
-        server.bytesPerSecond = null;
-        expect(await player!.next(), isTrue);
-        // The boundary clears the first track's envelope, then the second
-        // track settles on its own result.
-        await waitFor(
-          () => watch!.waves.skip(before).contains(null),
-          'no reset at the track boundary',
+        // The second track takes a while to open. Until it has, the analysis
+        // that ended with the first one reads as failed, and clears its
+        // envelope: that is not the boundary yet.
+        server
+          ..bytesPerSecond = null
+          ..hold = Future<void>.delayed(const Duration(milliseconds: 500));
+        await _openAndLoad(
+          player!,
+          () async => expect(await player!.next(), isTrue),
         );
+        expect(
+          watch!.waves.skip(before),
+          contains(null),
+          reason: 'no reset at the track boundary\n${log()}',
+        );
+        // The second track settles on its own result.
         final a = (await watch!.settle(log))!;
         expect(
           server.gets('/$flacName'),
