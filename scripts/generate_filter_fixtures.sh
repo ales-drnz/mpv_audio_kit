@@ -51,13 +51,8 @@
 #      F_ACTIVATION_TANH=0 / SIGMOID=1 / RELU=2, and rnnoise_model_from_file
 #      rejects any nb_inputs/nb_neurons outside [0,128] or vad_output != 1.)
 #
-# Verified end-to-end against host ffmpeg 8.1.1 — byte-for-byte the same
-# af_arnndn.c as the bundled libmpv — with:
-#
-#     ffmpeg -loglevel error -i sine.wav -af arnndn=m=arnndn_model.rnnn -f null -
-#
-# producing empty stderr@error and a clean exit (mono/stereo, 22k/44k/48k,
-# and the mix= option all pass).
+# Verified with the libmpv of r36, which carries FFmpeg 9.0.3: the filter
+# starts with the model and sine_440hz_1s.wav plays through it.
 #
 # HOST-ONLY: written to test/fixtures/ only, mirroring sine_440hz_1s.wav's
 # use by the host-only runtime-coverage test. There is no on-device arnndn

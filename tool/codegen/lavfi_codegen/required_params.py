@@ -3,15 +3,15 @@
 
 For these filters the libavfilter `init`/`config` callback returns
 `AVERROR(EINVAL)` (or otherwise hard-fails) when the listed option is
-left unset. Verified against the ffmpeg-8.1.1 C source:
+left unset. Verified against the ffmpeg-9.0.3 C source:
 
-  - chorus      delays/decays/speeds/depths  af_chorus.c:112
+  - chorus      delays/decays/speeds/depths  af_chorus.c:113
                 ("Both delays & decays & speeds & depths must be set")
   - pan         args                          af_pan.c:125 (EINVAL if !args)
-  - channelmap  map                           af_channelmap.c:305
+  - channelmap  map                           af_channelmap.c:307
                 (fails at config_input without map/channel_layout)
   - aeval       exprs                         aeval.c:117 (EINVAL if !exprs)
-  - arnndn      model                         af_arnndn.c:1477
+  - arnndn      model                         af_arnndn.c:1487
                 (EINVAL if !model_name)
 
 The codegen emits these as Dart `required` constructor args (non-nullable,
@@ -80,10 +80,11 @@ ADVANCED_FILTERS = ["chorus", "pan", "channelmap", "aeval", "arnndn"]
 # user selects), not an inline string. These have no inline presets.
 FILE_BACKED_PARAM = {"arnndn": "model"}
 
-# Curated, ffmpeg-8.1.1-validated presets per advanced filter: a friendly
+# Curated, ffmpeg-9.0.3-validated presets per advanced filter: a friendly
 # name + the mandatory option values it sets. One-click valid starting points
 # (so the filter always initialises); the user can still type a custom value.
-# Every value here was verified to init cleanly via `ffmpeg -af <filter>=…`.
+# Every value here starts in the libmpv of r36, but those of arnndn: they name
+# models that the package does not carry.
 PRESETS = {
     "chorus": [
         ("Subtle", {"delays": "40|50", "decays": "0.4|0.3",

@@ -13,7 +13,7 @@ product git ignores).
 
 Schema shape:
     {
-      "ffmpeg_version": "8.1.1",
+      "ffmpeg_version": "9.0.3",
       "filters": {
         "<filter>": {
           "source_file": "af_xxx.c",
@@ -84,7 +84,7 @@ AV_OPT_DART_TYPE = {
 # Bit flag (FFmpeg 8) OR-ed onto the base AV_OPT_TYPE to mark the
 # option as an array of base-type values, separator-joined per the
 # AVOptionArrayDef.sep byte (defaults to ',' but every audio user in
-# 8.1.1 sets '|'). The codegen emits the field as a plain `string`
+# 9.0.3 sets '|'). The codegen emits the field as a plain `string`
 # whose value is the joined wire form — that is exactly what mpv /
 # avfilter_init_str() consume, and it avoids a Dart-side List API
 # whose default value would have to encode the separator anyway.

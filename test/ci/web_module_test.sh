@@ -55,7 +55,7 @@ with zipfile.ZipFile(sys.argv[1], "w") as z:
         files: {"libmpv.mjs": $mjs, "libmpv.wasm": $wasm, "mak_webaudio_processor.js": $js}}')"
   fi
   jq -n --arg release "$2" --arg zip "$zip_sha" --argjson web "$web" \
-    '{release: $release, mpv: "0.41.0", ffmpeg: "8.1.1",
+    '{release: $release, mpv: "0.42.0", ffmpeg: "9.0.3",
       assets: {"libmpv_linux-x86_64.so": ("1" * 64), "libmpv_web.zip": $zip}}
      + (if $web == null then {} else {web: $web} end)' > "$dir/manifest.json"
 }
