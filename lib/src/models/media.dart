@@ -195,14 +195,15 @@ final class Media {
   /// [PcmSource] entry refuses it.
   final Duration? end;
 
-  /// The length of this entry, for the waveform and the loudness scan of
-  /// an HTTP stream that cannot seek and does not tell its length, or
+  /// The length of this entry, for the waveform, the loudness scan and
+  /// [Player.analysis] of an HTTP stream that cannot seek and does not tell its length, or
   /// tells only one estimated from the bitrate: a transcode a music server
   /// sends without byte ranges, whose catalog knows the track's length.
   /// With it the analysis decodes the stream from mpv's cache as it
   /// downloads, and the waveform fills ahead of playback and turns final,
   /// instead of growing from playback (mpv's per-file
-  /// `waveform-duration-hint`).
+  /// `waveform-duration-hint`). Without it [Player.analysis] takes such a
+  /// stream for a radio, and refuses it.
   ///
   /// The waveform lays out this length. A hint a little off still ends
   /// final: a shorter one leaves the rest of the stream out, a longer one

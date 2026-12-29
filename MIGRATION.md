@@ -1,10 +1,11 @@
 # Migrating to 0.11.0
 
-You need to change your code if your tests have a class that implements `PlayerStream`, or if it leaves HLS and DASH tracks out of the analysis. Everything else keeps building.
+You need to change your code if your tests have a class that implements `PlayerStream`. If your app leaves HLS and DASH tracks out of the analysis, it no longer has to. Everything else keeps building.
 
 - **A new member in your fakes.** `PlayerStream` has `exclusiveOutput`. A class that implements it needs that stream too: `Stream.empty()` is enough if your tests do not use it.
-- **Streams can be analysed.** `openTrack()`, `analyze()` and `watch()` used to throw `notReopenable` for HLS, DASH and a track converted while it is sent. They now work while such a track plays, and for the next one with `setPrefetchPlaylist(true)`. If your app skipped them, delete that check. Radios and entries further on still throw. After a seek far ahead, a read of the part the player left out throws a `SamplesUnavailableException` with the new reason `notKept`.
-- **A read can wait.** A read of a part that has not downloaded yet completes when it arrives. To show only what is there, look at `track.growth` first:
+- **Streams can be analysed.** For HLS, DASH and a track converted while it is sent, `openTrack()` and `analyze()` used to throw `notReopenable`, and `watch()` gave it in `unavailable`. They now work while such a track plays, and for the next one once `setPrefetchPlaylist(true)` has opened it. If your app skipped them, you can delete that check. A track that does not say how long it is needs `Media.waveformDurationHint`. Radios and entries further on are still refused. After a seek far ahead, a read from the missing part on throws a `SamplesUnavailableException` with the new reason `notKept`.
+- **The loudness scan of HLS and DASH.** `stream.loudnessScan` used to answer `unavailable` at once for them. It now gives `scanning`, then `ready` when the whole track has downloaded.
+- **A read can wait.** A read of a part that has not downloaded yet completes when it arrives. For HLS, DASH and a track converted while it is sent, `track.growth` says how much is there, so you can show only that part. For any other file it gives the length the file declares, also while it downloads, and 0 when it declares none:
 
 ```dart
 final growth = track.growth;

@@ -66,6 +66,10 @@ abstract class AnalysisPollPipeline<T extends Object> {
   // No file loaded (after [clear]): mpv still holds the last file's
   // analysis, so nothing is polled until the next [reset].
   bool _idle = false;
+  // The result did not come from mpv (see [rest]), and after a reload mpv is
+  // not asked for it until [wake].
+  bool _given = false;
+  bool _asleep = false;
 
   Stream<T?> get stream => _ctrl.stream;
 
@@ -79,7 +83,7 @@ abstract class AnalysisPollPipeline<T extends Object> {
       // A finished result already reaches a new subscriber through the
       // player's replay of the last value: the native side stays off until
       // the next file. Only a pending result arms it and polls.
-      if (_result == null) {
+      if (_result == null && !_asleep) {
         _setNative(true);
         _armTimer();
       }
@@ -98,7 +102,8 @@ abstract class AnalysisPollPipeline<T extends Object> {
   /// analysis of the same file, and the first reply gives it back as it
   /// was. A reply of a new pass (another file under the same path, or a
   /// pass that had not finished) replaces it, and so does `null` when
-  /// about 3 seconds of replies say neither.
+  /// about 3 seconds of replies say neither. One given by [rest] is not
+  /// known to mpv: it stays until [finish] or [wake].
   void reset({bool sameFile = false}) {
     if (_disposed) return;
     _idle = false;
@@ -117,7 +122,9 @@ abstract class AnalysisPollPipeline<T extends Object> {
     }
     _held = held;
     _heldWaited = 0;
-    if (_enabled) {
+    _asleep = held != null && _given;
+    _given = _asleep;
+    if (_enabled && !_asleep) {
       _setNative(true);
       _armTimer();
     }
@@ -129,6 +136,7 @@ abstract class AnalysisPollPipeline<T extends Object> {
     if (_disposed) return;
     _idle = true;
     _held = null;
+    _given = _asleep = false;
     _drop();
   }
 
@@ -180,6 +188,7 @@ abstract class AnalysisPollPipeline<T extends Object> {
   @protected
   void finish(T value) {
     _result = value;
+    _asleep = false;
     stopPolling();
     final held = _held;
     if (held != null && sameResult(value, held)) {
@@ -193,9 +202,22 @@ abstract class AnalysisPollPipeline<T extends Object> {
   @protected
   bool get waiting => !_disposed && !_idle && _enabled && _result == null;
 
-  /// Stops the native side until the next [reset].
+  /// Stops the native side until the next [reset]: the result was given.
   @protected
-  void rest() => _setNative(false);
+  void rest() {
+    _given = true;
+    _setNative(false);
+  }
+
+  /// Asks mpv after all, when a [reset] left that open.
+  @protected
+  void wake() {
+    if (_disposed || !_asleep) return;
+    _asleep = _given = false;
+    if (!_enabled) return;
+    _setNative(true);
+    _armTimer();
+  }
 
   @protected
   void stopPolling() => _loop.disarm();

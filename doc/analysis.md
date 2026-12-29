@@ -7,7 +7,7 @@ There are two ways in. The streams, such as `stream.fft` and `stream.waveform`, 
 | A waveform as a seek bar | `stream.waveform` | The track that plays | Uses what the player downloads |
 | The loudness of a track | `stream.loudnessScan` | The track that plays | Uses what the player downloads |
 | Loudness, silences and energy | `player.analysis.analyze()` | One entry, before or while it plays | Uses what the player downloads, otherwise downloads the track once more |
-| The same, without asking each time | `player.analysis.watch()` | The track that plays, then every one that follows | Uses what the player downloads |
+| The same, without asking each time | `player.analysis.watch()` | The track that plays, then every one that follows | Uses what the player downloads, otherwise downloads the track once more |
 | Exact samples, or a waveform to zoom into | `player.analysis.openTrack()` | One entry, before or while it plays | Uses what the player downloads, otherwise downloads the parts you read |
 
 ## Drawing a spectrum
@@ -176,7 +176,11 @@ player.analysis.watch().listen((result) async {
   await player.setVolumeGain(gain.clamp(-24.0, 6.0));
 });
 
-player.stream.playlist.listen((playlist) async {
+await player.setPrefetchPlaylist(true);
+
+player.stream.prefetchState.listen((state) async {
+  if (state != PrefetchState.ready) return; // the next track is open
+  final playlist = player.state.playback.playlist;
   final next = playlist.index + 1;
   if (next >= playlist.items.length) return;
   try {
@@ -187,9 +191,9 @@ player.stream.playlist.listen((playlist) async {
 });
 ```
 
-Use this in place of `stream.loudnessScan`, not beside it. Over the network, call `setPrefetchPlaylist(true)` as well: the next track is then measured from what the player downloads ahead, in one download. [Measuring a track before it plays](#measuring-a-track-before-it-plays) tells what else `analyze` gives you.
+Use this in place of `stream.loudnessScan`, not beside it. The next track is measured from what the player downloads ahead, in one download, so wait for `PrefetchState.ready`: an earlier `analyze` downloads a file once more, and cannot read HLS or DASH. [Measuring a track before it plays](#measuring-a-track-before-it-plays) tells what else `analyze` gives you.
 
-HLS and DASH tracks are measured as they download, so their loudness is ready once the whole track is there. A live stream, or one that cannot seek, ends with `unavailable`. The [LoudnessScan](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/LoudnessScan-class.html) reference describes the other results, such as the peaks.
+HLS and DASH tracks are measured as they download, so their loudness is ready once the whole track is there. A live stream ends with `unavailable`, and so does one that cannot seek, unless you give its length as `Media.waveformDurationHint`. The [LoudnessScan](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/LoudnessScan-class.html) reference describes the other results, such as the peaks.
 
 ## Showing a loudness meter
 
@@ -236,9 +240,9 @@ Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3
 
 ### Tracks that are still downloading
 
-Over the network, the samples come from what the player has already downloaded. That includes HLS, DASH and tracks a music server converts while it sends them, which cannot be opened a second time.
+Over the network, the samples come from what the player has already downloaded. That includes HLS, DASH and tracks a music server converts while it sends them, which cannot be opened a second time. If such a track does not say how long it is, pass its length as `Media.waveformDurationHint`. Without it the player takes it for a radio, and `openTrack` throws `notReopenable`.
 
-A read of a part that has not arrived yet waits for it. To know what is there before you ask, look at `track.growth`:
+A read of a part that has not arrived yet waits for it, also while the player waits for a network that went away. For HLS, DASH and a track converted while it is sent, `track.growth` tells you what is there before you ask:
 
 ```dart
 final track = await player.analysis.openTrack();
@@ -248,11 +252,12 @@ final timer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
   showDownloaded(track.positionOf(growth.samples));
   if (!growth.growing) timer.cancel();
 });
+// Call timer.cancel() before track.close().
 ```
 
-`growth.samples` is how many samples you can read without waiting, and `growth.growing` says whether more can come.
+`growth.samples` is how many samples you can read without waiting, and `growth.growing` says whether more can come. An ordinary file does not grow: `samples` is the length it declares, also while it downloads over HTTP, and 0 when it declares none.
 
-A stream is exact from its start for as long as the download goes on without a gap. After a seek far ahead the player leaves a part out, and a read of that part throws a `SamplesUnavailableException` with the reason `notKept`. The same happens when the start of a very long track no longer fits in the cache. A file over HTTP has no such limit, because the player opens it again for the missing part.
+A stream is exact from its start for as long as the download goes on without a gap. After a seek far ahead the player leaves a part out. A read from there on then throws a `SamplesUnavailableException` with the reason `notKept`, also where the music plays now, and `analyze` and `watch` cannot finish. What came before the gap can still be read. The same exception comes when a segment of the stream is lost, when its times jump ahead by more than a second, and when the start of a very long track no longer fits in the cache. A file over HTTP has no such limit, because the player opens it again for the missing part.
 
 ### A waveform to zoom into
 
@@ -324,7 +329,7 @@ If you need only a part of it, say so and the rest is not kept:
 player.analysis.analyze(4, request: const AnalysisRequest(energy: false));
 ```
 
-Over the network, the track that plays is measured as it downloads, and so is the next one with `setPrefetchPlaylist(true)`. The other entries of the playlist are downloaded for it, so measure them when the user asks for it or on a connection that has room.
+Over the network, the track that plays is measured as it downloads. So is the next one with `setPrefetchPlaylist(true)`, from the moment `stream.prefetchState` says `ready`. The other entries of the playlist are downloaded for it, so measure them when the user asks for it or on a connection that has room.
 
 Some sources cannot be measured. A radio has no end. HLS, DASH and a track converted while it is sent are read only while the player downloads them, so not before their turn comes, and not with the cache switched off. `openTrack` and `analyze` then give you a `SamplesUnavailableException`, whose `reason` says why, and `watch` gives a result with the same reason in `unavailable`.
 

@@ -87,16 +87,21 @@ final class PcmRig {
     int rate = 48000,
   }) async {
     final src = write('in.wav', wav(input, rate: rate));
+    await player.setAudioEffects(effects);
+    return play(src.path);
+  }
+
+  /// Plays the file at [path] and returns what ao=pcm wrote.
+  Future<({int rate, List<Float64List> channels})> play(String path) async {
     final out = '${dir.path}/out.wav';
     await player.setRawProperty('ao', 'pcm');
     await player.setRawProperty('ao-pcm-file', out);
     await player.setRawProperty('ao-pcm-waveheader', 'yes');
     await player.setRawProperty('audio-format', 'float');
-    await player.setAudioEffects(effects);
     final done = player.stream.completed
         .firstWhere((c) => c)
         .timeout(const Duration(seconds: 20));
-    await player.open(Media(src.path), play: true);
+    await player.open(Media(path), play: true);
     await done;
     // The file is whole once the output closes.
     await player.stop();

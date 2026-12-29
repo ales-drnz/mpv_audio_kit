@@ -24,6 +24,7 @@ SH
 # telephony: the files of a call and of audioserver are skipped.
 cat > "$bin/adb" <<SH
 #!/usr/bin/env bash
+echo "\$*" >> "\$FAKE/adb"
 case "\$*" in
   get-state) echo device ;;
   'shell echo ok') echo ok ;;
@@ -76,6 +77,10 @@ case \${what:-pass} in
     echo "00:00 +0 -1: loading \$2 [E]"
     echo "  Failed to load \"\$2\": Failed to start Dart Development Service"
     echo '00:00 +0 -1: Some tests failed.'; exit 1 ;;
+  frozen)
+    echo '00:00 +0: a test'
+    echo 'I/am_freeze( 9): [1,com.alesdrnz.mpv_audio_kit_test_app]' >> emu-logs/logcat-34.txt
+    exit 124 ;;
   no-build)
     echo "00:00 +0 -1: loading \$2 [E]"
     echo "  Failed to load \"\$2\": the build failed."
@@ -162,6 +167,13 @@ expect_eq 'the activity made again in one file is not of the next' 'pass fail' \
 
 emulator "$t=hung-relaunch,hung-relaunch"
 expect_eq 'hung twice is a failure' 'fail 2' "$(line $t) $(tries $t)"
+
+emulator "$t=frozen,pass"
+expect_eq 'a file whose app Android stopped is a failure' 'fail 1' "$(line $t) $(tries $t)"
+expect_eq 'and the log says it was stopped' 1 \
+  "$(grep -c 'Android stopped the process of the app under this try on API 34' "$FAKE/log")"
+expect_eq 'the setting that keeps Android from it is made' 1 \
+  "$(grep -cxF 'shell settings put global cached_apps_freezer disabled' "$FAKE/adb")"
 
 start=$SECONDS
 emulator "$t=never-attached,pass"

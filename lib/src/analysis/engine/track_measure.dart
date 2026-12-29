@@ -29,6 +29,7 @@ final class TrackMeasure {
 
   final AnalysisHost _host;
   final Map<int, ({TrackKey key, TrackAnalysis result})> _kept = {};
+  int _shares = 0;
 
   /// Measures [entry] for [job], telling [onProgress] on the way. A result
   /// kept for the same track is given at once.
@@ -38,8 +39,13 @@ final class TrackMeasure {
     AnalysisJob job,
     void Function(TrackAnalysis) onProgress,
   ) async {
+    // Before the open, during which another audio track can begin to play,
+    // unless it waited for a file to load.
+    final loaded = _host.filesSettled;
+    var audio = _host.audioTrack;
     final track = await NativeTrack.open(_host, entry, job);
-    final settled = _host.filesSettled, audio = _host.audioTrack;
+    final settled = _host.filesSettled;
+    if (settled != loaded) audio = _host.audioTrack;
     final played = _host.plays(track.entry);
     // The one that plays, if it did all along: another audio track of it, or
     // the file loaded again, has a loudness of its own.
@@ -103,17 +109,25 @@ final class TrackMeasure {
     }
   }
 
-  void _give(TrackAnalysis result) {
+  bool _give(TrackAnalysis result) {
     final loudness = result.loudness;
-    if (loudness?.state == LoudnessScanState.ready && _host.wantsLoudness) {
-      _host.giveLoudness(loudness!);
+    if (loudness?.state != LoudnessScanState.ready || !_host.wantsLoudness) {
+      return false;
     }
+    _host.giveLoudness(loudness!);
+    return true;
   }
 
   /// Gives [PlayerStream.loudnessScan] the loudness of the track that plays
   /// when it is one of the results kept.
   Future<void> shareLoudness() async {
     if (!_host.wantsLoudness) return;
+    final share = ++_shares;
+    if (!await _shareKept() && share == _shares) _host.scanLoudness();
+  }
+
+  // Whether one was given.
+  Future<bool> _shareKept() async {
     for (final MapEntry(key: id, value: kept) in _kept.entries) {
       if (!_host.plays(id) || kept.result.loudness == null) continue;
       try {
@@ -125,13 +139,14 @@ final class TrackMeasure {
             track.key == kept.key &&
             settled == _host.filesSettled &&
             audio == _host.audioTrack) {
-          _give(kept.result);
+          return _give(kept.result);
         }
       } on PlayerException {
         // The scan of mpv tells it.
       }
-      return;
+      return false;
     }
+    return false;
   }
 
   double? _progress(NativeTrack track, int samples) {

@@ -50,6 +50,10 @@ abstract interface class AnalysisHost {
   /// Gives those listeners [loudness], measured on the track that plays.
   void giveLoudness(LoudnessScan loudness);
 
+  /// Lets the scan begin that waits, after the same file loaded again, for
+  /// what the analysis knows of it.
+  void scanLoudness();
+
   /// How many files loaded or ended so far.
   int get filesSettled;
 

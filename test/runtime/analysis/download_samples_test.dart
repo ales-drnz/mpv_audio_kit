@@ -99,7 +99,9 @@ void main() {
       test(
         'a read far ahead waits in a stream, and lets others pass',
         () async {
-          await open(ranges: false);
+          await serve(ranges: false);
+          server.bytesPerSecond = _perSecond ~/ 2;
+          await player.open(Media(server.url('a.wav')), play: false);
           final track = await player.analysis.openTrack();
           var done = false;
           final far = track.read(first: left.length - 100, count: 100)

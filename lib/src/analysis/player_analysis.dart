@@ -12,8 +12,8 @@ import 'track_samples.dart';
 /// It decodes a track apart from playback, which never waits for it. The
 /// track that plays is read from what the player downloads, and a stream as
 /// it comes: [TrackSamples.growth] tells how much is there. A track that does
-/// not play yet goes through the resolver of [Player.setSourceResolver], but not
-/// through the hooks of [Player.registerHook].
+/// not play yet goes through the resolver of [Player.setSourceResolver], but
+/// not through the hooks of [Player.registerHook].
 ///
 /// To replace it in a test, extend it: a member a later version adds then
 /// throws [UnsupportedError] instead of breaking the test.
@@ -40,8 +40,9 @@ abstract base class PlayerAnalysis {
   /// and when the entry leaves the playlist.
   ///
   /// A track on the network is read from what the player downloads: the one
-  /// that plays, and the next one with [Player.setPrefetchPlaylist]. A
-  /// stream that cannot be opened twice, as HLS and DASH, only then.
+  /// that plays, and the next one once [Player.setPrefetchPlaylist] has
+  /// opened it. A stream that cannot be opened twice, as HLS and DASH, can
+  /// be read only then.
   ///
   /// Throws [SamplesUnavailableException] when the track cannot be read, as
   /// a live stream, and [RangeError] for an [index] outside the

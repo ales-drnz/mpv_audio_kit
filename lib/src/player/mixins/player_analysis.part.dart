@@ -115,6 +115,9 @@ final class _AnalysisHost implements AnalysisHost {
       _player._loudnessScanPipeline.give(loudness);
 
   @override
+  void scanLoudness() => _player._loudnessScanPipeline.scan();
+
+  @override
   int get filesSettled => _player._filesSettled;
 
   @override

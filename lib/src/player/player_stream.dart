@@ -471,8 +471,8 @@ interface class PlayerStream {
   /// opening, unless the app chose the null driver itself.
   final Stream<AudioOutputState> audioOutputState;
 
-  /// Emits whether the player has the device for itself, and why not, once
-  /// [Player.setAudioExclusive] asked for it. See [ExclusiveOutput].
+  /// Emits whether the player has the device for itself, and why not, each
+  /// time that changes. See [ExclusiveOutput].
   final Stream<ExclusiveOutput> exclusiveOutput;
 
   /// The effects chain: the ordered list of stages in mpv's `af`
@@ -771,12 +771,13 @@ interface class PlayerStream {
   ///
   /// Emits `null` each time a file loads (so renderers can clear stale
   /// data), then the envelope. The same file loaded again keeps a final
-  /// envelope, with no `null`: mpv keeps its analysis. A local file is decoded in the
-  /// background: partial envelopes with [WaveformData.decoding] set, then
-  /// the final one. An HTTP file, HLS or DASH that plays from its start is
-  /// decoded the same way from mpv's cache as it downloads. A stream that
-  /// cannot seek grows the envelope from playback instead, and a live stream of unknown length emits a rolling window
-  /// ([WaveformData.live]).
+  /// envelope, with no `null`: mpv keeps its analysis. A local file is
+  /// decoded in the background: partial envelopes with
+  /// [WaveformData.decoding] set, then the final one. An HTTP file, HLS or
+  /// DASH that plays from its start is decoded the same way from mpv's cache
+  /// as it downloads. A stream that cannot seek grows the envelope from
+  /// playback instead, and a live stream of unknown length emits a rolling
+  /// window ([WaveformData.live]).
   ///
   /// The analysis decodes the audio track the player plays, also a
   /// `content://` source on Android. With an external track selected
@@ -850,8 +851,9 @@ interface class PlayerStream {
   ///
   /// While the scan runs it emits `scanning` snapshots with a
   /// [LoudnessScan.progress]. Then one terminal [LoudnessScan] per track
-  /// (`ready`, `failed`, or `unavailable` for a radio or a stream that
-  /// cannot seek; use [loudnessMeter] there), and `null` each time a file loads, so stale
+  /// (`ready`, `failed`, or `unavailable` for a radio, or a stream that
+  /// cannot seek and has no [Media.waveformDurationHint]; use
+  /// [loudnessMeter] there), and `null` each time a file loads, so stale
   /// results clear. The same file loaded again keeps a terminal result,
   /// with no `null`.
   ///

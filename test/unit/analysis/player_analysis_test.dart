@@ -7,6 +7,7 @@
 // a listener leaves, a track goes or the player is disposed.
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -66,6 +67,9 @@ final class _Readers {
   int? there;
   bool growing = true;
 
+  /// How much more is there after each read.
+  int arrives = 0;
+
   /// How many samples are there to read or to measure, and what an answer
   /// says when they are too few.
   int get _until => there ?? length;
@@ -84,6 +88,17 @@ final class _Readers {
   ];
 
   final Map<int, int> measured = {};
+
+  /// Where the frame of 10 samples begins that the decoder of each reader
+  /// holds, and how often one had to begin again to go further back.
+  final Map<int, int> decoded = {};
+  int restarts = 0;
+
+  void _decode(int id, int first, int until) {
+    if (first < (decoded[id] ?? 0)) restarts++;
+    decoded[id] = math.max(until - 1, 0) ~/ 10 * 10;
+  }
+
   final Set<int> open = {};
   final Map<int, int> entries = {};
 
@@ -134,11 +149,22 @@ final class _Readers {
         return (0, {'status': 'cancelled'});
       }
     }
+    if (args.first == 'mak-track-read') {
+      final first = int.parse(args[2]);
+      final read = _read(first, int.parse(args[3]));
+      _decode(id, first, (first + int.parse(args[3])).clamp(0, _until));
+      if (there case final now?) there = math.min(now + arrives, length);
+      return (0, read);
+    } else if (args.first == 'mak-track-bins' && !measured.containsKey(id)) {
+      final [first, perBin, bins] = [
+        for (final a in args.skip(2)) int.parse(a),
+      ];
+      _decode(id, first, (first + perBin * bins).clamp(0, _until));
+    }
     return (
       0,
       switch (args.first) {
         'mak-track-growth' => {'status': 'ok', ..._growth()},
-        'mak-track-read' => _read(int.parse(args[2]), int.parse(args[3])),
         'mak-track-bins' => _bins([for (final a in args.skip(2)) int.parse(a)]),
         _ => _measure(
           id,
@@ -214,7 +240,8 @@ final class _Readers {
     final at = measured[id] = (before + step).clamp(0, _until);
     final end = at == length;
     return {
-      'status': at == before && !end ? _short : 'ok',
+      // As the core: one answer has the last samples and says it is short.
+      'status': at == _until && !end ? _short : 'ok',
       'samples': at,
       'base': 256,
       'end': end,
@@ -420,8 +447,8 @@ void main() {
       final track = await player.analysis.openTrack();
       final read = track.read(first: 100, count: 400);
       await waitUntil(
-        () => readers.commands('mak-track-growth').isNotEmpty,
-        reason: 'it looks at the download',
+        () => readers.commands('mak-track-read').isNotEmpty,
+        reason: 'it asks for what is there',
       );
       expect(readers.commands('mak-track-read').first, '1 100 400');
       readers.there = 600;
@@ -531,6 +558,97 @@ void main() {
         firsts.indexed.fold<int>(0, (n, e) => e.$1.isOdd ? n + e.$2 : n),
         20,
       );
+    });
+
+    test('reads that wait do not send each other back', () async {
+      readers
+        ..seeks = false
+        ..arrives = 60;
+      final track = await player.analysis.openTrack();
+      final reads = Future.wait([
+        for (var i = 0; i < 10; i++) track.read(first: i * 100, count: 100),
+      ]);
+      expect(
+        [for (final r in await reads) r.samples.first],
+        [for (var i = 0; i < 10; i++) i * 100.0],
+      );
+      expect(readers.restarts, 0);
+    });
+
+    test('one that is closed lets the others wait on', () async {
+      final track = await player.analysis.openTrack();
+      final reads = [
+        for (var i = 0; i < 3; i++) track.read(first: 200 + i, count: 300),
+      ];
+      final closed = [for (final r in reads) expectLater(r, throwsStateError)];
+      await waitUntil(
+        () => readers.commands('mak-track-read').isNotEmpty,
+        reason: 'one asks',
+      );
+      await track.close();
+      await Future.wait(closed);
+    });
+
+    test('nor do bins the download cuts in two', () async {
+      readers.seeks = false;
+      final track = await player.analysis.openTrack();
+      final slices = <int>[];
+      final all = track
+          .waveform(first: 0, bins: 8, samplesPerBin: 125)
+          .forEach((s) => slices.addAll([s.first, s.bins]));
+      await waitUntil(() => slices.isNotEmpty, reason: 'the first bins');
+      final looks = readers.commands('mak-track-growth').length;
+      await waitUntil(
+        () => readers.commands('mak-track-growth').length > looks + 1,
+        reason: 'it looks again',
+      );
+      readers.there = 1000;
+      await all;
+      expect(slices, [0, 2, 250, 6]);
+      expect(readers.restarts, 0);
+    });
+
+    test('a waveform gives what there is before the gap', () async {
+      readers
+        ..length = 5120
+        ..there = 1000
+        ..step = 5120
+        ..growing = false
+        ..seeks = false;
+      final track = await player.analysis.openTrack();
+      for (final (perBin, there) in [(256, 3), (100, 10), (256, 3)]) {
+        var bins = 0;
+        await expectLater(
+          track
+              .waveform(first: 0, bins: 5120 ~/ perBin, samplesPerBin: perBin)
+              .forEach((s) => bins += s.bins),
+          throwsA(_unavailable(SamplesUnavailableReason.notKept)),
+        );
+        expect(bins, there, reason: 'per $perBin');
+      }
+      expect(
+        await track
+            .waveform(first: 0, bins: 3, samplesPerBin: 256)
+            .fold<int>(0, (n, s) => n + s.bins),
+        3,
+      );
+    });
+
+    test('its growth goes on after it had stopped', () async {
+      readers.growing = false;
+      final track = await player.analysis.openTrack();
+      readers
+        ..growing = true
+        ..there = 600;
+      await track.read(first: 200, count: 100);
+      expect(track.growth, const TrackGrowth(samples: 600, growing: true));
+      readers.there = 900;
+      await waitUntil(
+        () => track.growth.samples == 900,
+        reason: 'it is looked at',
+      );
+      await track.close();
+      expect(track.growth, const TrackGrowth(samples: 900, growing: false));
     });
 
     test('analyze measures it to its end, and tells each step once', () async {
@@ -986,6 +1104,56 @@ void main() {
       load(11);
       await pumpEventQueue();
       expect(seen.nonNulls, isEmpty);
+    });
+
+    test('nor that of the track before it, changed while it opens', () async {
+      load(11);
+      session.emit(
+        MpvEventPropertyNode('current-tracks/audio', {
+          'id': 1,
+          'type': 'audio',
+        }),
+      );
+      await pumpEventQueue();
+      player.stream.loudnessScan.listen(seen.add);
+      final gate = readers.openGate = Completer<void>();
+      final done = player.analysis.analyze(0).last;
+      await pumpEventQueue();
+      readers.stream = 1;
+      session.emit(
+        MpvEventPropertyNode('current-tracks/audio', {
+          'id': 2,
+          'type': 'audio',
+        }),
+      );
+      await pumpEventQueue();
+      readers.openGate = null;
+      gate.complete();
+      await done;
+      await pumpEventQueue();
+      expect(seen.nonNulls, isEmpty);
+    });
+
+    test('and keeps it when the file is loaded again', () async {
+      load(11);
+      player.stream.loudnessScan.listen(seen.add);
+      await player.analysis.analyze(0).last;
+      await pumpEventQueue();
+      expect(seen.last, ready);
+      seen.clear();
+      session.properties['loudness-scan-enabled'] = 'untouched';
+      for (var i = 0; i < 3; i++) {
+        load(11);
+        await pumpEventQueue();
+      }
+      expect(seen, isEmpty);
+      expect(session.properties['loudness-scan-enabled'], 'untouched');
+
+      // Another file under the same path.
+      readers.length = 900;
+      load(11);
+      await pumpEventQueue();
+      expect(session.properties['loudness-scan-enabled'], 'yes');
     });
 
     test('nor one that could not be measured', () async {

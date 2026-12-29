@@ -1,7 +1,7 @@
 {
-  "loc": 21856,
-  "test_per_lib_permille": 2673,
-  "test_fixed_waits": 249,
+  "loc": 21972,
+  "test_per_lib_permille": 2676,
+  "test_fixed_waits": 250,
   "complexity_over_15": 3,
   "complexity_over_10": 40,
   "player_base_fields": 31,

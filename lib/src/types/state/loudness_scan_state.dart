@@ -20,9 +20,9 @@ enum LoudnessScanState {
   /// The scan could not complete (decode error).
   failed,
 
-  /// The source cannot be scanned (a live stream or one that cannot
-  /// seek, an external track, a download with a part left out): use the live
-  /// `PlayerStream.loudnessMeter` instead.
+  /// The source cannot be scanned: a live stream, one that cannot seek and
+  /// has no `Media.waveformDurationHint`, an external track, a download with
+  /// a part left out. Use the live `PlayerStream.loudnessMeter` instead.
   unavailable;
 
   /// The mpv wire value of this state.

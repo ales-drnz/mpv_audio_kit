@@ -55,6 +55,9 @@ class LoudnessScanPipeline extends AnalysisPollPipeline<LoudnessScan> {
     rest();
   }
 
+  /// Begins the scan [reset] held back, when [give] did not end it.
+  void scan() => wake();
+
   @override
   void onData(Map<Object?, Object?> value) {
     final state = value['state'];

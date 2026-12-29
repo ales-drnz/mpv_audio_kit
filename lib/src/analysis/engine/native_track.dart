@@ -19,6 +19,10 @@ const _kLook = Duration(milliseconds: 200);
 @internal
 bool isPending(Map<Object?, Object?> map) => map['status'] == 'pending';
 
+/// Whether [map] answers with a part, and the rest never comes.
+@internal
+bool isCutShort(Map<Object?, Object?> map) => map['status'] == 'not_kept';
+
 /// Which track a reader reads: what is the same when an entry measured
 /// before it plays is the one that plays.
 @internal
@@ -199,12 +203,14 @@ final class NativeTrack {
   Future<void> grown(AnalysisJob job) => job.sleep(_kLook);
 
   /// Runs command [name] on the reader for [job] and gives its answer. With
-  /// [finishes] a listener that leaves does not abort it.
+  /// [finishes] a listener that leaves does not abort it. With [part] an
+  /// answer that [isCutShort] is given and not thrown.
   Future<Map<Object?, Object?>> ask(
     AnalysisJob job,
     String name,
     List<Object> args, {
     bool finishes = false,
+    bool part = false,
   }) async {
     job.check();
     final reply = await job.run(
@@ -212,6 +218,7 @@ final class NativeTrack {
       finishes: finishes,
     );
     final map = _map(reply);
+    if (part && isCutShort(map) && !_host.disposed) return map;
     final status = _status(_host, reply.$1, map);
     if (status != null) throw status;
     return map;

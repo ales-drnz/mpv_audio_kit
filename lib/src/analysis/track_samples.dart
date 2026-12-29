@@ -40,7 +40,9 @@ abstract base class TrackSamples {
   /// track from its start.
   bool get seeks => throw UnsupportedError('seeks');
 
-  /// How much of the track is there to read. That of a file does not grow.
+  /// How much of the track is there to read. That of a file does not grow:
+  /// it is the length the file declares, also while it downloads over HTTP,
+  /// and 0 when it declares none.
   TrackGrowth get growth => TrackGrowth(
     samples: switch (duration) {
       final length? => math.max(0, sampleAt(length)),
@@ -64,7 +66,9 @@ abstract base class TrackSamples {
   /// Fewer come at the end of the track alone. Calls run one after the
   /// other, and one after the last is the fastest. What the player has not
   /// downloaded yet is waited for, also while it is paused, and a call that
-  /// waits lets the others pass: [growth] tells what is there.
+  /// waits lets those pass whose part is there, one at a time in the order
+  /// they were made. Where [seeks] is false, a read behind the last one
+  /// decodes the track from its start again.
   ///
   /// Throws [RangeError] for a negative [first] or a [count] that is not
   /// from 1 to [maxCount], [SamplesUnavailableException] when the track
