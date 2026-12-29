@@ -5,7 +5,6 @@
 // The samples of a track that is still downloading, on the real engine: they
 // are those of the file, and the server is asked once.
 
-import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -13,64 +12,14 @@ import 'dart:typed_data';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:test/test.dart';
 
+import '../../_helpers/range_http_server.dart';
 import '../../_helpers/setter_test_helpers.dart';
 import '../../_helpers/wav_builder.dart';
 
 const _rate = 48000;
+
+/// Bytes of the server a second: the 20 s take four.
 const _perSecond = 2 << 20;
-
-/// Serves [bytes] at [_perSecond] bytes a second, and counts the requests.
-final class _SlowServer {
-  _SlowServer(this.bytes, {required this.ranges});
-
-  final Uint8List bytes;
-  final bool ranges;
-  final List<int> asked = [];
-  late final HttpServer _server;
-
-  String get url => 'http://127.0.0.1:${_server.port}/a.wav';
-
-  Future<void> start() async {
-    _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    _server.listen((request) => unawaited(_answer(request)));
-  }
-
-  Future<void> stop() => _server.close(force: true);
-
-  Future<void> _answer(HttpRequest request) async {
-    final range = !ranges
-        ? null
-        : RegExp(
-            r'bytes=(\d+)-',
-          ).firstMatch(request.headers.value('range') ?? '');
-    final from = int.parse(range?.group(1) ?? '0');
-    asked.add(from);
-    final response = request.response
-      ..bufferOutput = false
-      ..statusCode = range == null ? 200 : 206
-      ..contentLength = bytes.length - from;
-    if (ranges) response.headers.set('accept-ranges', 'bytes');
-    if (range != null) {
-      response.headers.set(
-        'content-range',
-        'bytes $from-${bytes.length - 1}/${bytes.length}',
-      );
-    }
-    const step = _perSecond ~/ 50;
-    try {
-      for (var at = from; at < bytes.length; at += step) {
-        response.add(
-          Uint8List.sublistView(bytes, at, math.min(at + step, bytes.length)),
-        );
-        await response.flush();
-        await Future<void>.delayed(const Duration(milliseconds: 20));
-      }
-      await response.close();
-    } on Object {
-      // The player hung up.
-    }
-  }
-}
 
 void main() {
   runtimeSuite(() {
@@ -78,7 +27,7 @@ void main() {
       late Float32List left, right;
       late Uint8List file;
       late Player player;
-      late _SlowServer server;
+      late RangeHttpServer server;
 
       setUpAll(() {
         final random = math.Random(5);
@@ -91,16 +40,25 @@ void main() {
         file = wav([left, right]);
       });
 
-      Future<void> open({required bool ranges}) async {
-        server = _SlowServer(file, ranges: ranges);
-        await server.start();
+      Future<void> serve({required bool ranges}) async {
+        server = await RangeHttpServer.start({
+          'a.wav': file,
+        }, mode: ranges ? ServeMode.ranges : ServeMode.noRanges);
+        server.bytesPerSecond = _perSecond;
         player = await buildPlayer();
-        await player.open(Media(server.url), play: false);
       }
+
+      Future<void> open({required bool ranges}) async {
+        await serve(ranges: ranges);
+        await player.open(Media(server.url('a.wav')), play: false);
+      }
+
+      /// Where in the file each request began.
+      List<int> asked() => [for (final r in server.gets('/a.wav')) r.start];
 
       tearDown(() async {
         await player.dispose();
-        await server.stop();
+        await server.close();
       });
 
       void expectFile(SampleRange range) {
@@ -130,11 +88,11 @@ void main() {
           expect(await readAll(track), left.length);
           expect(track.growth.growing, isFalse);
           expect(track.growth.samples, left.length);
-          expect(server.asked, [0]);
+          expect(asked(), [0]);
           final result = await player.analysis.analyze(0).last;
           expect(result.duration, const Duration(seconds: 20));
           expect(result.loudness?.state, LoudnessScanState.ready);
-          expect(server.asked, [0]);
+          expect(asked(), [0]);
         });
       }
 
@@ -152,7 +110,7 @@ void main() {
           expect(range.count, 100);
           expect(range.isLast, isTrue);
           expectFile(range);
-          expect(server.asked, [0]);
+          expect(asked(), [0]);
         },
       );
 
@@ -166,26 +124,75 @@ void main() {
           await first.writeAsBytes(
             wav([left.sublist(0, _rate), right.sublist(0, _rate)]),
           );
-          server = _SlowServer(file, ranges: ranges);
-          await server.start();
-          player = await buildPlayer();
+          await serve(ranges: ranges);
           await player.setPrefetchPlaylist(true);
           await player.openAll([
             Media(first.path),
-            Media(server.url),
+            Media(server.url('a.wav')),
           ], play: false);
-          await waitUntil(
-            () => server.asked.isNotEmpty,
-            reason: 'the prefetch',
-          );
+          await waitUntil(() => asked().isNotEmpty, reason: 'the prefetch');
           final result = await player.analysis.analyze(1).last;
           expect(result.duration, const Duration(seconds: 20));
           final track = await player.analysis.openTrack(index: 1);
           final (total, _) = await (readAll(track), player.jump(1)).wait;
           expect(total, left.length);
-          expect(server.asked, [0]);
+          expect(asked(), [0]);
         });
       }
+
+      test('growth is what can be read without waiting', () async {
+        await open(ranges: false);
+        final track = await player.analysis.openTrack();
+        var last = 0;
+        while (track.growth.growing) {
+          final there = track.growth.samples;
+          expect(there, greaterThanOrEqualTo(last));
+          if (there > last) {
+            // The download goes on for longer than a read of what is there.
+            final count = math.min(there - last, track.maxCount);
+            final watch = Stopwatch()..start();
+            expectFile(await track.read(first: last, count: count));
+            expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
+            last += count;
+          }
+          await waitUntil(
+            () => track.growth.samples > last || !track.growth.growing,
+            reason: 'more of the download, past $last',
+          );
+        }
+        expect(track.growth.samples, left.length);
+        expect(asked(), [0]);
+      });
+
+      test('stream.loudnessScan has what analyze measured', () async {
+        await open(ranges: true);
+        final result = await player.analysis.analyze(0).last;
+        final scan = await player.stream.loudnessScan
+            .firstWhere((s) => s?.state == LoudnessScanState.ready)
+            .timeout(const Duration(seconds: 10));
+        expect(scan?.integrated, result.loudness?.integrated);
+        expect(scan?.truePeak, result.loudness?.truePeak);
+        expect(asked(), [0]);
+      });
+
+      test('a paused player lets a stream be read to its end', () async {
+        await open(ranges: false);
+        final track = await player.analysis.openTrack();
+        expect(await readAll(track), left.length);
+        expect(player.state.playback.position, Duration.zero);
+        // And again from its start: nothing was thrown away.
+        expect(await readAll(track), left.length);
+        expect(asked(), [0]);
+      });
+
+      test('two tracks open at once share the download', () async {
+        await open(ranges: false);
+        final one = await player.analysis.openTrack();
+        final two = await player.analysis.openTrack();
+        final totals = await Future.wait([readAll(one), readAll(two)]);
+        expect(totals, [left.length, left.length]);
+        expect(asked(), [0]);
+      });
 
       test('the waveform of a stream is that of its samples', () async {
         await open(ranges: false);
@@ -202,7 +209,7 @@ void main() {
             expect(slice.max[b * 2], of.reduce(math.max));
           }
         }
-        expect(server.asked, [0]);
+        expect(asked(), [0]);
       });
     });
   });

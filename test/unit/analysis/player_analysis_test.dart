@@ -457,9 +457,11 @@ void main() {
       readers.there = 1000;
       await waitUntil(() => !track.growth.growing, reason: 'it ended');
       expect(track.growth.samples, 1000);
-      final looks = readers.commands('mak-track-growth').length;
-      await Future<void>.delayed(const Duration(milliseconds: 600));
-      expect(readers.commands('mak-track-growth').length, looks);
+      await expectStays(
+        () => readers.commands('mak-track-growth').length,
+        equals(readers.commands('mak-track-growth').length),
+        window: const Duration(milliseconds: 600),
+      );
     });
 
     test('says what it will never have', () async {
@@ -543,6 +545,36 @@ void main() {
       await done;
       expect(steps.last.complete, isTrue);
     });
+  });
+
+  test('two growths are the same when both of their values are', () {
+    const growth = TrackGrowth(samples: 300, growing: true);
+    // Not const, which would be the same object.
+    final same = TrackGrowth(samples: readers.length - 700, growing: true);
+    expect(growth, same);
+    expect(growth.hashCode, same.hashCode);
+    expect(growth, isNot(const TrackGrowth(samples: 301, growing: true)));
+    expect(growth, isNot(const TrackGrowth(samples: 300, growing: false)));
+    expect('$growth', 'TrackGrowth(samples: 300, growing: true)');
+  });
+
+  test('a stream that stops short says so to who measures it', () async {
+    readers
+      ..there = 300
+      ..growing = false;
+    load(11);
+    final seen = <TrackAnalysis?>[];
+    player.analysis.watch().listen(seen.add);
+    await waitUntil(
+      () => seen.lastOrNull?.unavailable != null,
+      reason: 'the reason',
+    );
+    expect(seen.last!.unavailable, SamplesUnavailableReason.notKept);
+    expect(seen.last!.complete, isFalse);
+    await expectLater(
+      player.analysis.analyze(0).last,
+      throwsA(_unavailable(SamplesUnavailableReason.notKept)),
+    );
   });
 
   test('a file does not grow', () async {

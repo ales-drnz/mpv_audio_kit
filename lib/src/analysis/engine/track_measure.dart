@@ -59,39 +59,47 @@ final class TrackMeasure {
           (!request.loudness || kept.result.loudness != null)) {
         return shared(kept.result);
       }
-      var last = -1;
-      while (true) {
-        await job.turn();
-        final map = await track.ask(job, 'mak-track-measure', [
-          // The largest sample there is: to the end.
-          '9223372036854775807',
-          request.loudness ? 'yes' : 'no',
-        ]);
-        final samples = map['samples'] as int? ?? 0;
-        if (map['end'] == true) {
-          final whole = _result(track, map, samples, request);
-          _keep(track, whole);
-          return shared(whole);
-        }
-        final progress = _progress(track, samples);
-        if (samples > last) {
-          onProgress(
-            TrackAnalysis(
-              progress: progress,
-              loudness: request.loudness
-                  ? LoudnessScan(
-                      state: LoudnessScanState.scanning,
-                      progress: progress,
-                    )
-                  : null,
-            ),
-          );
-        }
-        last = samples;
-        if (isPending(map)) await track.grown(job);
-      }
+      final whole = await _decode(track, request, job, onProgress);
+      _keep(track, whole);
+      return shared(whole);
     } finally {
       track.close();
+    }
+  }
+
+  /// Decodes [track] to its end.
+  Future<TrackAnalysis> _decode(
+    NativeTrack track,
+    AnalysisRequest request,
+    AnalysisJob job,
+    void Function(TrackAnalysis) onProgress,
+  ) async {
+    var last = -1;
+    while (true) {
+      await job.turn();
+      final map = await track.ask(job, 'mak-track-measure', [
+        // The largest sample there is: to the end.
+        '9223372036854775807',
+        request.loudness ? 'yes' : 'no',
+      ]);
+      final samples = map['samples'] as int? ?? 0;
+      if (map['end'] == true) return _result(track, map, samples, request);
+      if (samples > last) {
+        final progress = _progress(track, samples);
+        onProgress(
+          TrackAnalysis(
+            progress: progress,
+            loudness: request.loudness
+                ? LoudnessScan(
+                    state: LoudnessScanState.scanning,
+                    progress: progress,
+                  )
+                : null,
+          ),
+        );
+      }
+      last = samples;
+      if (isPending(map)) await track.grown(job);
     }
   }
 

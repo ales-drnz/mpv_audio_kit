@@ -31,8 +31,7 @@ abstract base class PlayerAnalysis {
   /// their own are read at once anywhere. Most others decode from the start
   /// up to the samples wanted, so a read late in a long track takes longer:
   /// [TrackSamples.seeks] tells. Without [exact] AAC in an MP4 file is read
-  /// at once too, and the values may differ slightly. In a file joined from
-  /// several without encoding it again, the position may differ as well.
+  /// at once too, and the values may differ slightly.
   ///
   /// While the file of the track loads, it waits for that.
   ///

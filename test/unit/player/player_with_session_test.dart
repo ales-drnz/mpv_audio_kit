@@ -65,6 +65,29 @@ void main() {
     await player.dispose();
   });
 
+  test('stream.exclusiveOutput follows the device, as the state', () async {
+    final session = FakeMpvSession();
+    final player = Player.withSession(session);
+    await player.initialized;
+    final seen = <ExclusiveOutput>[];
+    player.stream.exclusiveOutput.skip(1).listen(seen.add);
+    for (final value in ['active', 'active', 'in-use', 'off']) {
+      session.emit(MpvEventPropertyString('audio-exclusive-state', value));
+      await pumpEventQueue();
+      expect(
+        player.state.output.exclusive,
+        ExclusiveOutput.values.firstWhere((s) => s.mpvValue == value),
+      );
+    }
+    // Once for each change.
+    expect(seen, [
+      ExclusiveOutput.active,
+      ExclusiveOutput.inUse,
+      ExclusiveOutput.off,
+    ]);
+    await player.dispose();
+  });
+
   test('dispose stops the pump, then destroys the core', () async {
     final session = FakeMpvSession();
     final player = Player.withSession(session);

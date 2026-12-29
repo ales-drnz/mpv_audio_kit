@@ -277,10 +277,10 @@ void main() {
         );
         // Both come from what the player downloads.
         await settle('ready', 'ready');
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-        expect(
-          server.gets('/master.m3u8').length,
-          masters,
+        await expectStays(
+          () => server.gets('/master.m3u8').length,
+          equals(masters),
+          window: const Duration(milliseconds: 500),
           reason: 'the master playlist, as with no analysis\n${log()}',
         );
         expect(
@@ -291,6 +291,44 @@ void main() {
         for (var i = 0; i < 6; i++) {
           expect(server.gets('/seg$i.aac').length, 1, reason: log());
         }
+      });
+
+      test('is exact up to what a seek left out, and says so', () async {
+        await server.close();
+        final long = _hls(files['seg0.aac']!, segments: 60);
+        server = await RangeHttpServer.start(long);
+        final p = player!;
+        // Slow enough for the seek to leave segments out.
+        server.bytesPerSecond = 40000;
+        await p.open(Media(server.url('master.m3u8')), play: false);
+        final track = await p.analysis.openTrack();
+        final before = await track.read(first: 0, count: 20000);
+        final length = p.state.playback.duration;
+        await p.seek(length * 0.9);
+        await waitUntil(
+          () => server.gets('/seg55.aac').isNotEmpty,
+          reason: 'the download goes on from there\n${log()}',
+        );
+        await expectLater(
+          track.read(first: track.sampleAt(length * 0.5), count: 1000),
+          throwsA(
+            isA<SamplesUnavailableException>().having(
+              (e) => e.reason,
+              'reason',
+              SamplesUnavailableReason.notKept,
+            ),
+          ),
+        );
+        // It is looked at now and then.
+        await waitUntil(
+          () => !track.growth.growing,
+          reason: 'no more comes after its first stretch',
+        );
+        expect(track.growth.samples, greaterThanOrEqualTo(20000));
+        expect(track.growth.samples, lessThan(track.sampleAt(length * 0.5)));
+        final again = await track.read(first: 0, count: 20000);
+        expect(again.samples, before.samples);
+        expect(server.gets('/seg0.aac').length, 1, reason: log());
       });
 
       test('has the samples of its segments', () async {

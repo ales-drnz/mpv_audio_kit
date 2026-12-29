@@ -4007,6 +4007,7 @@ PlayerStream.final Stream<Duration> prefetchCacheDuration
 PlayerStream.final Stream<Duration> timeRemaining
 PlayerStream.final Stream<Duration?> abLoopA
 PlayerStream.final Stream<Duration?> abLoopB
+PlayerStream.final Stream<ExclusiveOutput> exclusiveOutput
 PlayerStream.final Stream<FftFrame> fft
 PlayerStream.final Stream<Format> audioFormat
 PlayerStream.final Stream<Gapless> gapless
@@ -4160,6 +4161,7 @@ SamplesUnavailableReason.@override String toString()
 SamplesUnavailableReason.final String name
 SamplesUnavailableReason.static const  externalAudio = SamplesUnavailableReason._('externalAudio')
 SamplesUnavailableReason.static const  noTrack = SamplesUnavailableReason._('noTrack')
+SamplesUnavailableReason.static const  notKept = SamplesUnavailableReason._('notKept')
 SamplesUnavailableReason.static const  notReopenable = SamplesUnavailableReason._('notReopenable')
 SamplesUnavailableReason.static const  tooManyOpen = SamplesUnavailableReason._('tooManyOpen')
 SamplesUnavailableReason.static const  trackGone = SamplesUnavailableReason._('trackGone')
@@ -4745,6 +4747,13 @@ TrackAnalysis.new const ({this.complete = false, this.progress, this.unavailable
 TrackAnalysis: final class TrackAnalysis
 TrackAuto.@override String toString()
 TrackAuto: final class TrackAuto extends Track
+TrackGrowth.@override String toString()
+TrackGrowth.@override bool operator ==(Object other)
+TrackGrowth.@override int get hashCode
+TrackGrowth.final bool growing
+TrackGrowth.final int samples
+TrackGrowth.new const ({required this.samples, required this.growing})
+TrackGrowth: final class TrackGrowth
 TrackId.@override String toString()
 TrackId.@override bool operator ==(Object other)
 TrackId.@override int get hashCode
@@ -4758,6 +4767,7 @@ TrackSamples.Future<SampleRange> read({required int first, required int count})
 TrackSamples.Future<void> close()
 TrackSamples.Media? get media
 TrackSamples.Stream<WaveformSlice> waveform({required int first, required int bins, required int samplesPerBin})
+TrackSamples.TrackGrowth get growth
 TrackSamples.bool get seeks
 TrackSamples.int get channels
 TrackSamples.int get maxCount
