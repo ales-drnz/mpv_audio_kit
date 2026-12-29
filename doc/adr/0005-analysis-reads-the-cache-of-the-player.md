@@ -72,6 +72,12 @@ A cursor over the cache.
   file, as before.
 * **An entry that comes next** is read from the cache of its prefetch, once
   that began. Before, a file is opened and a stream is `notReopenable`.
+* **At the open** the demuxer no longer seeks to where it already is. That
+  seek asked for the first segments twice, and lost the first samples of an
+  AAC track in MP4, also in playback and for a local file.
+* **One loudness.** What `analyze` or `watch` measured is given to
+  `stream.loudnessScan` too, and never the other way: the scan of a local
+  file decodes it in parts, and can differ by some hundredths of a LUFS.
 * **Waveform and loudness** stay on their feed, which shares the download
   already. HLS and DASH are no longer left out by name.
 * **Interface.** `TrackSamples.growth`, never null: `samples`, how many from

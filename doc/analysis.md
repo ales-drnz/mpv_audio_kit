@@ -6,9 +6,9 @@ There are two ways in. The streams, such as `stream.fft` and `stream.waveform`, 
 | :--- | :--- | :--- | :--- |
 | A waveform as a seek bar | `stream.waveform` | The track that plays | Uses what the player downloads |
 | The loudness of a track | `stream.loudnessScan` | The track that plays | Uses what the player downloads |
-| Loudness, silences and energy | `player.analysis.analyze()` | One entry, before or while it plays | Downloads the track once more |
-| The same, without asking each time | `player.analysis.watch()` | The track that plays, then every one that follows | Downloads each track once more |
-| Exact samples, or a waveform to zoom into | `player.analysis.openTrack()` | One entry, before or while it plays | Downloads the parts you read |
+| Loudness, silences and energy | `player.analysis.analyze()` | One entry, before or while it plays | Uses what the player downloads, otherwise downloads the track once more |
+| The same, without asking each time | `player.analysis.watch()` | The track that plays, then every one that follows | Uses what the player downloads |
+| Exact samples, or a waveform to zoom into | `player.analysis.openTrack()` | One entry, before or while it plays | Uses what the player downloads, otherwise downloads the parts you read |
 
 ## Drawing a spectrum
 
@@ -133,7 +133,7 @@ The stream sends `null` when a new track loads, so the old waveform does not sta
 
 How soon the waveform is complete depends on where the track comes from:
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/source.svg" width="100%" alt="Six sources at one moment. Local and smb2 files are decoded ahead by 4 workers or by 1, HTTP files from the cache as they download: these get a loudnessScan. HLS, DASH and external tracks grow as they play, live audio keeps a window of 87 min at most, with no loudnessScan."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/source.svg" width="100%" alt="Six sources at one moment. Local and smb2 files are decoded ahead by 4 workers or by 1, HTTP files, HLS and DASH from the cache as they download: these get a loudnessScan. A stream that cannot seek and an external track grow as they play, live audio keeps a window of 87 min at most, with no loudnessScan."></picture>
 
 An ordinary file over HTTP is not downloaded twice, because the waveform is made from the player's cache. A second download is needed only when the cache does not hold the whole track, for example after a seek far ahead.
 
@@ -187,9 +187,9 @@ player.stream.playlist.listen((playlist) async {
 });
 ```
 
-Use this in place of `stream.loudnessScan`, not beside it. Over the network it downloads each track once more. [Measuring a track before it plays](#measuring-a-track-before-it-plays) tells what else `analyze` gives you.
+Use this in place of `stream.loudnessScan`, not beside it. Over the network, call `setPrefetchPlaylist(true)` as well: the next track is then measured from what the player downloads ahead, in one download. [Measuring a track before it plays](#measuring-a-track-before-it-plays) tells what else `analyze` gives you.
 
-HLS, DASH and live streams cannot be read ahead, so the scan of `stream.loudnessScan` ends with `unavailable`. The [LoudnessScan](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/LoudnessScan-class.html) reference describes the other results, such as the peaks.
+HLS and DASH tracks are measured as they download, so their loudness is ready once the whole track is there. A live stream, or one that cannot seek, ends with `unavailable`. The [LoudnessScan](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/LoudnessScan-class.html) reference describes the other results, such as the peaks.
 
 ## Showing a loudness meter
 
@@ -233,6 +233,26 @@ await track.close();
 Right after `player.open()` the file still loads. `openTrack` then waits for it, so you do not have to.
 
 Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3 file a read is quick anywhere. In most others, such as AAC and Opus, and in Matroska and WebM files, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. `track.seeks` tells you which of the two it is. For AAC in an M4A or MP4 file, `openTrack(exact: false)` skips that wait when an approximate value is enough. In an M4A joined from several files without encoding them again, the position can be off as well.
+
+### Tracks that are still downloading
+
+Over the network, the samples come from what the player has already downloaded. That includes HLS, DASH and tracks a music server converts while it sends them, which cannot be opened a second time.
+
+A read of a part that has not arrived yet waits for it. To know what is there before you ask, look at `track.growth`:
+
+```dart
+final track = await player.analysis.openTrack();
+
+final timer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+  final growth = track.growth;
+  showDownloaded(track.positionOf(growth.samples));
+  if (!growth.growing) timer.cancel();
+});
+```
+
+`growth.samples` is how many samples you can read without waiting, and `growth.growing` says whether more can come.
+
+A stream is exact from its start for as long as the download goes on without a gap. After a seek far ahead the player leaves a part out, and a read of that part throws a `SamplesUnavailableException` with the reason `notKept`. The same happens when the start of a very long track no longer fits in the cache. A file over HTTP has no such limit, because the player opens it again for the missing part.
 
 ### A waveform to zoom into
 
@@ -304,7 +324,9 @@ If you need only a part of it, say so and the rest is not kept:
 player.analysis.analyze(4, request: const AnalysisRequest(energy: false));
 ```
 
-Two things to know before you use it over the network. The track is downloaded once more, and twice more if you also ask an open track for a wide waveform, so do it when the user asks for it or on a connection that has room. And a source that the server sends only once cannot be measured this way: a radio, HLS, DASH, or a track converted while it is sent. `openTrack` and `analyze` then give you a `SamplesUnavailableException`, whose `reason` says why, and `watch` gives a result with the same reason in `unavailable`.
+Over the network, the track that plays is measured as it downloads, and so is the next one with `setPrefetchPlaylist(true)`. The other entries of the playlist are downloaded for it, so measure them when the user asks for it or on a connection that has room.
+
+Some sources cannot be measured. A radio has no end. HLS, DASH and a track converted while it is sent are read only while the player downloads them, so not before their turn comes, and not with the cache switched off. `openTrack` and `analyze` then give you a `SamplesUnavailableException`, whose `reason` says why, and `watch` gives a result with the same reason in `unavailable`.
 
 With a [source resolver](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html), the player asks it for the URL of a track that does not play yet. Hooks do not run for an analysis, so a header set in a hook is missing there: use `Media.httpHeaders` for it.
 

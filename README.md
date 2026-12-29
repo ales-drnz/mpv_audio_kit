@@ -219,7 +219,7 @@ Each platform has its details in [Platforms](https://pub.dev/documentation/mpv_a
 
 ## How it works
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/architecture.svg" width="100%" alt="Player calls libmpv through dart:ffi with asynchronous functions, so no call waits. In libmpv the sound goes from the source to the cache, the decoder, the effects, the volume and the audio driver. Waveform and loudness scan read HTTP files from the cache and open local and SMB files again, player.analysis always opens the source by itself, tap() reads a stage of the effects, fft and pcm read the sound after the volume. Events and replies come back through one event isolate per player. MediaSession talks to the platform plugin, which drives the system controls"></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/architecture.svg" width="100%" alt="Player calls libmpv through dart:ffi with asynchronous functions, so no call waits. In libmpv the sound goes from the source to the cache, the decoder, the effects, the volume and the audio driver. Waveform, loudness scan and player.analysis read what comes over HTTP from the cache and open local and SMB files again, tap() reads a stage of the effects, fft and pcm read the sound after the volume. Events and replies come back through one event isolate per player. MediaSession talks to the platform plugin, which drives the system controls"></picture>
 
 ---
 

@@ -79,6 +79,7 @@ final Map<String, Stream<Object?> Function(PlayerStream s)> playerStreams = {
   'log': (s) => s.log,
   'internalLog': (s) => s.internalLog,
   'hook': (s) => s.hook,
+  'exclusiveOutput': (s) => s.exclusiveOutput,
   'prefetchState': (s) => s.prefetchState,
   'prefetchCacheDuration': (s) => s.prefetchCacheDuration,
   'prefetchPlaylist': (s) => s.prefetchPlaylist,

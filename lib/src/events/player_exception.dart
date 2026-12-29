@@ -148,8 +148,9 @@ final class SamplesUnavailableReason {
   /// No track is loaded, or it has no audio.
   static const noTrack = SamplesUnavailableReason._('noTrack');
 
-  /// The source cannot be opened a second time: a live stream, HLS or DASH,
-  /// an address that does not seek, a `PcmSource`.
+  /// The source cannot be opened a second time, and the player does not have
+  /// its samples from the start: a live stream, a `PcmSource`, or HLS, DASH
+  /// or an address that does not seek before the player downloads it.
   static const notReopenable = SamplesUnavailableReason._('notReopenable');
 
   /// The audio that plays comes from a file of its own, added to the entry.

@@ -41,6 +41,7 @@ import '../types/settings/network_recovery.dart';
 import '../types/settings/replay_gain_settings.dart';
 import '../types/settings/spectrum_settings.dart';
 import '../types/state/audio_output_state.dart';
+import '../types/state/exclusive_output.dart';
 import '../types/state/mpv_playback_state.dart';
 import '../types/state/network_wait.dart';
 import '../types/state/prefetch_state.dart';
@@ -157,6 +158,7 @@ interface class PlayerStream {
        audioClientName = reactives.audioClientName.stream,
        audioDriver = reactives.audioDriver.stream,
        audioOutputState = reactives.audioOutputState.stream,
+       exclusiveOutput = reactives.exclusive.stream,
        coverArtAuto = reactives.coverArtAuto.stream,
        prefetchState = reactives.prefetchState.stream,
        prefetchCacheDuration = reactives.prefetchCacheDuration.stream,
@@ -469,6 +471,10 @@ interface class PlayerStream {
   /// opening, unless the app chose the null driver itself.
   final Stream<AudioOutputState> audioOutputState;
 
+  /// Emits whether the player has the device for itself, and why not, once
+  /// [Player.setAudioExclusive] asked for it. See [ExclusiveOutput].
+  final Stream<ExclusiveOutput> exclusiveOutput;
+
   /// The effects chain: the ordered list of stages in mpv's `af`
   /// pipeline. Set with [Player.setAudioEffects] or
   /// [Player.updateAudioEffects].
@@ -767,10 +773,9 @@ interface class PlayerStream {
   /// data), then the envelope. The same file loaded again keeps a final
   /// envelope, with no `null`: mpv keeps its analysis. A local file is decoded in the
   /// background: partial envelopes with [WaveformData.decoding] set, then
-  /// the final one. An HTTP file that plays from its start is decoded the
-  /// same way from mpv's cache as it downloads. Adaptive, non-seekable or
-  /// transcoded network streams grow the envelope from playback instead,
-  /// and a live stream of unknown length emits a rolling window
+  /// the final one. An HTTP file, HLS or DASH that plays from its start is
+  /// decoded the same way from mpv's cache as it downloads. A stream that
+  /// cannot seek grows the envelope from playback instead, and a live stream of unknown length emits a rolling window
   /// ([WaveformData.live]).
   ///
   /// The analysis decodes the audio track the player plays, also a
@@ -833,6 +838,10 @@ interface class PlayerStream {
   /// });
   /// ```
   ///
+  /// A track [Player.analysis] measured, before or while it plays, has that
+  /// loudness at once. HLS and DASH are scanned as they download, so the
+  /// result comes once the whole track is there.
+  ///
   /// Like [waveform], the scan of a remote file reads mpv's cache, and
   /// opens the source a second time only when that pass is not possible.
   /// It reads the same sources as [waveform]: the audio track the player
@@ -841,9 +850,8 @@ interface class PlayerStream {
   ///
   /// While the scan runs it emits `scanning` snapshots with a
   /// [LoudnessScan.progress]. Then one terminal [LoudnessScan] per track
-  /// (`ready`, `failed`, or `unavailable` for sources that can only be
-  /// measured during playback, such as adaptive or live streams; use
-  /// [loudnessMeter] there), and `null` each time a file loads, so stale
+  /// (`ready`, `failed`, or `unavailable` for a radio or a stream that
+  /// cannot seek; use [loudnessMeter] there), and `null` each time a file loads, so stale
   /// results clear. The same file loaded again keeps a terminal result,
   /// with no `null`.
   ///

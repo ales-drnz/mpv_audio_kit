@@ -40,15 +40,19 @@ abstract base class PlayerAnalysis {
   /// [TrackSamples.close]. It also closes when the file of the track ends
   /// and when the entry leaves the playlist.
   ///
-  /// Throws [SamplesUnavailableException] when the track cannot be read
-  /// again, as a live stream, and [RangeError] for an [index] outside the
+  /// A track on the network is read from what the player downloads: the one
+  /// that plays, and the next one with [Player.setPrefetchPlaylist]. A
+  /// stream that cannot be opened twice, as HLS and DASH, only then.
+  ///
+  /// Throws [SamplesUnavailableException] when the track cannot be read, as
+  /// a live stream, and [RangeError] for an [index] outside the
   /// playlist.
   Future<TrackSamples> openTrack({int? index, bool exact = true}) =>
       throw UnsupportedError('openTrack');
 
   /// Measures the track that plays, and then each one that follows, while
-  /// the stream has a listener. Each of them is read once more for it, also
-  /// from the network. [analyze] measures one entry alone.
+  /// the stream has a listener. Over the network it reads what the player
+  /// downloads. [analyze] measures one entry alone.
   ///
   /// It gives `null` when a track starts and when none is loaded, then the
   /// [TrackAnalysis] as it goes on, the last one [TrackAnalysis.complete].

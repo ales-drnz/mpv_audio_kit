@@ -64,7 +64,7 @@ await player.setAudioExclusive(true);
 
 Offer it as an option, off by default, because other apps go silent. The player keeps the device even while paused. To give it back, call `setAudioExclusive(false)` or `stop()`.
 
-The player does not always get it: another app may have the device already, or another player of your own app. The music then goes on through the system, `stream.error` gets a `LogError`, and `state.output.exclusive` says why:
+The player does not always get it: another app may have the device already, or another player of your own app. The music then goes on through the system, `stream.error` gets a `LogError`, and `state.output.exclusive` says why. `stream.exclusiveOutput` sends the same value each time it changes:
 
 | `state.output.exclusive` | What happened |
 | --- | --- |
