@@ -103,9 +103,20 @@ prepare() { # what
   link_ok
 }
 app=com.alesdrnz.mpv_audio_kit_test_app
+# Android stops the process of an app that another one covers for ten
+# seconds, and a test stopped so hangs whatever its code: the charging screen
+# of the Wear image, which comes up after a boot, once covered one
+# (libmpv-scripts 52369463575). The setting is of Android 11 and later, and
+# those before do not stop them.
+freezer_off() {
+  a shell settings put global cached_apps_freezer disabled || true
+  sleep 1
+  a shell dumpsys activity settings 2> /dev/null | tr -d '\r' | grep -m1 -i 'use_freezer=' || true
+}
 timeout 30 adb root || true
 sleep 2
 ready
+freezer_off
 echo "adb as $(a shell id -un | tr -d '\r'), API $(a shell getprop ro.build.version.sdk | tr -d '\r')"
 # The package verifier of the Google APIs image is a suspect of the adb
 # installs that never finish (API 24).
@@ -268,6 +279,10 @@ start_deadline() { # log
 crashed() {
   tail -c "+$((capture0 + 1))" "emu-logs/logcat-$api.txt" 2> /dev/null | grep -aq "am_crash.*$app"
 }
+# Whether Android stopped the process of the app since the try began.
+frozen() {
+  tail -c "+$((capture0 + 1))" "emu-logs/logcat-$api.txt" 2> /dev/null | grep -aq "am_freeze.*$app"
+}
 # Whether Android made the activity of the app again since the try began
 # for a change of its asset paths (CONFIG_ASSETS_PATHS, 80000000), the one
 # change no configChanges can keep out: the test it takes with it hangs,
@@ -287,6 +302,9 @@ relaunched() {
 # its adb logcat ends before the app speaks (52152285022). An app that
 # crashed is a failure, whatever flutter test says of it.
 exit_of() { # log, exit
+  if [ "$2" != 0 ] && frozen; then
+    echo "::warning::Android stopped the process of the app under this try on API $api" >&2
+  fi
   if ! started "$1" && [ "$2" != 0 ] && crashed; then
     echo "::error::the app crashed before its tests started on API $api" >&2
     echo 1
@@ -313,6 +331,7 @@ reboot_device() { # why
   # A new boot: ready takes its boot_id, which lost() compares against.
   # adbd comes back unprivileged after a reboot: root again, for F278.
   mend && ready && { timeout 30 adb root > /dev/null 2>&1 || true; sleep 2; mend && ready; } || return 1
+  freezer_off
   start_logcat
 }
 run() {
