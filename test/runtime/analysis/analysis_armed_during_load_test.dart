@@ -248,46 +248,80 @@ void main() {
       expect(fromStart(flacName), 1, reason: log());
     });
 
-    test('an HLS stream armed during the load is opened once', () async {
-      // The reference: the same stream played with no analysis.
-      final ref = await buildPlayer();
-      int masters = 0, medias = 0;
-      try {
-        await ref.open(Media(server.url('master.m3u8')), play: true);
-        await waitFor(
-          () async => await ref.getRawProperty('time-pos') != null,
-          'the reference did not load',
-        );
-        await Future<void>.delayed(const Duration(milliseconds: 500));
-        masters = server.gets('/master.m3u8').length;
-        medias = server.gets('/media.m3u8').length;
-      } finally {
-        await ref.dispose();
-      }
-      await server.close();
-      server = await RangeHttpServer.start(files);
+    libmpvReleaseGroup(37, 'an HLS stream', () {
+      test('armed during the load is opened once', () async {
+        // The reference: the same stream played with no analysis.
+        final ref = await buildPlayer();
+        int masters = 0, medias = 0;
+        try {
+          await ref.open(Media(server.url('master.m3u8')), play: true);
+          await waitFor(
+            () async => await ref.getRawProperty('time-pos') != null,
+            'the reference did not load',
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          masters = server.gets('/master.m3u8').length;
+          medias = server.gets('/media.m3u8').length;
+        } finally {
+          await ref.dispose();
+        }
+        await server.close();
+        server = await RangeHttpServer.start(files);
 
-      await openArmedDuringLoad(
-        'master.m3u8',
-        (p) => subs
-          ..add(p.stream.loudnessScan.listen((_) {}))
-          ..add(p.stream.waveform.listen((_) {})),
-        flags: ['waveform-enabled', 'loudness-scan-enabled'],
-      );
-      // A stream that cannot be decoded up front grows its envelope with
-      // playback and has no integrated loudness.
-      await settle('progressive', 'unavailable');
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      expect(
-        server.gets('/master.m3u8').length,
-        masters,
-        reason: 'the master playlist, as with no analysis\n${log()}',
-      );
-      expect(
-        server.gets('/media.m3u8').length,
-        medias,
-        reason: 'the media playlist, as with no analysis\n${log()}',
-      );
+        await openArmedDuringLoad(
+          'master.m3u8',
+          (p) => subs
+            ..add(p.stream.loudnessScan.listen((_) {}))
+            ..add(p.stream.waveform.listen((_) {})),
+          flags: ['waveform-enabled', 'loudness-scan-enabled'],
+        );
+        // Both come from what the player downloads.
+        await settle('ready', 'ready');
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+        expect(
+          server.gets('/master.m3u8').length,
+          masters,
+          reason: 'the master playlist, as with no analysis\n${log()}',
+        );
+        expect(
+          server.gets('/media.m3u8').length,
+          medias,
+          reason: 'the media playlist, as with no analysis\n${log()}',
+        );
+        for (var i = 0; i < 6; i++) {
+          expect(server.gets('/seg$i.aac').length, 1, reason: log());
+        }
+      });
+
+      test('has the samples of its segments', () async {
+        final p = player!;
+        final dir = await Directory.systemTemp.createTemp('mak_hls');
+        addTearDown(() => dir.delete(recursive: true));
+        final whole = File('${dir.path}/whole.aac');
+        final segment = files['seg0.aac']!;
+        await whole.writeAsBytes([for (var i = 0; i < 6; i++) ...segment]);
+
+        Future<Float32List> samples(String url) async {
+          await p.open(Media(url), play: false);
+          final track = await p.analysis.openTrack();
+          final all = <double>[];
+          while (true) {
+            final range = await track.read(
+              first: all.length ~/ track.channels,
+              count: 30011,
+            );
+            all.addAll(range.samples);
+            if (range.isLast) return Float32List.fromList(all);
+          }
+        }
+
+        final decoded = await samples(whole.path);
+        expect(decoded, isNotEmpty);
+        expect(await samples(server.url('master.m3u8')), decoded);
+        for (var i = 0; i < 6; i++) {
+          expect(server.gets('/seg$i.aac').length, 1, reason: log());
+        }
+      });
     });
   });
 }
