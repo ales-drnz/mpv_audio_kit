@@ -10,6 +10,7 @@ on the package and are not published with it.
 | [0002](0002-web-module-abi.md) | The web module states an ABI and its struct layout |
 | [0003](0003-one-libmpv-release-per-version.md) | Each version runs on the libmpv of its pin only |
 | [0004](0004-analysis-per-player-and-entry.md) | The analysis belongs to a player and an entry, behind `player.analysis` |
+| [0005](0005-analysis-reads-the-cache-of-the-player.md) | The analysis reads the packets the player already downloaded |
 
 A new record takes the next number. A record is not edited once accepted:
 a later one supersedes it, and its status names that one.
