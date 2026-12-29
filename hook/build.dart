@@ -45,8 +45,8 @@ import 'dart:io';
 import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 
-import 'package:mpv_audio_kit/src/internals/hook_download.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/hook_download.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 
 const _release = 'libmpv-$libmpvRelease';
 const _baseUrl =

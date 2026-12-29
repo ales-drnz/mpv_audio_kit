@@ -28,7 +28,7 @@
 #   CI                  "true" on CI
 #   MANIFEST            the pinned manifest, tool/codegen/libmpv_manifest.json
 #                       by default
-#   RELEASE_FILE        the pin, lib/src/internals/libmpv_release.dart by
+#   RELEASE_FILE        the pin, lib/src/internals/library/libmpv_release.dart by
 #                       default
 #   HOOK                the build hook, hook/build.dart by default, whose
 #                       release URL the pinned module is downloaded from
@@ -40,7 +40,7 @@ set -euo pipefail
 
 first_web_release=20
 manifest_pin="${MANIFEST:-tool/codegen/libmpv_manifest.json}"
-release_file="${RELEASE_FILE:-lib/src/internals/libmpv_release.dart}"
+release_file="${RELEASE_FILE:-lib/src/internals/library/libmpv_release.dart}"
 hook="${HOOK:-hook/build.dart}"
 dest="${DEST:-test/web/module}"
 work="$(mktemp -d)"

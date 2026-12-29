@@ -13,7 +13,7 @@ source "$(dirname "$0")/harness.sh"
 script="$repo_root/scripts/ci/coverage.sh"
 
 tree="$scratch/tree"
-mkdir -p "$tree"/lib/src/{a,web,generated,internals}
+mkdir -p "$tree"/lib/src/{a,web,generated,internals/library}
 # Four lines of code each, under a comment and an import.
 body() {
   printf '%s\n' '// A comment.' "import 'dart:io';" '' 'int f() {' \
@@ -22,7 +22,7 @@ body() {
 body > "$tree/lib/src/a/measured.dart"
 body > "$tree/lib/src/web/browser.dart"
 body > "$tree/lib/src/generated/made.dart"
-body > "$tree/lib/src/internals/libmpv_licenses.dart"
+body > "$tree/lib/src/internals/library/libmpv_licenses.dart"
 printf '%s\n' "export 'src/a/measured.dart';" > "$tree/lib/kit.dart"
 
 # The lcov of the measured file: two lines the VM counts, one of them hit.

@@ -11,7 +11,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 import 'package:test/test.dart';
 
 /// The three files of the web module.
@@ -33,8 +33,8 @@ Directory packageCopy(String root) {
     'hook/build.dart',
     'tvos/Package.swift',
     'webos/CMakeLists.txt',
-    'lib/src/internals/libmpv_release.dart',
-    'lib/src/internals/libmpv_licenses.dart',
+    'lib/src/internals/library/libmpv_release.dart',
+    'lib/src/internals/library/libmpv_licenses.dart',
     'tool/codegen/libmpv_manifest.json',
   ]) {
     final to = File('${dir.path}/$path')..parent.createSync(recursive: true);

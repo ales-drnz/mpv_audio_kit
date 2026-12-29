@@ -137,7 +137,7 @@ if [[ "$mode" != --versions ]]; then
   # ── The web module ─────────────────────────────────────────────────────────
 
   manifest=tool/codegen/libmpv_manifest.json
-  pin="$(read_version lib/src/internals/libmpv_release.dart \
+  pin="$(read_version lib/src/internals/library/libmpv_release.dart \
     "s/^const String libmpvRelease = '\([^']*\)';/\1/p")"
   release="$(jq -r .release "$manifest" | tr -d '\r')"
   if [[ "$release" != "$pin" ]]; then

@@ -12,7 +12,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/uri_resolver.dart';
+import 'package:mpv_audio_kit/src/internals/sources/uri_resolver.dart';
 
 /// The temp copies of `asset://` sources keep one fixed path per asset, so
 /// a relaunch or a killed process leaves nothing that grows.

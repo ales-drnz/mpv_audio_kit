@@ -2,7 +2,7 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-import '../../internals/unset_sentinel.dart';
+import '../../internals/common/unset_sentinel.dart';
 import '../../models/audio_params.dart';
 import '../../models/device.dart';
 import '../../types/state/audio_output_state.dart';

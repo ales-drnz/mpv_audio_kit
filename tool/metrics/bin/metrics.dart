@@ -57,7 +57,7 @@ String? testRatioDropReason(List<String> args) {
 /// Files of lib the metrics leave out: generated code and the license texts.
 bool excluded(String path) =>
     path.startsWith('lib/src/generated/') ||
-    path == 'lib/src/internals/libmpv_licenses.dart';
+    path == 'lib/src/internals/library/libmpv_licenses.dart';
 
 CompilationUnit parse(String path) => parseFile(
   path: File(path).absolute.path,

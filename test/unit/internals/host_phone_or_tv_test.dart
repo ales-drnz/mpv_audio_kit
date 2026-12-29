@@ -14,7 +14,7 @@ library;
 
 import 'dart:ffi';
 
-import 'package:mpv_audio_kit/src/internals/library_loader.dart';
+import 'package:mpv_audio_kit/src/internals/library/library_loader.dart';
 import 'package:test/test.dart';
 
 void main() {

@@ -19,7 +19,7 @@ import 'dart:math' as math;
 import 'package:meta/meta.dart';
 
 import '../effects/impulse_response.dart';
-import '../internals/unset_sentinel.dart';
+import '../internals/common/unset_sentinel.dart';
 import 'audio_effects.dart';
 
 part 'audio_effects_settings/acompressor.part.dart';

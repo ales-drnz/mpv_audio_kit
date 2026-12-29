@@ -14,7 +14,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 import 'package:test/test.dart';
 
 import '../_helpers/release_gate.dart' show releaseNumber;
@@ -148,7 +148,7 @@ void main() {
       }
       expect(File('${package.path}/web/build_web.json').existsSync(), isFalse);
       expect(
-        read('lib/src/internals/libmpv_release.dart'),
+        read('lib/src/internals/library/libmpv_release.dart'),
         contains("const String libmpvRelease = 'r99';"),
       );
       expect(read('tool/codegen/libmpv_manifest.json'), contains('"web"'));
@@ -200,7 +200,7 @@ void main() {
           for (final path in [
             'hook/build.dart',
             'tvos/Package.swift',
-            'lib/src/internals/libmpv_release.dart',
+            'lib/src/internals/library/libmpv_release.dart',
           ])
             path: read(path),
         };

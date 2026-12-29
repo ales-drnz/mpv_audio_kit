@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import '../mpv_constants.dart' as mpv;
+import '../../mpv_constants.dart' as mpv;
 import 'core_events.dart';
 
 part 'event_end_of_content.dart';

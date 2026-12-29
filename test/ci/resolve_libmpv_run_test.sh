@@ -4,7 +4,7 @@
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
 # Tests scripts/ci/resolve_libmpv_run.sh on copies of the real
-# hook/build.dart and lib/src/internals/libmpv_release.dart, with the fake gh of
+# hook/build.dart and lib/src/internals/library/libmpv_release.dart, with the fake gh of
 # test/ci/bin serving the kit's releases and the libmpv-scripts Builds.
 #
 #   bash test/ci/resolve_libmpv_run_test.sh
@@ -13,15 +13,15 @@ source "$(dirname "$0")/harness.sh"
 resolve="$repo_root/scripts/ci/resolve_libmpv_run.sh"
 
 kit="$scratch/kit"
-mkdir -p "$kit/hook" "$kit/lib/src/internals"
+mkdir -p "$kit/hook" "$kit/lib/src/internals/library"
 cp "$repo_root/hook/build.dart" "$kit/hook/build.dart"
 
 # Pins the kit copy to release r$1.
 kit() { # pin
   sed "s/^const String libmpvRelease = '[^']*';/const String libmpvRelease = 'r$1';/" \
-    "$repo_root/lib/src/internals/libmpv_release.dart" \
-    > "$kit/lib/src/internals/libmpv_release.dart"
-  grep -q "^const String libmpvRelease = 'r$1';" "$kit/lib/src/internals/libmpv_release.dart"
+    "$repo_root/lib/src/internals/library/libmpv_release.dart" \
+    > "$kit/lib/src/internals/library/libmpv_release.dart"
+  grep -q "^const String libmpvRelease = 'r$1';" "$kit/lib/src/internals/library/libmpv_release.dart"
 }
 
 # The kit's release libmpv-r$1, published.

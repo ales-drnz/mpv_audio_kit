@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/backend/web/web_session.dart';
 import 'package:mpv_audio_kit/src/backend/web_backend.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 
 import 'web_module_helper.dart';
 

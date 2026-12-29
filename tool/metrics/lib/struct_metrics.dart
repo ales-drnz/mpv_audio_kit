@@ -28,7 +28,7 @@ List<String> structLayout(CompilationUnit Function(String) parse) {
       }
     }
   }
-  final table = parse('lib/src/internals/struct_layout.dart');
+  final table = parse('lib/src/internals/core/struct_layout.dart');
   for (final d in table.declarations.whereType<ClassDeclaration>()) {
     if (d.namePart.typeName.lexeme != 'StructLayout') continue;
     for (final m in d.body.members.whereType<FieldDeclaration>()) {

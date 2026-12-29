@@ -15,7 +15,7 @@ import 'dart:js_interop';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/uri_resolver.dart';
+import 'package:mpv_audio_kit/src/internals/sources/uri_resolver.dart';
 
 import '../_helpers/parity_scenario.dart';
 import 'web_module_helper.dart';

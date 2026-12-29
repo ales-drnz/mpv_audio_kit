@@ -9,8 +9,8 @@
 
 import 'package:meta/meta.dart';
 
-import '../../internals/libmpv_release.dart';
-import '../../internals/struct_layout.dart';
+import '../../internals/core/struct_layout.dart';
+import '../../internals/library/libmpv_release.dart';
 
 /// The `struct` sizes and offsets of the client API on wasm32, in the order
 /// of `mak_web_layout()`: the ilp32 table the decoder reads

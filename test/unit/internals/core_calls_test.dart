@@ -3,8 +3,8 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/core_calls.dart';
-import 'package:mpv_audio_kit/src/internals/mpv_requests.dart';
+import 'package:mpv_audio_kit/src/internals/core/core_calls.dart';
+import 'package:mpv_audio_kit/src/internals/core/mpv_requests.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart' show MpvFormat;
 import 'package:test/test.dart';
 

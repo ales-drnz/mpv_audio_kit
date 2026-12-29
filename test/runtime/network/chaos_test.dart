@@ -28,7 +28,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/recovery_machine.dart';
+import 'package:mpv_audio_kit/src/internals/transport/recovery_machine.dart';
 
 import '../../_helpers/range_http_server.dart';
 import '../../_helpers/setter_test_helpers.dart';

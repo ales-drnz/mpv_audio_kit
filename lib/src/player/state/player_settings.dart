@@ -3,7 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import '../../generated/audio_effects_settings.dart';
-import '../../internals/unset_sentinel.dart';
+import '../../internals/common/unset_sentinel.dart';
 import '../../models/media_session.dart';
 import '../../types/enums/cover.dart';
 import '../../types/enums/format.dart';

@@ -9,8 +9,8 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_license_registry.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_licenses.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_license_registry.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_licenses.dart';
 
 Future<List<LicenseEntry>> _registered() => LicenseRegistry.licenses.toList();
 

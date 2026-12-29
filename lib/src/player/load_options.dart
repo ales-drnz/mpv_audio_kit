@@ -9,7 +9,7 @@ library;
 
 import 'dart:convert';
 
-import '../internals/duration_seconds.dart';
+import '../internals/common/duration_seconds.dart';
 import '../models/media.dart';
 import '../pcm/pcm_source.dart';
 

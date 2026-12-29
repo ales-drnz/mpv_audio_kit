@@ -20,7 +20,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kiri_check/kiri_check.dart';
-import 'package:mpv_audio_kit/src/internals/uri_resolver.dart';
+import 'package:mpv_audio_kit/src/internals/sources/uri_resolver.dart';
 
 import '../_helpers/file_names.dart';
 import '../_helpers/session_url_probe.dart';

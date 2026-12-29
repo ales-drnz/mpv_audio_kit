@@ -3,7 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 // The client API structs the package does not read through FFI (the
-// decoder reads them at the offsets of lib/src/internals/struct_layout.dart),
+// decoder reads them at the offsets of lib/src/internals/core/struct_layout.dart),
 // laid out for the tests: they build events in memory with them, and
 // test/packaging/struct_layout_test.dart holds them to the manifest.
 

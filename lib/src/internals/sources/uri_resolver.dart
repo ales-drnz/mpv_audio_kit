@@ -25,7 +25,7 @@ import 'dart:convert';
 
 import 'package:meta/meta.dart';
 
-import '../events/player_exception.dart';
+import '../../events/player_exception.dart';
 import 'uri_resolver_io.dart'
     if (dart.library.js_interop) 'uri_resolver_web.dart';
 

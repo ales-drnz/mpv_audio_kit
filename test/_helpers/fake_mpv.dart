@@ -5,8 +5,8 @@
 import 'dart:async';
 
 import 'package:mpv_audio_kit/src/backend/mpv_session.dart';
-import 'package:mpv_audio_kit/src/internals/core_events.dart';
-import 'package:mpv_audio_kit/src/internals/mpv_requests.dart';
+import 'package:mpv_audio_kit/src/internals/core/mpv_requests.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart' show MpvError;
 
 /// [MpvRequests] in memory, without libmpv: the writes land in

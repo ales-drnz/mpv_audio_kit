@@ -15,7 +15,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import '../../internals/event_decoder.dart';
+import '../../internals/event_loop/event_decoder.dart';
 import 'web_layout.dart';
 
 @JS('BigInt')

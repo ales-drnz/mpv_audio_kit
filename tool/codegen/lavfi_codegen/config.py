@@ -84,7 +84,7 @@ class NamingConfig:
     wire_word: str = "af"                   # af / vf chain + command word
     whitelist_const: str = "AUDIO_FILTERS"  # whitelist name referenced in docs
     test_names_const: str = "kAudioFilterNames"
-    sentinel_import: str = "../internals/unset_sentinel.dart"
+    sentinel_import: str = "../internals/common/unset_sentinel.dart"
     command_type: str = "AfCommand"         # incremental-update record type
     chain_label_prefix: str = "aek"         # per-slot chain label (@aek_<field>:)
 

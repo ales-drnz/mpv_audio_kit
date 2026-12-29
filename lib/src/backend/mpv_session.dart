@@ -4,8 +4,8 @@
 
 import 'package:meta/meta.dart';
 
-import '../internals/core_events.dart';
-import '../internals/mpv_requests.dart';
+import '../internals/core/mpv_requests.dart';
+import '../internals/event_loop/core_events.dart';
 
 /// What a core starts with: the options set before and after
 /// `mpv_initialize`, the observed properties and the log level.

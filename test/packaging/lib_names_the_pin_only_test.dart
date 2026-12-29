@@ -12,7 +12,7 @@ library;
 
 import 'dart:io';
 
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 import 'package:test/test.dart';
 
 void main() {

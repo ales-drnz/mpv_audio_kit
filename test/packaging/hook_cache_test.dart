@@ -14,7 +14,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
-import 'package:mpv_audio_kit/src/internals/hook_download.dart';
+import 'package:mpv_audio_kit/src/internals/library/hook_download.dart';
 import 'package:test/test.dart';
 
 const _asset = 'libmpv_linux-x86_64.so';

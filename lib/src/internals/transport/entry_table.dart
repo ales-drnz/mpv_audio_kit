@@ -7,7 +7,7 @@ import 'dart:collection';
 
 import 'package:meta/meta.dart';
 
-import '../models/media.dart';
+import '../../models/media.dart';
 
 /// A live source an entry holds (a `PcmSource`): [key] tells two entries
 /// of the same source apart from two sources, [done] completes when the

@@ -10,7 +10,7 @@ import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/event_sequencer.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/event_sequencer.dart';
 
 /// One scripted event: its name, and the reads it takes (none when null).
 typedef _Event = (String name, Completer<void>? reads);

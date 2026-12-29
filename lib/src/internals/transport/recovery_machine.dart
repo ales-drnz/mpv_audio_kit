@@ -14,7 +14,7 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
-import '../types/state/network_wait.dart';
+import '../../types/state/network_wait.dart';
 
 /// Starts the timer of an attempt: [fire] runs after [delay], unless the
 /// returned callback cancelled it first.

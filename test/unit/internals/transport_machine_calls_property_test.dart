@@ -30,7 +30,7 @@ import 'dart:io';
 
 import 'package:kiri_check/kiri_check.dart';
 import 'package:kiri_check/stateful_test.dart';
-import 'package:mpv_audio_kit/src/internals/transport_machine.dart';
+import 'package:mpv_audio_kit/src/internals/transport/transport_machine.dart';
 import 'package:test/test.dart';
 
 /// A call that waits on the core: what it does when the answer comes,

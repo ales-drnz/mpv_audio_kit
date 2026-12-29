@@ -107,7 +107,7 @@ jobs:
           if [[ -n "$run" ]]; then
             kit/scripts/ci/fetch_libs.sh "$run" ohos-x86_64 "$RUNNER_TEMP/libmpv"
           else
-            release="libmpv-$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" kit/lib/src/internals/libmpv_release.dart)"
+            release="libmpv-$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" kit/lib/src/internals/library/libmpv_release.dart)"
             sha="$(grep -A1 "^  '$asset':" kit/hook/build.dart | grep -oE '[0-9a-f]{64}' || true)"
             if [[ -z "$sha" ]]; then
               echo "::error title=libmpv::$release has no $asset pinned in hook/build.dart: give a libmpv-scripts Build (libmpv_scripts_run)."

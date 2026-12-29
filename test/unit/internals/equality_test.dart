@@ -7,7 +7,7 @@
 // ignore_for_file: prefer_const_constructors
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/equality.dart';
+import 'package:mpv_audio_kit/src/internals/common/equality.dart';
 import 'package:test/test.dart';
 
 void main() {

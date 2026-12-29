@@ -8,7 +8,7 @@
 // module of the pin passes, any other is refused.
 
 import 'package:mpv_audio_kit/src/backend/web/web_layout.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 import 'package:test/test.dart';
 
 /// mak_web_layout() of libmpv-r30 (ABI 3): END_FILE of 72 bytes, the read

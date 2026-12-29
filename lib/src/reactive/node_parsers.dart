@@ -2,7 +2,7 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-import '../internals/duration_seconds.dart';
+import '../internals/common/duration_seconds.dart';
 import '../models/audio_params.dart';
 import '../models/chapter.dart';
 import '../models/demuxer_cache_state.dart';

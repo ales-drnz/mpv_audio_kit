@@ -14,7 +14,7 @@
 library;
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/core_events.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
 import 'package:test/test.dart';
 
 import '../../_helpers/setter_test_helpers.dart';

@@ -62,10 +62,14 @@ cc -shared -fPIC -o "$work/libmpv_stub.so" "$work/stub.c"
 manifest=tool/codegen/libmpv_manifest.json
 asset="libmpv_linux-$(uname -m).so"
 
-# The release that commit $1 pins, or nothing.
+# The release that commit $1 pins, or nothing. The file was one folder up
+# before 0.11.0.
 pin_of() {
-  git -C "$root" show "$1:lib/src/internals/libmpv_release.dart" 2>/dev/null |
-    sed -n "s/^const String libmpvRelease = '\(.*\)';$/\1/p" || true
+  local folder
+  for folder in library/ ""; do
+    git -C "$root" show "$1:lib/src/internals/${folder}libmpv_release.dart" 2>/dev/null |
+      sed -n "s/^const String libmpvRelease = '\(.*\)';$/\1/p" || true
+  done | head -1
 }
 
 # Field $2 of the manifest of commit $1, or nothing.

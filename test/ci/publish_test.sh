@@ -23,7 +23,7 @@ git_q() { git -c user.name=test -c user.email=test@example.com -c commit.gpgsign
 # A package at version 1.2.3 pinned to libmpv-r99, with its web module,
 # committed, and a bare remote named origin.
 pkg="$scratch/pkg"
-mkdir -p "$pkg"/{darwin,android,web,tool/codegen,lib/src/internals,hook,imgs/figures}
+mkdir -p "$pkg"/{darwin,android,web,tool/codegen,lib/src/internals/library,hook,imgs/figures}
 cd "$pkg"
 printf 'name: kit\nversion: 1.2.3\n' > pubspec.yaml
 printf "Pod::Spec.new do |s|\n  s.version          = '1.2.3'\nend\n" > darwin/mpv_audio_kit.podspec
@@ -34,7 +34,7 @@ printf '## [1.2.3] - 01-01-2026\n\n## [1.2.2] - 01-12-2025\n' > CHANGELOG.md
 # As long as a real one: a read that stops at the first title must not
 # break the pipe it reads from.
 for i in $(seq 1 3000); do echo "- an entry of the past, number $i, as long as a real one"; done >> CHANGELOG.md
-printf "const String libmpvRelease = 'r99';\n" > lib/src/internals/libmpv_release.dart
+printf "const String libmpvRelease = 'r99';\n" > lib/src/internals/library/libmpv_release.dart
 printf "const _base =\n    'https://github.com/owner/kit/releases/download/\$_release';\n" > hook/build.dart
 files=(libmpv.mjs libmpv.wasm mak_webaudio_processor.js)
 for name in "${files[@]}"; do echo "$name of r99" > "web/$name"; done
@@ -106,7 +106,7 @@ refused "the web licenses missing" "web/THIRD_PARTY_LICENSES.txt is missing or e
 echo "{}" > web/build_web.json
 refused "a stray file in web/" "web/build_web.json is not a file of the web module"
 
-echo "// a change" >> lib/src/internals/libmpv_release.dart
+echo "// a change" >> lib/src/internals/library/libmpv_release.dart
 refused "a changed file" "the git tree is not clean"
 
 echo "notes" > notes.txt

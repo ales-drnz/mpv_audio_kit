@@ -7,7 +7,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import '../internals/uri_resolver.dart';
+import '../internals/sources/uri_resolver.dart';
 import 'impulse_response_io.dart'
     if (dart.library.js_interop) 'impulse_response_web.dart';
 

@@ -21,7 +21,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 
-import 'package:mpv_audio_kit/src/internals/orphan_handle_tracker.dart';
+import 'package:mpv_audio_kit/src/internals/library/orphan_handle_tracker.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart';
 import 'package:test/test.dart';
 

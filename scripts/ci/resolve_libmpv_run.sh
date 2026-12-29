@@ -9,7 +9,7 @@
 # mpv_studio's setup action runs it from its checkout of the kit.
 #
 # The release CI needs is the pin (libmpvRelease in
-# lib/src/internals/libmpv_release.dart), libmpv-rN, the one release the
+# lib/src/internals/library/libmpv_release.dart), libmpv-rN, the one release the
 # player runs on:
 #   - published (on the repository the hook downloads from): nothing to do;
 #   - not published: the latest successful Build (build.yml) of the
@@ -44,7 +44,7 @@ fi
 
 scripts_repo=ales-drnz/libmpv-scripts
 root="${KIT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
-release_file="$root/lib/src/internals/libmpv_release.dart"
+release_file="$root/lib/src/internals/library/libmpv_release.dart"
 hook="$root/hook/build.dart"
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT

@@ -18,7 +18,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/orphan_handle_tracker.dart';
+import 'package:mpv_audio_kit/src/internals/library/orphan_handle_tracker.dart';
 
 const _channel = MethodChannel('mpv_audio_kit/media_session');
 

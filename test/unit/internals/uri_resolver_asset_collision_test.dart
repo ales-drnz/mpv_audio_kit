@@ -12,7 +12,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/uri_resolver.dart';
+import 'package:mpv_audio_kit/src/internals/sources/uri_resolver.dart';
 
 // Regression test: two DISTINCT bundle assets whose paths flatten to the
 // SAME temp filename must materialize to DISTINCT files. The asset branch

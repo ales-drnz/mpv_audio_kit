@@ -7,8 +7,8 @@
 
 import 'package:meta/meta.dart';
 
-import '../events/player_error.dart' show MpvEndFileReason;
-import '../types/enums/loop.dart';
+import '../../events/player_error.dart' show MpvEndFileReason;
+import '../../types/enums/loop.dart';
 
 /// The outcome of one END_FILE: the event of `endFile` is always sent, the
 /// rest by these flags.

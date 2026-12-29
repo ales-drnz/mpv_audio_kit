@@ -2,8 +2,8 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-import 'package:mpv_audio_kit/src/internals/owned_source.dart';
-import 'package:mpv_audio_kit/src/internals/uri_resolver.dart';
+import 'package:mpv_audio_kit/src/internals/sources/owned_source.dart';
+import 'package:mpv_audio_kit/src/internals/sources/uri_resolver.dart';
 import 'package:test/test.dart';
 
 /// A resolved source a load call owns until mpv takes it: released once on

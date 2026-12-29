@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
 import 'package:mpv_audio_kit/src/backend/web/web_client.dart';
 import 'package:mpv_audio_kit/src/backend/web/web_pcm.dart';
-import 'package:mpv_audio_kit/src/internals/reply_tracker.dart';
+import 'package:mpv_audio_kit/src/internals/core/reply_tracker.dart';
 import 'package:mpv_audio_kit/src/mpv_constants.dart';
 import 'package:mpv_audio_kit/src/pcm/pcm_native.dart';
 

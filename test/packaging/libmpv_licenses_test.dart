@@ -6,15 +6,15 @@
 // The license texts of the bundled libmpv: scripts/update_libmpv.sh takes
 // them from the release's licenses.zip (one <target>/ directory each, as
 // write_manifest.sh of libmpv-scripts packs them), each text once, into
-// lib/src/internals/libmpv_licenses.dart, which MpvAudioKit registers with
+// lib/src/internals/library/libmpv_licenses.dart, which MpvAudioKit registers with
 // Flutter's LicenseRegistry, and the web target's into
 // web/THIRD_PARTY_LICENSES.txt. Before libmpv-r20 the file holds none.
 
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:mpv_audio_kit/src/internals/libmpv_licenses.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_licenses.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 import 'package:test/test.dart';
 
 import '../_helpers/release_gate.dart' show releaseNumber;
@@ -38,15 +38,16 @@ const _licenses = {
 /// libmpvLicenses of the libmpv_licenses.dart in [package], read by the
 /// Dart VM: the packages and the text of each entry.
 Future<List<(List<String>, String)>> _entries(Directory package) async {
-  final script = File('${package.path}/lib/src/internals/print_licenses.dart')
-    ..writeAsStringSync(
-      "import 'dart:convert';\n"
-      "import 'libmpv_licenses.dart';\n"
-      'void main() => print(jsonEncode([\n'
-      '  libmpvLicensesRelease,\n'
-      '  for (final (p, t) in libmpvLicenses) [p, t],\n'
-      ']));\n',
-    );
+  final script =
+      File('${package.path}/lib/src/internals/library/print_licenses.dart')
+        ..writeAsStringSync(
+          "import 'dart:convert';\n"
+          "import 'libmpv_licenses.dart';\n"
+          'void main() => print(jsonEncode([\n'
+          '  libmpvLicensesRelease,\n'
+          '  for (final (p, t) in libmpvLicenses) [p, t],\n'
+          ']));\n',
+        );
   // The dart of the SDK on PATH, which update_libmpv.sh formats with too.
   // UTF-8 both ways: the default systemEncoding is cp1252 on Windows. Out
   // of the package root, where a dart runs its build hooks (package_dart).
@@ -185,11 +186,11 @@ void main() {
     };
     for (final MapEntry(key: what, value: (make, reason)) in refusals.entries) {
       test('refuses $what and writes nothing', () async {
-        final before = read('lib/src/internals/libmpv_licenses.dart');
+        final before = read('lib/src/internals/library/libmpv_licenses.dart');
         final run = await updateLibmpv(package, await make());
         expect(run.exitCode, isNot(0), reason: '${run.stdout}');
         expect(run.stderr, contains(reason));
-        expect(read('lib/src/internals/libmpv_licenses.dart'), before);
+        expect(read('lib/src/internals/library/libmpv_licenses.dart'), before);
         expect(Directory('${package.path}/web').existsSync(), isFalse);
       });
     }

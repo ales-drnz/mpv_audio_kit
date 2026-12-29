@@ -12,9 +12,9 @@ import 'dart:collection';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/core_events.dart';
-import 'package:mpv_audio_kit/src/internals/event_logic.dart';
-import 'package:mpv_audio_kit/src/internals/event_sequencer.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/event_logic.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/event_sequencer.dart';
 import 'package:mpv_audio_kit/src/mpv_constants.dart';
 
 /// Answers reads from [values]; with [later], each answer comes on a later

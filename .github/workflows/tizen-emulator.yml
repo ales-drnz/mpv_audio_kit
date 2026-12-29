@@ -133,7 +133,7 @@ jobs:
             kit/scripts/ci/fetch_libs.sh "$run" tizen-x86_64 "$RUNNER_TEMP/libmpv"
             echo "MAK_LIBMPV_DEFINE=$RUNNER_TEMP/libmpv" >> "$GITHUB_ENV"
           else
-            release="libmpv-$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" kit/lib/src/internals/libmpv_release.dart)"
+            release="libmpv-$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" kit/lib/src/internals/library/libmpv_release.dart)"
             sha="$(grep -A1 "^  '$asset':" kit/hook/build.dart | grep -oE '[0-9a-f]{64}')"
             curl -fsSL --retry 3 -o "$RUNNER_TEMP/libmpv/$asset" \
               "https://github.com/ales-drnz/mpv_audio_kit/releases/download/$release/$asset"

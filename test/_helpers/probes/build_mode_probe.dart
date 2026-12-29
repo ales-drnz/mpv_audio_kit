@@ -19,8 +19,8 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
-import 'package:mpv_audio_kit/src/internals/event_isolate.dart';
-import 'package:mpv_audio_kit/src/internals/orphan_handle_tracker.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/event_isolate.dart';
+import 'package:mpv_audio_kit/src/internals/library/orphan_handle_tracker.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart' as mpv;
 
 const Duration _idleWindow = Duration(seconds: 2);

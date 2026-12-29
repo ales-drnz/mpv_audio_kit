@@ -12,7 +12,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import '../backend/backend.dart' show openPcmNative;
-import '../internals/mpv_audio_kit.dart';
+import '../internals/library/mpv_audio_kit.dart';
 
 /// The native side of a `PcmSource`: one byte FIFO per id, read by mpv
 /// through `mak-pcm://<id>`. Negative returns are the codes below.

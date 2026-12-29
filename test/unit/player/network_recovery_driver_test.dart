@@ -14,8 +14,8 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/core_events.dart';
-import 'package:mpv_audio_kit/src/internals/recovery_machine.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
+import 'package:mpv_audio_kit/src/internals/transport/recovery_machine.dart';
 
 import '../../_helpers/fake_mpv.dart';
 

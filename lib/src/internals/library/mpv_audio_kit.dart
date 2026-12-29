@@ -4,12 +4,12 @@
 
 import 'package:meta/meta.dart';
 
-import '../backend/backend.dart' as backend;
-import '../events/player_exception.dart' show PlayerInitException;
-import '../player/player.dart' show Player;
-import '../types/enums/spdif.dart';
+import '../../backend/backend.dart' as backend;
+import '../../events/player_exception.dart' show PlayerInitException;
+import '../../player/player.dart' show Player;
+import '../../types/enums/spdif.dart';
+import '../transport/passthrough_codecs.dart';
 import 'libmpv_license_registry.dart';
-import 'passthrough_codecs.dart';
 
 /// One-time initialization for `mpv_audio_kit`. Owns the choice of the
 /// libmpv the players use and the cleanup of the cores that leaked across

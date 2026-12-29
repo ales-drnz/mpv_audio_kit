@@ -18,11 +18,11 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import '../effects/impulse_response.dart';
-import '../effects/impulse_response_io.dart'
-    if (dart.library.js_interop) '../effects/impulse_response_web.dart'
+import '../../effects/impulse_response.dart';
+import '../../effects/impulse_response_io.dart'
+    if (dart.library.js_interop) '../../effects/impulse_response_web.dart'
     show irFileExists;
-import '../generated/audio_effects_settings.dart';
+import '../../generated/audio_effects_settings.dart';
 
 /// Throws [ArgumentError] when an enabled stage of [effects] holds a value
 /// its lavfi filter accepts and then reads or writes out of its buffers

@@ -8,7 +8,7 @@
 #
 # Points the package at a libmpv release: reads the release's manifest.json
 # (written by libmpv-scripts' write_manifest.sh), rewrites the release in
-# lib/src/internals/libmpv_release.dart, the one place the package names it
+# lib/src/internals/library/libmpv_release.dart, the one place the package names it
 # (the hook downloads it, the player expects it in mpv's version string),
 # and the `_sha256` table of its assets in hook/build.dart, installs the web
 # module of the release in web/ and copies the manifest to tool/codegen,
@@ -30,7 +30,7 @@
 # libmpv-scripts: one <target>/ directory per target, with README.txt and a
 # directory of license files per component), checked against the SHA-256 the
 # manifest lists under licenses. Each text goes once, whatever the targets
-# that carry it, into lib/src/internals/libmpv_licenses.dart, a const the
+# that carry it, into lib/src/internals/library/libmpv_licenses.dart, a const the
 # script generates (libmpvLicenses, with the release in
 # libmpvLicensesRelease): MpvAudioKit.ensureInitialized registers it with
 # Flutter's LicenseRegistry, so showLicensePage and AboutDialog list the
@@ -119,7 +119,7 @@ webos, n_sha = re.subn(r'^set\(MAK_LIBMPV_SHA256 "[0-9a-f]*"\)$',
 if (n_release, n_sha) != (1, 1):
     sys.exit("webos/CMakeLists.txt: the release or SHA-256 line not found")
 
-release_path = f"{root}/lib/src/internals/libmpv_release.dart"
+release_path = f"{root}/lib/src/internals/library/libmpv_release.dart"
 release = open(release_path).read()
 release, n = re.subn(r"const String libmpvRelease = '[^']*';",
                      f"const String libmpvRelease = '{manifest['release']}';", release)
@@ -245,7 +245,7 @@ open(webos_path, "w").write(webos)
 open(release_path, "w").write(release)
 web_module.install(files, f"{root}/web")
 web_module.install({COMBINED: web_texts}, f"{root}/web")
-open(f"{root}/lib/src/internals/libmpv_licenses.dart", "w", encoding="utf-8").write(generated)
+open(f"{root}/lib/src/internals/library/libmpv_licenses.dart", "w", encoding="utf-8").write(generated)
 web = manifest["web"]
 print(f"hook/build.dart -> {tag} (mpv {manifest['mpv']}, FFmpeg {manifest['ffmpeg']}, "
       f"{len(pinned)} assets); tvos/Package.swift -> "
@@ -255,7 +255,7 @@ print(f"hook/build.dart -> {tag} (mpv {manifest['mpv']}, FFmpeg {manifest['ffmpe
       f"{len(targets)} targets)")
 PY
 
-dart format "$ROOT/hook/build.dart" "$ROOT/lib/src/internals/libmpv_licenses.dart" >/dev/null
+dart format "$ROOT/hook/build.dart" "$ROOT/lib/src/internals/library/libmpv_licenses.dart" >/dev/null
 
 # The codegen reads the filters and the FFmpeg version from its own copy;
 # rerun tool/codegen/regen.sh afterwards if they changed.

@@ -5,7 +5,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/entry_table.dart';
+import 'package:mpv_audio_kit/src/internals/transport/entry_table.dart';
 import 'package:mpv_audio_kit/src/models/media.dart';
 
 import '../../_helpers/wait_until.dart';

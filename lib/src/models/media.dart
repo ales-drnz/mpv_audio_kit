@@ -4,8 +4,8 @@
 
 import 'package:meta/meta.dart';
 
-import '../internals/equality.dart';
-import '../internals/unset_sentinel.dart';
+import '../internals/common/equality.dart';
+import '../internals/common/unset_sentinel.dart';
 import 'media_blob_io.dart' if (dart.library.js_interop) 'media_blob_web.dart';
 
 /// A piece of media that can be loaded into the [Player].

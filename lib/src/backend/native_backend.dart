@@ -10,12 +10,12 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
-import '../internals/debug_log.dart';
-import '../internals/event_isolate.dart';
-import '../internals/library_loader.dart';
-import '../internals/mpv_client.dart';
-import '../internals/mpv_requests.dart';
-import '../internals/orphan_handle_tracker.dart';
+import '../internals/common/debug_log.dart';
+import '../internals/core/mpv_client.dart';
+import '../internals/core/mpv_requests.dart';
+import '../internals/event_loop/event_isolate.dart';
+import '../internals/library/library_loader.dart';
+import '../internals/library/orphan_handle_tracker.dart';
 import '../mpv_bindings.dart';
 import '../pcm/pcm_native.dart';
 import '../pcm/pcm_native_io.dart';

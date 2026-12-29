@@ -4,8 +4,8 @@
 
 import 'package:meta/meta.dart';
 
-import '../../internals/mpv_requests.dart';
-import '../../internals/reply_tracker.dart';
+import '../../internals/core/mpv_requests.dart';
+import '../../internals/core/reply_tracker.dart';
 import '../../mpv_constants.dart';
 import 'mpv_module.dart';
 

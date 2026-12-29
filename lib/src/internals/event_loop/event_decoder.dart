@@ -9,10 +9,10 @@
 
 import 'package:meta/meta.dart';
 
-import '../mpv_constants.dart';
+import '../../mpv_constants.dart';
+import '../core/struct_layout.dart';
 import 'core_events.dart';
 import 'event_logic.dart';
-import 'struct_layout.dart';
 
 /// The memory of a core, as the decoder reads it: the values at an
 /// address, little-endian.

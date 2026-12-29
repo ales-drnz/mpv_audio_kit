@@ -2,7 +2,7 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-import '../internals/equality.dart';
+import '../internals/common/equality.dart';
 import 'media.dart';
 
 /// An ordered list of [Media] items loaded into the [Player].

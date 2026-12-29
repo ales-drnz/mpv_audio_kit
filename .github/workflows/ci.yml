@@ -32,7 +32,7 @@ permissions:
   actions: read
 
 # The jobs that bundle libmpv take the libmpv the package runs on: the pin
-# (libmpvRelease in lib/src/internals/libmpv_release.dart), libmpv-rN.
+# (libmpvRelease in lib/src/internals/library/libmpv_release.dart), libmpv-rN.
 # While libmpv-rN is not published, the changes job finds the
 # libmpv-scripts Build that made it, once for every job: the latest
 # successful run of build.yml on release/rN started by a push

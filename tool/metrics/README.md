@@ -13,7 +13,7 @@ What it reads:
 
 - **LOC**: the lines of the `.dart` files of `lib` that hold code, blank
   lines and lines of comment alone left out. `lib/src/generated` and
-  `lib/src/internals/libmpv_licenses.dart` are left out. lib may grow: a
+  `lib/src/internals/library/libmpv_licenses.dart` are left out. lib may grow: a
   growth past 300 lines only warns, and the commit says why.
 - **Tests per lib**: the lines of code of `test` (`test/generated` left
   out) per line of lib, in thousandths. It must not go down unnoticed: a
@@ -46,7 +46,7 @@ What it reads:
   Any change fails, an addition too.
 - **Struct layout** (`struct_layout.txt`): the fields of the `Struct` and
   `Union` classes of `mpv_bindings.dart`, the lp64 and ilp32 tables of
-  `StructLayout` in `lib/src/internals/struct_layout.dart`, and the wasm32
+  `StructLayout` in `lib/src/internals/core/struct_layout.dart`, and the wasm32
   lines of `web_layout.dart`. Any change fails.
 
 Beside the ratchet, Test (Linux) holds the **line coverage** of the same

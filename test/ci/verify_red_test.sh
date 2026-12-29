@@ -17,7 +17,7 @@ printf '#!/usr/bin/env bash\necho "00:00 +1: All tests passed!"\n' > "$fake/flut
 chmod +x "$fake/flutter"
 
 repo="$scratch/repo"
-mkdir -p "$repo/test/unit/player" "$repo/lib/src/internals" "$repo/scripts/ci"
+mkdir -p "$repo/test/unit/player" "$repo/lib/src/internals/library" "$repo/scripts/ci"
 cd "$repo"
 git init -q
 git config user.email ci@example.com
@@ -25,7 +25,7 @@ git config user.name CI
 printf "test('a pause stays a pause', () {});\n" > test/unit/player/pause_test.dart
 printf 'name: fake\n' > pubspec.yaml
 printf '// lib\n' > lib/a.dart
-printf "const String libmpvRelease = 'r27';\n" > lib/src/internals/libmpv_release.dart
+printf "const String libmpvRelease = 'r27';\n" > lib/src/internals/library/libmpv_release.dart
 printf '# script\n' > scripts/ci/a.sh
 git add -A
 git commit -qm "base"

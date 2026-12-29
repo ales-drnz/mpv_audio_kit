@@ -3,7 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart' show Loop, MpvEndFileReason;
-import 'package:mpv_audio_kit/src/internals/end_file_reducer.dart';
+import 'package:mpv_audio_kit/src/internals/transport/end_file_reducer.dart';
 import 'package:test/test.dart';
 
 void main() {

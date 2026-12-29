@@ -9,7 +9,7 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import '../internals/debug_log.dart';
+import '../internals/common/debug_log.dart';
 import '../models/media.dart';
 import 'pcm_format.dart';
 import 'pcm_native.dart';

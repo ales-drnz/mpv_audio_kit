@@ -29,9 +29,9 @@ import 'package:mutation_test/mutation_test.dart';
 /// The files whose own tests pin them: a pass takes seconds, and the rest of
 /// the suite does not read them.
 const fileTests = {
-  'lib/src/internals/entry_table.dart':
+  'lib/src/internals/transport/entry_table.dart':
       'test/unit/internals/entry_table_test.dart',
-  'lib/src/internals/recovery_machine.dart':
+  'lib/src/internals/transport/recovery_machine.dart':
       'test/unit/internals/recovery_machine_test.dart '
       'test/unit/player/network_recovery_driver_test.dart',
   'lib/src/player/recovery_driver.part.dart':

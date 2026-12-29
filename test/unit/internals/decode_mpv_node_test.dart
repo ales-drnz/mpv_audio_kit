@@ -7,7 +7,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:ffi/ffi.dart';
-import 'package:mpv_audio_kit/src/internals/event_isolate.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/event_isolate.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart';
 import 'package:test/test.dart';
 

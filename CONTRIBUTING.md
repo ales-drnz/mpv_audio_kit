@@ -46,7 +46,7 @@ with its temporary files on the disk: `flutter test` hangs with no error
 when a `/tmp` in memory fills up.
 
 The unit tests need no libmpv. The runtime tests load the libmpv the hook
-installs, the one of the pin in `lib/src/internals/libmpv_release.dart`. To
+installs, the one of the pin in `lib/src/internals/library/libmpv_release.dart`. To
 try a libmpv of your own, point the hook at it in your local `pubspec.yaml`:
 
 ```yaml
@@ -178,9 +178,9 @@ of checks. A later change of documents or images takes the light CI alone.
 1. libmpv-scripts builds the binaries on its `release/rN` branch and
    publishes `libmpv-rN` (see its guide).
 2. `scripts/update_libmpv.sh rN` writes the release into
-   `lib/src/internals/libmpv_release.dart`, the SHA-256 of each asset into
+   `lib/src/internals/library/libmpv_release.dart`, the SHA-256 of each asset into
    `hook/build.dart` and `tvos/Package.swift`, the web module into `web/`
-   and the license texts into `lib/src/internals/libmpv_licenses.dart`.
+   and the license texts into `lib/src/internals/library/libmpv_licenses.dart`.
    Before `libmpv-rN` is published it takes the `manifest.json` of the
    Build's `libmpv-release` artifact as a second argument.
 3. `scripts/bump_version.sh`, after setting `LIB_VERSION` at its top,

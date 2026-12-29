@@ -12,7 +12,7 @@
 // typed helpers write, must pass.
 
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/audio_effects_validation.dart';
+import 'package:mpv_audio_kit/src/internals/common/audio_effects_validation.dart';
 import 'package:test/test.dart';
 
 import '../../generated/_audio_effects_param_corners.dart';

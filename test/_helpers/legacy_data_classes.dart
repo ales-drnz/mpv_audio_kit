@@ -14,7 +14,7 @@
 
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/unset_sentinel.dart';
+import 'package:mpv_audio_kit/src/internals/common/unset_sentinel.dart';
 
 /// The flat fields of 0.6 to 0.7, removed in 0.8.0, which the oracle reads.
 extension _FlatFields on PlayerState {

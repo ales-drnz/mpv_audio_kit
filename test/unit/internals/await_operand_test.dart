@@ -32,7 +32,7 @@ void main() {
 
   test('no source of the library awaits on the right of && or ||', () {
     // Runs in the build hook, on the machine that builds.
-    const hookOnly = 'lib/src/internals/hook_download.dart';
+    const hookOnly = 'lib/src/internals/library/hook_download.dart';
     final found = [
       for (final file in Directory('lib').listSync(recursive: true))
         if (file is File && file.path.endsWith('.dart'))

@@ -17,7 +17,7 @@ import 'dart:io';
 
 import 'package:ffi/ffi.dart';
 import 'package:mpv_audio_kit/src/backend/web/web_layout.dart';
-import 'package:mpv_audio_kit/src/internals/struct_layout.dart';
+import 'package:mpv_audio_kit/src/internals/core/struct_layout.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart' as ffi;
 import 'package:test/test.dart';
 

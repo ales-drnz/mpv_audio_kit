@@ -4,7 +4,7 @@
 
 // The `Media.fromBlob` side of the web: an object URL of the page for a
 // File or Blob, which the web module reads through makblob://
-// (internals/uri_resolver_web.dart).
+// (internals/sources/uri_resolver_web.dart).
 
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';

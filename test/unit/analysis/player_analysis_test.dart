@@ -11,7 +11,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/core_events.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
 
 import '../../_helpers/fake_mpv.dart';
 import '../../_helpers/wait_until.dart';

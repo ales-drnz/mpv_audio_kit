@@ -11,10 +11,10 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/services.dart' show RootIsolateToken;
 import 'package:meta/meta.dart';
 
-import '../media_session/media_session_channel.dart';
-import '../mpv_bindings.dart';
-import '../pcm/pcm_native.dart';
-import 'debug_log.dart';
+import '../../media_session/media_session_channel.dart';
+import '../../mpv_bindings.dart';
+import '../../pcm/pcm_native.dart';
+import '../common/debug_log.dart';
 import 'mpv_audio_kit.dart';
 import 'orphan_handle_tracker.dart';
 import 'owner_watch.dart';

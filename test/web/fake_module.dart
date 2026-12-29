@@ -17,8 +17,8 @@ import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
-import 'package:mpv_audio_kit/src/internals/struct_layout.dart';
+import 'package:mpv_audio_kit/src/internals/core/struct_layout.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 
 // The table of web_layout.dart, with its -1 end: the one of the pin, so a
 // new release moves it too (web_module_check_test checks the table against

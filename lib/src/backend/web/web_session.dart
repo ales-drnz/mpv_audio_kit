@@ -7,12 +7,12 @@ import 'dart:async';
 import 'package:meta/meta.dart';
 
 import '../../events/player_exception.dart';
-import '../../internals/core_events.dart';
-import '../../internals/event_decoder.dart';
-import '../../internals/event_logic.dart';
-import '../../internals/event_sequencer.dart';
-import '../../internals/libmpv_requirements.dart';
-import '../../internals/mpv_requests.dart' show MpvQuery;
+import '../../internals/core/mpv_requests.dart' show MpvQuery;
+import '../../internals/event_loop/core_events.dart';
+import '../../internals/event_loop/event_decoder.dart';
+import '../../internals/event_loop/event_logic.dart';
+import '../../internals/event_loop/event_sequencer.dart';
+import '../../internals/library/libmpv_requirements.dart';
 import '../../mpv_constants.dart';
 import '../mpv_session.dart';
 import 'mpv_module.dart';

@@ -6,7 +6,7 @@ import 'dart:math' as math;
 
 import 'package:mpv_audio_kit/src/effects/impulse_response.dart';
 import 'package:mpv_audio_kit/src/generated/audio_effects_settings.dart';
-import 'package:mpv_audio_kit/src/internals/audio_effects_validation.dart';
+import 'package:mpv_audio_kit/src/internals/common/audio_effects_validation.dart';
 import 'package:test/test.dart';
 
 ImpulseResponse ir({

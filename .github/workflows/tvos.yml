@@ -71,7 +71,7 @@ jobs:
           RELEASE_TOKEN: ${{ github.token }}
         run: |
           run="$(scripts/ci/resolve_libmpv_run.sh)"
-          pin="$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" lib/src/internals/libmpv_release.dart)"
+          pin="$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" lib/src/internals/library/libmpv_release.dart)"
           { echo "run=$run"; echo "pin=$pin"; } | tee -a "$GITHUB_OUTPUT"
       - name: flutter-tvos
         run: |

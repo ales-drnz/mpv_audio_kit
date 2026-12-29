@@ -13,7 +13,7 @@
 
 import 'package:kiri_check/kiri_check.dart';
 import 'package:kiri_check/stateful_test.dart';
-import 'package:mpv_audio_kit/src/internals/transport_machine.dart';
+import 'package:mpv_audio_kit/src/internals/transport/transport_machine.dart';
 import 'package:test/test.dart';
 
 /// What mpv sends back, in its FIFO order: the reply of a command, then

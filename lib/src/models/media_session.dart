@@ -2,8 +2,8 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-import '../internals/equality.dart';
-import '../internals/unset_sentinel.dart';
+import '../internals/common/equality.dart';
+import '../internals/common/unset_sentinel.dart';
 import '../types/enums/interruption_policy.dart';
 import '../types/enums/media_action.dart';
 import '../types/sealed/media_session_artwork.dart';

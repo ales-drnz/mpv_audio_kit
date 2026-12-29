@@ -5,7 +5,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../types/enums/spdif.dart';
+import '../../types/enums/spdif.dart';
 
 /// The plugin's channel that tells the passthrough codecs of the output
 /// on Android (PassthroughChannel.kt).

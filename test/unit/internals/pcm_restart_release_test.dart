@@ -6,7 +6,7 @@ import 'dart:isolate';
 
 import 'package:flutter/services.dart' show RootIsolateToken;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/library_loader.dart';
+import 'package:mpv_audio_kit/src/internals/library/library_loader.dart';
 
 void main() {
   // The live PCM sources are process-wide: only the root isolate a

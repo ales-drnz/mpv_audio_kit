@@ -4,7 +4,7 @@
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
 # Tests scripts/ci/web_module.sh on copies of the real hook/build.dart,
-# lib/src/internals/libmpv_release.dart and scripts/web_module.py, with
+# lib/src/internals/library/libmpv_release.dart and scripts/web_module.py, with
 # manifests and web modules made here: the pinned release's served from a
 # directory, a run's as the libmpv-release artifact leaves it.
 #
@@ -13,21 +13,21 @@ set -euo pipefail
 source "$(dirname "$0")/harness.sh"
 web_module="$repo_root/scripts/ci/web_module.sh"
 
-mkdir -p "$scratch/kit/hook" "$scratch/kit/lib/src/internals" \
+mkdir -p "$scratch/kit/hook" "$scratch/kit/lib/src/internals/library" \
   "$scratch/kit/scripts" "$scratch/kit/tool/codegen"
 cd "$scratch/kit"
 cp "$repo_root/hook/build.dart" hook/build.dart
 cp "$repo_root/scripts/web_module.py" scripts/web_module.py
 abi="$(sed -n 's/^const int webModuleAbi = \([0-9]*\);/\1/p' \
-  "$repo_root/lib/src/internals/libmpv_release.dart")"
+  "$repo_root/lib/src/internals/library/libmpv_release.dart")"
 [[ -n "$abi" ]]
 files=(libmpv.mjs libmpv.wasm mak_webaudio_processor.js)
 
 # Pins the kit copy to release $1.
 pin() {
   sed "s/^const String libmpvRelease = '[^']*';/const String libmpvRelease = '$1';/" \
-    "$repo_root/lib/src/internals/libmpv_release.dart" \
-    > lib/src/internals/libmpv_release.dart
+    "$repo_root/lib/src/internals/library/libmpv_release.dart" \
+    > lib/src/internals/library/libmpv_release.dart
 }
 
 # A release $2 in directory $1: libmpv_web.zip with the three files and

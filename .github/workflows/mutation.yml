@@ -36,12 +36,12 @@ jobs:
       matrix:
         include:
           - { name: player_dispatch, file: lib/src/player/mixins/player_dispatch.part.dart }
-          - { name: event_isolate, file: lib/src/internals/event_isolate.dart }
-          - { name: event_end_of_content, file: lib/src/internals/event_end_of_content.dart }
-          - { name: event_decoder, file: lib/src/internals/event_decoder.dart }
-          - { name: event_properties, file: lib/src/internals/event_properties.dart }
-          - { name: entry_table, file: lib/src/internals/entry_table.dart }
-          - { name: recovery_machine, file: lib/src/internals/recovery_machine.dart }
+          - { name: event_isolate, file: lib/src/internals/event_loop/event_isolate.dart }
+          - { name: event_end_of_content, file: lib/src/internals/event_loop/event_end_of_content.dart }
+          - { name: event_decoder, file: lib/src/internals/event_loop/event_decoder.dart }
+          - { name: event_properties, file: lib/src/internals/event_loop/event_properties.dart }
+          - { name: entry_table, file: lib/src/internals/transport/entry_table.dart }
+          - { name: recovery_machine, file: lib/src/internals/transport/recovery_machine.dart }
           - { name: recovery_driver, file: lib/src/player/recovery_driver.part.dart }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

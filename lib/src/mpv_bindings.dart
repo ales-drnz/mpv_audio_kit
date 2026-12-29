@@ -5,7 +5,7 @@
 // The client API structs of libmpv the package handles over FFI, with the
 // constants and the functions (ffi/mpv_library.dart). The decoder reads
 // the payloads of the events at the offsets of
-// internals/struct_layout.dart, so their structs live in the tests.
+// internals/core/struct_layout.dart, so their structs live in the tests.
 
 import 'dart:ffi';
 

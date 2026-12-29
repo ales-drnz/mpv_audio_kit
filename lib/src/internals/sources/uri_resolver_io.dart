@@ -12,8 +12,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../events/player_exception.dart';
-import 'debug_log.dart';
+import '../../events/player_exception.dart';
+import '../common/debug_log.dart';
 import 'uri_resolver.dart' show ResolvedUri;
 
 const MethodChannel _channel = MethodChannel('mpv_audio_kit');

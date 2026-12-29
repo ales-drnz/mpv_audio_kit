@@ -8,7 +8,7 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import '../events/player_exception.dart';
-import '../internals/mpv_requests.dart';
+import '../internals/core/mpv_requests.dart';
 import '../models/media.dart';
 
 /// A [SamplesUnavailableException] for a track that is no longer there.

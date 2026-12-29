@@ -20,7 +20,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/src/backend/mpv_session.dart';
 import 'package:mpv_audio_kit/src/backend/web/web_session.dart';
-import 'package:mpv_audio_kit/src/internals/core_events.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
 import 'package:mpv_audio_kit/src/mpv_constants.dart';
 
 import 'web_module_helper.dart';

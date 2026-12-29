@@ -18,7 +18,7 @@ import 'dart:js_interop_unsafe';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
-import 'package:mpv_audio_kit/src/internals/libmpv_release.dart';
+import 'package:mpv_audio_kit/src/internals/library/libmpv_release.dart';
 
 import 'web_module_helper.dart';
 

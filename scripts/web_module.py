@@ -9,7 +9,7 @@
 # Checks the web module of a libmpv release against the release's
 # manifest.json and installs its files. libmpv_web.zip must have the
 # SHA-256 the manifest lists under assets, the manifest's web.abi must be
-# webModuleAbi of lib/src/internals/libmpv_release.dart, and each file the
+# webModuleAbi of lib/src/internals/library/libmpv_release.dart, and each file the
 # manifest lists under web.files must be in the zip, under a plain name,
 # with its own SHA-256. Nothing is written unless every check passes.
 #
@@ -36,7 +36,7 @@ def sha256(data):
 
 def package_abi(root=ROOT):
     """The web module ABI the package drives."""
-    release = open(f"{root}/lib/src/internals/libmpv_release.dart").read()
+    release = open(f"{root}/lib/src/internals/library/libmpv_release.dart").read()
     abi = re.search(r"const int webModuleAbi = (\d+);", release)
     if not abi:
         sys.exit("libmpv_release.dart: webModuleAbi not found")

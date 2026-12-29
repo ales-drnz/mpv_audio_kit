@@ -8,8 +8,8 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
-import '../mpv_bindings.dart' as mpv;
-import 'event_logic.dart';
+import '../../mpv_bindings.dart' as mpv;
+import '../event_loop/event_logic.dart';
 import 'native_memory.dart';
 
 // ── Synchronous property reads (event-isolate side only) ─────────────────────

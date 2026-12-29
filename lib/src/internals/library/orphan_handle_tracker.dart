@@ -10,9 +10,9 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
-import '../mpv_bindings.dart';
+import '../../mpv_bindings.dart';
+import '../common/debug_log.dart';
 import 'build_mode.dart';
-import 'debug_log.dart';
 
 /// Recovers libmpv handles leaked across a Flutter Hot-Restart.
 ///

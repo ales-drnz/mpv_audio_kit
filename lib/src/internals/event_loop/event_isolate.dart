@@ -9,19 +9,19 @@ import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
-import '../events/player_exception.dart';
-import '../mpv_bindings.dart' as mpv;
-import 'build_mode.dart';
+import '../../events/player_exception.dart';
+import '../../mpv_bindings.dart' as mpv;
+import '../core/native_memory.dart';
+import '../core/native_reader.dart';
+import '../library/build_mode.dart';
+import '../library/libmpv_requirements.dart';
+import '../library/owner_watch.dart';
 import 'core_events.dart';
 import 'event_decoder.dart';
 import 'event_logic.dart';
-import 'libmpv_requirements.dart';
-import 'native_memory.dart';
-import 'native_reader.dart';
-import 'owner_watch.dart';
 
+export '../core/native_memory.dart';
 export 'core_events.dart';
-export 'native_memory.dart';
 
 part 'event_isolate_entry.dart';
 part 'isolate_messages.dart';

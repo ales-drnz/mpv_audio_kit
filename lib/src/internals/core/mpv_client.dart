@@ -6,8 +6,8 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 
-import '../mpv_bindings.dart';
-import 'debug_log.dart';
+import '../../mpv_bindings.dart';
+import '../common/debug_log.dart';
 import 'mpv_requests.dart';
 import 'reply_tracker.dart';
 

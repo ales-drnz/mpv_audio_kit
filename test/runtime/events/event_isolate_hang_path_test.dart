@@ -10,7 +10,7 @@ import 'dart:ffi';
 
 import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpv_audio_kit/src/internals/event_isolate.dart';
+import 'package:mpv_audio_kit/src/internals/event_loop/event_isolate.dart';
 import 'package:mpv_audio_kit/src/mpv_bindings.dart' as mpv;
 
 import '../../_helpers/libmpv_resolver.dart';

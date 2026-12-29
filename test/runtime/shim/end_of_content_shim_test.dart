@@ -18,7 +18,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-import 'package:mpv_audio_kit/src/internals/uri_resolver.dart';
+import 'package:mpv_audio_kit/src/internals/sources/uri_resolver.dart';
 import 'package:mpv_audio_kit/src/mpv_constants.dart';
 
 import '../../_helpers/long_wav.dart';

@@ -13,9 +13,9 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:meta/meta.dart';
 
-import '../mpv_bindings.dart' as mpv;
-import 'core_events.dart';
-import 'event_decoder.dart';
+import '../../mpv_bindings.dart' as mpv;
+import '../event_loop/core_events.dart';
+import '../event_loop/event_decoder.dart';
 
 /// Decodes a NUL-terminated mpv-owned C string, replacing invalid UTF-8
 /// sequences with U+FFFD instead of throwing.

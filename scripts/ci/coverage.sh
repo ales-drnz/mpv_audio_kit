@@ -42,7 +42,7 @@ trap 'rm -rf "$work"' EXIT
 
 # The files of lib the number is about.
 (cd "$root" && find lib -name '*.dart' | LC_ALL=C sort) |
-  grep -v -e '^lib/src/generated/' -e '^lib/src/internals/libmpv_licenses\.dart$' \
+  grep -v -e '^lib/src/generated/' -e '^lib/src/internals/library/libmpv_licenses\.dart$' \
     > "$work/files" || true
 # The list: "kind path" lines.
 if [[ -f "$unmeasured" ]]; then

@@ -4,7 +4,7 @@
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
 # Tests scripts/ci/preflight.sh on copies of the real hook/build.dart and
-# lib/src/internals/libmpv_release.dart, pinned to libmpv-r99, with the
+# lib/src/internals/library/libmpv_release.dart, pinned to libmpv-r99, with the
 # fake gh of test/ci/bin serving the release and the libmpv-scripts runs.
 #
 #   bash test/ci/preflight_test.sh
@@ -12,7 +12,7 @@ set -euo pipefail
 source "$(dirname "$0")/harness.sh"
 preflight="$repo_root/scripts/ci/preflight.sh"
 
-mkdir -p "$scratch/kit/hook" "$scratch/kit/lib/src/internals" "$scratch/kit/webos" "$scratch/kit/tvos"
+mkdir -p "$scratch/kit/hook" "$scratch/kit/lib/src/internals/library" "$scratch/kit/webos" "$scratch/kit/tvos"
 cd "$scratch/kit"
 cp "$repo_root/hook/build.dart" hook/build.dart
 sed 's/^set(MAK_LIBMPV_RELEASE "[^"]*")$/set(MAK_LIBMPV_RELEASE "libmpv-r99")/' \
@@ -22,9 +22,9 @@ sed 's/^let release = "[^"]*"$/let release = "libmpv-r99"/' \
   "$repo_root/tvos/Package.swift" > tvos/Package.swift
 grep -q '^let release = "libmpv-r99"$' tvos/Package.swift
 sed "s/^const String libmpvRelease = '[^']*';/const String libmpvRelease = 'r99';/" \
-  "$repo_root/lib/src/internals/libmpv_release.dart" \
-  > lib/src/internals/libmpv_release.dart
-grep -q "^const String libmpvRelease = 'r99';" lib/src/internals/libmpv_release.dart
+  "$repo_root/lib/src/internals/library/libmpv_release.dart" \
+  > lib/src/internals/library/libmpv_release.dart
+grep -q "^const String libmpvRelease = 'r99';" lib/src/internals/library/libmpv_release.dart
 mapfile -t assets < <(grep -oE "^  'libmpv_[^']+':" hook/build.dart | tr -d "':" | tr -d ' ')
 (( ${#assets[@]} >= 9 ))
 # And the two pinned outside the hook, by the files that bundle them.

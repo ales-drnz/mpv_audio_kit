@@ -26,7 +26,7 @@
 #   FORK                  "true" on a pull request from a fork
 #   GH_TOKEN              the workflow's token, for this repository's releases
 #   HOOK                  the build hook, hook/build.dart by default
-#   RELEASE_FILE          the pin, lib/src/internals/libmpv_release.dart by
+#   RELEASE_FILE          the pin, lib/src/internals/library/libmpv_release.dart by
 #                         default
 #   WEBOS_CMAKE           webos/CMakeLists.txt by default
 #   TVOS_PACKAGE          tvos/Package.swift by default
@@ -36,7 +36,7 @@ set -euo pipefail
 
 scripts_repo=ales-drnz/libmpv-scripts
 hook="${HOOK:-hook/build.dart}"
-release_file="${RELEASE_FILE:-lib/src/internals/libmpv_release.dart}"
+release_file="${RELEASE_FILE:-lib/src/internals/library/libmpv_release.dart}"
 webos_cmake="${WEBOS_CMAKE:-webos/CMakeLists.txt}"
 tvos_package="${TVOS_PACKAGE:-tvos/Package.swift}"
 err="$(mktemp)"
