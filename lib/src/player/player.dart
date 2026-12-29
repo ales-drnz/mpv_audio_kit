@@ -9,8 +9,8 @@ import 'package:flutter/services.dart' show RootIsolateToken;
 import 'package:flutter/widgets.dart' show AppLifecycleListener, WidgetsBinding;
 import 'package:meta/meta.dart';
 
-import '../analysis/analysis_driver.dart';
-import '../analysis/native_track.dart';
+import '../analysis/engine/analysis_driver.dart';
+import '../analysis/engine/analysis_host.dart';
 import '../analysis/player_analysis.dart';
 import '../backend/backend.dart';
 import '../dsp/filter_tap_pipeline.dart';

@@ -7,125 +7,9 @@ import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 
-import '../events/player_exception.dart';
-import '../internals/core/mpv_requests.dart';
-import '../models/media.dart';
-
-/// A [SamplesUnavailableException] for a track that is no longer there.
-@internal
-const trackGone = SamplesUnavailableException(
-  SamplesUnavailableReason.trackGone,
-);
-
-/// An entry of the playlist, or the track that plays ([id] 0).
-@internal
-typedef AnalysedEntry = ({int id, Media? media, String uri});
-
-/// What the analysis needs of the player.
-@internal
-abstract interface class AnalysisHost {
-  /// Whether the player was disposed.
-  bool get disposed;
-
-  /// Runs a command of the track reader (patch track_reader of
-  /// libmpv-scripts).
-  MpvQuery query(List<String> args);
-
-  /// Waits for the core, and names the entry at [index], or the track that
-  /// plays for `null`. Throws [RangeError] outside the playlist.
-  Future<AnalysedEntry> entryAt(int? index);
-
-  /// Whether entry [id] plays or loads now, as far as the player was told:
-  /// always for the 0 of the one that plays.
-  bool plays(int id);
-
-  /// What the entry [id] was loaded with, `null` when it is not known.
-  Media? mediaOf(int id);
-
-  /// How many files loaded or ended so far.
-  int get filesSettled;
-
-  /// Completes once a file loaded or ended after the first [settled].
-  Future<void> fileSettled(int settled);
-
-  /// The address to open for [entry], which does not play yet: `null` for
-  /// its own. With [retry] the last one did not open.
-  Future<String?> addressOf(AnalysedEntry entry, {required bool retry});
-}
-
-/// A piece of work that a listener can stop, pause and resume.
-@internal
-final class AnalysisJob {
-  Object? _stopped;
-  void Function()? _abort;
-  bool _finishes = false;
-  final Completer<void> _end = Completer<void>();
-  Completer<void>? _paused;
-
-  /// Whether [stop] was called.
-  bool get stopped => _stopped != null;
-
-  /// Ends the work, which throws [why] from its next step, and aborts the
-  /// command in flight, unless a listener left one that is to finish.
-  void stop(Object why) {
-    if (stopped) return;
-    _stopped = why;
-    if (!_finishes || why is! AnalysisCancelled) _abort?.call();
-    _end.complete();
-    resume();
-  }
-
-  /// Holds the work before its next step.
-  void pause() => _paused ??= Completer<void>();
-
-  /// Lets it go on.
-  void resume() {
-    _paused?.complete();
-    _paused = null;
-  }
-
-  /// Completes when the work may take its next step.
-  Future<void> turn() async {
-    while (_paused != null) {
-      await _paused!.future;
-    }
-    check();
-  }
-
-  /// Throws when the work was stopped.
-  void check() {
-    final why = _stopped;
-    if (why != null) throw why;
-  }
-
-  /// Waits for [other], which nothing can abort, or for [stop].
-  Future<T> wait<T>(Future<T> other) async {
-    check();
-    await Future.any<void>([other, _end.future]);
-    check();
-    return other;
-  }
-
-  /// Runs [query] so that [stop] aborts it. With [finishes] a listener that
-  /// leaves does not.
-  Future<(int, Object?)> run(MpvQuery query, {bool finishes = false}) async {
-    _abort = query.abort;
-    _finishes = finishes;
-    try {
-      return await query.reply;
-    } finally {
-      _abort = null;
-      check();
-    }
-  }
-}
-
-/// A listener left: what [AnalysisJob.stop] throws in work nobody waits for.
-@internal
-final class AnalysisCancelled implements Exception {
-  /// Creates it.
-  const AnalysisCancelled();
-}
+import '../../events/player_exception.dart';
+import 'analysis_host.dart';
+import 'analysis_job.dart';
 
 /// Which track a reader reads: what is the same when an entry measured
 /// before it plays is the one that plays.
@@ -329,19 +213,6 @@ final class NativeTrack {
     final rest = value % per;
     return (value - rest) ~/ per * by + (rest * by / per).round();
   }
-}
-
-/// The Float32 values mpv sent as [bytes].
-@internal
-Float32List floatsOf(Object? bytes) {
-  if (bytes is! Uint8List) return Float32List(0);
-  final aligned = bytes.offsetInBytes % 4 == 0
-      ? bytes
-      : Uint8List.fromList(bytes);
-  return aligned.buffer.asFloat32List(
-    aligned.offsetInBytes,
-    aligned.length ~/ 4,
-  );
 }
 
 /// The Int64 values mpv sent as [bytes]. In two halves: the web has no

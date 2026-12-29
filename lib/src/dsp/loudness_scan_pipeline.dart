@@ -49,26 +49,13 @@ class LoudnessScanPipeline extends AnalysisPollPipeline<LoudnessScan> {
     final state = value['state'];
     if (state is! String) return;
 
-    double asDouble(Object? v) => v is num ? v.toDouble() : 0.0;
-    int asInt(Object? v) => v is int ? v : 0;
-
     double? asFraction(Object? v) =>
         v is num ? v.toDouble().clamp(0.0, 1.0) : null;
 
     final parsed = LoudnessScanState.fromMpv(state);
     switch (parsed) {
       case LoudnessScanState.ready:
-        finish(
-          LoudnessScan(
-            state: LoudnessScanState.ready,
-            integrated: asDouble(value['integrated_lufs']),
-            range: asDouble(value['lra_lu']),
-            samplePeak: asDouble(value['sample_peak']),
-            truePeak: asDouble(value['true_peak']),
-            gatedBlockCount: asInt(value['gated_block_count']),
-            progress: 1.0,
-          ),
-        );
+        finish(measuredLoudness(value));
       case LoudnessScanState.failed:
       case LoudnessScanState.unavailable:
         finish(LoudnessScan(state: parsed));
@@ -89,4 +76,29 @@ class LoudnessScanPipeline extends AnalysisPollPipeline<LoudnessScan> {
         return; // non-terminal, keep polling
     }
   }
+}
+
+/// The loudness in [map], an answer of mpv: the property of the scan and the
+/// measure of a track name the same values. Without them the scan failed, or
+/// cannot be made.
+@internal
+LoudnessScan measuredLoudness(Map<Object?, Object?> map) {
+  final integrated = map['integrated_lufs'];
+  if (integrated is! num) {
+    return LoudnessScan(
+      state: map['loudness'] == 'unavailable'
+          ? LoudnessScanState.unavailable
+          : LoudnessScanState.failed,
+    );
+  }
+  double of(String name) => (map[name] as num? ?? 0).toDouble();
+  return LoudnessScan(
+    state: LoudnessScanState.ready,
+    integrated: integrated.toDouble(),
+    range: of('lra_lu'),
+    samplePeak: of('sample_peak'),
+    truePeak: of('true_peak'),
+    gatedBlockCount: map['gated_block_count'] as int? ?? 0,
+    progress: 1,
+  );
 }
