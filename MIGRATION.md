@@ -1,3 +1,17 @@
+# Migrating to 0.11.0
+
+You need to change your code if your tests have a class that implements `PlayerStream`, or if it leaves HLS and DASH tracks out of the analysis. Everything else keeps building.
+
+- **A new member in your fakes.** `PlayerStream` has `exclusiveOutput`. A class that implements it needs that stream too: `Stream.empty()` is enough if your tests do not use it.
+- **Streams can be analysed.** `openTrack()`, `analyze()` and `watch()` used to throw `notReopenable` for HLS, DASH and a track converted while it is sent. They now work while such a track plays, and for the next one with `setPrefetchPlaylist(true)`. If your app skipped them, delete that check. Radios and entries further on still throw. After a seek far ahead, a read of the part the player left out throws a `SamplesUnavailableException` with the new reason `notKept`.
+- **A read can wait.** A read of a part that has not downloaded yet completes when it arrives. To show only what is there, look at `track.growth` first:
+
+```dart
+final growth = track.growth;
+final count = min(growth.samples - first, track.maxCount);
+if (count > 0) show(await track.read(first: first, count: count));
+```
+
 # Migrating to 0.10.0
 
 You need to change your code if it does a `switch` over every `PlayerException`, if your tests have a class that implements `Player`, `PlayerApi` or `PlayerStream`, if you save the loudness of AC-3 files, or if you set one of the three options that did nothing. Everything else keeps building.

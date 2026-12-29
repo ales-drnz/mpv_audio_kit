@@ -232,7 +232,7 @@ await track.close();
 
 Right after `player.open()` the file still loads. `openTrack` then waits for it, so you do not have to.
 
-Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3 file a read is quick anywhere. In most others, such as AAC and Opus, and in Matroska and WebM files, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. `track.seeks` tells you which of the two it is. For AAC in an M4A or MP4 file, `openTrack(exact: false)` skips that wait when an approximate value is enough. In an M4A joined from several files without encoding them again, the position can be off as well.
+Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3 file a read is quick anywhere. In most others, such as AAC and Opus, and in Matroska and WebM files, the player decodes the track from its start to get there, so the first read late in a long track takes a moment. `track.seeks` tells you which of the two it is. For AAC in an M4A or MP4 file, `openTrack(exact: false)` skips that wait when an approximate value is enough.
 
 ### Tracks that are still downloading
 
