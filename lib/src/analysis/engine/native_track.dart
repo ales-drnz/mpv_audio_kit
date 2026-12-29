@@ -112,8 +112,12 @@ final class NativeTrack {
       final settled = host.filesSettled;
       final map = await _tryOpen(host, entry, url, job, exact);
       if (map != null) return NativeTrack._of(host, map);
-      // Its file loads: it has a track once that is done.
-      await job.wait(host.fileSettled(settled));
+      // Its file loads: it has a track once that is done. Nothing tells when
+      // the prefetch has opened the one that comes next.
+      await Future.any([
+        job.wait(host.fileSettled(settled)),
+        if (!host.plays(entry.id)) job.sleep(_kLook),
+      ]);
     }
   }
 

@@ -156,6 +156,37 @@ void main() {
         },
       );
 
+      for (final ranges in [true, false]) {
+        final what = ranges ? 'file' : 'stream';
+        test('the $what that comes next is measured as the prefetch '
+            'downloads it, in one download', () async {
+          final dir = await Directory.systemTemp.createTemp('mak_next');
+          addTearDown(() => dir.delete(recursive: true));
+          final first = File('${dir.path}/first.wav');
+          await first.writeAsBytes(
+            wav([left.sublist(0, _rate), right.sublist(0, _rate)]),
+          );
+          server = _SlowServer(file, ranges: ranges);
+          await server.start();
+          player = await buildPlayer();
+          await player.setPrefetchPlaylist(true);
+          await player.openAll([
+            Media(first.path),
+            Media(server.url),
+          ], play: false);
+          await waitUntil(
+            () => server.asked.isNotEmpty,
+            reason: 'the prefetch',
+          );
+          final result = await player.analysis.analyze(1).last;
+          expect(result.duration, const Duration(seconds: 20));
+          final track = await player.analysis.openTrack(index: 1);
+          final (total, _) = await (readAll(track), player.jump(1)).wait;
+          expect(total, left.length);
+          expect(server.asked, [0]);
+        });
+      }
+
       test('the waveform of a stream is that of its samples', () async {
         await open(ranges: false);
         final track = await player.analysis.openTrack();

@@ -784,6 +784,17 @@ void main() {
       expect((await analysed).complete, isTrue);
     });
 
+    test('waits for an entry the prefetch is opening', () async {
+      load(11);
+      readers.openStatus.addAll(['loading', 'loading']);
+      final last = await player.analysis
+          .analyze(1)
+          .last
+          .timeout(const Duration(seconds: 5));
+      expect(last.complete, isTrue);
+      expect(readers.commands('mak-track-open'), hasLength(3));
+    });
+
     test('goes on when its entry is skipped', () async {
       load(11);
       final gate = readers.gate = Completer<void>();
