@@ -2,6 +2,7 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../events/player_exception.dart';
@@ -39,6 +40,15 @@ abstract base class TrackSamples {
   /// track from its start.
   bool get seeks => throw UnsupportedError('seeks');
 
+  /// How much of the track is there to read. That of a file does not grow.
+  TrackGrowth get growth => TrackGrowth(
+    samples: switch (duration) {
+      final length? => math.max(0, sampleAt(length)),
+      null => 0,
+    },
+    growing: false,
+  );
+
   /// The most samples one [read] gives.
   int get maxCount => throw UnsupportedError('maxCount');
 
@@ -52,7 +62,9 @@ abstract base class TrackSamples {
   /// Reads [count] samples of every channel from sample [first].
   ///
   /// Fewer come at the end of the track alone. Calls run one after the
-  /// other, and one after the last is the fastest.
+  /// other, and one after the last is the fastest. What the player has not
+  /// downloaded yet is waited for, also while it is paused, and a call that
+  /// waits lets the others pass: [growth] tells what is there.
   ///
   /// Throws [RangeError] for a negative [first] or a [count] that is not
   /// from 1 to [maxCount], [SamplesUnavailableException] when the track
@@ -79,6 +91,35 @@ abstract base class TrackSamples {
 
   /// Frees the decoder. Safe to call twice.
   Future<void> close() => throw UnsupportedError('close');
+}
+
+/// How much of a track is there to read, from [TrackSamples.growth].
+///
+/// {@category Visualizer and analysis}
+final class TrackGrowth {
+  /// Creates one: the player does, and a fake can.
+  const TrackGrowth({required this.samples, required this.growing});
+
+  /// How many samples, from the first, can be read without waiting. For a
+  /// file it is the length it declares.
+  final int samples;
+
+  /// Whether more can come. It is false at the end of the track, and also
+  /// where the player stopped following it: after a seek far ahead in a
+  /// stream.
+  final bool growing;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TrackGrowth &&
+      other.samples == samples &&
+      other.growing == growing;
+
+  @override
+  int get hashCode => Object.hash(samples, growing);
+
+  @override
+  String toString() => 'TrackGrowth(samples: $samples, growing: $growing)';
 }
 
 /// Samples in a row, from [TrackSamples.read].

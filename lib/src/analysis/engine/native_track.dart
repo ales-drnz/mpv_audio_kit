@@ -8,8 +8,16 @@ import 'dart:typed_data';
 import 'package:meta/meta.dart';
 
 import '../../events/player_exception.dart';
+import '../track_samples.dart';
 import 'analysis_host.dart';
 import 'analysis_job.dart';
+
+/// How long who waits for the download does so before it asks again.
+const _kLook = Duration(milliseconds: 200);
+
+/// Whether [map] answers with a part: the rest is not downloaded yet.
+@internal
+bool isPending(Map<Object?, Object?> map) => map['status'] == 'pending';
 
 /// Which track a reader reads: what is the same when an entry measured
 /// before it plays is the one that plays.
@@ -25,7 +33,15 @@ typedef TrackKey = ({
 /// A reader of the core, opened by `mak-track-open`.
 @internal
 final class NativeTrack {
-  NativeTrack._(this._host, this._id, this.entry, this.key, this.seeks);
+  NativeTrack._(
+    this._host,
+    this._id,
+    this.entry,
+    this.key, {
+    required this.seeks,
+    required this.isStream,
+    required this.growth,
+  });
 
   final AnalysisHost _host;
   final int _id;
@@ -38,6 +54,13 @@ final class NativeTrack {
 
   /// Whether it reaches any sample without a decode from the start.
   final bool seeks;
+
+  /// Whether it is read from what the player downloads alone.
+  final bool isStream;
+
+  /// What could be read without waiting when it was last asked: of a file on
+  /// the network too, before it is opened again.
+  TrackGrowth growth;
 
   bool _closed = false;
 
@@ -135,14 +158,41 @@ final class NativeTrack {
       _ => 0,
     };
     final duration = map['duration'];
-    return NativeTrack._(host, int64('id'), int64('entry'), (
-      stream: int64('stream'),
-      rate: int64('rate'),
-      channels: int64('channels'),
-      offset: int64('offset'),
-      durationMicros: duration is double ? (duration * 1e6).round() : 0,
-    ), map['seeks'] == true);
+    return NativeTrack._(
+      host,
+      int64('id'),
+      int64('entry'),
+      (
+        stream: int64('stream'),
+        rate: int64('rate'),
+        channels: int64('channels'),
+        offset: int64('offset'),
+        durationMicros: duration is double ? (duration * 1e6).round() : 0,
+      ),
+      seeks: map['seeks'] == true,
+      isStream: map['stream_only'] == true,
+      growth: _growth(map),
+    );
   }
+
+  static TrackGrowth _growth(Map<Object?, Object?> map) => TrackGrowth(
+    samples: map['samples'] as int? ?? 0,
+    growing: map['growing'] == true,
+  );
+
+  /// Asks for [growth] again, for [job] when there is one. The core answers
+  /// at once, also while the reader works.
+  Future<void> look([AnalysisJob? job]) async {
+    if (_closed || _host.disposed) return;
+    final query = _host.query(['mak-track-growth', '$_id']);
+    final map = _map(await (job == null ? query.reply : job.run(query)));
+    if (map['status'] == 'ok') growth = _growth(map);
+  }
+
+  /// Waits a moment, for what the player downloads meanwhile. Who waits asks
+  /// again each time, also when what it wants is far ahead: the reader goes
+  /// on through what came, before the cache drops it.
+  Future<void> grown(AnalysisJob job) => job.sleep(_kLook);
 
   /// Runs command [name] on the reader for [job] and gives its answer. With
   /// [finishes] a listener that leaves does not abort it.
@@ -184,16 +234,20 @@ final class NativeTrack {
   ) {
     if (host.disposed) return const PlayerDisposedException();
     final status = m['status'];
-    if (rc >= 0 && (status == 'ok' || status == 'not_measured')) return null;
+    if (rc >= 0 && _answers.contains(status)) return null;
     return SamplesUnavailableException(
       _reasons[status] ?? SamplesUnavailableReason.unreadable,
     );
   }
 
+  // 'pending': with what there is, and the player has more to download.
+  static const _answers = {'ok', 'not_measured', 'pending'};
+
   static const Map<Object, SamplesUnavailableReason> _reasons = {
     'no_track': SamplesUnavailableReason.noTrack,
     'external': SamplesUnavailableReason.externalAudio,
     'unseekable': SamplesUnavailableReason.notReopenable,
+    'not_kept': SamplesUnavailableReason.notKept,
     'busy': SamplesUnavailableReason.tooManyOpen,
     'closed': SamplesUnavailableReason.trackGone,
     'cancelled': SamplesUnavailableReason.trackGone,

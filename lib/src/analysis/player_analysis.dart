@@ -9,9 +9,10 @@ import 'track_samples.dart';
 /// The samples and the measures of the tracks of a [Player], those that do
 /// not play yet included: [Player.analysis].
 ///
-/// It decodes a track apart from playback, which never waits for it. Over
-/// the network that is another download of the track. A track that does not
-/// play yet goes through the resolver of [Player.setSourceResolver], but not
+/// It decodes a track apart from playback, which never waits for it. The
+/// track that plays is read from what the player downloads, and a stream as
+/// it comes: [TrackSamples.growth] tells how much is there. A track that does
+/// not play yet goes through the resolver of [Player.setSourceResolver], but not
 /// through the hooks of [Player.registerHook].
 ///
 /// To replace it in a test, extend it: a member a later version adds then

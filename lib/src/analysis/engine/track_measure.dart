@@ -45,6 +45,7 @@ final class TrackMeasure {
           (!request.loudness || kept.result.loudness != null)) {
         return resultFor(kept.result, request);
       }
+      var last = -1;
       while (true) {
         await job.turn();
         final map = await track.ask(job, 'mak-track-measure', [
@@ -59,17 +60,21 @@ final class TrackMeasure {
           return resultFor(whole, request);
         }
         final progress = _progress(track, samples);
-        onProgress(
-          TrackAnalysis(
-            progress: progress,
-            loudness: request.loudness
-                ? LoudnessScan(
-                    state: LoudnessScanState.scanning,
-                    progress: progress,
-                  )
-                : null,
-          ),
-        );
+        if (samples > last) {
+          onProgress(
+            TrackAnalysis(
+              progress: progress,
+              loudness: request.loudness
+                  ? LoudnessScan(
+                      state: LoudnessScanState.scanning,
+                      progress: progress,
+                    )
+                  : null,
+            ),
+          );
+        }
+        last = samples;
+        if (isPending(map)) await track.grown(job);
       }
     } finally {
       track.close();

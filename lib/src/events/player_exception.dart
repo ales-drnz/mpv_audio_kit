@@ -165,6 +165,10 @@ final class SamplesUnavailableReason {
   /// there, a refused request, a connection that dropped.
   static const unreadable = SamplesUnavailableReason._('unreadable');
 
+  /// The player no longer has that part of a stream, which cannot be
+  /// downloaded again. What it has before it can still be read.
+  static const notKept = SamplesUnavailableReason._('notKept');
+
   /// The name of the constant.
   final String name;
 

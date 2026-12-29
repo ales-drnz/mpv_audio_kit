@@ -61,6 +61,16 @@ final class AnalysisJob {
     return other;
   }
 
+  /// Waits for [time], or for [stop].
+  Future<void> sleep(Duration time) async {
+    check();
+    final over = Completer<void>();
+    final timer = Timer(time, over.complete);
+    await Future.any<void>([over.future, _end.future]);
+    timer.cancel();
+    check();
+  }
+
   /// Runs [query] so that [stop] aborts it. With [finishes] a listener that
   /// leaves does not.
   Future<(int, Object?)> run(MpvQuery query, {bool finishes = false}) async {

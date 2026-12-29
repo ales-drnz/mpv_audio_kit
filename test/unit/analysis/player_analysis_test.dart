@@ -61,6 +61,16 @@ final class _Readers {
   /// The readers whose measure was aborted: they measure no more.
   final Set<int> spent = {};
 
+  /// How much of a stream is downloaded, `null` for a file. No more comes
+  /// once [growing] is false.
+  int? there;
+  bool growing = true;
+
+  /// How many samples are there to read or to measure, and what an answer
+  /// says when they are too few.
+  int get _until => there ?? length;
+  String get _short => growing ? 'pending' : 'not_kept';
+
   /// Held answers of the open, while it is set.
   Completer<void>? openGate;
 
@@ -127,6 +137,7 @@ final class _Readers {
     return (
       0,
       switch (args.first) {
+        'mak-track-growth' => {'status': 'ok', ..._growth()},
         'mak-track-read' => _read(int.parse(args[2]), int.parse(args[3])),
         'mak-track-bins' => _bins([for (final a in args.skip(2)) int.parse(a)]),
         _ => _measure(
@@ -161,16 +172,23 @@ final class _Readers {
       'offset': offset,
       'duration': length / 1000,
       'seeks': seeks,
+      'stream_only': there != null,
+      ..._growth(),
     };
   }
 
+  Map<String, Object?> _growth() => {
+    'samples': _until,
+    'growing': there != null && growing && _until < length,
+  };
+
   Map<String, Object?> _read(int first, int count) {
-    final n = (length - first).clamp(0, count);
+    final n = (_until - first).clamp(0, count);
     return {
-      'status': 'ok',
+      'status': n < count && _until < length ? _short : 'ok',
       'count': n,
       'silent': 0,
-      'end': n < count,
+      'end': n < count && _until == length,
       'data': _floats([for (var i = 0; i < n; i++) (first + i).toDouble()]),
     };
   }
@@ -179,10 +197,12 @@ final class _Readers {
     final [first, perBin, bins] = a;
     final got = [
       for (var i = 0; i < bins; i++)
-        if (first + i * perBin < length) (first + i * perBin).toDouble(),
+        if (first + i * perBin < length &&
+            (_until == length || first + (i + 1) * perBin <= _until))
+          (first + i * perBin).toDouble(),
     ];
     return {
-      'status': 'ok',
+      'status': got.length < bins && _until < length ? _short : 'ok',
       'min': _floats(got),
       'max': _floats(got),
       'rms': _floats(got),
@@ -190,10 +210,11 @@ final class _Readers {
   }
 
   Map<String, Object?> _measure(int id, BigInt until, String loudness) {
-    final at = measured[id] = ((measured[id] ?? 0) + step).clamp(0, length);
+    final before = measured[id] ?? 0;
+    final at = measured[id] = (before + step).clamp(0, _until);
     final end = at == length;
     return {
-      'status': 'ok',
+      'status': at == before && !end ? _short : 'ok',
       'samples': at,
       'base': 256,
       'end': end,
@@ -390,6 +411,143 @@ void main() {
       gate.complete();
       await reading;
     });
+  });
+
+  group('a stream that downloads', () {
+    setUp(() => readers.there = 300);
+
+    test('a read waits for the rest of it', () async {
+      final track = await player.analysis.openTrack();
+      final read = track.read(first: 100, count: 400);
+      await waitUntil(
+        () => readers.commands('mak-track-growth').isNotEmpty,
+        reason: 'it looks at the download',
+      );
+      expect(readers.commands('mak-track-read').first, '1 100 400');
+      readers.there = 600;
+      final range = await read;
+      expect(range.first, 100);
+      expect(range.samples, [for (var i = 100; i < 500; i++) i.toDouble()]);
+      expect(range.isLast, isFalse);
+      // Then the rest alone.
+      expect(readers.commands('mak-track-read').skip(1).toSet(), {'1 300 200'});
+    });
+
+    test('and one that is ready goes before it', () async {
+      final track = await player.analysis.openTrack();
+      var done = false;
+      final waits = track.read(first: 250, count: 100)
+        ..then((_) => done = true).ignore();
+      final ready = await track.read(first: 0, count: 10);
+      expect(ready.count, 10);
+      expect(done, isFalse);
+      readers.there = 1000;
+      expect((await waits).count, 100);
+    });
+
+    test('its growth follows the download to the end', () async {
+      final track = await player.analysis.openTrack();
+      expect(track.growth, const TrackGrowth(samples: 300, growing: true));
+      readers.there = 700;
+      await waitUntil(
+        () => track.growth.samples == 700,
+        reason: 'it is looked at',
+      );
+      expect(track.growth.growing, isTrue);
+      readers.there = 1000;
+      await waitUntil(() => !track.growth.growing, reason: 'it ended');
+      expect(track.growth.samples, 1000);
+      final looks = readers.commands('mak-track-growth').length;
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+      expect(readers.commands('mak-track-growth').length, looks);
+    });
+
+    test('says what it will never have', () async {
+      final track = await player.analysis.openTrack();
+      final waits = expectLater(
+        track.read(first: 200, count: 300),
+        throwsA(_unavailable(SamplesUnavailableReason.notKept)),
+      );
+      await waitUntil(
+        () => readers.commands('mak-track-growth').isNotEmpty,
+        reason: 'it waits',
+      );
+      readers.growing = false;
+      await waits;
+      expect((await track.read(first: 200, count: 100)).count, 100);
+    });
+
+    test('close and the end of its file stop a wait', () async {
+      final track = await player.analysis.openTrack();
+      final closed = expectLater(
+        track.read(first: 200, count: 300),
+        throwsStateError,
+      );
+      await waitUntil(
+        () => readers.commands('mak-track-growth').isNotEmpty,
+        reason: 'it waits',
+      );
+      await track.close();
+      await closed;
+      final next = await player.analysis.openTrack();
+      final gone = expectLater(
+        next.read(first: 200, count: 300),
+        throwsA(_unavailable(SamplesUnavailableReason.trackGone)),
+      );
+      session.endFile(11, reason: 0);
+      await gone;
+    });
+
+    test('its waveform comes as it does', () async {
+      final track = await player.analysis.openTrack();
+      final slices = <int>[];
+      final all = track
+          .waveform(first: 0, bins: 10, samplesPerBin: 100)
+          .forEach((s) => slices.add(s.bins));
+      await waitUntil(() => slices.isNotEmpty, reason: 'the first bins');
+      expect(slices, [3]);
+      readers.there = 1000;
+      await all;
+      expect(slices, [3, 7]);
+    });
+
+    test('a wide one comes from the summary, as it does', () async {
+      readers
+        ..length = 5120
+        ..there = 1000
+        ..seeks = false;
+      final track = await player.analysis.openTrack();
+      final firsts = <int>[];
+      final all = track
+          .waveform(first: 0, bins: 20, samplesPerBin: 256)
+          .forEach((s) => firsts.addAll([s.first, s.bins]));
+      await waitUntil(() => firsts.length >= 4, reason: 'the first bins');
+      expect(firsts.take(4), [0, 1, 256, 2]);
+      readers.there = 5120;
+      await all;
+      expect(
+        firsts.indexed.fold<int>(0, (n, e) => e.$1.isOdd ? n + e.$2 : n),
+        20,
+      );
+    });
+
+    test('analyze measures it to its end, and tells each step once', () async {
+      final steps = <TrackAnalysis>[];
+      final done = player.analysis.analyze(0).forEach(steps.add);
+      await waitUntil(
+        () => readers.commands('mak-track-measure').length > 3,
+        reason: 'it waits',
+      );
+      expect(steps.map((s) => s.progress), [0.3]);
+      readers.there = 1000;
+      await done;
+      expect(steps.last.complete, isTrue);
+    });
+  });
+
+  test('a file does not grow', () async {
+    final track = await player.analysis.openTrack();
+    expect(track.growth, const TrackGrowth(samples: 1000, growing: false));
   });
 
   group('waveform', () {

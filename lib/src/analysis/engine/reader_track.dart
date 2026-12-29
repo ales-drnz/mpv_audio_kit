@@ -26,6 +26,14 @@ const _kSliceSamples = 1 << 20;
 /// The samples a point of a measure covers at first.
 const _kBase = 256;
 
+/// How often [TrackSamples.growth] of a stream is looked at.
+const _kGrowth = Duration(milliseconds: 250);
+
+/// Bins, if there are any yet, and whether the rest waits for the download.
+typedef _Slice = ({WaveformSlice? bins, bool waits});
+
+const _Slice _nothing = (bins: null, waits: false);
+
 /// The [TrackSamples] of a player: one reader for the samples and, once a
 /// wide waveform is asked for, one that keeps its summary.
 @internal
@@ -38,7 +46,18 @@ final class PlayerTrackSamples extends TrackSamples {
     this._openSummary,
     this._onClose, {
     required bool web,
-  }) : maxCount = maxAnswerBytes(web: web) ~/ (4 * _reader.key.channels);
+  }) : maxCount = maxAnswerBytes(web: web) ~/ (4 * _reader.key.channels) {
+    if (_reader.isStream && _reader.growth.growing) {
+      _looks = Timer.periodic(_kGrowth, (_) => unawaited(_look()));
+    }
+  }
+
+  Timer? _looks;
+
+  Future<void> _look() async {
+    await _reader.look();
+    if (!_reader.growth.growing) _looks?.cancel();
+  }
 
   final NativeTrack _reader;
   final Future<NativeTrack> Function(AnalysisJob job) _openSummary;
@@ -80,6 +99,9 @@ final class PlayerTrackSamples extends TrackSamples {
   bool get seeks => _reader.seeks;
 
   @override
+  TrackGrowth get growth => _reader.isStream ? _reader.growth : super.growth;
+
+  @override
   Duration positionOf(int sample) => _reader.positionOf(sample);
 
   @override
@@ -89,16 +111,49 @@ final class PlayerTrackSamples extends TrackSamples {
   Future<SampleRange> read({required int first, required int count}) {
     RangeError.checkNotNegative(first, 'first');
     RangeError.checkValueInInterval(count, 1, maxCount, 'count');
-    return _run(AnalysisJob(), (job) async {
-      final map = await _reader.ask(job, 'mak-track-read', [first, count]);
-      return SampleRange(
-        first: first,
-        samples: float32FromByteValue(map['data']) ?? Float32List(0),
-        channels: channels,
-        silent: map['silent'] as int? ?? 0,
-        isLast: map['end'] == true,
-      );
+    return _held(AnalysisJob(), (job) async {
+      final parts = <Float32List>[];
+      var got = 0;
+      var silent = 0;
+      while (true) {
+        final map = await _run(
+          job,
+          (job) =>
+              _reader.ask(job, 'mak-track-read', [first + got, count - got]),
+        );
+        final part = float32FromByteValue(map['data']) ?? Float32List(0);
+        if (part.isNotEmpty) parts.add(part);
+        got += part.length ~/ channels;
+        silent += map['silent'] as int? ?? 0;
+        if (isPending(map) && got < count) {
+          // Out of its turn: a read that is ready goes before.
+          await _reader.grown(job);
+          continue;
+        }
+        // Never less than what was read.
+        if (_reader.isStream && first + got >= growth.samples) {
+          await _reader.look(job);
+        }
+        return SampleRange(
+          first: first,
+          samples: _joined(parts),
+          channels: channels,
+          silent: silent,
+          isLast: map['end'] == true,
+        );
+      }
     });
+  }
+
+  static Float32List _joined(List<Float32List> parts) {
+    if (parts.length == 1) return parts.single;
+    final all = Float32List(parts.fold(0, (n, part) => n + part.length));
+    var at = 0;
+    for (final part in parts) {
+      all.setAll(at, part);
+      at += part.length;
+    }
+    return all;
   }
 
   @override
@@ -112,33 +167,40 @@ final class PlayerTrackSamples extends TrackSamples {
     RangeError.checkValueInInterval(samplesPerBin, 1, 1 << 30, 'samplesPerBin');
     // The summary is worth its decode for a wide look, to its last bin.
     final wide = !seeks || bins * samplesPerBin > _kSliceSamples;
-    return jobStream((job, emit) async {
-      var done = 0;
-      while (done < bins) {
-        await job.turn();
-        // A turn of its own for each slice: a read can come between two,
-        // also from the listener itself.
-        final slice = await _run(
-          job,
-          (job) => _slice(
+    return jobStream(
+      (job, emit) => _held(job, (job) async {
+        var done = 0;
+        while (done < bins) {
+          await job.turn();
+          // A turn of its own for each slice: a read can come between two,
+          // also from the listener itself.
+          final slice = await _run(
             job,
-            first + done * samplesPerBin,
-            bins - done,
-            samplesPerBin,
-            wide: wide,
-          ),
-        );
-        if (slice == null) continue;
-        if (slice.bins > 0) emit(slice);
-        done += slice.bins;
-        if (slice.bins == 0) return;
-      }
-    });
+            (job) => _slice(
+              job,
+              first + done * samplesPerBin,
+              bins - done,
+              samplesPerBin,
+              wide: wide,
+            ),
+          );
+          final got = slice.bins?.bins ?? 0;
+          if (got > 0) emit(slice.bins!);
+          done += got;
+          if (slice.waits) {
+            await _reader.grown(job);
+          } else if (slice.bins != null && got == 0) {
+            return;
+          }
+        }
+      }),
+    );
   }
 
   // The next bins from [first], `null` while the summary has none yet, and
-  // an empty slice at the end of the track.
-  Future<WaveformSlice?> _slice(
+  // an empty slice at the end of the track. It waits when the rest is not
+  // downloaded.
+  Future<_Slice> _slice(
     AnalysisJob job,
     int first,
     int bins,
@@ -151,16 +213,17 @@ final class PlayerTrackSamples extends TrackSamples {
       return _bins(job, _reader, first, math.min(bins, n), perBin);
     }
     final summary = _summary ?? await _beginSummary(job);
-    if (summary == null) return null;
+    if (summary == null) return _nothing;
     final want = first + math.min(bins, max) * perBin;
+    var waits = false;
     if (!_ended && _measured < want) {
-      await _measure(job, summary, want);
+      waits = await _measure(job, summary, want);
       // The points are coarser now than the bins: the samples say the rest.
-      if (!_usesSummary(first, bins, perBin, wide)) return null;
+      if (!_usesSummary(first, bins, perBin, wide)) return _nothing;
     }
     final whole = (_measured - first) ~/ perBin;
     final ready = _ended ? math.min(bins, max) : math.min(whole, bins);
-    if (ready <= 0) return null;
+    if (ready <= 0) return (bins: null, waits: waits);
     return _bins(job, summary, first, math.min(ready, max), perBin);
   }
 
@@ -176,14 +239,16 @@ final class PlayerTrackSamples extends TrackSamples {
   // Goes on with the summary, to the sample [until] or for a moment. A
   // listener that leaves does not abort it: the reader of a measure that was
   // cut measures no more. One that failed leaves the next look a new one.
-  Future<void> _measure(AnalysisJob job, NativeTrack summary, int until) async {
+  // Whether it waits for the download.
+  Future<bool> _measure(AnalysisJob job, NativeTrack summary, int until) async {
     try {
       final map = await summary.ask(job, 'mak-track-measure', [
         until,
       ], finishes: true);
-      _measured = map['samples'] as int? ?? 0;
+      _measured = map['samples'] as int? ?? _measured;
       _base = map['base'] as int? ?? _base;
       _ended = map['end'] == true;
+      return isPending(map);
     } on SamplesUnavailableException {
       summary.close();
       _summary = null;
@@ -202,7 +267,7 @@ final class PlayerTrackSamples extends TrackSamples {
       perBin % _base == 0 &&
       (wide || _ended || first + bins * perBin <= _measured);
 
-  Future<WaveformSlice> _bins(
+  Future<_Slice> _bins(
     AnalysisJob job,
     NativeTrack from,
     int first,
@@ -210,7 +275,7 @@ final class PlayerTrackSamples extends TrackSamples {
     int perBin,
   ) async {
     final map = await from.ask(job, 'mak-track-bins', [first, perBin, bins]);
-    return WaveformSlice(
+    final slice = WaveformSlice(
       first: first,
       samplesPerBin: perBin,
       channels: channels,
@@ -218,7 +283,21 @@ final class PlayerTrackSamples extends TrackSamples {
       max: float32FromByteValue(map['max']) ?? Float32List(0),
       rms: float32FromByteValue(map['rms']) ?? Float32List(0),
     );
+    return (bins: slice, waits: isPending(map));
   }
+
+  // Keeps [job] among those a close stops, for as long as [work] runs.
+  Future<T> _held<T>(AnalysisJob job, Future<T> Function(AnalysisJob) work) =>
+      () async {
+        final closed = _closedBy;
+        if (closed != null) throw closed;
+        _jobs.add(job);
+        try {
+          return await work(job);
+        } finally {
+          _jobs.remove(job);
+        }
+      }();
 
   // Runs [work] once the calls before it ended: a reader does one thing at a
   // time.
@@ -227,10 +306,7 @@ final class PlayerTrackSamples extends TrackSamples {
     final done = Completer<void>();
     _last = done.future;
     return () async {
-      _jobs.add(job);
       try {
-        final closed = _closedBy;
-        if (closed != null) throw closed;
         await before;
         job.check();
         return await work(job);
@@ -239,7 +315,6 @@ final class PlayerTrackSamples extends TrackSamples {
         if (e.reason == SamplesUnavailableReason.trackGone) closeFor(e);
         rethrow;
       } finally {
-        _jobs.remove(job);
         done.complete();
       }
     }();
@@ -257,6 +332,7 @@ final class PlayerTrackSamples extends TrackSamples {
     for (final job in _jobs.toList()) {
       job.stop(why);
     }
+    _looks?.cancel();
     _reader.close();
     _summary?.close();
     _onClose(this);

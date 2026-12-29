@@ -34,7 +34,7 @@ export 'src/analysis/player_analysis.dart' show PlayerAnalysis;
 export 'src/analysis/track_analysis.dart'
     show AnalysisRequest, EnergyCurve, SilentRange, TrackAnalysis;
 export 'src/analysis/track_samples.dart'
-    show SampleRange, TrackSamples, WaveformSlice;
+    show SampleRange, TrackGrowth, TrackSamples, WaveformSlice;
 export 'src/dsp/band_processor.dart' show BandProcessor;
 export 'src/effects/impulse_response.dart'
     show
