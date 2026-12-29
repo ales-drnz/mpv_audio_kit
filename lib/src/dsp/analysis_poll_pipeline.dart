@@ -189,6 +189,14 @@ abstract class AnalysisPollPipeline<T extends Object> {
     emit(value);
   }
 
+  /// Whether a listener waits for the result of the file that plays.
+  @protected
+  bool get waiting => !_disposed && !_idle && _enabled && _result == null;
+
+  /// Stops the native side until the next [reset].
+  @protected
+  void rest() => _setNative(false);
+
   @protected
   void stopPolling() => _loop.disarm();
 

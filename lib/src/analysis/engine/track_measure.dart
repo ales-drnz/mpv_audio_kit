@@ -8,6 +8,7 @@ import 'package:meta/meta.dart';
 
 import '../../dsp/dsp_async_io.dart';
 import '../../dsp/loudness_scan_pipeline.dart';
+import '../../events/player_exception.dart';
 import '../../models/loudness_scan.dart';
 import '../../types/state/loudness_scan_state.dart';
 import '../track_analysis.dart';
@@ -38,12 +39,25 @@ final class TrackMeasure {
     void Function(TrackAnalysis) onProgress,
   ) async {
     final track = await NativeTrack.open(_host, entry, job);
+    final settled = _host.filesSettled, audio = _host.audioTrack;
+    final played = _host.plays(track.entry);
+    // The one that plays, if it did all along: another audio track of it, or
+    // the file loaded again, has a loudness of its own.
+    TrackAnalysis shared(TrackAnalysis result) {
+      if (played &&
+          settled == _host.filesSettled &&
+          audio == _host.audioTrack) {
+        _give(result);
+      }
+      return resultFor(result, request);
+    }
+
     try {
       final kept = _kept[track.entry];
       if (kept != null &&
           kept.key == track.key &&
           (!request.loudness || kept.result.loudness != null)) {
-        return resultFor(kept.result, request);
+        return shared(kept.result);
       }
       var last = -1;
       while (true) {
@@ -57,7 +71,7 @@ final class TrackMeasure {
         if (map['end'] == true) {
           final whole = _result(track, map, samples, request);
           _keep(track, whole);
-          return resultFor(whole, request);
+          return shared(whole);
         }
         final progress = _progress(track, samples);
         if (samples > last) {
@@ -78,6 +92,37 @@ final class TrackMeasure {
       }
     } finally {
       track.close();
+    }
+  }
+
+  void _give(TrackAnalysis result) {
+    final loudness = result.loudness;
+    if (loudness?.state == LoudnessScanState.ready && _host.wantsLoudness) {
+      _host.giveLoudness(loudness!);
+    }
+  }
+
+  /// Gives [PlayerStream.loudnessScan] the loudness of the track that plays
+  /// when it is one of the results kept.
+  Future<void> shareLoudness() async {
+    if (!_host.wantsLoudness) return;
+    for (final MapEntry(key: id, value: kept) in _kept.entries) {
+      if (!_host.plays(id) || kept.result.loudness == null) continue;
+      try {
+        final entry = await _host.entryAt(null);
+        final settled = _host.filesSettled, audio = _host.audioTrack;
+        final track = await NativeTrack.open(_host, entry, AnalysisJob());
+        track.close();
+        if (track.entry == id &&
+            track.key == kept.key &&
+            settled == _host.filesSettled &&
+            audio == _host.audioTrack) {
+          _give(kept.result);
+        }
+      } on PlayerException {
+        // The scan of mpv tells it.
+      }
+      return;
     }
   }
 

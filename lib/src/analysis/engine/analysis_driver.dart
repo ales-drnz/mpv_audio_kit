@@ -140,7 +140,14 @@ final class AnalysisDriver extends PlayerAnalysis {
   // ── What happens to the player ──────────────────────────────────────
 
   /// A file loaded, or the audio track that plays changed.
-  void onTrack() => _watch.restart();
+  void onTrack() {
+    _watch.restart();
+    onLoudnessWanted();
+  }
+
+  /// A listener waits for the loudness of the track that plays, which may be
+  /// measured already.
+  void onLoudnessWanted() => unawaited(_measure.shareLoudness());
 
   /// The file of [entry] ended: the core closed its readers.
   void onEndFile(int entry) {

@@ -5,6 +5,7 @@ part of '../player.dart';
 
 /// [Player.analysis], and what the player tells it.
 mixin _AnalysisModule on _PlayerBase {
+  @override
   late final AnalysisDriver _analysis = _createAnalysis();
 
   // The audio track the watch measures, by the id of mpv; `null` until it
@@ -101,6 +102,17 @@ final class _AnalysisHost implements AnalysisHost {
   @override
   Media? mediaOf(int id) =>
       plays(id) ? _player._entries.playing : _player._entries.mediaOf(id);
+
+  @override
+  int? get audioTrack => _player._analysedTrack;
+
+  @override
+  bool get wantsLoudness =>
+      _player._bringUpCompleted && _player._loudnessScanPipeline.wanted;
+
+  @override
+  void giveLoudness(LoudnessScan loudness) =>
+      _player._loudnessScanPipeline.give(loudness);
 
   @override
   int get filesSettled => _player._filesSettled;

@@ -902,6 +902,71 @@ void main() {
     });
   });
 
+  group('stream.loudnessScan', () {
+    final ready = isA<LoudnessScan>()
+        .having((s) => s.state, 'state', LoudnessScanState.ready)
+        .having((s) => s.integrated, 'integrated', -14.0);
+    late List<LoudnessScan?> seen;
+    setUp(() => seen = []);
+
+    test('takes the loudness analyze measured, and scans no more', () async {
+      load(11);
+      player.stream.loudnessScan.listen(seen.add);
+      await pumpEventQueue();
+      expect(session.properties['loudness-scan-enabled'], 'yes');
+      await player.analysis.analyze(0).last;
+      await pumpEventQueue();
+      expect(seen.last, ready);
+      expect(session.properties['loudness-scan-enabled'], 'no');
+    });
+
+    test('and that of a track measured before it plays', () async {
+      await player.analysis.analyze(1).last;
+      final measures = readers.commands('mak-track-measure').length;
+      player.stream.loudnessScan.listen(seen.add);
+      load(12);
+      await waitUntil(() => seen.lastOrNull != null, reason: 'the loudness');
+      expect(seen.last, ready);
+      expect(readers.commands('mak-track-measure'), hasLength(measures));
+    });
+
+    test('also for a listener that comes later', () async {
+      await player.analysis.analyze(1).last;
+      load(12);
+      await pumpEventQueue();
+      player.stream.loudnessScan.listen(seen.add);
+      await waitUntil(() => seen.lastOrNull != null, reason: 'the loudness');
+      expect(seen.last, ready);
+    });
+
+    test('but not that of another track, or audio track', () async {
+      load(11);
+      player.stream.loudnessScan.listen(seen.add);
+      await player.analysis.analyze(1).last;
+      await pumpEventQueue();
+      expect(seen.nonNulls, isEmpty);
+
+      await player.analysis.analyze(0).last;
+      await pumpEventQueue();
+      expect(seen.last, ready);
+      seen.clear();
+      readers.stream = 1;
+      load(11);
+      await pumpEventQueue();
+      expect(seen.nonNulls, isEmpty);
+    });
+
+    test('nor one that could not be measured', () async {
+      readers.noLoudness = 'failed';
+      load(11);
+      player.stream.loudnessScan.listen(seen.add);
+      await player.analysis.analyze(0).last;
+      await pumpEventQueue();
+      expect(seen.nonNulls, isEmpty);
+      expect(session.properties['loudness-scan-enabled'], 'yes');
+    });
+  });
+
   group('watch', () {
     test('null at each track, then its analysis', () async {
       final seen = <TrackAnalysis?>[];

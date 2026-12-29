@@ -6,6 +6,7 @@ import 'package:meta/meta.dart';
 
 import '../../events/player_exception.dart';
 import '../../internals/core/mpv_requests.dart';
+import '../../models/loudness_scan.dart';
 import '../../models/media.dart';
 
 /// A [SamplesUnavailableException] for a track that is no longer there.
@@ -38,6 +39,16 @@ abstract interface class AnalysisHost {
 
   /// What the entry [id] was loaded with, `null` when it is not known.
   Media? mediaOf(int id);
+
+  /// The audio track that plays, `null` until it is told.
+  int? get audioTrack;
+
+  /// Whether a listener of [PlayerStream.loudnessScan] waits for the
+  /// loudness of the track that plays.
+  bool get wantsLoudness;
+
+  /// Gives those listeners [loudness], measured on the track that plays.
+  void giveLoudness(LoudnessScan loudness);
 
   /// How many files loaded or ended so far.
   int get filesSettled;

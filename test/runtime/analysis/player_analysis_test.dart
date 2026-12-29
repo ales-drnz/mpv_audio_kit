@@ -223,6 +223,23 @@ void main() {
         });
       }
 
+      test('the loudness of a track measured before it plays is not '
+          'measured again', () async {
+        await player.openAll([
+          Media(file('a.wav')),
+          const Media('test/fixtures/codec/aac_lc_44100.m4a'),
+        ], play: false);
+        final own = (await player.analysis.analyze(1).last).loudness!;
+        final scans = <LoudnessScan?>[];
+        final sub = player.stream.loudnessScan.listen(scans.add);
+        addTearDown(sub.cancel);
+        await player.jump(1);
+        await waitUntil(
+          () => scans.lastOrNull == own,
+          reason: 'the loudness of analyze',
+        );
+      });
+
       test('right after open() it waits for the file', () async {
         await player.openAll([Media(file('a.wav')), Media(file('b.wav'))]);
         final (track, result) = await (

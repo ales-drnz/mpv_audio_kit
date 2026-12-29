@@ -44,6 +44,17 @@ class LoudnessScanPipeline extends AnalysisPollPipeline<LoudnessScan> {
   @override
   bool sameResult(LoudnessScan a, LoudnessScan b) => a == b;
 
+  /// Whether a listener waits for the loudness of the file that plays.
+  bool get wanted => waiting;
+
+  /// Ends the scan with [scan], measured by another reader of the track that
+  /// plays: mpv does not measure it twice.
+  void give(LoudnessScan scan) {
+    if (!wanted) return;
+    finish(scan);
+    rest();
+  }
+
   @override
   void onData(Map<Object?, Object?> value) {
     final state = value['state'];

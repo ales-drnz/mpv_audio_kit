@@ -458,6 +458,9 @@ abstract class _PlayerBase {
   /// The teardown [dispose] runs once: see `_TeardownModule`.
   Future<void> _disposeImpl();
 
+  /// What `player.analysis` runs on.
+  AnalysisDriver get _analysis;
+
   /// The last step of [dispose]: closes every reactive property and stream
   /// controller, so each stream of [stream] ends.
   Future<void> _closeStreams() async {

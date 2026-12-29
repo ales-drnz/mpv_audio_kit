@@ -153,6 +153,7 @@ final class _StreamHub {
       onListen: () {
         if (_player._bringUpCompleted) {
           _player._loudnessScanPipeline.setEnabled(true);
+          _player._analysis.onLoudnessWanted();
         }
       },
       onCancel: () {
