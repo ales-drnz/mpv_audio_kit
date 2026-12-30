@@ -245,4 +245,27 @@ out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~3..HEAD~2" 2>&1)" || tr
 expect_eq "a unit test runs on the stub" 1 \
   "$(grep -c 'libmpv: .*libmpv_stub.so' "$scratch/defines" || true)"
 
+# Two files with one name: a Red that gives the path means that one, and a
+# path that is not there is still read as its name, so both are checked.
+mkdir -p test/runtime/player
+printf "test('a pause is heard', () {});\n" > test/runtime/player/pause_test.dart
+git add -A
+git commit -qm "a second pause_test"
+for red in test/unit/player/pause_test.dart unit/player/pause_test; do
+  printf '// lib, %s\n' "$red" > lib/a.dart
+  git commit -qam "$(printf 'fix: a pause\n\nRed: %s -1.\nGreen: +1.' "$red")"
+  out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || true
+  expect_eq "a Red with a path ($red): that file" 1 \
+    "$(grep -c 'test/unit/player/pause_test.dart passes on the parent' <<<"$out" || true)"
+  expect_eq "a Red with a path ($red): not its namesake" 0 \
+    "$(grep -c 'test/runtime/player/pause_test.dart passes on the parent' <<<"$out" || true)"
+done
+for red in pause_test test/gone/pause_test.dart; do
+  printf '// lib, %s\n' "$red" > lib/a.dart
+  git commit -qam "$(printf 'fix: a pause\n\nRed: %s -1.\nGreen: +1.' "$red")"
+  out="$(PATH="$fake:$PATH" bash "$script" --runtime "HEAD~1..HEAD" 2>&1)" || true
+  expect_eq "a Red without a path that is there ($red): both files" 2 \
+    "$(grep -c 'pause_test.dart passes on the parent' <<<"$out" || true)"
+done
+
 finish

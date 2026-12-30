@@ -130,8 +130,11 @@ while read -r sha; do
   tree="$(git ls-tree -r --name-only "$sha")"
   tests=()
   while read -r name; do
-    name="${name##*/}"
     name="${name%.dart}"
+    # Two files can share a name, in test/unit and in test/runtime: a Red
+    # that gives the path means that one. A path that is not there is read
+    # as its name alone.
+    grep -qE "(^|/)$name\.dart$" <<<"$tree" || name="${name##*/}"
     while read -r path; do
       [[ -n "$path" && "$path" =~ $dirs ]] && tests+=("$path")
     done < <(grep -E "(^|/)$name\.dart$" <<<"$tree" || true)
