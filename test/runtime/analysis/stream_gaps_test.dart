@@ -164,21 +164,37 @@ void main() {
           () => server.gets('/seg3.aac').isNotEmpty,
           reason: 'the fourth segment',
         );
-        // The network goes in the middle of it, for longer than FFmpeg tries.
-        await server.stopListening();
-        await server.closeOpenConnections();
-        // Nothing tells it: an HLS track that waits is in no phase of its own.
-        // Windows takes 2 s to refuse a connection: there the tries last
-        // longer, and after 9 s the segment still arrives whole.
-        await Future<void>.delayed(
-          Duration(seconds: Platform.isWindows ? 25 : 9),
+        // The server closes each connection as it comes, so FFmpeg spends
+        // its tries at once, and mpv says when it waits. Refused ones take
+        // Windows 2 s each: no fixed time was long enough there.
+        var waits = false;
+        player.setLogLevel(LogLevel.debug);
+        final log = player.stream.log.listen(
+          (e) => waits |= e.text.contains('waiting to read again'),
         );
+        addTearDown(log.cancel);
+        server.goDown(const Duration(minutes: 5));
+        await server.closeOpenConnections();
+        await waitUntil(
+          () => waits,
+          timeout: const Duration(seconds: 60),
+          reason: 'mpv to wait for the network',
+        );
+        int asked() => [
+          for (var i = 0; i < _segments; i++) server.gets('/seg$i.aac').length,
+        ].reduce((a, b) => a + b);
+        final before = asked();
         server.bytesPerSecond = null;
-        await server.listenAgain();
-        await player.retry();
+        server.comeBack();
+        // The player hears of the wait after the log does, and a retry()
+        // before that does nothing.
+        await waitUntil(() async {
+          await player.retry();
+          return asked() > before;
+        }, reason: 'the download to go on');
         final (samples, reason) = await readAll(track);
-        expect(reason, SamplesUnavailableReason.notKept);
         expect(samples, reference.sublist(0, samples.length));
+        expect(reason, SamplesUnavailableReason.notKept);
       }, timeout: const Timeout(Duration(seconds: 90)));
 
       test('a read fails when the player gives the download up', () async {
