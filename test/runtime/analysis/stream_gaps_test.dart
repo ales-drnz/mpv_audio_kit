@@ -168,14 +168,18 @@ void main() {
         await server.stopListening();
         await server.closeOpenConnections();
         // Nothing tells it: an HLS track that waits is in no phase of its own.
-        await Future<void>.delayed(const Duration(seconds: 9));
+        // Windows takes 2 s to refuse a connection: there the tries last
+        // longer, and after 9 s the segment still arrives whole.
+        await Future<void>.delayed(
+          Duration(seconds: Platform.isWindows ? 25 : 9),
+        );
         server.bytesPerSecond = null;
         await server.listenAgain();
         await player.retry();
         final (samples, reason) = await readAll(track);
         expect(reason, SamplesUnavailableReason.notKept);
         expect(samples, reference.sublist(0, samples.length));
-      });
+      }, timeout: const Timeout(Duration(seconds: 90)));
 
       test('a read fails when the player gives the download up', () async {
         await serve(mode: ServeMode.noRanges);
