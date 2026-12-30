@@ -43,7 +43,8 @@ void main() {
         });
 
         try {
-          unawaited(player.registerHook(Hook.load));
+          // Waited for: a file opened before mpv took the hook goes past it.
+          await player.registerHook(Hook.load);
           // Open a file — mpv should fire the on_load hook before opening
           // the demuxer. The hook stream emits MpvHookEvent with the
           // event id; we must call continueHook to unblock mpv.

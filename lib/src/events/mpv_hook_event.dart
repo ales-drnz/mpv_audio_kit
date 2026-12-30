@@ -12,7 +12,7 @@ import '../types/enums/hook.dart';
 ///
 /// Example:
 /// ```dart
-/// player.registerHook(Hook.load);
+/// await player.registerHook(Hook.load); // before the file opens
 /// player.stream.hook.listen((event) async {
 ///   try {
 ///     if (event.hook == Hook.load) {

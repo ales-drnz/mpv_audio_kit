@@ -14,7 +14,7 @@ import 'mpv_value.dart';
 /// [MpvHookEvent] arrives on [PlayerStream.hook].
 ///
 /// ```dart
-/// player.registerHook(Hook.load);
+/// await player.registerHook(Hook.load); // before the file opens
 /// player.stream.hook.listen((event) async {
 ///   try {
 ///     switch (event.hook) {
