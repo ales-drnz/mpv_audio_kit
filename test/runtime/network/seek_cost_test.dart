@@ -38,12 +38,10 @@ const _expected = <String, ({NetworkCost open, NetworkCost seek})>{
     open: (requests: 1, kib: 80),
     seek: (requests: 23, kib: 1433),
   ),
-  'flac.mka': (open: (requests: 3, kib: 66), seek: (requests: 1, kib: 208)),
+  // The index is asked for at the first seek, not at the open.
+  'flac.mka': (open: (requests: 1, kib: 32), seek: (requests: 2, kib: 210)),
   'opus.opus': (open: (requests: 4, kib: 159), seek: (requests: 7, kib: 112)),
-  'vorbis.ogg': (
-    open: (requests: 12, kib: 295),
-    seek: (requests: 16, kib: 535),
-  ),
+  'vorbis.ogg': (open: (requests: 4, kib: 159), seek: (requests: 16, kib: 535)),
   'index_first.m4a': (
     open: (requests: 1, kib: 112),
     seek: (requests: 1, kib: 48),
@@ -53,7 +51,7 @@ const _expected = <String, ({NetworkCost open, NetworkCost seek})>{
     seek: (requests: 1, kib: 48),
   ),
   'adts.aac': (open: (requests: 5, kib: 96), seek: (requests: 0, kib: 7616)),
-  'plain.wav': (open: (requests: 2, kib: 448), seek: (requests: 1, kib: 48)),
+  'plain.wav': (open: (requests: 1, kib: 416), seek: (requests: 1, kib: 48)),
 };
 
 const _target = Duration(minutes: 8);
