@@ -469,6 +469,14 @@ final class RecoveryMachine {
     return e != null && e.entryId == entryId && e.renews;
   }
 
+  /// The delays after [refusals] attempts, for an entry its server refuses
+  /// or no longer has: each open can start new work on the server.
+  static const refusedBackoff = [
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+
   static Duration _delay(int attempt) =>
       backoff[attempt < backoff.length ? attempt : backoff.length - 1];
 
@@ -1284,7 +1292,12 @@ final class RecoveryMachine {
   // failure when it is longer.
   List<RecoveryEffect> _scheduleNext(_Episode e) {
     final now = _now();
-    final delay = _delay(e.attempt);
+    final opens =
+        e.cause == NetworkCause.blocked && e.mode != RecoveryMode.read;
+    final refused = opens ? e.attempt - refusals : -1;
+    final delay = refused < 0
+        ? _delay(e.attempt)
+        : refusedBackoff[min(refused, refusedBackoff.length - 1)];
     e.attemptAt = now.add(e.retryAfter > delay ? e.retryAfter : delay);
     return _arm(e, now);
   }

@@ -942,6 +942,93 @@ void main() {
     });
   });
 
+  group('a source that stays refused, with nothing after it', () {
+    const at20 = Duration(seconds: 20);
+
+    // The seconds before each new open, over the budget of five minutes.
+    List<int> opens(_Rig r, void Function() refuses) {
+      final waits = <int>[];
+      var last = r.clock;
+      refuses();
+      while (!r.all.contains(GiveUp.effect)) {
+        if (!r.fire().any((e) => e is TryOpen)) continue;
+        waits.add(r.clock.difference(last).inSeconds);
+        last = r.clock;
+        refuses();
+      }
+      return waits;
+    }
+
+    test('blocked where it stopped, opens ever more rarely', () {
+      final r = _Rig();
+      expect(
+        opens(r, () {
+          r.run(r.m.opened(7));
+          r.run(r.m.held(7, at: at20, cause: NetworkCause.blocked));
+        }),
+        [1, 2, 4, 15, 30, 60, 60, 60, 60],
+      );
+    });
+
+    test('blocked at its open, too', () {
+      final r = _Rig();
+      expect(opens(r, () => r.run(r.m.openFailed(7, NetworkCause.blocked))), [
+        1,
+        2,
+        4,
+        15,
+        30,
+        60,
+        60,
+        60,
+        60,
+      ]);
+    });
+
+    test('gone, too: ten sources at most in five minutes', () {
+      final r = _Rig()..m.hasResolver = true;
+      r.run(r.m.gone(7, at: at20));
+      while (!r.all.contains(GiveUp.effect)) {
+        r.run(r.m.opened(7));
+        r.run(r.m.gone(7, at: at20));
+        r.run(r.m.released(7));
+        r.run(r.m.gone(7, at: at20));
+        r.fire();
+      }
+      expect(r.all.whereType<TryOpen>().length, inInclusiveRange(6, 10));
+    });
+
+    test('the user is not kept waiting', () {
+      for (final call in [
+        (RecoveryMachine m) => m.play(),
+        (RecoveryMachine m) => m.retry(),
+        (RecoveryMachine m) => m.seek(_s * 5),
+      ]) {
+        final r = _Rig();
+        r.run(r.m.openFailed(7, NetworkCause.blocked));
+        for (var n = 0; n < 4; n++) {
+          r.fire();
+          r.run(r.m.openFailed(7, NetworkCause.blocked));
+        }
+        expect(r.delay, _s * 30);
+        expect(r.run(call(r.m)).single, isA<TryOpen>());
+      }
+    });
+
+    test('read again while the cache plays, it keeps its pace: the open '
+        'comes as soon as the sound stops', () {
+      final r = _Rig();
+      List<RecoveryEffect> refused() =>
+          r.m.readError(7, resumeAt: _s * 60, cause: NetworkCause.blocked);
+      r.run(refused());
+      for (var n = 0; n < 5; n++) {
+        r.fire();
+        r.run(refused());
+        expect(r.delay, lessThanOrEqualTo(_s * 5));
+      }
+    });
+  });
+
   group('a server at another address', () {
     const at20 = Duration(seconds: 20);
 
