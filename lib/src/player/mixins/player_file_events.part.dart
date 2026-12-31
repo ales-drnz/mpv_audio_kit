@@ -135,13 +135,17 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
     _onFileSettled();
   }
 
+  /// The reason and the error the entry ended with. The core only knows that
+  /// it was stopped of one that the recovery left as failed while the core
+  /// held it.
+  (int, int) _endOf(MpvEventEndFile ended) =>
+      _recovery.takeFailed(ended.entryId)
+      ? (MpvEndFileReason.error.value, MpvError.mpvErrorLoadingFailed)
+      : (ended.reason, ended.error);
+
   /// MPV_EVENT_END_FILE: the entry ended, finished, stopped or failed.
   void _onEndFile(MpvEventEndFile ended) {
-    // An entry the recovery left as failed while the core held it: the core
-    // only knows that it was stopped.
-    final failed = _recovery.takeFailed(ended.entryId);
-    final reason = failed ? MpvEndFileReason.error.value : ended.reason;
-    final error = failed ? MpvError.mpvErrorLoadingFailed : ended.error;
+    final (reason, error) = _endOf(ended);
     final MpvEventEndFile(
       :entryId,
       :lastEntry,
