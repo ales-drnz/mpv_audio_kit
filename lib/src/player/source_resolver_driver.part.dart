@@ -204,15 +204,8 @@ final class _SourceResolverDriver {
   }) async {
     final current = request.uri;
     if (loads) {
-      final kept = _kept;
-      _kept = null;
-      if (kept != null &&
-          !request.isRetry &&
-          kept.from == current &&
-          !kept.load.superseded &&
-          (kept.entry == null || kept.entry == loading)) {
-        return kept.to;
-      }
+      final kept = _takeKept(request, loading);
+      if (kept != null) return kept;
     }
     final resolved = await resolver(request);
     if (_player._disposed) return null;
@@ -222,6 +215,16 @@ final class _SourceResolverDriver {
     return resolved == null || resolved.isEmpty
         ? current
         : fileUrlToPath(resolved) ?? resolved;
+  }
+
+  // The URL kept for the load of the entry [loading], which takes it once;
+  // null when it is of another load, or no longer works.
+  String? _takeKept(SourceResolveRequest request, int? loading) {
+    final kept = _kept;
+    _kept = null;
+    if (kept == null || request.isRetry || kept.load.superseded) return null;
+    if (kept.from != request.uri) return null;
+    return kept.entry == null || kept.entry == loading ? kept.to : null;
   }
 
   /// The `playlist_entry_id` of the entry `on_prefetch` opens, `null` when
