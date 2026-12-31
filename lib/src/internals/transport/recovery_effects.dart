@@ -18,6 +18,13 @@ sealed class RecoveryEffect {
   const RecoveryEffect();
 }
 
+/// What goes out to the core, or to the app, for an attempt: only while the
+/// episode that asked for it lasts.
+@internal
+sealed class AttemptEffect extends RecoveryEffect {
+  const AttemptEffect();
+}
+
 /// Call [RecoveryMachine.timer] with [token] after [delay]. A newer
 /// schedule replaces the older one.
 @internal
@@ -56,7 +63,7 @@ final class CancelAttempt extends RecoveryEffect {
 /// Try the read again from the end of the cache, while the cache plays
 /// (`demuxer-read-retry`).
 @internal
-final class TryRead extends RecoveryEffect {
+final class TryRead extends AttemptEffect {
   const TryRead._();
 
   /// The effect.
@@ -69,7 +76,7 @@ final class TryRead extends RecoveryEffect {
 /// Read the held entry again (`network-held`): from the end of its cache,
 /// or by a seek to where it waits when the core cannot.
 @internal
-final class TryHeld extends RecoveryEffect {
+final class TryHeld extends AttemptEffect {
   const TryHeld._();
 
   /// The effect.
@@ -83,7 +90,7 @@ final class TryHeld extends RecoveryEffect {
 /// server can be reached at another address meanwhile. The player answers
 /// [RecoveryMachine.moved] when it is another one, and nothing otherwise.
 @internal
-final class AskAddress extends RecoveryEffect {
+final class AskAddress extends AttemptEffect {
   const AskAddress._();
 
   /// The effect.
@@ -97,7 +104,7 @@ final class AskAddress extends RecoveryEffect {
 /// next one (`demuxer-read-skip`). The player answers
 /// [RecoveryMachine.unskippable] when the core refuses.
 @internal
-final class SkipSegment extends RecoveryEffect {
+final class SkipSegment extends AttemptEffect {
   const SkipSegment._();
 
   /// The effect.
@@ -112,7 +119,7 @@ final class SkipSegment extends RecoveryEffect {
 /// gone), or whose server is at another address: then [at] is where it
 /// stopped, and the player seeks there once it opened.
 @internal
-final class TryOpen extends RecoveryEffect {
+final class TryOpen extends AttemptEffect {
   const TryOpen(this.entryId, {this.at});
 
   /// The `playlist_entry_id` of the entry.
