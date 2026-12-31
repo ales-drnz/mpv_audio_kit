@@ -294,10 +294,10 @@ final class MpvFileEndedEvent {
   final bool? readError;
 
   /// How many HLS or DASH segments the entry lost to errors since it
-  /// started, also over the times the player opened it again
-  /// ([Player.setNetworkRecovery]), whole (one that did not open) or in part (a read that broke
-  /// off). `0` for every other format. The segments a live stream drops
-  /// because the player fell behind do not count.
+  /// started, whole (one that did not open) or in part (a read that broke
+  /// off). Those lost before the player opened the entry again
+  /// ([Player.setNetworkRecovery]) count too. `0` for every other format. The
+  /// segments a live stream drops because the player fell behind do not count.
   ///
   /// Always set for an event of the player; `null` only in an event built
   /// by hand.
