@@ -44,6 +44,7 @@ final class NativeTrack {
     this.key, {
     required this.seeks,
     required this.isStream,
+    required this.isLive,
     required this.growth,
   });
 
@@ -62,6 +63,10 @@ final class NativeTrack {
   /// Whether it is read from what the player downloads alone.
   final bool isStream;
 
+  /// Whether it is a radio or a stream on the air: sample 0 is the first one
+  /// the player still had, and another reader can have another one.
+  final bool isLive;
+
   /// What could be read without waiting when it was last asked: of a file on
   /// the network too, before it is opened again.
   TrackGrowth growth;
@@ -74,16 +79,18 @@ final class NativeTrack {
       : null;
 
   /// Opens [entry] for [job]. One that does not play goes through the
-  /// source resolver, asked once more when the address did not open.
+  /// source resolver, asked once more when the address did not open. Without
+  /// [live] a stream that has no end is refused.
   static Future<NativeTrack> open(
     AnalysisHost host,
     AnalysedEntry entry,
     AnalysisJob job, {
     bool exact = true,
+    bool live = false,
   }) async {
     if (host.plays(entry.id)) {
       try {
-        return await _openAt(host, entry, null, job, exact);
+        return await _openAt(host, entry, null, job, exact, live);
       } on SamplesUnavailableException catch (e) {
         // It stopped playing before the core got the command, which then
         // opened the name of the entry.
@@ -95,14 +102,14 @@ final class NativeTrack {
     }
     final url = await job.wait(host.addressOf(entry, retry: false));
     try {
-      return await _openAt(host, entry, url, job, exact);
+      return await _openAt(host, entry, url, job, exact, live);
     } on SamplesUnavailableException catch (e) {
       final again =
           url != null && e.reason == SamplesUnavailableReason.unreadable;
       if (!again) rethrow;
     }
     final fresh = await job.wait(host.addressOf(entry, retry: true));
-    return _openAt(host, entry, fresh, job, exact);
+    return _openAt(host, entry, fresh, job, exact, live);
   }
 
   static Future<NativeTrack> _openAt(
@@ -111,10 +118,11 @@ final class NativeTrack {
     String? url,
     AnalysisJob job,
     bool exact,
+    bool live,
   ) async {
     while (true) {
       final settled = host.filesSettled;
-      final map = await _tryOpen(host, entry, url, job, exact);
+      final map = await _tryOpen(host, entry, url, job, exact, live);
       if (map != null) return NativeTrack._of(host, map);
       // Its file loads: it has a track once that is done. Nothing tells when
       // the prefetch has opened the one that comes next.
@@ -132,6 +140,7 @@ final class NativeTrack {
     String? url,
     AnalysisJob job,
     bool exact,
+    bool live,
   ) async {
     job.check();
     final query = host.query([
@@ -139,6 +148,7 @@ final class NativeTrack {
       exact ? 'yes' : 'no',
       '${entry.id}',
       url ?? '',
+      if (live) 'yes',
     ]);
     final (int, Object?) reply;
     try {
@@ -179,6 +189,7 @@ final class NativeTrack {
       ),
       seeks: map['seeks'] == true,
       isStream: map['stream_only'] == true,
+      isLive: map['live'] == true,
       growth: _growth(map),
     );
   }

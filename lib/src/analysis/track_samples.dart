@@ -13,7 +13,9 @@ import 'player_analysis.dart';
 ///
 /// A sample is counted per channel: sample 48000 of a track at 48 kHz is
 /// where its second second begins, in every channel. Sample 0 is the first
-/// one heard, without the delay the encoder added.
+/// one heard, without the delay the encoder added. Of a live stream it is the
+/// first one the player still kept when the track was opened: [positionOf]
+/// tells its place on the clock of the stream.
 ///
 /// To replace it in a test, extend it, as [PlayerAnalysis].
 ///
@@ -110,7 +112,7 @@ final class TrackGrowth {
 
   /// Whether more can come. It is false at the end of the track, and also
   /// where the player stopped following it: after a seek far ahead in a
-  /// stream.
+  /// stream, and where a live one misses a part or changes its format.
   final bool growing;
 
   @override

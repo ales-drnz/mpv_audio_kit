@@ -44,9 +44,16 @@ abstract base class PlayerAnalysis {
   /// opened it. A stream that cannot be opened twice, as HLS and DASH, can
   /// be read only then.
   ///
+  /// A live stream that plays has no start: sample 0 is the first one the
+  /// player still keeps. It is read up to where a part is missing or the
+  /// format changes. [TrackSamples.growth] stops growing there, and a new
+  /// [openTrack] begins after that. With [exact], a look at the newest
+  /// samples of AAC decodes all that is kept before them; without it, AAC and
+  /// AC-3 are read at once.
+  ///
   /// Throws [SamplesUnavailableException] when the track cannot be read, as
-  /// a live stream, and [RangeError] for an [index] outside the
-  /// playlist.
+  /// a live stream that does not play yet, and [RangeError] for an [index]
+  /// outside the playlist.
   Future<TrackSamples> openTrack({int? index, bool exact = true}) =>
       throw UnsupportedError('openTrack');
 

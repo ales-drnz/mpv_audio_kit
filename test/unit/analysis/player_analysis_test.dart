@@ -67,6 +67,12 @@ final class _Readers {
   int? there;
   bool growing = true;
 
+  /// A radio: it opens for who asks for one alone.
+  bool live = false;
+
+  /// The readers the cache left behind: what they want next went.
+  final Set<int> behind = {};
+
   /// How much more is there after each read.
   int arrives = 0;
 
@@ -143,6 +149,7 @@ final class _Readers {
     await gate?.future;
     if (!open.contains(id)) return (0, {'status': 'closed'});
     if (args.first == 'mak-track-measure') {
+      if (behind.contains(id)) return (0, {'status': 'not_kept'});
       if (spent.contains(id)) return (0, {'status': 'failed'});
       if (session.aborted.contains(index)) {
         spent.add(id);
@@ -186,6 +193,9 @@ final class _Readers {
         return {'status': 'failed'};
       }
     }
+    if (live && (args.length < 5 || args[4] != 'yes')) {
+      return {'status': 'unseekable'};
+    }
     open.add(++_last);
     entries[_last] = entry;
     return {
@@ -199,6 +209,7 @@ final class _Readers {
       'duration': length / 1000,
       'seeks': seeks,
       'stream_only': there != null,
+      'live': live,
       ..._growth(),
     };
   }
@@ -294,7 +305,7 @@ void main() {
     test('reads the track that plays, sample by sample', () async {
       readers.offset = 500;
       final track = await player.analysis.openTrack();
-      expect(readers.commands('mak-track-open'), ['yes 0 ']);
+      expect(readers.commands('mak-track-open'), ['yes 0  yes']);
       expect((track.sampleRate, track.channels), (1000, 1));
       expect(track.duration, const Duration(seconds: 1));
       final range = await track.read(first: 3, count: 2);
@@ -308,7 +319,7 @@ void main() {
 
     test('an entry of the queue goes by its id', () async {
       await player.analysis.openTrack(index: 2, exact: false);
-      expect(readers.commands('mak-track-open'), ['no 13 ']);
+      expect(readers.commands('mak-track-open'), ['no 13  yes']);
       await expectLater(player.analysis.openTrack(index: 3), throwsRangeError);
     });
 
@@ -504,6 +515,33 @@ void main() {
       readers.growing = false;
       await waits;
       expect((await track.read(first: 200, count: 100)).count, 100);
+    });
+
+    test('a live one is read, and never measured', () async {
+      readers
+        ..live = true
+        ..offset = 5000;
+      final track = await player.analysis.openTrack();
+      expect(track.positionOf(0), const Duration(seconds: 5));
+      expect((await track.read(first: 200, count: 100)).samples.first, 200);
+      await expectLater(
+        player.analysis.analyze(0),
+        emitsError(_unavailable(SamplesUnavailableReason.notReopenable)),
+      );
+    });
+
+    test('a live one goes on without a summary left behind', () async {
+      readers
+        ..live = true
+        ..seeks = false
+        ..there = 600
+        ..behind.add(2);
+      final track = await player.analysis.openTrack();
+      final slices = await track
+          .waveform(first: 0, bins: 2, samplesPerBin: 256)
+          .toList();
+      expect([for (final s in slices) ...s.min], [0, 256]);
+      expect(readers.open, {1});
     });
 
     test('close and the end of its file stop a wait', () async {
@@ -1045,9 +1083,9 @@ void main() {
       expect(asked, [false, true]);
       expect(readers.commands('mak-track-open'), [
         'yes 12 https://example.com/1',
-        'yes 12 https://example.com/1',
-        'yes 12 https://example.com/1',
-        'yes 12 https://example.com/2',
+        'yes 12 https://example.com/1 yes',
+        'yes 12 https://example.com/1 yes',
+        'yes 12 https://example.com/2 yes',
       ]);
     });
   });

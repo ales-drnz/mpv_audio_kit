@@ -84,8 +84,9 @@ final class PlayerTrackSamples extends TrackSamples {
   bool _ended = false;
   bool _cut = false;
   bool get _settled => _ended || _cut;
-  // The entry plays another audio track now: the core has no second reader
-  // of this one, and every bin comes from the samples.
+  // The core has no second reader of this track, and every bin comes from the
+  // samples: the entry plays another audio track now, or the cache dropped
+  // the start of a live stream.
   bool _noSummary = false;
 
   final Set<AnalysisJob> _jobs = {};
@@ -266,7 +267,8 @@ final class PlayerTrackSamples extends TrackSamples {
     var waits = false;
     if (!_settled && _measured < want) {
       waits = await _measure(job, summary, want);
-      // The points are coarser now than the bins: the samples say the rest.
+      // The points are coarser now than the bins, or there are none: the
+      // samples say the rest.
       if (!_usesSummary(first, bins, perBin, wide)) return _nothing;
     }
     final whole = (_measured - first) ~/ perBin;
@@ -335,6 +337,15 @@ final class PlayerTrackSamples extends TrackSamples {
         part: true,
       );
       _cut = isCutShort(map);
+      if (_cut && _reader.isLive) {
+        await _look(job);
+        if (growth.growing) {
+          // Left behind, while the stream goes on.
+          _dropSummary();
+          _noSummary = true;
+          return false;
+        }
+      }
       if (_cut && map['samples'] is! int) {
         throw const SamplesUnavailableException(
           SamplesUnavailableReason.notKept,
@@ -345,13 +356,17 @@ final class PlayerTrackSamples extends TrackSamples {
       _ended = map['end'] == true;
       return isPending(map);
     } on SamplesUnavailableException {
-      summary.close();
-      _summary = null;
-      _measured = 0;
-      _base = _kBase;
-      _ended = _cut = false;
+      _dropSummary();
       rethrow;
     }
+  }
+
+  void _dropSummary() {
+    _summary?.close();
+    _summary = null;
+    _measured = 0;
+    _base = _kBase;
+    _ended = _cut = false;
   }
 
   // Whether the summary answers: for bins its points add up to, in a wide

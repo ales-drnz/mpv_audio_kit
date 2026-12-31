@@ -60,7 +60,9 @@ final class AnalysisDriver extends PlayerAnalysis {
       final asked = await _host.entryAt(index);
       job.check();
       _analysing[job] = asked.id;
-      final reader = await NativeTrack.open(_host, asked, job, exact: exact);
+      Future<NativeTrack> open(AnalysedEntry entry, AnalysisJob job) =>
+          NativeTrack.open(_host, entry, job, exact: exact, live: true);
+      final reader = await open(asked, job);
       if (_left(reader.entry)) {
         reader.close();
         throw trackGone;
@@ -72,7 +74,7 @@ final class AnalysisDriver extends PlayerAnalysis {
       final track = PlayerTrackSamples(
         reader,
         media,
-        (job) => NativeTrack.open(_host, entry, job, exact: exact),
+        (job) => open(entry, job),
         _open.remove,
         web: _web,
       );
