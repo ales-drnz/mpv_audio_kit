@@ -37,7 +37,21 @@ runs:
           choco install unzip --no-progress -y
         fi
         unzip -v | head -1
-    - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+    # Flutter has no archive for Linux and Windows on arm64, where the action
+    # finds none: the tag itself, which downloads the Dart of its host.
+    - if: runner.arch == 'ARM64' && runner.os != 'macOS'
+      shell: bash
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+      run: |
+        git clone -q --depth 1 --branch "$VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+        root="$RUNNER_TEMP/flutter"
+        if command -v cygpath > /dev/null; then root="$(cygpath -w "$root")"; fi
+        echo "FLUTTER_ROOT=$root" >> "$GITHUB_ENV"
+        echo "$root/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/flutter/bin/flutter" --version
+    - if: runner.arch != 'ARM64' || runner.os == 'macOS'
+      uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
       with:
         channel: stable
         flutter-version: ${{ steps.version.outputs.version }}

@@ -554,6 +554,71 @@ jobs:
           path: C:\cores
           if-no-files-found: ignore
 
+  # The files of Test (macOS) and the cases of every platform on arm64, whose
+  # libraries only libmpv-scripts loads. A trial shows its results and holds
+  # nothing: test/case_platforms.tsv says which one is.
+  test-arm:
+    name: Test (${{ matrix.name }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    continue-on-error: ${{ matrix.trial }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {name: Linux arm64, os: ubuntu-24.04-arm, platform: linux-arm64, trial: false}
+          - {name: Windows arm64, os: windows-11-arm, platform: windows-arm64, trial: true}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
+      - uses: ./.github/actions/flutter
+        with:
+          cache: false
+      - uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ needs.changes.outputs.libmpv_run }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: pubspec.yaml test_app/pubspec.yaml
+      # What Test (Linux) and Build Linux install, and the same null sink.
+      - name: The Linux host
+        if: runner.os == 'Linux'
+        run: |
+          scripts/ci/apt_install.sh libasound2t64 pulseaudio pulseaudio-utils \
+            clang cmake ninja-build pkg-config libgtk-3-dev xvfb dbus dbus-session-bus-common
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_null norewinds=1
+          pactl set-default-sink ci_null
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
+      - name: flutter test -x network (files that touch the host)
+        run: |
+          [[ "$RUNNER_OS" == Linux ]] && ulimit -c unlimited
+          scripts/ci/platform_tests.sh | scripts/ci/test_batches.sh -x network
+      - name: The tests that skipped
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/skips_report.py ${{ matrix.platform }} suite-${{ matrix.platform }} test-batches/*.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: skips-suite-${{ matrix.platform }}
+          path: skips-suite-${{ matrix.platform }}.json
+          if-no-files-found: error
+      - name: The cases of every platform
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
+        run: scripts/ci/cases_desktop.sh ${{ matrix.platform }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cases-${{ matrix.platform }}
+          path: cases-${{ matrix.platform }}.json
+          if-no-files-found: error
+
   # The whole suite on the oldest Flutter pubspec.yaml declares, where
   # Analyze alone ran, and then the hook on the oldest version of each
   # dependency the constraints allow: code_assets and hooks, which the
