@@ -572,13 +572,13 @@ final class RecoveryMachine {
     return (e..cause = NetworkCause.blocked, effects);
   }
 
-  /// The source of entry [entryId], held for the network, is at another
-  /// address. Once an attempt at the old one fails after this, the entry
-  /// opens there from where it stopped: a short cut goes on in place, with
-  /// what the cache holds.
+  /// The source of entry [entryId], which waits for the network, is at
+  /// another address. Once an attempt at the old one fails after this, and the
+  /// cache has played out, the entry opens there from where it stopped: a
+  /// short cut goes on in place, with what the cache holds.
   void moved(int entryId) {
     final e = _e;
-    if (e?.entryId == entryId && e?.mode == RecoveryMode.held) {
+    if (e?.entryId == entryId && e?.mode != RecoveryMode.open) {
       e!.move = _Move.told;
     }
   }
@@ -1046,6 +1046,8 @@ final class RecoveryMachine {
     e.cause = cause;
     if (e.givenUp) return _publish(const []);
     if (e.inFlight || e.confirming) return _fail(e);
+    // The cache played out, and the old address failed before that.
+    if (_leavesAddress(e)) return _attempt(e);
     // Held now, the budget runs: it may end before the attempt that waits.
     return rebudget();
   }
@@ -1162,6 +1164,7 @@ final class RecoveryMachine {
     switch (e.mode) {
       case RecoveryMode.read:
         effects.add(TryRead.effect);
+        if (_asks(e, after: 2)) effects.add(AskAddress.effect);
       case RecoveryMode.held when reopens:
         // The server refuses to read on, or is elsewhere: the entry opens
         // again from its URL (a new redirect, the source resolver), at where
@@ -1173,7 +1176,7 @@ final class RecoveryMachine {
         effects.add(TryOpen(e.entryId, at: e.resumeAt));
       case RecoveryMode.held:
         effects.add(TryHeld.effect);
-        if (_asks(e)) effects.add(AskAddress.effect);
+        if (_asks(e, after: 1)) effects.add(AskAddress.effect);
       case RecoveryMode.open:
         effects.add(
           TryOpen(
@@ -1193,10 +1196,10 @@ final class RecoveryMachine {
     return _publish(effects);
   }
 
-  // Whether to ask where the held entry is, with this attempt: only once one
+  // Whether to ask where the entry is, with this attempt: only [after] some
   // failed on the network, and then ever more rarely.
-  bool _asks(_Episode e) {
-    if (!hasResolver || e.cause != NetworkCause.network || e.attempt < 2) {
+  bool _asks(_Episode e, {required int after}) {
+    if (!hasResolver || e.cause != NetworkCause.network || e.attempt <= after) {
       return false;
     }
     final now = _now();
@@ -1238,8 +1241,8 @@ final class RecoveryMachine {
     if (e.move == _Move.told) {
       // The server that answered is the right one.
       e.move = e.cause == NetworkCause.network ? _Move.due : null;
-      if (e.move != null && !e.paused) next = _attempt;
     }
+    if (_leavesAddress(e)) next = _attempt;
     final effects = <RecoveryEffect>[
       ..._cancel(e),
       ReportFailure(e.cause, e.attempt),
@@ -1252,6 +1255,11 @@ final class RecoveryMachine {
     if (!e.paused) effects.addAll(_scheduleNext(e));
     return _publish(effects);
   }
+
+  // Whether the entry goes to its new address now: held, with nothing left to
+  // play, and the old one failed.
+  bool _leavesAddress(_Episode e) =>
+      e.move == _Move.due && e.mode == RecoveryMode.held && !e.paused;
 
   // When the budget of [e] ends, null for never. What the cache plays is
   // no wait: the give-up would pause it, and the hold comes where it ends.

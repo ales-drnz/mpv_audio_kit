@@ -994,16 +994,49 @@ void main() {
       expect(asks(r), hasLength(2));
     });
 
-    test('is not asked for when the server answered, while the cache plays, '
-        'or with nobody to tell', () {
+    test('is not asked for when the server answered, or with nobody '
+        'to tell', () {
       expect(asks(failing(cause: NetworkCause.server)), isEmpty);
       expect(asks(failing(resolver: false)), isEmpty);
-      final reads = _Rig()..m.hasResolver = true;
-      reads.run(reads.m.readError(7, resumeAt: _s * 30));
-      for (var n = 0; n < 4; n++) {
-        reads.fire();
-      }
-      expect(asks(reads), isEmpty);
+    });
+
+    test('while the cache plays, is asked for after two failed reads, and '
+        'used once the cache played out', () {
+      final r = _Rig()..m.hasResolver = true;
+      r.run(r.m.readError(7, resumeAt: _s * 30));
+      r
+        ..fire()
+        ..fire();
+      expect(asks(r), isEmpty);
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.network, 2),
+        TryRead.effect,
+        AskAddress.effect,
+      ]);
+      r.m.moved(7);
+      // The old address fails: the cache still plays, and the reads go on.
+      expect(r.fire().contains(TryRead.effect), isTrue);
+      r.run(r.m.readError(7, resumeAt: _s * 30));
+      expect(r.all.whereType<TryOpen>(), isEmpty);
+      expect(r.timer, isNotNull);
+      expect(r.run(r.m.held(7, at: _s * 30)), [
+        const TryOpen(7, at: Duration(seconds: 30)),
+      ]);
+    });
+
+    test('told while the cache plays, is not used when the read goes '
+        'on', () {
+      final r = _Rig()..m.hasResolver = true;
+      r.run(r.m.readError(7, resumeAt: _s * 30));
+      r
+        ..fire()
+        ..fire()
+        ..fire();
+      r.m.moved(7);
+      r.run(r.m.readResumed(7));
+      r.run(r.m.cached(7, _s * 60));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.all.whereType<TryOpen>(), isEmpty);
     });
 
     test('is used when the attempt in course fails after the answer', () {
