@@ -795,8 +795,7 @@ final class _RecoveryDriver {
       final url = await _player._resolver.movedTo(id);
       if (url == null || epoch != _epoch || seeks != _seeks) return;
       if (_player._disposed) return;
-      _address = url;
-      _machine.moved(id);
+      if (_machine.moved(id)) _address = url;
     } finally {
       _asking = false;
     }
