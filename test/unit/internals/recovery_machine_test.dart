@@ -870,6 +870,56 @@ void main() {
       expect(r.timer, isNull);
     });
 
+    test('the attempts a busy server had are not its refusals', () {
+      final r = _Rig()..m.hasResolver = true;
+      const server = NetworkCause.server;
+      r.run(r.m.held(7, at: at20, cause: server));
+      for (var n = 0; n < 3; n++) {
+        r.fire();
+        r.run(r.m.held(7, at: at20, cause: server));
+      }
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const TryOpen(7, at: at20),
+      ]);
+      r.run(r.m.opened(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [SkipSegment.effect]);
+      r.run(r.m.released(7));
+      // The first fresh source failed, the next entry does not play yet.
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const ReportFailure(blocked, 4),
+      ]);
+      expect(r.delay, _s * 2);
+    });
+
+    test('nor are those of an outage, once it played again and stops at the '
+        'same place', () {
+      final r = _Rig()..m.hasResolver = true;
+      r.run(r.m.held(7, at: at20));
+      for (var n = 0; n < 3; n++) {
+        r.fire();
+        r.run(r.m.held(7, at: at20));
+      }
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.opened(7));
+      r.run(r.m.progress(7, at20 + _s ~/ 5));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [SkipSegment.effect]);
+      r.run(r.m.released(7));
+      final last = r.run(r.m.gone(7, at: at20, canSkip: true));
+      expect(last.single, isA<ReportFailure>());
+      expect(r.m.entryId, 7);
+    });
+
+    test('told by the read of a source opened again, the cache plays and '
+        'ends the wait', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.opened(7));
+      expect(r.run(r.m.readGone(7, resumeAt: _s * 24)), isEmpty);
+      r.run(r.m.progress(7, _s * 21));
+      expect(r.m.wait, NetworkWait.none);
+    });
+
     test('without a resolver there is one other source: the same URL opened '
         'again', () {
       final r = refusedAgain(resolver: false);
@@ -1099,6 +1149,21 @@ void main() {
         60,
         60,
       ]);
+    });
+
+    test('a seek of the user starts the count anew', () {
+      final r = _Rig()..m.hasResolver = true;
+      r.run(r.m.held(7, at: _s * 10, cause: NetworkCause.blocked));
+      for (var n = 0; n < 4; n++) {
+        r.run(r.m.openFailed(7, NetworkCause.blocked));
+        r.fire();
+      }
+      r.run(r.m.opened(7));
+      r.run(r.m.held(7, at: _s * 10, cause: NetworkCause.blocked));
+      expect(r.delay, _s * 30);
+      r.run(r.m.seek(_s * 40));
+      r.run(r.m.held(7, at: _s * 40, cause: NetworkCause.blocked));
+      expect(r.delay, lessThanOrEqualTo(_s * 5));
     });
 
     test('gone, too: ten sources at most in five minutes', () {
