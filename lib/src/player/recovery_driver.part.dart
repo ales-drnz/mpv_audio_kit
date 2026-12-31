@@ -420,7 +420,13 @@ final class _RecoveryDriver {
     final at = _player._state.playback.position;
     _run(
       _sourceGone
-          ? _machine.gone(id, at: at, paused: _paused, canSkip: _canSkip(id))
+          ? _machine.gone(
+              id,
+              at: at,
+              cachedTo: _player._state.network.buffer,
+              paused: _paused,
+              canSkip: _canSkip(id),
+            )
           : _machine.held(
               id,
               at: at,

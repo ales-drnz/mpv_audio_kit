@@ -535,20 +535,23 @@ final class RecoveryMachine {
   /// fresh URL and goes on from there, as a blocked one does, and at once:
   /// the server answered, there is nothing to wait for.
   ///
-  /// A fresh source that lacks the same place has a hole there: that segment
-  /// is left out ([SkipSegment]). When the next one does not come either, or
+  /// A fresh source that stops at the same place, by the end of its cache
+  /// ([cachedTo]), has a hole there: that segment is left out ([SkipSegment]). When the next one does not come either, or
   /// the source stops short of the place, it failed too. After [refusals] of
   /// them, or one when no resolver gives another URL, the entry after this one
   /// plays, with [canSkip]; without it the entry waits.
   List<RecoveryEffect> gone(
     int entryId, {
     required Duration at,
+    Duration cachedTo = Duration.zero,
     bool paused = false,
     bool canSkip = false,
   }) {
     final (e, effects) = _lose(entryId, RecoveryMode.held, at, paused);
     final place = _place(e, at);
-    if (e.gone == _Gone.reopen) e.farthest = place;
+    // Not where the output was: how far behind it is, is a matter of chance.
+    final stop = cachedTo > place ? cachedTo : place;
+    if (e.gone == _Gone.reopen) e.farthest = stop;
     _stops(e);
     e
       ..mode = RecoveryMode.held
@@ -557,7 +560,7 @@ final class RecoveryMachine {
       ..renews = true;
     if (e.givenUp) return _publish(effects);
     switch (e.gone!) {
-      case _Gone.reopened when place >= e.farthest - _slack:
+      case _Gone.reopened when stop >= e.farthest - _slack:
         e.gone = _Gone.skip;
       case _Gone.reopened || _Gone.skipped:
         return [...effects, ..._sourceFailed(e, canSkip: canSkip)];

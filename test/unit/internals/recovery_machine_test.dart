@@ -824,6 +824,19 @@ void main() {
       refusedAgain(plays: at20 + _s ~/ 5);
     });
 
+    test('the same place is where the cache ends, however far behind it the '
+        'output was', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: _s * 17, cachedTo: _s * 18));
+      r.run(r.m.opened(7));
+      // At three times the speed the output has more to play out.
+      r.run(r.m.progress(7, _s * 17 + _s ~/ 5));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.run(r.m.gone(7, at: _s * 18, cachedTo: _s * 18)), [
+        SkipSegment.effect,
+      ]);
+    });
+
     test('a fresh source that stops well before the point failed', () {
       final r = _Rig();
       r.run(r.m.gone(7, at: at20));
