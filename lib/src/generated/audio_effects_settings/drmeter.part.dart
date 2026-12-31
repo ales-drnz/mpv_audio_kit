@@ -26,13 +26,13 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [length]: Set window length in seconds used to split audio into segments of equal length. Default is 3 seconds. (range .01..10, default 3)
+/// - [length]: Set window length in seconds used to split audio into segments of equal length. Default is 3 seconds. (range 0.01..10, default 3)
 final class DrmeterEffect extends AudioEffect {
   /// Default value for [length].
   static const double lengthDefault = 3.0;
 
   /// Minimum value for [length].
-  static const double lengthMin = .01;
+  static const double lengthMin = 0.01;
 
   /// Maximum value for [length].
   static const double lengthMax = 10.0;
@@ -79,7 +79,7 @@ final class DrmeterEffect extends AudioEffect {
   /// Only non-default parameters are emitted.
   @override
   String toFilterString() {
-    assert(length >= lengthMin, 'drmeter.length must be >= .01');
+    assert(length >= lengthMin, 'drmeter.length must be >= 0.01');
     assert(length <= lengthMax, 'drmeter.length must be <= 10');
     final parts = <String>[];
     if (length != 3.0) parts.add('length=' + _wireDouble(length));

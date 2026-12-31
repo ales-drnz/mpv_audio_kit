@@ -22,8 +22,8 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [d]: Depth of modulation as a percentage. Range is 0.0 - 1.0. Default value is 0.5. (range 0.0..1.0, default 0.5)
-/// - [f]: Modulation frequency in Hertz. Modulation frequencies in the subharmonic range (20 Hz or lower) will result in a tremolo effect. This filter may also be used as a ring modulator by specifying a modulation frequency higher than 20 Hz. Range is 0.1 - 20000.0. Default value is 5.0 Hz. (range 0.1..20000.0, default 5.0)
+/// - [d]: Depth of modulation as a percentage. Range is 0.0 - 1.0. Default value is 0.5. (range 0..1, default 0.5)
+/// - [f]: Modulation frequency in Hertz. Modulation frequencies in the subharmonic range (20 Hz or lower) will result in a tremolo effect. This filter may also be used as a ring modulator by specifying a modulation frequency higher than 20 Hz. Range is 0.1 - 20000.0. Default value is 5.0 Hz. (range 0.1..20000, default 5)
 final class TremoloEffect extends AudioEffect {
   /// Default value for [d].
   static const double dDefault = 0.5;
@@ -91,10 +91,10 @@ final class TremoloEffect extends AudioEffect {
   /// Only non-default parameters are emitted.
   @override
   String toFilterString() {
-    assert(d >= dMin, 'tremolo.d must be >= 0.0');
-    assert(d <= dMax, 'tremolo.d must be <= 1.0');
+    assert(d >= dMin, 'tremolo.d must be >= 0');
+    assert(d <= dMax, 'tremolo.d must be <= 1');
     assert(f >= fMin, 'tremolo.f must be >= 0.1');
-    assert(f <= fMax, 'tremolo.f must be <= 20000.0');
+    assert(f <= fMax, 'tremolo.f must be <= 20000');
     final parts = <String>[];
     if (d != 0.5) parts.add('d=' + _wireDouble(d));
     if (f != 5.0) parts.add('f=' + _wireDouble(f));

@@ -301,14 +301,6 @@ void main() {
                 ],
               ),
               (
-                label: 'threshold=1.0',
-                apply: (e) => [
-                  (e.single as AdynamicequalizerEffect).copyWith(
-                    threshold: 1.0,
-                  ),
-                ],
-              ),
-              (
                 label: 'tqfactor=2.0',
                 apply: (e) => [
                   (e.single as AdynamicequalizerEffect).copyWith(tqfactor: 2.0),
@@ -1268,12 +1260,6 @@ void main() {
             bundle: const [DynaudnormEffect()],
             updates: <AfCommandUpdate>[
               (
-                label: 'altboundary=true',
-                apply: (e) => [
-                  (e.single as DynaudnormEffect).copyWith(altboundary: true),
-                ],
-              ),
-              (
                 label: 'compress=1.0',
                 apply: (e) => [
                   (e.single as DynaudnormEffect).copyWith(compress: 1.0),
@@ -1929,12 +1915,6 @@ void main() {
                 label: 'lfeOut=2.0',
                 apply: (e) => [
                   (e.single as SurroundEffect).copyWith(lfeOut: 2.0),
-                ],
-              ),
-              (
-                label: 'overlap=0.75',
-                apply: (e) => [
-                  (e.single as SurroundEffect).copyWith(overlap: 0.75),
                 ],
               ),
               (

@@ -33,11 +33,11 @@ part of '../audio_effects_settings.dart';
 /// - [b1]:  (range -2147483648..2147483647, default 0, runtime-tunable)
 /// - [b2]: Change biquad parameter. Syntax for the command is : "`value`" (range -2147483648..2147483647, default 0, runtime-tunable)
 /// - [blocksize]: set the block size (range 0..32768, default 0)
-/// - [channels]: Specify which channels to filter, by default all available are filtered. (range 0..0, default "all", runtime-tunable)
+/// - [channels]: Specify which channels to filter, by default all available are filtered. (default "all", runtime-tunable)
 /// - [mix]: How much to use filtered signal in output. Default is 1. Range is between 0 and 1. (range 0..1, default 1, runtime-tunable)
-/// - [normalize]: Normalize biquad coefficients, by default is disabled. Enabling it will normalize magnitude response at DC to 0dB. (range 0..1, default 0, runtime-tunable)
-/// - [precision]: Set precision of filtering. (range -1..3, default -1)
-/// - [transform]: Set transform type of IIR filter. (range 0..6, default DI)
+/// - [normalize]: Normalize biquad coefficients, by default is disabled. Enabling it will normalize magnitude response at DC to 0dB. (default false, runtime-tunable)
+/// - [precision]: Set precision of filtering. (default auto)
+/// - [transform]: Set transform type of IIR filter. (default di)
 final class BiquadEffect extends AudioEffect {
   /// Default value for [a0].
   static const double a0Default = 1.0;

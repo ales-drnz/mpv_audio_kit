@@ -27,7 +27,7 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [cutoff]: Set cutoff frequency in Hertz. Allowed range is 2 to 200. Default value is 20. (range 2..200, default 20, runtime-tunable)
-/// - [level]: Set input gain level. Allowed range is from 0 to 1. Default value is 1. (range 0.0..1.0, default 1., runtime-tunable)
+/// - [level]: Set input gain level. Allowed range is from 0 to 1. Default value is 1. (range 0..1, default 1, runtime-tunable)
 /// - [order]: Set filter order. Available values are from 3 to 20. Default value is 10. (range 3..20, default 10, runtime-tunable)
 final class AsubcutEffect extends AudioEffect {
   /// Default value for [cutoff].
@@ -122,8 +122,8 @@ final class AsubcutEffect extends AudioEffect {
   String toFilterString() {
     assert(cutoff >= cutoffMin, 'asubcut.cutoff must be >= 2');
     assert(cutoff <= cutoffMax, 'asubcut.cutoff must be <= 200');
-    assert(level >= levelMin, 'asubcut.level must be >= 0.0');
-    assert(level <= levelMax, 'asubcut.level must be <= 1.0');
+    assert(level >= levelMin, 'asubcut.level must be >= 0');
+    assert(level <= levelMax, 'asubcut.level must be <= 1');
     assert(order >= orderMin, 'asubcut.order must be >= 3');
     assert(order <= orderMax, 'asubcut.order must be <= 20');
     final parts = <String>[];

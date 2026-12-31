@@ -22,14 +22,14 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [d]: Depth of modulation as a percentage. Range is 0.0 - 1.0. Default value is 0.5. (range 0.00..1.0, default 0.5)
-/// - [f]: Modulation frequency in Hertz. Range is 0.1 - 20000.0. Default value is 5.0 Hz. (range 0.1..20000.0, default 5.0)
+/// - [d]: Depth of modulation as a percentage. Range is 0.0 - 1.0. Default value is 0.5. (range 0..1, default 0.5)
+/// - [f]: Modulation frequency in Hertz. Range is 0.1 - 20000.0. Default value is 5.0 Hz. (range 0.1..20000, default 5)
 final class VibratoEffect extends AudioEffect {
   /// Default value for [d].
   static const double dDefault = 0.5;
 
   /// Minimum value for [d].
-  static const double dMin = 0.00;
+  static const double dMin = 0.0;
 
   /// Maximum value for [d].
   static const double dMax = 1.0;
@@ -91,10 +91,10 @@ final class VibratoEffect extends AudioEffect {
   /// Only non-default parameters are emitted.
   @override
   String toFilterString() {
-    assert(d >= dMin, 'vibrato.d must be >= 0.00');
-    assert(d <= dMax, 'vibrato.d must be <= 1.0');
+    assert(d >= dMin, 'vibrato.d must be >= 0');
+    assert(d <= dMax, 'vibrato.d must be <= 1');
     assert(f >= fMin, 'vibrato.f must be >= 0.1');
-    assert(f <= fMax, 'vibrato.f must be <= 20000.0');
+    assert(f <= fMax, 'vibrato.f must be <= 20000');
     final parts = <String>[];
     if (d != 0.5) parts.add('d=' + _wireDouble(d));
     if (f != 5.0) parts.add('f=' + _wireDouble(f));

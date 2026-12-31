@@ -26,7 +26,7 @@ part of '../audio_effects_settings.dart';
 /// It accepts the following parameters:
 ///
 /// Parameters:
-/// - [args]: This option syntax is: attack,decay,\[attack,decay..\] soft-knee points crossover_frequency \[delay \[initial_volume \[gain\]\]\] | attack,decay ... For explanation of each item refer to compand filter documentation. (range 0..0, default "0.005,0.1 6 -47/-40,-34/-34,-17/-33 100 | 0.003,0.05 6 -47/-40,-34/-34,-17/-33 400 | 0.000625,0.0125 6 -47/-40,-34/-34,-15/-33 1600 | 0.0001,0.025 6 -47/-40,-34/-34,-31/-31,-0/-30 6400 | 0,0.025 6 -38/-31,-28/-28,-0/-25 22000")
+/// - [args]: This option syntax is: attack,decay,\[attack,decay..\] soft-knee points crossover_frequency \[delay \[initial_volume \[gain\]\]\] | attack,decay ... For explanation of each item refer to compand filter documentation. (default "0.005,0.1 6 -47/-40,-34/-34,-17/-33 100 | 0.003,0.05 6 -47/-40,-34/-34,-17/-33 400 | 0.000625,0.0125 6 -47/-40,-34/-34,-15/-33 1600 | 0.0001,0.025 6 -47/-40,-34/-34,-31/-31,-0/-30 6400 | 0,0.025 6 -38/-31,-28/-28,-0/-25 22000")
 final class McompandEffect extends AudioEffect {
   /// Whether this effect is applied. `false` keeps it in the
   /// list, with its settings, without inserting it in the chain.

@@ -29,8 +29,8 @@ part of '../audio_effects_settings.dart';
 /// Parameters:
 /// - [levelIn]: Set input gain. (range 0..64, default 1, runtime-tunable)
 /// - [levelOut]: Set output gain. (range 0..64, default 1, runtime-tunable)
-/// - [mode]: Set filter mode. For restoring material use `reproduction` mode, otherwise use `production` mode. Default is `reproduction` mode. (range 0..1, default 0, runtime-tunable)
-/// - [type]: Set filter type. Selects medium. Can be one of the following: (range 0..8, default 4, runtime-tunable)
+/// - [mode]: Set filter mode. For restoring material use `reproduction` mode, otherwise use `production` mode. Default is `reproduction` mode. (default reproduction, runtime-tunable)
+/// - [type]: Set filter type. Selects medium. Can be one of the following: (default cd, runtime-tunable)
 final class AemphasisEffect extends AudioEffect {
   /// Default value for [levelIn].
   static const double levelInDefault = 1.0;

@@ -21,15 +21,15 @@ part of '../audio_effects_settings.dart';
 ///
 /// Each sample is adjusted by looking for other samples with similar contexts. This
 /// context similarity is defined by comparing their surrounding patches of size
-/// @option{p}. Patches are searched in an area of @option{r} around the sample.
+/// `p`. Patches are searched in an area of `r` around the sample.
 ///
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [output]: Set the output mode.  It accepts the following values: (range 0..2, default OUT_MODE, runtime-tunable)
+/// - [output]: Set the output mode.  It accepts the following values: (default o, runtime-tunable)
 /// - [patch]: Set patch radius duration. Allowed range is from 1 to 100 milliseconds. Default value is 2 milliseconds. (range 1000..100000, default 2000, runtime-tunable)
 /// - [research]: Set research radius duration. Allowed range is from 2 to 300 milliseconds. Default value is 6 milliseconds. (range 2000..300000, default 6000, runtime-tunable)
-/// - [smooth]: Set smooth factor. Default value is `11`. Allowed range is from `1` to `1000`. (range 1..1000, default 11., runtime-tunable)
+/// - [smooth]: Set smooth factor. Default value is `11`. Allowed range is from `1` to `1000`. (range 1..1000, default 11, runtime-tunable)
 /// - [strength]: Set denoising strength. Allowed range is from 0.00001 to 10000. Default value is 0.00001. (range 0.00001..10000, default 0.00001, runtime-tunable)
 final class AnlmdnEffect extends AudioEffect {
   /// Default value for [smooth].

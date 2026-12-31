@@ -6,7 +6,8 @@ One TOML per target (``tool/codegen/<target>.toml``). Paths resolve as:
   of the libmpv release the build hook pins (written by libmpv-scripts'
   write_manifest.sh, copied here by scripts/update_libmpv.sh): its
   ``audioFilters`` are the filters compiled into the binary, and its
-  ``ffmpeg`` version picks the FFmpeg source parsed for their options.
+  ``ffmpeg`` version must be the one of ``ffmpeg_options.json``, their
+  options, and picks the FFmpeg source read for their descriptions.
 * ``[output].schema`` → relative to tool/codegen (a build product,
   git-ignored under .build/).
 * every other ``[output].*`` → relative to the mpv_audio_kit package root.
@@ -129,7 +130,9 @@ class OutputPaths:
 @dataclass(frozen=True)
 class Config:
     consumer: ConsumerInfo
+    ffmpeg_version: str
     ffmpeg_source_dir: Path
+    options_file: Path
     whitelist_file: Path
     whitelist_var: str
     whitelist_exclude: tuple[str, ...]
@@ -306,7 +309,9 @@ def load_config(toml_path: Path) -> Config:
 
     return Config(
         consumer=consumer,
+        ffmpeg_version=ffmpeg_version,
         ffmpeg_source_dir=ffmpeg_source_dir,
+        options_file=SHARED_ROOT / "ffmpeg_options.json",
         whitelist_file=whitelist_file,
         whitelist_var=whitelist_var,
         whitelist_exclude=whitelist_exclude,

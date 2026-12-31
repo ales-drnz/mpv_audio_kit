@@ -37,7 +37,7 @@ part of '../audio_effects_settings.dart';
 /// This filter supports the following commands:
 ///
 /// Parameters:
-/// - [tempo]: Change filter tempo scale factor. Syntax for the command is : "`tempo`" (range 0.5..100.0, default 1.0, runtime-tunable)
+/// - [tempo]: Change filter tempo scale factor. Syntax for the command is : "`tempo`" (range 0.5..100, default 1, runtime-tunable)
 final class AtempoEffect extends AudioEffect {
   /// Default value for [tempo].
   static const double tempoDefault = 1.0;
@@ -91,7 +91,7 @@ final class AtempoEffect extends AudioEffect {
   @override
   String toFilterString() {
     assert(tempo >= tempoMin, 'atempo.tempo must be >= 0.5');
-    assert(tempo <= tempoMax, 'atempo.tempo must be <= 100.0');
+    assert(tempo <= tempoMax, 'atempo.tempo must be <= 100');
     final parts = <String>[];
     if (tempo != 1.0) parts.add('tempo=' + _wireDouble(tempo));
     return parts.isEmpty ? 'lavfi-atempo' : 'lavfi-atempo=' + parts.join(':');

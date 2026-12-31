@@ -25,7 +25,7 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [freq]: Set central frequency of tilt in Hz. Default is 10000 Hz. (range 20..192000, default 10000, runtime-tunable)
-/// - [level]: Set input volume level. Allowed range is from 0 to 4. Default is 1. (range 0.0..4.0, default 1., runtime-tunable)
+/// - [level]: Set input volume level. Allowed range is from 0 to 4. Default is 1. (range 0..4, default 1, runtime-tunable)
 /// - [order]: Set order of tilt filter. (range 2..30, default 5, runtime-tunable)
 /// - [slope]: Set slope direction of tilt. Default is 0. Allowed range is from -1 to 1. (range -1..1, default 0, runtime-tunable)
 /// - [width]: Set width of tilt. Default is 1000. Allowed range is from 100 to 10000. (range 100..10000, default 1000, runtime-tunable)
@@ -154,8 +154,8 @@ final class AtiltEffect extends AudioEffect {
   String toFilterString() {
     assert(freq >= freqMin, 'atilt.freq must be >= 20');
     assert(freq <= freqMax, 'atilt.freq must be <= 192000');
-    assert(level >= levelMin, 'atilt.level must be >= 0.0');
-    assert(level <= levelMax, 'atilt.level must be <= 4.0');
+    assert(level >= levelMin, 'atilt.level must be >= 0');
+    assert(level <= levelMax, 'atilt.level must be <= 4');
     assert(order >= orderMin, 'atilt.order must be >= 2');
     assert(order <= orderMax, 'atilt.order must be <= 30');
     assert(slope >= slopeMin, 'atilt.slope must be >= -1');

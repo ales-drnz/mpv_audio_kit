@@ -29,50 +29,50 @@ part of '../audio_effects_settings.dart';
 /// - [angle]: Set angle of stereo surround transform, Allowed range is from `0` to `360`. Default is `90`. (range 0..360, default 90, runtime-tunable)
 /// - [bcIn]: Set back center input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [bcOut]: Set back center output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [bcx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [bcy]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
+/// - [bcx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [bcy]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
 /// - [blIn]: Set back left input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [blOut]: Set back left output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [blx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [bly]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
+/// - [blx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [bly]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
 /// - [brIn]: Set back right input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [brOut]: Set back right output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [brx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [bry]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [chlIn]: Set input channel layout. By default, this is `stereo`.  See channel layout syntax for the required syntax. (range 0..0, default "stereo")
-/// - [chlOut]: Set output channel layout. By default, this is `5.1`.  See channel layout syntax for the required syntax. (range 0..0, default "5.1")
+/// - [brx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [bry]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [chlIn]: Set input channel layout. By default, this is `stereo`.  See channel layout syntax for the required syntax. (default "stereo")
+/// - [chlOut]: Set output channel layout. By default, this is `5.1`.  See channel layout syntax for the required syntax. (default "5.1")
 /// - [fcIn]: Set front center input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [fcOut]: Set front center output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [fcx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [fcy]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
+/// - [fcx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [fcy]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
 /// - [flIn]: Set front left input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [flOut]: Set front left output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [flx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [fly]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
+/// - [flx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [fly]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
 /// - [focus]: Set focus of stereo surround transform, Allowed range is from `-1` to `1`. Default is `0`. (range -1..1, default 0, runtime-tunable)
 /// - [frIn]: Set front right input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [frOut]: Set front right output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [frx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [fry]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
+/// - [frx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [fry]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
 /// - [levelIn]: Set input volume level. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [levelOut]: Set output volume level. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [lfe]: Enable LFE channel output if output channel layout has it. By default, this is enabled. (range 0..1, default 1, runtime-tunable)
+/// - [lfe]: Enable LFE channel output if output channel layout has it. By default, this is enabled. (default true, runtime-tunable)
 /// - [lfeHigh]: Set LFE high cut off frequency. By default, this is `256` Hz. (range 0..512, default 256)
 /// - [lfeIn]: Set LFE input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [lfeLow]: Set LFE low cut off frequency. By default, this is `128` Hz. (range 0..256, default 128)
-/// - [lfeMode]: Set LFE mode, can be `add` or `sub`. Default is `add`. In `add` mode, LFE channel is created from input audio and added to output. In `sub` mode, LFE channel is created from input audio and added to output but also all non-LFE output channels are subtracted with output LFE channel. (range 0..1, default 0, runtime-tunable)
+/// - [lfeMode]: Set LFE mode, can be `add` or `sub`. Default is `add`. In `add` mode, LFE channel is created from input audio and added to output. In `sub` mode, LFE channel is created from input audio and added to output but also all non-LFE output channels are subtracted with output LFE channel. (default add, runtime-tunable)
 /// - [lfeOut]: Set LFE output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [overlap]: set window overlap (range 0..1, default 0.5, runtime-tunable)
+/// - [overlap]: set window overlap (range 0..1, default 0.5)
 /// - [slIn]: Set side left input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [slOut]: Set side left output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [slx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [sly]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
+/// - [slx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [sly]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
 /// - [smooth]: Set temporal smoothness strength, used to gradually change factors when transforming stereo sound in time. Allowed range is from `0.0` to `1.0`. Useful to improve output quality with `focus` option values greater than `0.0`. Default is `0.0`. Only values inside this range and without edges are effective. (range 0..1, default 0, runtime-tunable)
 /// - [srIn]: Set side right input volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
 /// - [srOut]: Set side right output volume. By default, this is `1`. (range 0..10, default 1, runtime-tunable)
-/// - [srx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [sry]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range .06..15, default 0.5, runtime-tunable)
-/// - [winFunc]: Set window function.  It accepts the following values: (default WFUNC_HANNING)
+/// - [srx]: Set spread usage of stereo image across X axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [sry]: Set spread usage of stereo image across Y axis for each channel. Allowed range is from `0.06` to `15`. By default this value is `0.5`. (range 0.06..15, default 0.5, runtime-tunable)
+/// - [winFunc]: Set window function.  It accepts the following values: (default hann)
 /// - [winSize]: Set window size. Allowed range is from `1024` to `65536`. Default size is `4096`. (range 1024..65536, default 4096)
 final class SurroundEffect extends AudioEffect {
   /// Default value for [allx].
@@ -124,7 +124,7 @@ final class SurroundEffect extends AudioEffect {
   static const double bcxDefault = 0.5;
 
   /// Minimum value for [bcx].
-  static const double bcxMin = .06;
+  static const double bcxMin = 0.06;
 
   /// Maximum value for [bcx].
   static const double bcxMax = 15.0;
@@ -133,7 +133,7 @@ final class SurroundEffect extends AudioEffect {
   static const double bcyDefault = 0.5;
 
   /// Minimum value for [bcy].
-  static const double bcyMin = .06;
+  static const double bcyMin = 0.06;
 
   /// Maximum value for [bcy].
   static const double bcyMax = 15.0;
@@ -160,7 +160,7 @@ final class SurroundEffect extends AudioEffect {
   static const double blxDefault = 0.5;
 
   /// Minimum value for [blx].
-  static const double blxMin = .06;
+  static const double blxMin = 0.06;
 
   /// Maximum value for [blx].
   static const double blxMax = 15.0;
@@ -169,7 +169,7 @@ final class SurroundEffect extends AudioEffect {
   static const double blyDefault = 0.5;
 
   /// Minimum value for [bly].
-  static const double blyMin = .06;
+  static const double blyMin = 0.06;
 
   /// Maximum value for [bly].
   static const double blyMax = 15.0;
@@ -196,7 +196,7 @@ final class SurroundEffect extends AudioEffect {
   static const double brxDefault = 0.5;
 
   /// Minimum value for [brx].
-  static const double brxMin = .06;
+  static const double brxMin = 0.06;
 
   /// Maximum value for [brx].
   static const double brxMax = 15.0;
@@ -205,7 +205,7 @@ final class SurroundEffect extends AudioEffect {
   static const double bryDefault = 0.5;
 
   /// Minimum value for [bry].
-  static const double bryMin = .06;
+  static const double bryMin = 0.06;
 
   /// Maximum value for [bry].
   static const double bryMax = 15.0;
@@ -232,7 +232,7 @@ final class SurroundEffect extends AudioEffect {
   static const double fcxDefault = 0.5;
 
   /// Minimum value for [fcx].
-  static const double fcxMin = .06;
+  static const double fcxMin = 0.06;
 
   /// Maximum value for [fcx].
   static const double fcxMax = 15.0;
@@ -241,7 +241,7 @@ final class SurroundEffect extends AudioEffect {
   static const double fcyDefault = 0.5;
 
   /// Minimum value for [fcy].
-  static const double fcyMin = .06;
+  static const double fcyMin = 0.06;
 
   /// Maximum value for [fcy].
   static const double fcyMax = 15.0;
@@ -268,7 +268,7 @@ final class SurroundEffect extends AudioEffect {
   static const double flxDefault = 0.5;
 
   /// Minimum value for [flx].
-  static const double flxMin = .06;
+  static const double flxMin = 0.06;
 
   /// Maximum value for [flx].
   static const double flxMax = 15.0;
@@ -277,7 +277,7 @@ final class SurroundEffect extends AudioEffect {
   static const double flyDefault = 0.5;
 
   /// Minimum value for [fly].
-  static const double flyMin = .06;
+  static const double flyMin = 0.06;
 
   /// Maximum value for [fly].
   static const double flyMax = 15.0;
@@ -313,7 +313,7 @@ final class SurroundEffect extends AudioEffect {
   static const double frxDefault = 0.5;
 
   /// Minimum value for [frx].
-  static const double frxMin = .06;
+  static const double frxMin = 0.06;
 
   /// Maximum value for [frx].
   static const double frxMax = 15.0;
@@ -322,7 +322,7 @@ final class SurroundEffect extends AudioEffect {
   static const double fryDefault = 0.5;
 
   /// Minimum value for [fry].
-  static const double fryMin = .06;
+  static const double fryMin = 0.06;
 
   /// Maximum value for [fry].
   static const double fryMax = 15.0;
@@ -412,7 +412,7 @@ final class SurroundEffect extends AudioEffect {
   static const double slxDefault = 0.5;
 
   /// Minimum value for [slx].
-  static const double slxMin = .06;
+  static const double slxMin = 0.06;
 
   /// Maximum value for [slx].
   static const double slxMax = 15.0;
@@ -421,7 +421,7 @@ final class SurroundEffect extends AudioEffect {
   static const double slyDefault = 0.5;
 
   /// Minimum value for [sly].
-  static const double slyMin = .06;
+  static const double slyMin = 0.06;
 
   /// Maximum value for [sly].
   static const double slyMax = 15.0;
@@ -457,7 +457,7 @@ final class SurroundEffect extends AudioEffect {
   static const double srxDefault = 0.5;
 
   /// Minimum value for [srx].
-  static const double srxMin = .06;
+  static const double srxMin = 0.06;
 
   /// Maximum value for [srx].
   static const double srxMax = 15.0;
@@ -466,7 +466,7 @@ final class SurroundEffect extends AudioEffect {
   static const double sryDefault = 0.5;
 
   /// Minimum value for [sry].
-  static const double sryMin = .06;
+  static const double sryMin = 0.06;
 
   /// Maximum value for [sry].
   static const double sryMax = 15.0;
@@ -934,41 +934,41 @@ final class SurroundEffect extends AudioEffect {
     assert(bcIn <= bcInMax, 'surround.bc_in must be <= 10');
     assert(bcOut >= bcOutMin, 'surround.bc_out must be >= 0');
     assert(bcOut <= bcOutMax, 'surround.bc_out must be <= 10');
-    assert(bcx >= bcxMin, 'surround.bcx must be >= .06');
+    assert(bcx >= bcxMin, 'surround.bcx must be >= 0.06');
     assert(bcx <= bcxMax, 'surround.bcx must be <= 15');
-    assert(bcy >= bcyMin, 'surround.bcy must be >= .06');
+    assert(bcy >= bcyMin, 'surround.bcy must be >= 0.06');
     assert(bcy <= bcyMax, 'surround.bcy must be <= 15');
     assert(blIn >= blInMin, 'surround.bl_in must be >= 0');
     assert(blIn <= blInMax, 'surround.bl_in must be <= 10');
     assert(blOut >= blOutMin, 'surround.bl_out must be >= 0');
     assert(blOut <= blOutMax, 'surround.bl_out must be <= 10');
-    assert(blx >= blxMin, 'surround.blx must be >= .06');
+    assert(blx >= blxMin, 'surround.blx must be >= 0.06');
     assert(blx <= blxMax, 'surround.blx must be <= 15');
-    assert(bly >= blyMin, 'surround.bly must be >= .06');
+    assert(bly >= blyMin, 'surround.bly must be >= 0.06');
     assert(bly <= blyMax, 'surround.bly must be <= 15');
     assert(brIn >= brInMin, 'surround.br_in must be >= 0');
     assert(brIn <= brInMax, 'surround.br_in must be <= 10');
     assert(brOut >= brOutMin, 'surround.br_out must be >= 0');
     assert(brOut <= brOutMax, 'surround.br_out must be <= 10');
-    assert(brx >= brxMin, 'surround.brx must be >= .06');
+    assert(brx >= brxMin, 'surround.brx must be >= 0.06');
     assert(brx <= brxMax, 'surround.brx must be <= 15');
-    assert(bry >= bryMin, 'surround.bry must be >= .06');
+    assert(bry >= bryMin, 'surround.bry must be >= 0.06');
     assert(bry <= bryMax, 'surround.bry must be <= 15');
     assert(fcIn >= fcInMin, 'surround.fc_in must be >= 0');
     assert(fcIn <= fcInMax, 'surround.fc_in must be <= 10');
     assert(fcOut >= fcOutMin, 'surround.fc_out must be >= 0');
     assert(fcOut <= fcOutMax, 'surround.fc_out must be <= 10');
-    assert(fcx >= fcxMin, 'surround.fcx must be >= .06');
+    assert(fcx >= fcxMin, 'surround.fcx must be >= 0.06');
     assert(fcx <= fcxMax, 'surround.fcx must be <= 15');
-    assert(fcy >= fcyMin, 'surround.fcy must be >= .06');
+    assert(fcy >= fcyMin, 'surround.fcy must be >= 0.06');
     assert(fcy <= fcyMax, 'surround.fcy must be <= 15');
     assert(flIn >= flInMin, 'surround.fl_in must be >= 0');
     assert(flIn <= flInMax, 'surround.fl_in must be <= 10');
     assert(flOut >= flOutMin, 'surround.fl_out must be >= 0');
     assert(flOut <= flOutMax, 'surround.fl_out must be <= 10');
-    assert(flx >= flxMin, 'surround.flx must be >= .06');
+    assert(flx >= flxMin, 'surround.flx must be >= 0.06');
     assert(flx <= flxMax, 'surround.flx must be <= 15');
-    assert(fly >= flyMin, 'surround.fly must be >= .06');
+    assert(fly >= flyMin, 'surround.fly must be >= 0.06');
     assert(fly <= flyMax, 'surround.fly must be <= 15');
     assert(focus >= focusMin, 'surround.focus must be >= -1');
     assert(focus <= focusMax, 'surround.focus must be <= 1');
@@ -976,9 +976,9 @@ final class SurroundEffect extends AudioEffect {
     assert(frIn <= frInMax, 'surround.fr_in must be <= 10');
     assert(frOut >= frOutMin, 'surround.fr_out must be >= 0');
     assert(frOut <= frOutMax, 'surround.fr_out must be <= 10');
-    assert(frx >= frxMin, 'surround.frx must be >= .06');
+    assert(frx >= frxMin, 'surround.frx must be >= 0.06');
     assert(frx <= frxMax, 'surround.frx must be <= 15');
-    assert(fry >= fryMin, 'surround.fry must be >= .06');
+    assert(fry >= fryMin, 'surround.fry must be >= 0.06');
     assert(fry <= fryMax, 'surround.fry must be <= 15');
     assert(levelIn >= levelInMin, 'surround.level_in must be >= 0');
     assert(levelIn <= levelInMax, 'surround.level_in must be <= 10');
@@ -998,9 +998,9 @@ final class SurroundEffect extends AudioEffect {
     assert(slIn <= slInMax, 'surround.sl_in must be <= 10');
     assert(slOut >= slOutMin, 'surround.sl_out must be >= 0');
     assert(slOut <= slOutMax, 'surround.sl_out must be <= 10');
-    assert(slx >= slxMin, 'surround.slx must be >= .06');
+    assert(slx >= slxMin, 'surround.slx must be >= 0.06');
     assert(slx <= slxMax, 'surround.slx must be <= 15');
-    assert(sly >= slyMin, 'surround.sly must be >= .06');
+    assert(sly >= slyMin, 'surround.sly must be >= 0.06');
     assert(sly <= slyMax, 'surround.sly must be <= 15');
     assert(smooth >= smoothMin, 'surround.smooth must be >= 0');
     assert(smooth <= smoothMax, 'surround.smooth must be <= 1');
@@ -1008,9 +1008,9 @@ final class SurroundEffect extends AudioEffect {
     assert(srIn <= srInMax, 'surround.sr_in must be <= 10');
     assert(srOut >= srOutMin, 'surround.sr_out must be >= 0');
     assert(srOut <= srOutMax, 'surround.sr_out must be <= 10');
-    assert(srx >= srxMin, 'surround.srx must be >= .06');
+    assert(srx >= srxMin, 'surround.srx must be >= 0.06');
     assert(srx <= srxMax, 'surround.srx must be <= 15');
-    assert(sry >= sryMin, 'surround.sry must be >= .06');
+    assert(sry >= sryMin, 'surround.sry must be >= 0.06');
     assert(sry <= sryMax, 'surround.sry must be <= 15');
     assert(winSize >= winSizeMin, 'surround.win_size must be >= 1024');
     assert(winSize <= winSizeMax, 'surround.win_size must be <= 65536');
@@ -1184,9 +1184,7 @@ final class SurroundEffect extends AudioEffect {
     if (lfeOut != prev.lfeOut) {
       out.add(('lfe_out', _wireDouble(lfeOut)));
     }
-    if (overlap != prev.overlap) {
-      out.add(('overlap', _wireDouble(overlap)));
-    }
+    if (overlap != prev.overlap) return null;
     if (slIn != prev.slIn) {
       out.add(('sl_in', _wireDouble(slIn)));
     }

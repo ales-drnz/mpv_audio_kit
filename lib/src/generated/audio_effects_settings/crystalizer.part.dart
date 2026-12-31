@@ -24,8 +24,8 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [c]: Enable clipping. By default is enabled. (range 0..1, default 1, runtime-tunable)
-/// - [i]: Sets the intensity of effect (default: 2.0). Must be in range between -10.0 to 0 (unchanged sound) to 10.0 (maximum effect). To inverse filtering use negative value. (range -10..10, default 2.0, runtime-tunable)
+/// - [c]: Enable clipping. By default is enabled. (default true, runtime-tunable)
+/// - [i]: Sets the intensity of effect (default: 2.0). Must be in range between -10.0 to 0 (unchanged sound) to 10.0 (maximum effect). To inverse filtering use negative value. (range -10..10, default 2, runtime-tunable)
 final class CrystalizerEffect extends AudioEffect {
   /// Default value for [i].
   static const double iDefault = 2.0;

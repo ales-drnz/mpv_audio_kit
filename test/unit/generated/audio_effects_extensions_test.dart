@@ -341,6 +341,12 @@ void main() {
       // treat the bare numbers as ms).
       expect(s.channelDelaysMs.length, 4);
     });
+
+    // af_adelay.c parse_delays: `s` counts only right after a whole number.
+    test('whole seconds are read as milliseconds', () {
+      const s = AdelayEffect(delays: '2s|100ms|1.5|0.2s');
+      expect(s.channelDelaysMs, [2000, 100, 1.5, 0.2]);
+    });
   });
 
   group('CompandEnvelopesX', () {
@@ -369,6 +375,14 @@ void main() {
     test('mismatched attacks / decays clamp to the shorter list', () {
       const s = CompandEffect(attacks: '0.005|0.01|0.02', decays: '0.1|0.2');
       expect(s.envelopes.length, 2);
+    });
+
+    test('envelopes separated by spaces are read', () {
+      const s = CompandEffect(attacks: '0.1 0.2', decays: '0.8 0.9');
+      expect(s.envelopes, const [
+        CompandEnvelope(attackSeconds: 0.1, decaySeconds: 0.8),
+        CompandEnvelope(attackSeconds: 0.2, decaySeconds: 0.9),
+      ]);
     });
   });
 
@@ -402,6 +416,12 @@ void main() {
       for (final v in round.skip(3)) {
         expect(v, kAfftdnBandNoiseDefault);
       }
+    });
+
+    // af_afftdn.c reads band_noise only with noise_type=custom.
+    test('the levels select the custom noise profile that reads them', () {
+      final s = const AfftdnEffect().withBandNoiseLevels([1.0, 2.0]);
+      expect(s.noiseType, AfftdnType.custom);
     });
 
     test('legacy space-separated input is accepted', () {
@@ -520,9 +540,12 @@ void main() {
   });
 
   group('CompandPointsX', () {
-    test('null points → empty list', () {
-      const s = CompandEffect();
-      expect(s.transferPoints, isEmpty);
+    test('the default curve, separated by |, is read', () {
+      expect(const CompandEffect().transferPoints, const [
+        CompandPoint(inDb: -70, outDb: -70),
+        CompandPoint(inDb: -60, outDb: -20),
+        CompandPoint(inDb: 1, outDb: 0),
+      ]);
     });
 
     test('multiple points round-trip sorted by input', () {

@@ -25,7 +25,7 @@ part of '../audio_effects_settings.dart';
 /// Parameters:
 /// - [channelLayouts]: A '|'-separated list of requested channel layouts.  See channel layout syntax for the required syntax. (array, base=AV_OPT_TYPE_CHLAYOUT, sep='|')
 /// - [sampleFmts]: A '|'-separated list of requested sample formats. (array, base=AV_OPT_TYPE_SAMPLE_FMT, sep='|')
-/// - [sampleRates]: A '|'-separated list of requested sample rates. (range 1..2147483647, array, base=AV_OPT_TYPE_INT, sep='|')
+/// - [sampleRates]: A '|'-separated list of requested sample rates. (array, base=AV_OPT_TYPE_INT, sep='|')
 final class AformatEffect extends AudioEffect {
   /// Whether this effect is applied. `false` keeps it in the
   /// list, with its settings, without inserting it in the chain.

@@ -133,20 +133,14 @@ bool _mapEq<K, V>(Map<K, V> a, Map<K, V> b) {
   return true;
 }
 
-/// Wire-format a double for the lavfi af-chain. Uses 3-decimal
-/// fixed-point when that is exact, 6 decimals when it is not (so
-/// `0.0014` keeps its digits), and an exponential for tiny values
-/// that would otherwise round to `0.000` (e.g. `1e-6` for
-/// `asoftclip.threshold`'s minimum).
-/// `toStringAsExponential()` is deterministic across runtimes
-/// (Dart's `toString()` chooses between decimal and exponential
-/// based on magnitude and platform), and mpv's AVOption parser
-/// accepts exponential floats natively.
+/// Wire-format a double for the lavfi af-chain. Three
+/// decimals when they are exact, or the shortest text that reads back as
+/// the same double: a coefficient of a low frequency filter needs every
+/// digit. That text is the same natively and in JavaScript, since a value
+/// that three decimals do not hold has a fraction.
 String _wireDouble(double v) {
   final fixed = v.toStringAsFixed(3);
-  if (v == 0 || double.parse(fixed) == v) return fixed;
-  if (v.abs() < 0.001) return v.toStringAsExponential();
-  return v.toStringAsFixed(6);
+  return double.parse(fixed) == v ? fixed : v.toString();
 }
 
 /// Wire-format a string option. `[...]` keeps `:` `=` `,` `|` in the

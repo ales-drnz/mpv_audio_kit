@@ -23,7 +23,7 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [cutoff]: Set cutoff frequency in Hertz. Allowed range is 20000 to 192000. Default value is 20000. (range 20000..192000, default 20000, runtime-tunable)
-/// - [level]: Set input gain level. Allowed range is from 0 to 1. Default value is 1. (range 0.0..1.0, default 1., runtime-tunable)
+/// - [level]: Set input gain level. Allowed range is from 0 to 1. Default value is 1. (range 0..1, default 1, runtime-tunable)
 /// - [order]: Set filter order. Available values are from 3 to 20. Default value is 10. (range 3..20, default 10, runtime-tunable)
 final class AsupercutEffect extends AudioEffect {
   /// Default value for [cutoff].
@@ -118,8 +118,8 @@ final class AsupercutEffect extends AudioEffect {
   String toFilterString() {
     assert(cutoff >= cutoffMin, 'asupercut.cutoff must be >= 20000');
     assert(cutoff <= cutoffMax, 'asupercut.cutoff must be <= 192000');
-    assert(level >= levelMin, 'asupercut.level must be >= 0.0');
-    assert(level <= levelMax, 'asupercut.level must be <= 1.0');
+    assert(level >= levelMin, 'asupercut.level must be >= 0');
+    assert(level <= levelMax, 'asupercut.level must be <= 1');
     assert(order >= orderMin, 'asupercut.order must be >= 3');
     assert(order <= orderMax, 'asupercut.order must be <= 20');
     final parts = <String>[];

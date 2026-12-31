@@ -22,8 +22,8 @@ part of '../audio_effects_settings.dart';
 /// This filter accepts the following options:
 ///
 /// Parameters:
-/// - [mix]: Set how much to mix filtered samples into final output. Allowed range is from -1 to 1. Default value is 1. Negative values are special, they set how much to keep filtered noise in the final filter output. Set this option to -1 to hear actual noise removed from input signal. (range -1..1, default 1.0, runtime-tunable)
-/// - [model]: Set train model file to load. This option is always required. (range 0..0, default "", runtime-tunable)
+/// - [mix]: Set how much to mix filtered samples into final output. Allowed range is from -1 to 1. Default value is 1. Negative values are special, they set how much to keep filtered noise in the final filter output. Set this option to -1 to hear actual noise removed from input signal. (range -1..1, default 1, runtime-tunable)
+/// - [model]: Set train model file to load. This option is always required. (runtime-tunable)
 final class ArnndnEffect extends AudioEffect {
   /// Default value for [mix].
   static const double mixDefault = 1.0;

@@ -4,8 +4,9 @@
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
 # Regenerates the typed audio effects API (lib/src/generated) and its tests
-# (test/generated) from the filters compiled into the pinned libmpv and the
-# FFmpeg source they come from. CI runs it and fails on any diff, so the
+# (test/generated) from the options of the filters compiled into the pinned
+# libmpv (ffmpeg_options.json, which ffmpeg_options.sh writes) and FFmpeg's
+# descriptions of them. CI runs it and fails on any diff, so the
 # generated files never drift from this generator.
 #
 #   tool/codegen/regen.sh           the package

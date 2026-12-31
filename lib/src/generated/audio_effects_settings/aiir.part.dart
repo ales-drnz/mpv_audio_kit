@@ -24,17 +24,17 @@ part of '../audio_effects_settings.dart';
 /// Parameters:
 /// - [channel]: set IR channel to display frequency response (range 0..1024, default 0)
 /// - [dry]: set dry gain (range 0..1, default 1)
-/// - [format]: Set coefficients format. (range -2..4, default 1)
-/// - [gains]: Set channels gains. (range 0..0, default "1|1")
+/// - [format]: Set coefficients format. (default zp)
+/// - [gains]: Set channels gains. (default "1|1")
 /// - [mix]: set mix (range 0..1, default 1)
-/// - [normalize]: normalize coefficients (range 0..1, default 1)
-/// - [poles]: Set A/denominator/poles/ladder coefficients. (range 0..0, default "1+0i 1-0i")
-/// - [precision]: set filtering precision (range 0..3, default 0)
-/// - [process]: set kind of processing (range 0..2, default 1)
-/// - [rate]: set video rate (range 0..2147483647, default "25")
-/// - [size]: set video size (range 0..0, default "hd720")
+/// - [normalize]: normalize coefficients (default true)
+/// - [poles]: Set A/denominator/poles/ladder coefficients. (default "1+0i 1-0i")
+/// - [precision]: set filtering precision (default dbl)
+/// - [process]: set kind of processing (default s)
+/// - [rate]: set video rate (default "25")
+/// - [size]: set video size (default "hd720")
 /// - [wet]: set wet gain (range 0..1, default 1)
-/// - [zeros]: Set B/numerator/zeros/reflection coefficients. (range 0..0, default "1+0i 1-0i")
+/// - [zeros]: Set B/numerator/zeros/reflection coefficients. (default "1+0i 1-0i")
 final class AiirEffect extends AudioEffect {
   /// Default value for [channel].
   static const int channelDefault = 0;

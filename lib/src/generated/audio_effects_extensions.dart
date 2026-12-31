@@ -228,14 +228,14 @@ final class CompandPoint {
 }
 
 /// Typed access over the `points` string lavfi's `compand` carries
-/// (space-separated `inDb/outDb` pairs).
+/// (`inDb/outDb` pairs separated by spaces or `|`).
 extension CompandPointsX on CompandEffect {
   /// Decoded transfer-function points, sorted by ascending input.
   List<CompandPoint> get transferPoints {
     final src = points;
     if (src.trim().isEmpty) return const [];
     final out = <CompandPoint>[];
-    for (final pair in src.trim().split(RegExp(r'\s+'))) {
+    for (final pair in src.trim().split(RegExp(r'[\s|]+'))) {
       final xy = pair.split('/');
       if (xy.length != 2) continue;
       final x = double.tryParse(xy[0]);
@@ -495,7 +495,8 @@ extension AfftdnBandNoiseX on AfftdnEffect {
   /// shorter than [kAfftdnBandCount] pad with
   /// [kAfftdnBandNoiseDefault]; longer lists are truncated. The
   /// emitted CSV uses pipe separation (lavfi accepts both space and
-  /// pipe; pipe is unambiguous in mpv's filter-args parser).
+  /// pipe; pipe is unambiguous in mpv's filter-args parser). The copy
+  /// has the `custom` noise type, the only one that reads the levels.
   AfftdnEffect withBandNoiseLevels(List<double> levels) {
     final padded = List<double>.filled(
       kAfftdnBandCount,
@@ -505,6 +506,7 @@ extension AfftdnBandNoiseX on AfftdnEffect {
       padded[i] = levels[i];
     }
     return copyWith(
+      noiseType: AfftdnType.custom,
       bandNoise: padded.map((v) => v.toStringAsFixed(2)).join('|'),
     );
   }
@@ -815,10 +817,10 @@ List<List<double>> _splitChannelsListCsv(String? src) {
 /// of per-channel delays. The Nth entry is the delay applied to the
 /// Nth output channel.
 ///
-/// The lavfi grammar accepts a unit suffix (`ms` for milliseconds,
-/// `s` for seconds, `S` for samples). The typed view here normalises
-/// to **milliseconds**: any suffix is stripped on parse, and the
-/// emitter always writes plain milliseconds. Consumers that need
+/// The lavfi grammar takes milliseconds, whole seconds (`2s`) or samples
+/// (`44100S`). The typed view here is in **milliseconds**, and so is what
+/// it writes. A delay in samples depends on the rate of the source: it
+/// reads as its bare number of samples. Consumers that need
 /// sample-accurate delay should write the raw string via
 /// [AdelayEffect.copyWith] instead.
 extension AdelayChannelsX on AdelayEffect {
@@ -828,9 +830,10 @@ extension AdelayChannelsX on AdelayEffect {
     if (delays.trim().isEmpty) return const [];
     final out = <double>[];
     for (final part in delays.split('|')) {
-      final stripped = part.trim().replaceAll(RegExp(r'[a-zA-Z]'), '');
-      final v = double.tryParse(stripped);
-      if (v != null) out.add(v);
+      final entry = part.trim();
+      final v = double.tryParse(entry.replaceAll(RegExp(r'[a-zA-Z]'), ''));
+      if (v == null) continue;
+      out.add(RegExp(r'^\d+s').hasMatch(entry) ? v * 1000 : v);
     }
     return out;
   }
@@ -1155,8 +1158,8 @@ bool _listEq(List<double> a, List<double> b) {
 List<double> _splitCsv(String src) {
   if (src.trim().isEmpty) return const [];
   final out = <double>[];
-  for (final part in src.split('|')) {
-    final v = double.tryParse(part.trim());
+  for (final part in src.split(RegExp(r'[\s|]+'))) {
+    final v = double.tryParse(part);
     if (v != null) out.add(v);
   }
   return out;

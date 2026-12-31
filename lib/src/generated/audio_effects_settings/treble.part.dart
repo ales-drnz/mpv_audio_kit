@@ -25,16 +25,16 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [blocksize]: set the block size (range 0..32768, default 0)
-/// - [channels]: Specify which channels to filter, by default all available are filtered. (range 0..0, default "all", runtime-tunable)
+/// - [channels]: Specify which channels to filter, by default all available are filtered. (default "all", runtime-tunable)
 /// - [frequency]: Set the filter's central frequency and so can be used to extend or reduce the frequency range to be boosted or cut. The default value is `3000` Hz. (range 0..999999, default 3000, runtime-tunable)
 /// - [gain]: Give the gain at whichever is the lower of ~22 kHz and the Nyquist frequency. Its useful range is about -20 (for a large cut) to +20 (for a large boost). Beware of clipping when using a positive gain. (range -900..900, default 0, runtime-tunable)
 /// - [mix]: How much to use filtered signal in output. Default is 1. Range is between 0 and 1. (range 0..1, default 1, runtime-tunable)
-/// - [normalize]: Normalize biquad coefficients, by default is disabled. Enabling it will normalize magnitude response at DC to 0dB. (range 0..1, default 0, runtime-tunable)
+/// - [normalize]: Normalize biquad coefficients, by default is disabled. Enabling it will normalize magnitude response at DC to 0dB. (default false, runtime-tunable)
 /// - [poles]: Set number of poles. Default is 2. (range 1..2, default 2)
-/// - [precision]: Set precision of filtering. (range -1..3, default -1)
-/// - [transform]: Set transform type of IIR filter. (range 0..6, default DI)
+/// - [precision]: Set precision of filtering. (default auto)
+/// - [transform]: Set transform type of IIR filter. (default di)
 /// - [width]: Determine how steep is the filter's shelf transition. (range 0..99999, default 0.5, runtime-tunable)
-/// - [widthType]: Set method to specify band-width of filter. (range 1..5, default QFACTOR, runtime-tunable)
+/// - [widthType]: Set method to specify band-width of filter. (default q, runtime-tunable)
 final class TrebleEffect extends AudioEffect {
   /// Default value for [blocksize].
   static const int blocksizeDefault = 0;

@@ -22,11 +22,11 @@ part of '../audio_effects_settings.dart';
 /// It accepts the following parameters:
 ///
 /// Parameters:
-/// - [colors]: set channels curves colors (range 0..0, default "red|green|blue|yellow|orange|lime|pink|magenta|brown")
-/// - [fscale]: set frequency scale (range 0..1, default 1)
+/// - [colors]: set channels curves colors (default "red|green|blue|yellow|orange|lime|pink|magenta|brown")
+/// - [fscale]: set frequency scale (default log)
 /// - [mgain]: set max gain (range -900..900, default 60)
-/// - [params]: This option string is in format: "c`chn` f=`cf` w=`w` g=`g` t=`f` | ..." Each equalizer band is separated by '|'. (range 0..0, default "")
-/// - [size]: set video size (range 0..0, default "hd720")
+/// - [params]: This option string is in format: "c`chn` f=`cf` w=`w` g=`g` t=`f` | ..." Each equalizer band is separated by '|'.
+/// - [size]: set video size (default "hd720")
 final class AnequalizerEffect extends AudioEffect {
   /// Default value for [mgain].
   static const double mgainDefault = 60.0;

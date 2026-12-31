@@ -26,16 +26,16 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [channels]: Specify which channels to filter, by default all available channels are filtered. (range 0..0, default "all", runtime-tunable)
-/// - [compression]: Set the maximum compression factor. Allowed range is from 1.0 to 50.0. Default value is 2.0. This option controls maximum local half-cycle of samples compression. This option is used only if @option{threshold} option is set to value greater than 0.0, then in such cases when local peak is lower or same as value set by @option{threshold} all samples belonging to that peak's half-cycle will be compressed by current compression factor. (range 1.0..50.0, default 2.0, runtime-tunable)
-/// - [expansion]: Set the maximum expansion factor. Allowed range is from 1.0 to 50.0. Default value is 2.0. This option controls maximum local half-cycle of samples expansion. The maximum expansion would be such that local peak value reaches target peak value but never to surpass it and that ratio between new and previous peak value does not surpass this option value. (range 1.0..50.0, default 2.0, runtime-tunable)
-/// - [fall]: Set the compression raising amount per each half-cycle of samples. Default value is 0.001. Allowed range is from 0.0 to 1.0. This controls how fast compression factor is raised per each new half-cycle until it reaches @option{compression} value. (range 0.0..1.0, default 0.001, runtime-tunable)
-/// - [invert]: Enable inverted filtering, by default is disabled. This inverts interpretation of @option{threshold} option. When enabled any half-cycle of samples with their local peak value below or same as @option{threshold} option will be expanded otherwise it will be compressed. (range 0..1, default 0, runtime-tunable)
-/// - [link]: Link channels when calculating gain applied to each filtered channel sample, by default is disabled. When disabled each filtered channel gain calculation is independent, otherwise when this option is enabled the minimum of all possible gains for each filtered channel is used. (range 0..1, default 0, runtime-tunable)
-/// - [peak]: Set the expansion target peak value. This specifies the highest allowed absolute amplitude level for the normalized audio input. Default value is 0.95. Allowed range is from 0.0 to 1.0. (range 0.0..1.0, default 0.95, runtime-tunable)
-/// - [raise]: Set the expansion raising amount per each half-cycle of samples. Default value is 0.001. Allowed range is from 0.0 to 1.0. This controls how fast expansion factor is raised per each new half-cycle until it reaches @option{expansion} value. Setting this options too high may lead to distortions. (range 0.0..1.0, default 0.001, runtime-tunable)
-/// - [rms]: Set the expansion target RMS value. This specifies the highest allowed RMS level for the normalized audio input. Default value is 0.0, thus disabled. Allowed range is from 0.0 to 1.0. (range 0.0..1.0, default 0.0, runtime-tunable)
-/// - [threshold]: Set the threshold value. Default value is 0.0. Allowed range is from 0.0 to 1.0. This option specifies which half-cycles of samples will be compressed and which will be expanded. Any half-cycle samples with their local peak value below or same as this option value will be compressed by current compression factor, otherwise, if greater than threshold value they will be expanded with expansion factor so that it could reach peak target value but never surpass it. (range 0.0..1.0, default 0, runtime-tunable)
+/// - [channels]: Specify which channels to filter, by default all available channels are filtered. (default "all", runtime-tunable)
+/// - [compression]: Set the maximum compression factor. Allowed range is from 1.0 to 50.0. Default value is 2.0. This option controls maximum local half-cycle of samples compression. This option is used only if `threshold` option is set to value greater than 0.0, then in such cases when local peak is lower or same as value set by `threshold` all samples belonging to that peak's half-cycle will be compressed by current compression factor. (range 1..50, default 2, runtime-tunable)
+/// - [expansion]: Set the maximum expansion factor. Allowed range is from 1.0 to 50.0. Default value is 2.0. This option controls maximum local half-cycle of samples expansion. The maximum expansion would be such that local peak value reaches target peak value but never to surpass it and that ratio between new and previous peak value does not surpass this option value. (range 1..50, default 2, runtime-tunable)
+/// - [fall]: Set the compression raising amount per each half-cycle of samples. Default value is 0.001. Allowed range is from 0.0 to 1.0. This controls how fast compression factor is raised per each new half-cycle until it reaches `compression` value. (range 0..1, default 0.001, runtime-tunable)
+/// - [invert]: Enable inverted filtering, by default is disabled. This inverts interpretation of `threshold` option. When enabled any half-cycle of samples with their local peak value below or same as `threshold` option will be expanded otherwise it will be compressed. (default false, runtime-tunable)
+/// - [link]: Link channels when calculating gain applied to each filtered channel sample, by default is disabled. When disabled each filtered channel gain calculation is independent, otherwise when this option is enabled the minimum of all possible gains for each filtered channel is used. (default false, runtime-tunable)
+/// - [peak]: Set the expansion target peak value. This specifies the highest allowed absolute amplitude level for the normalized audio input. Default value is 0.95. Allowed range is from 0.0 to 1.0. (range 0..1, default 0.95, runtime-tunable)
+/// - [raise]: Set the expansion raising amount per each half-cycle of samples. Default value is 0.001. Allowed range is from 0.0 to 1.0. This controls how fast expansion factor is raised per each new half-cycle until it reaches `expansion` value. Setting this options too high may lead to distortions. (range 0..1, default 0.001, runtime-tunable)
+/// - [rms]: Set the expansion target RMS value. This specifies the highest allowed RMS level for the normalized audio input. Default value is 0.0, thus disabled. Allowed range is from 0.0 to 1.0. (range 0..1, default 0, runtime-tunable)
+/// - [threshold]: Set the threshold value. Default value is 0.0. Allowed range is from 0.0 to 1.0. This option specifies which half-cycles of samples will be compressed and which will be expanded. Any half-cycle samples with their local peak value below or same as this option value will be compressed by current compression factor, otherwise, if greater than threshold value they will be expanded with expansion factor so that it could reach peak target value but never surpass it. (range 0..1, default 0, runtime-tunable)
 final class SpeechnormEffect extends AudioEffect {
   /// Default value for [compression].
   static const double compressionDefault = 2.0;
@@ -226,24 +226,24 @@ final class SpeechnormEffect extends AudioEffect {
   String toFilterString() {
     assert(
       compression >= compressionMin,
-      'speechnorm.compression must be >= 1.0',
+      'speechnorm.compression must be >= 1',
     );
     assert(
       compression <= compressionMax,
-      'speechnorm.compression must be <= 50.0',
+      'speechnorm.compression must be <= 50',
     );
-    assert(expansion >= expansionMin, 'speechnorm.expansion must be >= 1.0');
-    assert(expansion <= expansionMax, 'speechnorm.expansion must be <= 50.0');
-    assert(fall >= fallMin, 'speechnorm.fall must be >= 0.0');
-    assert(fall <= fallMax, 'speechnorm.fall must be <= 1.0');
-    assert(peak >= peakMin, 'speechnorm.peak must be >= 0.0');
-    assert(peak <= peakMax, 'speechnorm.peak must be <= 1.0');
-    assert(raise >= raiseMin, 'speechnorm.raise must be >= 0.0');
-    assert(raise <= raiseMax, 'speechnorm.raise must be <= 1.0');
-    assert(rms >= rmsMin, 'speechnorm.rms must be >= 0.0');
-    assert(rms <= rmsMax, 'speechnorm.rms must be <= 1.0');
-    assert(threshold >= thresholdMin, 'speechnorm.threshold must be >= 0.0');
-    assert(threshold <= thresholdMax, 'speechnorm.threshold must be <= 1.0');
+    assert(expansion >= expansionMin, 'speechnorm.expansion must be >= 1');
+    assert(expansion <= expansionMax, 'speechnorm.expansion must be <= 50');
+    assert(fall >= fallMin, 'speechnorm.fall must be >= 0');
+    assert(fall <= fallMax, 'speechnorm.fall must be <= 1');
+    assert(peak >= peakMin, 'speechnorm.peak must be >= 0');
+    assert(peak <= peakMax, 'speechnorm.peak must be <= 1');
+    assert(raise >= raiseMin, 'speechnorm.raise must be >= 0');
+    assert(raise <= raiseMax, 'speechnorm.raise must be <= 1');
+    assert(rms >= rmsMin, 'speechnorm.rms must be >= 0');
+    assert(rms <= rmsMax, 'speechnorm.rms must be <= 1');
+    assert(threshold >= thresholdMin, 'speechnorm.threshold must be >= 0');
+    assert(threshold <= thresholdMax, 'speechnorm.threshold must be <= 1');
     final parts = <String>[];
     if (channels != 'all') parts.add('channels=' + _wireString(channels));
     if (compression != 2.0)

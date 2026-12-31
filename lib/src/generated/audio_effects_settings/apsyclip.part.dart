@@ -23,12 +23,12 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [adaptive]: Set strength of adaptive distortion applied. Default value is 0.5. Allowed range is from 0 to 1. (range 0..1, default 0.5, runtime-tunable)
-/// - [clip]: Set the clipping start value. Default value is 0dBFS or 1. (range .015625..1, default 1, runtime-tunable)
-/// - [diff]: Output only difference samples, useful to hear introduced distortions. By default is disabled. (range 0..1, default 0, runtime-tunable)
+/// - [clip]: Set the clipping start value. Default value is 0dBFS or 1. (range 0.015625..1, default 1, runtime-tunable)
+/// - [diff]: Output only difference samples, useful to hear introduced distortions. By default is disabled. (default false, runtime-tunable)
 /// - [iterations]: Set number of iterations of psychoacoustic clipper. Allowed range is from 1 to 20. Default value is 10. (range 1..20, default 10, runtime-tunable)
-/// - [level]: Auto level output signal. Default is disabled. This normalizes audio back to 0dBFS if enabled. (range 0..1, default 0, runtime-tunable)
-/// - [levelIn]: Set input gain. By default it is 1. Range is \[0.015625 - 64\]. (range .015625..64, default 1, runtime-tunable)
-/// - [levelOut]: Set output gain. By default it is 1. Range is \[0.015625 - 64\]. (range .015625..64, default 1, runtime-tunable)
+/// - [level]: Auto level output signal. Default is disabled. This normalizes audio back to 0dBFS if enabled. (default false, runtime-tunable)
+/// - [levelIn]: Set input gain. By default it is 1. Range is \[0.015625 - 64\]. (range 0.015625..64, default 1, runtime-tunable)
+/// - [levelOut]: Set output gain. By default it is 1. Range is \[0.015625 - 64\]. (range 0.015625..64, default 1, runtime-tunable)
 final class ApsyclipEffect extends AudioEffect {
   /// Default value for [adaptive].
   static const double adaptiveDefault = 0.5;
@@ -43,7 +43,7 @@ final class ApsyclipEffect extends AudioEffect {
   static const double clipDefault = 1.0;
 
   /// Minimum value for [clip].
-  static const double clipMin = .015625;
+  static const double clipMin = 0.015625;
 
   /// Maximum value for [clip].
   static const double clipMax = 1.0;
@@ -61,7 +61,7 @@ final class ApsyclipEffect extends AudioEffect {
   static const double levelInDefault = 1.0;
 
   /// Minimum value for [levelIn].
-  static const double levelInMin = .015625;
+  static const double levelInMin = 0.015625;
 
   /// Maximum value for [levelIn].
   static const double levelInMax = 64.0;
@@ -70,7 +70,7 @@ final class ApsyclipEffect extends AudioEffect {
   static const double levelOutDefault = 1.0;
 
   /// Minimum value for [levelOut].
-  static const double levelOutMin = .015625;
+  static const double levelOutMin = 0.015625;
 
   /// Maximum value for [levelOut].
   static const double levelOutMax = 64.0;
@@ -177,13 +177,13 @@ final class ApsyclipEffect extends AudioEffect {
   String toFilterString() {
     assert(adaptive >= adaptiveMin, 'apsyclip.adaptive must be >= 0');
     assert(adaptive <= adaptiveMax, 'apsyclip.adaptive must be <= 1');
-    assert(clip >= clipMin, 'apsyclip.clip must be >= .015625');
+    assert(clip >= clipMin, 'apsyclip.clip must be >= 0.015625');
     assert(clip <= clipMax, 'apsyclip.clip must be <= 1');
     assert(iterations >= iterationsMin, 'apsyclip.iterations must be >= 1');
     assert(iterations <= iterationsMax, 'apsyclip.iterations must be <= 20');
-    assert(levelIn >= levelInMin, 'apsyclip.level_in must be >= .015625');
+    assert(levelIn >= levelInMin, 'apsyclip.level_in must be >= 0.015625');
     assert(levelIn <= levelInMax, 'apsyclip.level_in must be <= 64');
-    assert(levelOut >= levelOutMin, 'apsyclip.level_out must be >= .015625');
+    assert(levelOut >= levelOutMin, 'apsyclip.level_out must be >= 0.015625');
     assert(levelOut <= levelOutMax, 'apsyclip.level_out must be <= 64');
     final parts = <String>[];
     if (adaptive != 0.5) parts.add('adaptive=' + _wireDouble(adaptive));

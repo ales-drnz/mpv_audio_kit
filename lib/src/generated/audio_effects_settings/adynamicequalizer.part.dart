@@ -23,19 +23,19 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [attack]: Set the amount of milliseconds the signal from detection has to rise above the detection threshold before equalization starts. Default is 20. Allowed range is between 1 and 2000. (range 0.01..2000, default 20, runtime-tunable)
-/// - [auto]: set auto threshold (range 1..4, default DET_OFF, runtime-tunable)
+/// - [auto]: set auto threshold (default off, runtime-tunable)
 /// - [dfrequency]: Set the detection frequency in Hz used for detection filter used to trigger equalization. Default value is 1000 Hz. Allowed range is between 2 and 1000000 Hz. (range 2..1000000, default 1000, runtime-tunable)
-/// - [dftype]: set detection filter type (range 0..3, default 0, runtime-tunable)
+/// - [dftype]: set detection filter type (default bandpass, runtime-tunable)
 /// - [dqfactor]: Set the detection resonance factor for detection filter used to trigger equalization. Default value is 1. Allowed range is from 0.001 to 1000. (range 0.001..1000, default 1, runtime-tunable)
 /// - [makeup]: Set the makeup offset by which the equalization gain is raised. Default is 0. Allowed range is between 0 and 100. (range 0..1000, default 0, runtime-tunable)
-/// - [mode]: Set the mode of filter operation, can be one of the following: (range -1..3, default 0, runtime-tunable)
-/// - [precision]: set processing precision (range 0..2, default 0)
+/// - [mode]: Set the mode of filter operation, can be one of the following: (default cutbelow, runtime-tunable)
+/// - [precision]: set processing precision (default auto)
 /// - [range]: Set the max allowed cut/boost amount. Default is 50. Allowed range is from 1 to 200. (range 1..2000, default 50, runtime-tunable)
 /// - [ratio]: Set the ratio by which the equalization gain is raised. Default is 1. Allowed range is between 0 and 30. (range 0..30, default 1, runtime-tunable)
 /// - [release]: Set the amount of milliseconds the signal from detection has to fall below the detection threshold before equalization ends. Default is 200. Allowed range is between 1 and 2000. (range 0.01..2000, default 200, runtime-tunable)
 /// - [tfrequency]: Set the target frequency of equalization filter. Default value is 1000 Hz. Allowed range is between 2 and 1000000 Hz. (range 2..1000000, default 1000, runtime-tunable)
-/// - [tftype]: set target filter type (range 0..2, default 0, runtime-tunable)
-/// - [threshold]: Set the detection threshold used to trigger equalization. Threshold detection is using detection filter. Default value is 0. Allowed range is from 0 to 100. (range 0..100, default 0, runtime-tunable)
+/// - [tftype]: set target filter type (default bell, runtime-tunable)
+/// - [threshold]: Set the detection threshold used to trigger equalization. Threshold detection is using detection filter. Default value is 0. Allowed range is from 0 to 100. (range 0..100, default 0)
 /// - [tqfactor]: Set the target resonance factor for target equalization filter. Default value is 1. Allowed range is from 0.001 to 1000. (range 0.001..1000, default 1, runtime-tunable)
 final class AdynamicequalizerEffect extends AudioEffect {
   /// Default value for [attack].
@@ -189,7 +189,7 @@ final class AdynamicequalizerEffect extends AudioEffect {
     this.dftype = AdynamicequalizerDftype.bandpass,
     this.dqfactor = 1.0,
     this.makeup = 0.0,
-    this.mode = AdynamicequalizerMode.listen,
+    this.mode = AdynamicequalizerMode.cutbelow,
     this.precision = AdynamicequalizerPrecision.auto,
     this.range = 50.0,
     this.ratio = 1.0,
@@ -351,7 +351,7 @@ final class AdynamicequalizerEffect extends AudioEffect {
       parts.add('dftype=' + dftype.mpvValue);
     if (dqfactor != 1.0) parts.add('dqfactor=' + _wireDouble(dqfactor));
     if (makeup != 0.0) parts.add('makeup=' + _wireDouble(makeup));
-    if (mode != AdynamicequalizerMode.listen)
+    if (mode != AdynamicequalizerMode.cutbelow)
       parts.add('mode=' + mode.mpvValue);
     if (precision != AdynamicequalizerPrecision.auto)
       parts.add('precision=' + precision.mpvValue);
@@ -412,9 +412,7 @@ final class AdynamicequalizerEffect extends AudioEffect {
     if (tftype != prev.tftype) {
       out.add(('tftype', tftype.mpvValue));
     }
-    if (threshold != prev.threshold) {
-      out.add(('threshold', _wireDouble(threshold)));
-    }
+    if (threshold != prev.threshold) return null;
     if (tqfactor != prev.tqfactor) {
       out.add(('tqfactor', _wireDouble(tqfactor)));
     }

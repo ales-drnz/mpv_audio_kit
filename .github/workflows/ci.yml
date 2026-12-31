@@ -179,7 +179,7 @@ jobs:
         run: |
           pipx run ruff==0.14.3 check tool/codegen
           cd tool/codegen && python3 -m unittest discover -s tests -t .
-      # The FFmpeg tarball the generator parses comes from the cache, not
+      # The FFmpeg tarball the generator reads comes from the cache, not
       # from ffmpeg.org on every run: fetch_ffmpeg_src.sh keeps it and checks
       # its SHA-256 either way.
       - name: FFmpeg version of the codegen
@@ -191,6 +191,11 @@ jobs:
         with:
           path: tool/codegen/.ffmpeg-src/ffmpeg-${{ steps.ffmpeg.outputs.version }}.tar.gz
           key: codegen-ffmpeg-${{ steps.ffmpeg.outputs.version }}
+      # The options the generator reads must be the ones of a libavfilter
+      # built from that tarball.
+      - name: Codegen options
+        if: matrix.flutter == 'stable'
+        run: tool/codegen/ffmpeg_options.sh --check
       # The generated effects API must be exactly what tool/codegen emits.
       # git status, not git diff: a file the generator adds is untracked.
       - name: Codegen drift

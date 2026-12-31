@@ -23,9 +23,9 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [centerf]: Set center frequency in Hertz. Allowed range is 2 to 999999. Default value is 1000. (range 2..999999, default 1000, runtime-tunable)
-/// - [level]: Set input gain level. Allowed range is from 0 to 2. Default value is 1. (range 0.0..2.0, default 1., runtime-tunable)
+/// - [level]: Set input gain level. Allowed range is from 0 to 2. Default value is 1. (range 0..2, default 1, runtime-tunable)
 /// - [order]: Set filter order. Available values are from 4 to 20. Default value is 4. (range 4..20, default 4, runtime-tunable)
-/// - [qfactor]: Set Q-factor. Allowed range is from 0.01 to 100. Default value is 1. (range 0.01..100.0, default 1., runtime-tunable)
+/// - [qfactor]: Set Q-factor. Allowed range is from 0.01 to 100. Default value is 1. (range 0.01..100, default 1, runtime-tunable)
 final class AsuperstopEffect extends AudioEffect {
   /// Default value for [centerf].
   static const double centerfDefault = 1000.0;
@@ -135,12 +135,12 @@ final class AsuperstopEffect extends AudioEffect {
   String toFilterString() {
     assert(centerf >= centerfMin, 'asuperstop.centerf must be >= 2');
     assert(centerf <= centerfMax, 'asuperstop.centerf must be <= 999999');
-    assert(level >= levelMin, 'asuperstop.level must be >= 0.0');
-    assert(level <= levelMax, 'asuperstop.level must be <= 2.0');
+    assert(level >= levelMin, 'asuperstop.level must be >= 0');
+    assert(level <= levelMax, 'asuperstop.level must be <= 2');
     assert(order >= orderMin, 'asuperstop.order must be >= 4');
     assert(order <= orderMax, 'asuperstop.order must be <= 20');
     assert(qfactor >= qfactorMin, 'asuperstop.qfactor must be >= 0.01');
-    assert(qfactor <= qfactorMax, 'asuperstop.qfactor must be <= 100.0');
+    assert(qfactor <= qfactorMax, 'asuperstop.qfactor must be <= 100');
     final parts = <String>[];
     if (centerf != 1000.0) parts.add('centerf=' + _wireDouble(centerf));
     if (level != 1.0) parts.add('level=' + _wireDouble(level));

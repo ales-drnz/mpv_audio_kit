@@ -34,7 +34,7 @@ part of '../audio_effects_settings.dart';
 /// - [freq]: Set the lower frequency limit of producing harmonics in Hz. Allowed range is from 2000 to 12000 Hz. Default is 7500 Hz. (range 2000..12000, default 7500, runtime-tunable)
 /// - [levelIn]: Set input level prior processing of signal. Allowed range is from 0 to 64. Default value is 1. (range 0..64, default 1, runtime-tunable)
 /// - [levelOut]: Set output level after processing of signal. Allowed range is from 0 to 64. Default value is 1. (range 0..64, default 1, runtime-tunable)
-/// - [listen]: Mute the original signal and output only added harmonics. By default is disabled. (range 0..1, default 0, runtime-tunable)
+/// - [listen]: Mute the original signal and output only added harmonics. By default is disabled. (default false, runtime-tunable)
 final class AexciterEffect extends AudioEffect {
   /// Default value for [amount].
   static const double amountDefault = 1.0;

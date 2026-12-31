@@ -31,15 +31,15 @@ part of '../audio_effects_settings.dart';
 /// It accepts the following parameters:
 ///
 /// Parameters:
-/// - [decays]: Set decays. (range 0..0, default "")
-/// - [delays]: Set delays. A typical delay is around 40ms to 60ms. (range 0..0, default "")
-/// - [depths]: Set depths. (range 0..0, default "")
-/// - [inGain]: Set input gain. Default is 0.4. (range 0..1, default .4)
-/// - [outGain]: Set output gain. Default is 0.4. (range 0..1, default .4)
-/// - [speeds]: Set speeds. (range 0..0, default "")
+/// - [decays]: Set decays.
+/// - [delays]: Set delays. A typical delay is around 40ms to 60ms.
+/// - [depths]: Set depths.
+/// - [inGain]: Set input gain. Default is 0.4. (range 0..1, default 0.4)
+/// - [outGain]: Set output gain. Default is 0.4. (range 0..1, default 0.4)
+/// - [speeds]: Set speeds.
 final class ChorusEffect extends AudioEffect {
   /// Default value for [inGain].
-  static const double inGainDefault = .4;
+  static const double inGainDefault = 0.4;
 
   /// Minimum value for [inGain].
   static const double inGainMin = 0.0;
@@ -48,7 +48,7 @@ final class ChorusEffect extends AudioEffect {
   static const double inGainMax = 1.0;
 
   /// Default value for [outGain].
-  static const double outGainDefault = .4;
+  static const double outGainDefault = 0.4;
 
   /// Minimum value for [outGain].
   static const double outGainMin = 0.0;
@@ -87,8 +87,8 @@ final class ChorusEffect extends AudioEffect {
     required this.decays,
     required this.delays,
     required this.depths,
-    this.inGain = .4,
-    this.outGain = .4,
+    this.inGain = 0.4,
+    this.outGain = 0.4,
     required this.speeds,
   });
 
@@ -149,8 +149,8 @@ final class ChorusEffect extends AudioEffect {
     parts.add('decays=' + _wireString(decays));
     parts.add('delays=' + _wireString(delays));
     parts.add('depths=' + _wireString(depths));
-    if (inGain != .4) parts.add('in_gain=' + _wireDouble(inGain));
-    if (outGain != .4) parts.add('out_gain=' + _wireDouble(outGain));
+    if (inGain != 0.4) parts.add('in_gain=' + _wireDouble(inGain));
+    if (outGain != 0.4) parts.add('out_gain=' + _wireDouble(outGain));
     parts.add('speeds=' + _wireString(speeds));
     return parts.isEmpty ? 'lavfi-chorus' : 'lavfi-chorus=' + parts.join(':');
   }

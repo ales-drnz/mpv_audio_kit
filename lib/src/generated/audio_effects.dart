@@ -1995,19 +1995,19 @@ enum HaasSource {
 
 /// Values for the `analyze_mode` option of the `hdcd` audio filter.
 enum HdcdAnalyzeMode {
-  /// The `off` option value.
+  /// disabled
   off,
 
-  /// The `lle` option value.
+  /// gain adjustment level at each sample
   lle,
 
-  /// The `pe` option value.
+  /// samples where peak extend occurs
   pe,
 
-  /// The `cdt` option value.
+  /// samples where the code detect timer is active
   cdt,
 
-  /// The `tgm` option value.
+  /// samples where the target gain does not match between channels
   tgm;
 
   /// Wire-side string consumed by mpv.

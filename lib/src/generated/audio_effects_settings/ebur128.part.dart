@@ -44,15 +44,15 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [dualmono]: treat mono input files as dual-mono (range 0..1, default 0)
-/// - [framelog]: Force the frame logging level.  Available values are: (range -2147483648..2147483647, default -1)
-/// - [gauge]: set gauge display type (range 0..1, default 0)
-/// - [metadata]: Set metadata injection. If set to `1`, the audio input will be segmented into 100ms output frames, each of them containing various loudness information in metadata.  All the metadata keys are prefixed with `lavfi.r128.`.  Default is `0`. (range 0..1, default 0)
+/// - [dualmono]: treat mono input files as dual-mono (default false)
+/// - [framelog]: Force the frame logging level.  Available values are:
+/// - [gauge]: set gauge display type (default momentary)
+/// - [metadata]: Set metadata injection. If set to `1`, the audio input will be segmented into 100ms output frames, each of them containing various loudness information in metadata.  All the metadata keys are prefixed with `lavfi.r128.`.  Default is `0`. (default false)
 /// - [meter]: Set the EBU scale meter. Default is `9`. Common values are `9` and `18`, respectively for EBU scale meter +9 and EBU scale meter +18. Any other integer value between this range is allowed. (range 9..18, default 9)
-/// - [panlaw]: set a specific pan law for dual-mono files (range -10.0..0.0, default -3.01029995663978)
-/// - [peak]: set peak mode (range 0..2147483647, default PEAK_MODE_NONE)
-/// - [scale]: sets display method for the stats (range 0..1, default 0)
-/// - [size]: Set the video size. This option is for video only. For the syntax of this option, check the video size syntax. Default and minimum resolution is `640x480`. (range 0..0, default "640x480")
+/// - [panlaw]: set a specific pan law for dual-mono files (range -10..0, default -3.01029995663978)
+/// - [peak]: set peak mode
+/// - [scale]: sets display method for the stats (default absolute)
+/// - [size]: Set the video size. This option is for video only. For the syntax of this option, check the video size syntax. Default and minimum resolution is `640x480`. (default "640x480")
 /// - [target]: set a specific target level in LUFS (-23 to 0) (range -23..0, default -23)
 final class Ebur128Effect extends AudioEffect {
   /// Default value for [meter].
@@ -210,8 +210,8 @@ final class Ebur128Effect extends AudioEffect {
   String toFilterString() {
     assert(meter >= meterMin, 'ebur128.meter must be >= 9');
     assert(meter <= meterMax, 'ebur128.meter must be <= 18');
-    assert(panlaw >= panlawMin, 'ebur128.panlaw must be >= -10.0');
-    assert(panlaw <= panlawMax, 'ebur128.panlaw must be <= 0.0');
+    assert(panlaw >= panlawMin, 'ebur128.panlaw must be >= -10');
+    assert(panlaw <= panlawMax, 'ebur128.panlaw must be <= 0');
     assert(target >= targetMin, 'ebur128.target must be >= -23');
     assert(target <= targetMax, 'ebur128.target must be <= 0');
     final parts = <String>[];

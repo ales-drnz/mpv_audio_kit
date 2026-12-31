@@ -25,21 +25,21 @@ part of '../audio_effects_settings.dart';
 /// A description of the accepted parameters follows.
 ///
 /// Parameters:
-/// - [decay]: Set decay. Default is 0.4. (range 0...99, default .4)
-/// - [delay]: Set delay in milliseconds. Default is 3.0. (range 0.1..5, default 3.)
-/// - [inGain]: Set input gain. Default is 0.4. (range 0..1, default .4)
-/// - [outGain]: Set output gain. Default is 0.74 (range 0..1e9, default .74)
-/// - [speed]: Set modulation speed in Hz. Default is 0.5. (range .1..2, default .5)
-/// - [type]: Set modulation type. Default is triangular.  It accepts the following values: (default WAVE_TRI)
+/// - [decay]: Set decay. Default is 0.4. (range 0..0.99, default 0.4)
+/// - [delay]: Set delay in milliseconds. Default is 3.0. (range 0.1..5, default 3)
+/// - [inGain]: Set input gain. Default is 0.4. (range 0..1, default 0.4)
+/// - [outGain]: Set output gain. Default is 0.74 (range 0..1000000000, default 0.74)
+/// - [speed]: Set modulation speed in Hz. Default is 0.5. (range 0.1..2, default 0.5)
+/// - [type]: Set modulation type. Default is triangular.  It accepts the following values: (default triangular)
 final class AphaserEffect extends AudioEffect {
   /// Default value for [decay].
-  static const double decayDefault = .4;
+  static const double decayDefault = 0.4;
 
   /// Minimum value for [decay].
   static const double decayMin = 0.0;
 
   /// Maximum value for [decay].
-  static const double decayMax = .99;
+  static const double decayMax = 0.99;
 
   /// Default value for [delay].
   static const double delayDefault = 3.0;
@@ -51,7 +51,7 @@ final class AphaserEffect extends AudioEffect {
   static const double delayMax = 5.0;
 
   /// Default value for [inGain].
-  static const double inGainDefault = .4;
+  static const double inGainDefault = 0.4;
 
   /// Minimum value for [inGain].
   static const double inGainMin = 0.0;
@@ -60,19 +60,19 @@ final class AphaserEffect extends AudioEffect {
   static const double inGainMax = 1.0;
 
   /// Default value for [outGain].
-  static const double outGainDefault = .74;
+  static const double outGainDefault = 0.74;
 
   /// Minimum value for [outGain].
   static const double outGainMin = 0.0;
 
   /// Maximum value for [outGain].
-  static const double outGainMax = 1e9;
+  static const double outGainMax = 1000000000.0;
 
   /// Default value for [speed].
-  static const double speedDefault = .5;
+  static const double speedDefault = 0.5;
 
   /// Minimum value for [speed].
-  static const double speedMin = .1;
+  static const double speedMin = 0.1;
 
   /// Maximum value for [speed].
   static const double speedMax = 2.0;
@@ -105,11 +105,11 @@ final class AphaserEffect extends AudioEffect {
   /// Each parameter defaults to its ffmpeg default.
   const AphaserEffect({
     this.enabled = true,
-    this.decay = .4,
+    this.decay = 0.4,
     this.delay = 3.0,
-    this.inGain = .4,
-    this.outGain = .74,
-    this.speed = .5,
+    this.inGain = 0.4,
+    this.outGain = 0.74,
+    this.speed = 0.5,
     this.type = AphaserType.triangular,
   });
 
@@ -163,21 +163,21 @@ final class AphaserEffect extends AudioEffect {
   @override
   String toFilterString() {
     assert(decay >= decayMin, 'aphaser.decay must be >= 0');
-    assert(decay <= decayMax, 'aphaser.decay must be <= .99');
+    assert(decay <= decayMax, 'aphaser.decay must be <= 0.99');
     assert(delay >= delayMin, 'aphaser.delay must be >= 0.1');
     assert(delay <= delayMax, 'aphaser.delay must be <= 5');
     assert(inGain >= inGainMin, 'aphaser.in_gain must be >= 0');
     assert(inGain <= inGainMax, 'aphaser.in_gain must be <= 1');
     assert(outGain >= outGainMin, 'aphaser.out_gain must be >= 0');
-    assert(outGain <= outGainMax, 'aphaser.out_gain must be <= 1e9');
-    assert(speed >= speedMin, 'aphaser.speed must be >= .1');
+    assert(outGain <= outGainMax, 'aphaser.out_gain must be <= 1000000000');
+    assert(speed >= speedMin, 'aphaser.speed must be >= 0.1');
     assert(speed <= speedMax, 'aphaser.speed must be <= 2');
     final parts = <String>[];
-    if (decay != .4) parts.add('decay=' + _wireDouble(decay));
+    if (decay != 0.4) parts.add('decay=' + _wireDouble(decay));
     if (delay != 3.0) parts.add('delay=' + _wireDouble(delay));
-    if (inGain != .4) parts.add('in_gain=' + _wireDouble(inGain));
-    if (outGain != .74) parts.add('out_gain=' + _wireDouble(outGain));
-    if (speed != .5) parts.add('speed=' + _wireDouble(speed));
+    if (inGain != 0.4) parts.add('in_gain=' + _wireDouble(inGain));
+    if (outGain != 0.74) parts.add('out_gain=' + _wireDouble(outGain));
+    if (speed != 0.5) parts.add('speed=' + _wireDouble(speed));
     if (type != AphaserType.triangular) parts.add('type=' + type.mpvValue);
     return parts.isEmpty ? 'lavfi-aphaser' : 'lavfi-aphaser=' + parts.join(':');
   }

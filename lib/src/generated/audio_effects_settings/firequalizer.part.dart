@@ -22,19 +22,19 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following option:
 ///
 /// Parameters:
-/// - [accuracy]: Set filter accuracy in Hz. Lower value means more accurate. Default is `5`. (range 3..1e10, default 5.0)
-/// - [delay]: Set filter delay in seconds. Higher value means more accurate. Default is `0.01`. (range 0.0..1e10, default 0.01)
-/// - [dumpfile]: Set file for dumping, suitable for gnuplot. (range 0..0, default "")
-/// - [dumpscale]: Set scale for dumpfile. Acceptable values are same with scale option. Default is linlog. (range 0..3, default SCALE_LINLOG)
-/// - [fft2]: Enable 2-channel convolution using complex FFT. This improves speed significantly. Default is disabled. (range 0..1, default 0)
-/// - [fixed]: If enabled, use fixed number of audio samples. This improves speed when filtering with large delay. Default is disabled. (range 0..1, default 0)
-/// - [gain]: Set gain curve equation (in dB). The expression can contain variables: (range 0..0, default "gain_interpolate(f)", runtime-tunable)
-/// - [gainEntry]: Set gain entry for gain_interpolate function. The expression can contain functions: (range 0..0, default "", runtime-tunable)
-/// - [minPhase]: Enable minimum phase impulse response. Default is disabled. (range 0..1, default 0)
-/// - [multi]: Enable multichannels evaluation on gain. Default is disabled. (range 0..1, default 0)
-/// - [scale]: Set scale used by gain. Acceptable values are: (range 0..3, default SCALE_LINLOG)
-/// - [wfunc]: Set window function. Acceptable values are: (range 0..9, default WFUNC_HANN)
-/// - [zeroPhase]: Enable zero phase mode by subtracting timestamp to compensate delay. Default is disabled. (range 0..1, default 0)
+/// - [accuracy]: Set filter accuracy in Hz. Lower value means more accurate. Default is `5`. (range 3..10000000000, default 5)
+/// - [delay]: Set filter delay in seconds. Higher value means more accurate. Default is `0.01`. (range 0..10000000000, default 0.01)
+/// - [dumpfile]: Set file for dumping, suitable for gnuplot.
+/// - [dumpscale]: Set scale for dumpfile. Acceptable values are same with scale option. Default is linlog. (default linlog)
+/// - [fft2]: Enable 2-channel convolution using complex FFT. This improves speed significantly. Default is disabled. (default false)
+/// - [fixed]: If enabled, use fixed number of audio samples. This improves speed when filtering with large delay. Default is disabled. (default false)
+/// - [gain]: Set gain curve equation (in dB). The expression can contain variables: (default "gain_interpolate(f)", runtime-tunable)
+/// - [gainEntry]: Set gain entry for gain_interpolate function. The expression can contain functions: (runtime-tunable)
+/// - [minPhase]: Enable minimum phase impulse response. Default is disabled. (default false)
+/// - [multi]: Enable multichannels evaluation on gain. Default is disabled. (default false)
+/// - [scale]: Set scale used by gain. Acceptable values are: (default linlog)
+/// - [wfunc]: Set window function. Acceptable values are: (default hann)
+/// - [zeroPhase]: Enable zero phase mode by subtracting timestamp to compensate delay. Default is disabled. (default false)
 final class FirequalizerEffect extends AudioEffect {
   /// Default value for [accuracy].
   static const double accuracyDefault = 5.0;
@@ -43,7 +43,7 @@ final class FirequalizerEffect extends AudioEffect {
   static const double accuracyMin = 3.0;
 
   /// Maximum value for [accuracy].
-  static const double accuracyMax = 1e10;
+  static const double accuracyMax = 10000000000.0;
 
   /// Default value for [delay].
   static const double delayDefault = 0.01;
@@ -52,7 +52,7 @@ final class FirequalizerEffect extends AudioEffect {
   static const double delayMin = 0.0;
 
   /// Maximum value for [delay].
-  static const double delayMax = 1e10;
+  static const double delayMax = 10000000000.0;
 
   /// Whether this effect is applied. `false` keeps it in the
   /// list, with its settings, without inserting it in the chain.
@@ -203,9 +203,12 @@ final class FirequalizerEffect extends AudioEffect {
   @override
   String toFilterString() {
     assert(accuracy >= accuracyMin, 'firequalizer.accuracy must be >= 3');
-    assert(accuracy <= accuracyMax, 'firequalizer.accuracy must be <= 1e10');
-    assert(delay >= delayMin, 'firequalizer.delay must be >= 0.0');
-    assert(delay <= delayMax, 'firequalizer.delay must be <= 1e10');
+    assert(
+      accuracy <= accuracyMax,
+      'firequalizer.accuracy must be <= 10000000000',
+    );
+    assert(delay >= delayMin, 'firequalizer.delay must be >= 0');
+    assert(delay <= delayMax, 'firequalizer.delay must be <= 10000000000');
     final parts = <String>[];
     if (accuracy != 5.0) parts.add('accuracy=' + _wireDouble(accuracy));
     if (delay != 0.01) parts.add('delay=' + _wireDouble(delay));

@@ -21,16 +21,31 @@ part of '../audio_effects_settings.dart';
 /// This will result in a change of speed and pitch.
 ///
 /// The filter accepts the following options:
+///
+/// Parameters:
+/// - [sampleRate]: Set the output sample rate. Default is 44100 Hz. (range 1..2147483647, default 44100)
 final class AsetrateEffect extends AudioEffect {
+  /// Default value for [sampleRate].
+  static const int sampleRateDefault = 44100;
+
+  /// Minimum value for [sampleRate].
+  static const int sampleRateMin = 1;
+
+  /// Maximum value for [sampleRate].
+  static const int sampleRateMax = 2147483647;
+
   /// Whether this effect is applied. `false` keeps it in the
   /// list, with its settings, without inserting it in the chain.
   @override
   final bool enabled;
 
+  /// set the sample rate
+  final int sampleRate;
+
   /// Creates an [AsetrateEffect] with the given parameter values.
   ///
   /// Each parameter defaults to its ffmpeg default.
-  const AsetrateEffect({this.enabled = true});
+  const AsetrateEffect({this.enabled = true, this.sampleRate = 44100});
 
   @override
   String get filterName => 'asetrate';
@@ -39,24 +54,38 @@ final class AsetrateEffect extends AudioEffect {
   AudioFilter get filter => AudioFilter.asetrate;
 
   /// Returns a copy of this [AsetrateEffect] with the given fields replaced.
-  AsetrateEffect copyWith({bool? enabled}) =>
-      AsetrateEffect(enabled: enabled ?? this.enabled);
+  AsetrateEffect copyWith({bool? enabled, int? sampleRate}) => AsetrateEffect(
+    enabled: enabled ?? this.enabled,
+    sampleRate: sampleRate ?? this.sampleRate,
+  );
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is AsetrateEffect && other.enabled == enabled);
+      (other is AsetrateEffect &&
+          other.enabled == enabled &&
+          other.sampleRate == sampleRate);
 
   @override
-  int get hashCode => enabled.hashCode;
+  int get hashCode => Object.hash(enabled, sampleRate);
 
   @override
-  String toString() => 'AsetrateEffect(enabled: $enabled)';
+  String toString() =>
+      'AsetrateEffect(enabled: $enabled, sampleRate: $sampleRate)';
 
   /// Returns the audio chain entry for this effect.
   /// Only non-default parameters are emitted.
   @override
   String toFilterString() {
-    return 'lavfi-asetrate';
+    assert(sampleRate >= sampleRateMin, 'asetrate.sample_rate must be >= 1');
+    assert(
+      sampleRate <= sampleRateMax,
+      'asetrate.sample_rate must be <= 2147483647',
+    );
+    final parts = <String>[];
+    if (sampleRate != 44100) parts.add('sample_rate=' + sampleRate.toString());
+    return parts.isEmpty
+        ? 'lavfi-asetrate'
+        : 'lavfi-asetrate=' + parts.join(':');
   }
 }

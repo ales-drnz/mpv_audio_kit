@@ -22,10 +22,10 @@ part of '../audio_effects_settings.dart';
 /// A description of the accepted options follows.
 ///
 /// Parameters:
-/// - [attack]: Set the attack in milliseconds. Default is `50` milliseconds. Allowed range is from 1 to 1000 milliseconds. (range 1..1000, default 50., runtime-tunable)
-/// - [channels]: Set which channels to filter, by default `all` channels in audio stream are filtered. (range 0..0, default "all", runtime-tunable)
-/// - [release]: Set the release in milliseconds. Default is `100` milliseconds. Allowed range is from 5 to 2000 milliseconds. (range 5..2000, default 100., runtime-tunable)
-/// - [transfer]: Set the transfer expression.  The expression can contain the following constants: (range 0..0, default "p", runtime-tunable)
+/// - [attack]: Set the attack in milliseconds. Default is `50` milliseconds. Allowed range is from 1 to 1000 milliseconds. (range 1..1000, default 50, runtime-tunable)
+/// - [channels]: Set which channels to filter, by default `all` channels in audio stream are filtered. (default "all", runtime-tunable)
+/// - [release]: Set the release in milliseconds. Default is `100` milliseconds. Allowed range is from 5 to 2000 milliseconds. (range 5..2000, default 100, runtime-tunable)
+/// - [transfer]: Set the transfer expression.  The expression can contain the following constants: (default "p", runtime-tunable)
 final class AdrcEffect extends AudioEffect {
   /// Default value for [attack].
   static const double attackDefault = 50.0;

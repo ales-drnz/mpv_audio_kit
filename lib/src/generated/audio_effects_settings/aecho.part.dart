@@ -30,8 +30,8 @@ part of '../audio_effects_settings.dart';
 /// A description of the accepted parameters follows.
 ///
 /// Parameters:
-/// - [decays]: Set list of loudness of reflected signals separated by '|'. Allowed range for each `decay` is `(0 - 1.0]`. Default is `0.5`. (range 0..0, default "0.5")
-/// - [delays]: Set list of time intervals in milliseconds between original signal and reflections separated by '|'. Allowed range for each `delay` is `(0 - 90000.0]`. Default is `1000`. (range 0..0, default "1000")
+/// - [decays]: Set list of loudness of reflected signals separated by '|'. Allowed range for each `decay` is `(0 - 1.0]`. Default is `0.5`. (default "0.5")
+/// - [delays]: Set list of time intervals in milliseconds between original signal and reflections separated by '|'. Allowed range for each `delay` is `(0 - 90000.0]`. Default is `1000`. (default "1000")
 /// - [inGain]: Set input gain of reflected signal. Default is `0.6`. (range 0..1, default 0.6)
 /// - [outGain]: Set output gain of reflected signal. Default is `0.3`. (range 0..1, default 0.3)
 final class AechoEffect extends AudioEffect {

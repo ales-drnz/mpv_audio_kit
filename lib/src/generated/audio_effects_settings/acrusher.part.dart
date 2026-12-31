@@ -39,20 +39,20 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [aa]: Set anti-aliasing. (range 0..1, default .5, runtime-tunable)
+/// - [aa]: Set anti-aliasing. (range 0..1, default 0.5, runtime-tunable)
 /// - [bits]: Set bit reduction. (range 1..64, default 8, runtime-tunable)
-/// - [dc]: Set DC. (range .25..4, default 1, runtime-tunable)
+/// - [dc]: Set DC. (range 0.25..4, default 1, runtime-tunable)
 /// - [levelIn]: Set level in. (range 0.015625..64, default 1, runtime-tunable)
 /// - [levelOut]: Set level out. (range 0.015625..64, default 1, runtime-tunable)
-/// - [lfo]: Enable LFO. By default disabled. (range 0..1, default 0, runtime-tunable)
+/// - [lfo]: Enable LFO. By default disabled. (default false, runtime-tunable)
 /// - [lforange]: Set LFO range. (range 1..250, default 20, runtime-tunable)
-/// - [lforate]: Set LFO rate. (range .01..200, default .3, runtime-tunable)
-/// - [mix]: Set mixing amount. (range 0..1, default .5, runtime-tunable)
-/// - [mode]: Can be linear: `lin` or logarithmic: `log`. (range 0..1, default 0, runtime-tunable)
+/// - [lforate]: Set LFO rate. (range 0.01..200, default 0.3, runtime-tunable)
+/// - [mix]: Set mixing amount. (range 0..1, default 0.5, runtime-tunable)
+/// - [mode]: Can be linear: `lin` or logarithmic: `log`. (default lin, runtime-tunable)
 /// - [samples]: Set sample reduction. (range 1..250, default 1, runtime-tunable)
 final class AcrusherEffect extends AudioEffect {
   /// Default value for [aa].
-  static const double aaDefault = .5;
+  static const double aaDefault = 0.5;
 
   /// Minimum value for [aa].
   static const double aaMin = 0.0;
@@ -73,7 +73,7 @@ final class AcrusherEffect extends AudioEffect {
   static const double dcDefault = 1.0;
 
   /// Minimum value for [dc].
-  static const double dcMin = .25;
+  static const double dcMin = 0.25;
 
   /// Maximum value for [dc].
   static const double dcMax = 4.0;
@@ -106,16 +106,16 @@ final class AcrusherEffect extends AudioEffect {
   static const double lforangeMax = 250.0;
 
   /// Default value for [lforate].
-  static const double lforateDefault = .3;
+  static const double lforateDefault = 0.3;
 
   /// Minimum value for [lforate].
-  static const double lforateMin = .01;
+  static const double lforateMin = 0.01;
 
   /// Maximum value for [lforate].
   static const double lforateMax = 200.0;
 
   /// Default value for [mix].
-  static const double mixDefault = .5;
+  static const double mixDefault = 0.5;
 
   /// Minimum value for [mix].
   static const double mixMin = 0.0;
@@ -175,15 +175,15 @@ final class AcrusherEffect extends AudioEffect {
   /// Each parameter defaults to its ffmpeg default.
   const AcrusherEffect({
     this.enabled = true,
-    this.aa = .5,
+    this.aa = 0.5,
     this.bits = 8.0,
     this.dc = 1.0,
     this.levelIn = 1.0,
     this.levelOut = 1.0,
     this.lfo = false,
     this.lforange = 20.0,
-    this.lforate = .3,
-    this.mix = .5,
+    this.lforate = 0.3,
+    this.mix = 0.5,
     this.mode = AcrusherMode.lin,
     this.samples = 1.0,
   });
@@ -274,22 +274,22 @@ final class AcrusherEffect extends AudioEffect {
     assert(levelOut <= levelOutMax, 'acrusher.level_out must be <= 64');
     assert(lforange >= lforangeMin, 'acrusher.lforange must be >= 1');
     assert(lforange <= lforangeMax, 'acrusher.lforange must be <= 250');
-    assert(lforate >= lforateMin, 'acrusher.lforate must be >= .01');
+    assert(lforate >= lforateMin, 'acrusher.lforate must be >= 0.01');
     assert(lforate <= lforateMax, 'acrusher.lforate must be <= 200');
     assert(mix >= mixMin, 'acrusher.mix must be >= 0');
     assert(mix <= mixMax, 'acrusher.mix must be <= 1');
     assert(samples >= samplesMin, 'acrusher.samples must be >= 1');
     assert(samples <= samplesMax, 'acrusher.samples must be <= 250');
     final parts = <String>[];
-    if (aa != .5) parts.add('aa=' + _wireDouble(aa));
+    if (aa != 0.5) parts.add('aa=' + _wireDouble(aa));
     if (bits != 8.0) parts.add('bits=' + _wireDouble(bits));
     if (dc != 1.0) parts.add('dc=' + _wireDouble(dc));
     if (levelIn != 1.0) parts.add('level_in=' + _wireDouble(levelIn));
     if (levelOut != 1.0) parts.add('level_out=' + _wireDouble(levelOut));
     if (lfo != false) parts.add('lfo=' + (lfo ? '1' : '0'));
     if (lforange != 20.0) parts.add('lforange=' + _wireDouble(lforange));
-    if (lforate != .3) parts.add('lforate=' + _wireDouble(lforate));
-    if (mix != .5) parts.add('mix=' + _wireDouble(mix));
+    if (lforate != 0.3) parts.add('lforate=' + _wireDouble(lforate));
+    if (mix != 0.5) parts.add('mix=' + _wireDouble(mix));
     if (mode != AcrusherMode.lin) parts.add('mode=' + mode.mpvValue);
     if (samples != 1.0) parts.add('samples=' + _wireDouble(samples));
     return parts.isEmpty

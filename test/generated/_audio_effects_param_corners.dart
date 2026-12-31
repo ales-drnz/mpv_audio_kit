@@ -1413,6 +1413,16 @@ const List<ParamCorner> kFilterParamCorners = [
     bundle: const [ArnndnEffect(mix: ArnndnEffect.mixMax, model: '')],
   ),
   (
+    filter: 'asetrate',
+    label: 'sample_rate=sampleRateMin',
+    bundle: const [AsetrateEffect(sampleRate: AsetrateEffect.sampleRateMin)],
+  ),
+  (
+    filter: 'asetrate',
+    label: 'sample_rate=sampleRateMax',
+    bundle: const [AsetrateEffect(sampleRate: AsetrateEffect.sampleRateMax)],
+  ),
+  (
     filter: 'asoftclip',
     label: 'output=outputMin',
     bundle: const [AsoftclipEffect(output: AsoftclipEffect.outputMin)],

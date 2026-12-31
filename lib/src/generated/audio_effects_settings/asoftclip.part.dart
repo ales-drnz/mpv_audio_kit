@@ -29,7 +29,7 @@ part of '../audio_effects_settings.dart';
 /// - [oversample]: Set oversampling factor. (range 1..64, default 1, runtime-tunable)
 /// - [param]: Set additional parameter which controls sigmoid function. (range 0.01..3, default 1, runtime-tunable)
 /// - [threshold]: Set threshold from where to start clipping. Default value is 0dB or 1. (range 0.000001..1, default 1, runtime-tunable)
-/// - [type]: Set type of soft-clipping.  It accepts the following values: (range -1..7, default 0, runtime-tunable)
+/// - [type]: Set type of soft-clipping.  It accepts the following values: (default tanh, runtime-tunable)
 final class AsoftclipEffect extends AudioEffect {
   /// Default value for [output].
   static const double outputDefault = 1.0;
@@ -96,7 +96,7 @@ final class AsoftclipEffect extends AudioEffect {
     this.oversample = 1,
     this.param = 1.0,
     this.threshold = 1.0,
-    this.type = AsoftclipTypes.hard,
+    this.type = AsoftclipTypes.tanh,
   });
 
   @override
@@ -161,7 +161,7 @@ final class AsoftclipEffect extends AudioEffect {
     if (oversample != 1) parts.add('oversample=' + oversample.toString());
     if (param != 1.0) parts.add('param=' + _wireDouble(param));
     if (threshold != 1.0) parts.add('threshold=' + _wireDouble(threshold));
-    if (type != AsoftclipTypes.hard) parts.add('type=' + type.mpvValue);
+    if (type != AsoftclipTypes.tanh) parts.add('type=' + type.mpvValue);
     return parts.isEmpty
         ? 'lavfi-asoftclip'
         : 'lavfi-asoftclip=' + parts.join(':');

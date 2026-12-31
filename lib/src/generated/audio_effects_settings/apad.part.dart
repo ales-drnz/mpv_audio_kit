@@ -19,7 +19,7 @@ part of '../audio_effects_settings.dart';
 ///
 /// Pad the end of an audio stream with silence.
 ///
-/// This can be used together with @command{ffmpeg} @option{-shortest} to
+/// This can be used together with `ffmpeg` `-shortest` to
 /// extend audio streams to the same length as the video stream.
 ///
 /// A description of the accepted options follows.
@@ -27,9 +27,9 @@ part of '../audio_effects_settings.dart';
 /// Parameters:
 /// - [packetSize]: Set silence packet size. Default value is 4096. (range 0..2147483647, default 4096)
 /// - [padDur]: Specify the duration of samples of silence to add. See time duration syntax for the accepted syntax. Used only if set to non-negative value. (range -1..9223372036854775807, default -1)
-/// - [padLen]: Set the number of samples of silence to add to the end. After the value is reached, the stream is terminated. This option is mutually exclusive with @option{whole_len}. (range -1..9223372036854775807, default -1)
-/// - [wholeDur]: Specify the minimum total duration in the output audio stream. See time duration syntax for the accepted syntax. Used only if set to non-negative value. If the value is longer than the input audio length, silence is added to the end, until the value is reached. This option is mutually exclusive with @option{pad_dur} (range -1..9223372036854775807, default -1)
-/// - [wholeLen]: Set the minimum total number of samples in the output audio stream. If the value is longer than the input audio length, silence is added to the end, until the value is reached. This option is mutually exclusive with @option{pad_len}. (range -1..9223372036854775807, default -1)
+/// - [padLen]: Set the number of samples of silence to add to the end. After the value is reached, the stream is terminated. This option is mutually exclusive with `whole_len`. (range -1..9223372036854775807, default -1)
+/// - [wholeDur]: Specify the minimum total duration in the output audio stream. See time duration syntax for the accepted syntax. Used only if set to non-negative value. If the value is longer than the input audio length, silence is added to the end, until the value is reached. This option is mutually exclusive with `pad_dur` (range -1..9223372036854775807, default -1)
+/// - [wholeLen]: Set the minimum total number of samples in the output audio stream. If the value is longer than the input audio length, silence is added to the end, until the value is reached. This option is mutually exclusive with `pad_len`. (range -1..9223372036854775807, default -1)
 final class ApadEffect extends AudioEffect {
   /// Default value for [packetSize].
   static const int packetSizeDefault = 4096;

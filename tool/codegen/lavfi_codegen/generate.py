@@ -219,38 +219,11 @@ def _enum_member_dart_name(name: str) -> str:
 
 # ── Literal formatters ─────────────────────────────────────────────────
 
-# C limit macros sometimes survive in `default` values from the runtime
-# (`ffmpeg -h filter=`) introspection — the C-source AVOption parser resolves
-# them numerically, the help text doesn't. Map them to Dart numeric literals so
-# the emitted constructor defaults compile. (ffmpeg uses *_MAX sentinels as
-# "unset" markers; emitting the same numeric keeps the "omit when == default"
-# wire logic exact.)
-_C_LIMIT_MACROS = {
-    "DBL_MAX": "1.7976931348623157e+308",
-    "-DBL_MAX": "-1.7976931348623157e+308",
-    "FLT_MAX": "3.4028234663852886e+38",
-    "-FLT_MAX": "-3.4028234663852886e+38",
-    "DBL_MIN": "2.2250738585072014e-308",
-    "FLT_MIN": "1.1754943508222875e-38",
-    "INT_MAX": "2147483647",
-    "INT_MIN": "-2147483648",
-    "UINT32_MAX": "4294967295",
-}
-
-
 def _normalise_double_literal(raw: str) -> str:
-    m = re.match(r"^(-?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)[fF]$", raw)
-    if m:
-        raw = m.group(1)
-    if raw.endswith("."):
-        return raw + "0"
-    if "." in raw or "e" in raw or "E" in raw:
-        return raw
-    return raw + ".0"
+    return raw if re.search(r"[.eE]", raw) else raw + ".0"
 
 
 def _dart_default_literal(dart_type: str, raw: str) -> str:
-    raw = _C_LIMIT_MACROS.get(str(raw).strip(), raw)
     if dart_type == "bool":
         return "true" if raw in ("1", "true") else "false"
     if dart_type == "string":
@@ -502,21 +475,14 @@ def _emit_settings_header(
         )
     parts.append(
         f"/// Wire-format a double for the lavfi {_NAMING.wire_word}-chain. "
-        "Uses 3-decimal\n"
-        "/// fixed-point when that is exact, 6 decimals when it is not (so\n"
-        "/// `0.0014` keeps its digits), and an exponential for tiny values\n"
-        "/// that would otherwise round to `0.000` (e.g. `1e-6` for\n"
-        "/// `asoftclip.threshold`'s minimum).\n"
-        "/// `toStringAsExponential()` is deterministic across runtimes\n"
-        "/// (Dart's `toString()` chooses between decimal and exponential\n"
-        f"/// based on magnitude and platform), and {_WIRE.accessor}'s "
-        "AVOption parser\n"
-        "/// accepts exponential floats natively.\n"
+        "Three\n"
+        "/// decimals when they are exact, or the shortest text that reads back as\n"
+        "/// the same double: a coefficient of a low frequency filter needs every\n"
+        "/// digit. That text is the same natively and in JavaScript, since a value\n"
+        "/// that three decimals do not hold has a fraction.\n"
         "String _wireDouble(double v) {\n"
         "  final fixed = v.toStringAsFixed(3);\n"
-        "  if (v == 0 || double.parse(fixed) == v) return fixed;\n"
-        "  if (v.abs() < 0.001) return v.toStringAsExponential();\n"
-        "  return v.toStringAsFixed(6);\n"
+        "  return double.parse(fixed) == v ? fixed : v.toString();\n"
         "}\n"
         "\n"
         "/// Wire-format a string option. `[...]` keeps `:` `=` `,` `|` in the\n"
@@ -614,53 +580,11 @@ def _emit_enum(
 
 
 def _resolve_enum_default(enum_id: str | None, raw_default: str | None) -> str | None:
-    """Map an enum default back to a member name.
-
-    Three strategies, tried in order:
-      1. INT default `{.i64=42}` → match the member with matching value.
-      2. SYMBOL default `{.i64=QFACTOR}` → match the member whose CONST
-         row was itself `{.i64=QFACTOR}` (parse.py captures these as
-         `symbol` on the EnumValue).
-      3. Positional fallback for unit enums whose CONST rows are ALL
-         symbol-typed (every `value` is None) — common pattern when
-         a unit's CONSTs reference a C `enum {…}` rather than int
-         literals. C enums number sequentially from 0, so default N
-         picks members[N] when in range. Mirrors the convention
-         ffmpeg's own help text uses to print these defaults.
-
-    Returns the member's option name (Dart-cased) or `None` if no
-    strategy resolves — caller makes the field nullable in that case.
-    """
-    if not enum_id or raw_default is None:
-        return None
-    members = _ENUM_LOOKUP.get(enum_id, [])
-    if not members:
-        return None
-    # 1) Integer default.
-    default_int: int | None = None
-    try:
-        default_int = int(str(raw_default))
-        chosen = next(
-            (m for m in members if m.get("value") == default_int),
-            None,
-        )
-        if chosen is not None:
-            return _enum_member_dart_name(chosen["name"])
-    except (ValueError, TypeError):
-        pass
-    # 2) Symbol default.
-    raw = str(raw_default).strip()
-    if re.match(r"^[A-Za-z_][A-Za-z0-9_]*$", raw):
-        chosen = next(
-            (m for m in members if m.get("symbol") == raw),
-            None,
-        )
-        if chosen is not None:
-            return _enum_member_dart_name(chosen["name"])
-    # 3) Positional fallback (all-symbol unit).
-    if default_int is not None and all(m.get("value") is None for m in members):
-        if 0 <= default_int < len(members):
-            return _enum_member_dart_name(members[default_int]["name"])
+    """The Dart member an enum default stands for, or `None` when no member
+    has that value (FFmpeg's own "unset") and the field is nullable."""
+    for member in _ENUM_LOOKUP.get(enum_id or "", []):
+        if str(member["value"]) == raw_default:
+            return _enum_member_dart_name(member["name"])
     return None
 
 
@@ -795,6 +719,22 @@ def _settings_fields(
     return fields
 
 
+def _doc_facts(p: dict) -> list[str]:
+    """The range of a number and the default, as the documentation shows
+    them: an enum by its member, nothing for a string left empty."""
+    facts = []
+    if p["type"] in ("int", "double", "duration"):
+        facts.append(f"range {p['min']}..{p['max']}")
+    default = p["default"]
+    if p["type"] == "enum":
+        default = _resolve_enum_default(p.get("enum_id"), default)
+    elif p["type"] == "bool":
+        default = _dart_default_literal("bool", default)
+    if default and default != '""' and p["type"] != "flags":
+        facts.append(f"default {default}")
+    return facts
+
+
 def _emit_class_doc(
     filter_name: str, description: str, params: dict, invalid: dict
 ) -> list[str]:
@@ -812,11 +752,7 @@ def _emit_class_doc(
         lines.append("///")
         lines.append("/// Parameters:")
         for pname, p in params.items():
-            extras: list[str] = []
-            if p.get("min") is not None and p.get("max") is not None:
-                extras.append(f"range {p['min']}..{p['max']}")
-            if p.get("default") is not None:
-                extras.append(f"default {p['default']}")
+            extras = _doc_facts(p)
             # AVOption flag bits — surface in the doc so consumers
             # don't have to grep the ffmpeg source. Only the bits
             # that change usage are surfaced (export+readonly = stat
@@ -843,11 +779,7 @@ def _emit_class_doc(
         lines.append("/// Parameters whose names start with a digit, addressed by")
         lines.append("/// their original key in the [params] map:")
         for pname, p in invalid.items():
-            extras = []
-            if p.get("min") is not None and p.get("max") is not None:
-                extras.append(f"range {p['min']}..{p['max']}")
-            if p.get("default") is not None:
-                extras.append(f"default {p['default']}")
+            extras = _doc_facts(p)
             extra_str = f" ({', '.join(extras)})" if extras else ""
             desc = _doc_text(
                 (p.get("desc_long") or p.get("desc") or "").replace("\n", " ").strip()

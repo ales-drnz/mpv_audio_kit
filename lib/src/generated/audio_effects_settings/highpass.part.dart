@@ -25,15 +25,15 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [blocksize]: set the block size (range 0..32768, default 0)
-/// - [channels]: Specify which channels to filter, by default all available are filtered. (range 0..0, default "all", runtime-tunable)
+/// - [channels]: Specify which channels to filter, by default all available are filtered. (default "all", runtime-tunable)
 /// - [frequency]: Set frequency in Hz. Default is 3000. (range 0..999999, default 3000, runtime-tunable)
 /// - [mix]: How much to use filtered signal in output. Default is 1. Range is between 0 and 1. (range 0..1, default 1, runtime-tunable)
-/// - [normalize]: Normalize biquad coefficients, by default is disabled. Enabling it will normalize magnitude response at DC to 0dB. (range 0..1, default 0, runtime-tunable)
+/// - [normalize]: Normalize biquad coefficients, by default is disabled. Enabling it will normalize magnitude response at DC to 0dB. (default false, runtime-tunable)
 /// - [poles]: Set number of poles. Default is 2. (range 1..2, default 2)
-/// - [precision]: Set precision of filtering. (range -1..3, default -1)
-/// - [transform]: Set transform type of IIR filter. (range 0..6, default DI)
+/// - [precision]: Set precision of filtering. (default auto)
+/// - [transform]: Set transform type of IIR filter. (default di)
 /// - [width]: Specify the band-width of a filter in width_type units. Applies only to double-pole filter. The default is 0.707q and gives a Butterworth response. (range 0..99999, default 0.707, runtime-tunable)
-/// - [widthType]: Set method to specify band-width of filter. (range 1..5, default QFACTOR, runtime-tunable)
+/// - [widthType]: Set method to specify band-width of filter. (default q, runtime-tunable)
 final class HighpassEffect extends AudioEffect {
   /// Default value for [blocksize].
   static const int blocksizeDefault = 0;

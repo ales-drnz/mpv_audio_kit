@@ -24,10 +24,10 @@ part of '../audio_effects_settings.dart';
 /// Parameters:
 /// - [delay]: Set base delay in milliseconds. Range from 0 to 30. Default value is 0. (range 0..30, default 0)
 /// - [depth]: Set added sweep delay in milliseconds. Range from 0 to 10. Default value is 2. (range 0..10, default 2)
-/// - [interp]: Set delay-line interpolation, `linear` or `quadratic`. Default is `linear`. (range 0..1, default 0)
+/// - [interp]: Set delay-line interpolation, `linear` or `quadratic`. Default is `linear`. (default linear)
 /// - [phase]: Set swept wave percentage-shift for multi channel. Range from 0 to 100. Default value is 25. (range 0..100, default 25)
 /// - [regen]: Set percentage regeneration (delayed signal feedback). Range from -95 to 95. Default value is 0. (range -95..95, default 0)
-/// - [shape]: Set swept wave shape, can be `triangular` or `sinusoidal`. Default value is `sinusoidal`. (default WAVE_SIN)
+/// - [shape]: Set swept wave shape, can be `triangular` or `sinusoidal`. Default value is `sinusoidal`. (default sinusoidal)
 /// - [speed]: Set sweeps per second (Hz). Range from 0.1 to 10. Default value is 0.5. (range 0.1..10, default 0.5)
 /// - [width]: Set percentage of delayed signal mixed with original. Range from 0 to 100. Default value is 71. (range 0..100, default 71)
 final class FlangerEffect extends AudioEffect {

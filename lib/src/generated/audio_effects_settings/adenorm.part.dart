@@ -25,7 +25,7 @@ part of '../audio_effects_settings.dart';
 ///
 /// Parameters:
 /// - [level]: Set level of added noise in dB. Default is `-351`. Allowed range is from -451 to -90. (range -451..-90, default -351, runtime-tunable)
-/// - [type]: Set type of added noise. (range 0..3, default DC_TYPE, runtime-tunable)
+/// - [type]: Set type of added noise. (default dc, runtime-tunable)
 final class AdenormEffect extends AudioEffect {
   /// Default value for [level].
   static const double levelDefault = -351.0;

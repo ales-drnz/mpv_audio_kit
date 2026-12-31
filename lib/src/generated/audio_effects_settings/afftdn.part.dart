@@ -24,18 +24,18 @@ part of '../audio_effects_settings.dart';
 /// Parameters:
 /// - [adaptivity]: Set the adaptivity factor, used how fast to adapt gains adjustments per each frequency bin. Value `0` enables instant adaptation, while higher values react much slower. Allowed range is from `0` to `1`. Default value is `0.5`. (range 0..1, default 0.5, runtime-tunable)
 /// - [bandMultiplier]: Set the band multiplier factor, used how much to spread bands across frequency bins. Allowed range is from `0.2` to `5`. Default value is `1.25`. (range 0.2..5, default 1.25)
-/// - [bandNoise]: Set custom band noise profile for every one of 15 bands. Bands are separated by ' ' or '|'. (range 0..0, default "")
-/// - [floorOffset]: Set the noise floor offset factor. This option is used to adjust offset applied to measured noise floor. It is only effective when noise floor tracking is enabled. Allowed range is from `-2.0` to `2.0`. Default value is `1.0`. (range -2..2, default 1.0, runtime-tunable)
+/// - [bandNoise]: Set custom band noise profile for every one of 15 bands. Bands are separated by ' ' or '|'.
+/// - [floorOffset]: Set the noise floor offset factor. This option is used to adjust offset applied to measured noise floor. It is only effective when noise floor tracking is enabled. Allowed range is from `-2.0` to `2.0`. Default value is `1.0`. (range -2..2, default 1, runtime-tunable)
 /// - [gainSmooth]: Set gain smooth spatial radius, used to smooth gains applied to each frequency bin. Useful to reduce random music noise artefacts. Higher values increases smoothing of gains. Allowed range is from `0` to `50`. Default value is `0`. (range 0..50, default 0, runtime-tunable)
 /// - [noiseFloor]: Set the noise floor in dB, allowed range is -80 to -20. Default value is -50 dB. (range -80..-20, default -50, runtime-tunable)
-/// - [noiseLink]: Set the noise link used for multichannel audio.  It accepts the following values: (range 0..3, default MIN_LINK, runtime-tunable)
-/// - [noiseReduction]: Set the noise reduction in dB, allowed range is 0.01 to 97. Default value is 12 dB. (range .01..97, default 12, runtime-tunable)
-/// - [noiseType]: Set the noise type.  It accepts the following values: (range 0..3, default WHITE_NOISE)
-/// - [outputMode]: Set the output mode.  It accepts the following values: (range 0..2, default OUT_MODE, runtime-tunable)
+/// - [noiseLink]: Set the noise link used for multichannel audio.  It accepts the following values: (default min, runtime-tunable)
+/// - [noiseReduction]: Set the noise reduction in dB, allowed range is 0.01 to 97. Default value is 12 dB. (range 0.01..97, default 12, runtime-tunable)
+/// - [noiseType]: Set the noise type.  It accepts the following values: (default white)
+/// - [outputMode]: Set the output mode.  It accepts the following values: (default output, runtime-tunable)
 /// - [residualFloor]: Set the residual floor in dB, allowed range is -80 to -20. Default value is -38 dB. (range -80..-20, default -38, runtime-tunable)
-/// - [sampleNoise]: Toggle capturing and measurement of noise profile from input audio.  It accepts the following values: (range 0..2, default SAMPLE_NONE, runtime-tunable)
-/// - [trackNoise]: Enable noise floor tracking. By default is disabled. With this enabled, noise floor is automatically adjusted. (range 0..1, default 0, runtime-tunable)
-/// - [trackResidual]: Enable residual tracking. By default is disabled. (range 0..1, default 0, runtime-tunable)
+/// - [sampleNoise]: Toggle capturing and measurement of noise profile from input audio.  It accepts the following values: (default none, runtime-tunable)
+/// - [trackNoise]: Enable noise floor tracking. By default is disabled. With this enabled, noise floor is automatically adjusted. (default false, runtime-tunable)
+/// - [trackResidual]: Enable residual tracking. By default is disabled. (default false, runtime-tunable)
 final class AfftdnEffect extends AudioEffect {
   /// Default value for [adaptivity].
   static const double adaptivityDefault = 0.5;
@@ -86,7 +86,7 @@ final class AfftdnEffect extends AudioEffect {
   static const double noiseReductionDefault = 12.0;
 
   /// Minimum value for [noiseReduction].
-  static const double noiseReductionMin = .01;
+  static const double noiseReductionMin = 0.01;
 
   /// Maximum value for [noiseReduction].
   static const double noiseReductionMax = 97.0;
@@ -274,7 +274,7 @@ final class AfftdnEffect extends AudioEffect {
     assert(noiseFloor <= noiseFloorMax, 'afftdn.noise_floor must be <= -20');
     assert(
       noiseReduction >= noiseReductionMin,
-      'afftdn.noise_reduction must be >= .01',
+      'afftdn.noise_reduction must be >= 0.01',
     );
     assert(
       noiseReduction <= noiseReductionMax,

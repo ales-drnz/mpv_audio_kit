@@ -26,18 +26,18 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [dualMono]: Treat mono input files as "dual-mono". If a mono file is intended for playback on a stereo system, its EBU R128 measurement will be perceptually incorrect. If set to `true`, this option will compensate for this effect. Multi-channel input files are not affected by this option. Options are true or false. Default is false. (range 0..1, default 0)
-/// - [i]: Set integrated loudness target. Range is -70.0 - -5.0. Default value is -24.0. (range -70.0..-5.0, default -24.)
-/// - [linear]: Normalize by linearly scaling the source audio. `measured_I`, `measured_LRA`, `measured_TP`, and `measured_thresh` must all be specified. Target LRA shouldn't be lower than source LRA and the change in integrated loudness shouldn't result in a true peak which exceeds the target TP. If any of these conditions aren't met, normalization mode will revert to `dynamic`. Options are `true` or `false`. Default is `true`. (range 0..1, default 1)
-/// - [lra]: Set loudness range target. Range is 1.0 - 50.0. Default value is 7.0. (range 1.0..50.0, default 7.)
-/// - [measuredI]: Measured IL of input file. Range is -99.0 - +0.0. (range -99.0..0.0, default 0.)
-/// - [measuredLra]: Measured LRA of input file. Range is  0.0 - 99.0. (range 0.0..99.0, default 0.)
-/// - [measuredThresh]: Measured threshold of input file. Range is -99.0 - +0.0. (range -99.0..0.0, default -70.)
-/// - [measuredTp]: Measured true peak of input file. Range is  -99.0 - +99.0. (range -99.0..99.0, default 99.)
-/// - [offset]: Set offset gain. Gain is applied before the true-peak limiter. Range is  -99.0 - +99.0. Default is +0.0. (range -99.0..99.0, default 0.)
-/// - [printFormat]: Set print format for stats. Options are summary, json, or none. Default value is none. (range 0..2, default NONE)
-/// - [statsFile]: Write stats to specified file. Format is controlled by @option{print_format}, which must be set. Specify `-` to write to standard output. Default is unset. (range 0..0, default "")
-/// - [tp]: Set maximum true peak. Range is -9.0 - +0.0. Default value is -2.0. (range -9.0..0.0, default -2.)
+/// - [dualMono]: Treat mono input files as "dual-mono". If a mono file is intended for playback on a stereo system, its EBU R128 measurement will be perceptually incorrect. If set to `true`, this option will compensate for this effect. Multi-channel input files are not affected by this option. Options are true or false. Default is false. (default false)
+/// - [i]: Set integrated loudness target. Range is -70.0 - -5.0. Default value is -24.0. (range -70..-5, default -24)
+/// - [linear]: Normalize by linearly scaling the source audio. `measured_I`, `measured_LRA`, `measured_TP`, and `measured_thresh` must all be specified. Target LRA shouldn't be lower than source LRA and the change in integrated loudness shouldn't result in a true peak which exceeds the target TP. If any of these conditions aren't met, normalization mode will revert to `dynamic`. Options are `true` or `false`. Default is `true`. (default true)
+/// - [lra]: Set loudness range target. Range is 1.0 - 50.0. Default value is 7.0. (range 1..50, default 7)
+/// - [measuredI]: Measured IL of input file. Range is -99.0 - +0.0. (range -99..0, default 0)
+/// - [measuredLra]: Measured LRA of input file. Range is  0.0 - 99.0. (range 0..99, default 0)
+/// - [measuredThresh]: Measured threshold of input file. Range is -99.0 - +0.0. (range -99..0, default -70)
+/// - [measuredTp]: Measured true peak of input file. Range is  -99.0 - +99.0. (range -99..99, default 99)
+/// - [offset]: Set offset gain. Gain is applied before the true-peak limiter. Range is  -99.0 - +99.0. Default is +0.0. (range -99..99, default 0)
+/// - [printFormat]: Set print format for stats. Options are summary, json, or none. Default value is none. (default none)
+/// - [statsFile]: Write stats to specified file. Format is controlled by `print_format`, which must be set. Specify `-` to write to standard output. Default is unset.
+/// - [tp]: Set maximum true peak. Range is -9.0 - +0.0. Default value is -2.0. (range -9..0, default -2)
 final class LoudnormEffect extends AudioEffect {
   /// Default value for [i].
   static const double iDefault = -24.0;
@@ -251,37 +251,31 @@ final class LoudnormEffect extends AudioEffect {
   /// Only non-default parameters are emitted.
   @override
   String toFilterString() {
-    assert(i >= iMin, 'loudnorm.i must be >= -70.0');
-    assert(i <= iMax, 'loudnorm.i must be <= -5.0');
-    assert(lra >= lraMin, 'loudnorm.lra must be >= 1.0');
-    assert(lra <= lraMax, 'loudnorm.lra must be <= 50.0');
-    assert(measuredI >= measuredIMin, 'loudnorm.measured_i must be >= -99.0');
-    assert(measuredI <= measuredIMax, 'loudnorm.measured_i must be <= 0.0');
-    assert(
-      measuredLra >= measuredLraMin,
-      'loudnorm.measured_lra must be >= 0.0',
-    );
+    assert(i >= iMin, 'loudnorm.i must be >= -70');
+    assert(i <= iMax, 'loudnorm.i must be <= -5');
+    assert(lra >= lraMin, 'loudnorm.lra must be >= 1');
+    assert(lra <= lraMax, 'loudnorm.lra must be <= 50');
+    assert(measuredI >= measuredIMin, 'loudnorm.measured_i must be >= -99');
+    assert(measuredI <= measuredIMax, 'loudnorm.measured_i must be <= 0');
+    assert(measuredLra >= measuredLraMin, 'loudnorm.measured_lra must be >= 0');
     assert(
       measuredLra <= measuredLraMax,
-      'loudnorm.measured_lra must be <= 99.0',
+      'loudnorm.measured_lra must be <= 99',
     );
     assert(
       measuredThresh >= measuredThreshMin,
-      'loudnorm.measured_thresh must be >= -99.0',
+      'loudnorm.measured_thresh must be >= -99',
     );
     assert(
       measuredThresh <= measuredThreshMax,
-      'loudnorm.measured_thresh must be <= 0.0',
+      'loudnorm.measured_thresh must be <= 0',
     );
-    assert(
-      measuredTp >= measuredTpMin,
-      'loudnorm.measured_tp must be >= -99.0',
-    );
-    assert(measuredTp <= measuredTpMax, 'loudnorm.measured_tp must be <= 99.0');
-    assert(offset >= offsetMin, 'loudnorm.offset must be >= -99.0');
-    assert(offset <= offsetMax, 'loudnorm.offset must be <= 99.0');
-    assert(tp >= tpMin, 'loudnorm.tp must be >= -9.0');
-    assert(tp <= tpMax, 'loudnorm.tp must be <= 0.0');
+    assert(measuredTp >= measuredTpMin, 'loudnorm.measured_tp must be >= -99');
+    assert(measuredTp <= measuredTpMax, 'loudnorm.measured_tp must be <= 99');
+    assert(offset >= offsetMin, 'loudnorm.offset must be >= -99');
+    assert(offset <= offsetMax, 'loudnorm.offset must be <= 99');
+    assert(tp >= tpMin, 'loudnorm.tp must be >= -9');
+    assert(tp <= tpMax, 'loudnorm.tp must be <= 0');
     final parts = <String>[];
     if (dualMono != false) parts.add('dual_mono=' + (dualMono ? '1' : '0'));
     if (i != -24.0) parts.add('i=' + _wireDouble(i));

@@ -22,14 +22,14 @@ part of '../audio_effects_settings.dart';
 /// A description of the accepted options follows.
 ///
 /// Parameters:
-/// - [adaptive]: adaptive profiling of noise (range 0..1, default 0, runtime-tunable)
+/// - [adaptive]: adaptive profiling of noise (default false, runtime-tunable)
 /// - [levels]: Set the number of wavelet levels of decomposition. Allowed range is from 1 to 12. Default value is 10. Setting this too low make denoising performance very poor. (range 1..12, default 10)
 /// - [percent]: set percent of full denoising (range 0..100, default 85, runtime-tunable)
-/// - [profile]: profile noise (range 0..1, default 0, runtime-tunable)
+/// - [profile]: profile noise (default false, runtime-tunable)
 /// - [samples]: set frame size in number of samples (range 512..65536, default 8192)
 /// - [sigma]: Set the noise sigma, allowed range is from 0 to 1. Default value is 0. This option controls strength of denoising applied to input samples. Most useful way to set this option is via decibels, eg. -45dB. (range 0..1, default 0, runtime-tunable)
 /// - [softness]: set thresholding softness (range 0..10, default 1, runtime-tunable)
-/// - [wavet]: Set wavelet type for decomposition of input frame. They are sorted by number of coefficients, from lowest to highest. More coefficients means worse filtering speed, but overall better quality. Available wavelets are: (range 0..6, default SYM10)
+/// - [wavet]: Set wavelet type for decomposition of input frame. They are sorted by number of coefficients, from lowest to highest. More coefficients means worse filtering speed, but overall better quality. Available wavelets are: (default sym10)
 final class AfwtdnEffect extends AudioEffect {
   /// Default value for [levels].
   static const int levelsDefault = 10;

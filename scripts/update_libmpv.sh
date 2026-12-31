@@ -257,8 +257,9 @@ PY
 
 dart format "$ROOT/hook/build.dart" "$ROOT/lib/src/internals/library/libmpv_licenses.dart" >/dev/null
 
-# The codegen reads the filters and the FFmpeg version from its own copy;
-# rerun tool/codegen/regen.sh afterwards if they changed.
+# The codegen reads the filters and the FFmpeg version from its own copy. If
+# they changed, run tool/codegen/ffmpeg_options.sh and tool/codegen/regen.sh
+# afterwards.
 if [[ ! "$MANIFEST" -ef "$ROOT/tool/codegen/libmpv_manifest.json" ]]; then
   cp "$MANIFEST" "$ROOT/tool/codegen/libmpv_manifest.json"
 fi

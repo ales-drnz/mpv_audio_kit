@@ -41,6 +41,7 @@ import json
 import re
 import subprocess
 import sys
+from decimal import Decimal
 from typing import Optional
 
 from .config import Config, NamingConfig, WireConfig
@@ -164,19 +165,8 @@ def _try_int(value) -> Optional[int]:
 
 
 def _try_float(value) -> Optional[float]:
-    """Tolerates ffmpeg's C float-literal quirks (`1.f`, `2.F`, `50.`)
-    that our `parse.py` keeps verbatim in the schema for fidelity. We
-    strip the suffix here so sentinel picking treats `1.f` as `1.0`."""
-    if value is None:
-        return None
-    s = str(value).strip()
-    m = re.match(r"^(-?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?)[fF]$", s)
-    if m:
-        s = m.group(1)
-    if s.endswith("."):
-        s += "0"
     try:
-        return float(s)
+        return float(value) if value is not None else None
     except ValueError:
         return None
 
@@ -197,50 +187,21 @@ def _dart_to_string_as_fixed_3(v: float) -> str:
     return f"{sign}{int_part}.{frac:03d}"
 
 
-def _dart_to_string_as_fixed_6(v: float) -> str:
-    """Replicates Dart's `(num).toStringAsFixed(6)`, which rounds the
-    double's exact binary value half away from zero."""
-    from decimal import ROUND_HALF_UP, Decimal
-
-    return str(Decimal(v).quantize(Decimal("0.000001"), rounding=ROUND_HALF_UP))
-
-
 def _wire_double(v: float) -> str:
-    """Mirrors `_wireDouble` in the generated Dart settings file:
-    3-decimal fixed when exact, 6 decimals when not, and a precise
-    representation for tiny values that would otherwise round to
-    `0.000` (e.g. `1e-06` for asoftclip.threshold's minimum)."""
+    """Mirrors `_wireDouble` in the generated Dart settings file."""
     fixed = _dart_to_string_as_fixed_3(v)
-    if v == 0:
-        return fixed
-    # `fixed`'s parsed value matches `v` → 3-decimal is lossless.
-    if abs(float(fixed) - v) < 1e-12:
-        return fixed
-    if abs(v) < 0.001:
-        # Dart's `double.toString()` for tiny numbers uses exponential.
-        # Mirror that so the test expectation matches the runtime wire.
-        # Examples: 1e-06 → "1e-6", 1e-04 → "0.0001", 5e-7 → "5e-7".
-        return _dart_double_to_string(v)
-    return _dart_to_string_as_fixed_6(v)
+    return fixed if float(fixed) == v else _dart_double_to_string(v)
 
 
 def _dart_double_to_string(v: float) -> str:
-    """Best-effort mirror of Dart's `double.toString()` for the small
-    values we feed through the wire format. Dart uses the shortest
-    round-trip representation; Python's `repr(float)` does the same.
-    For values in [1e-6, 1e-3) Dart switches to exponential notation
-    with a single-digit exponent ('1e-6' not '1e-06')."""
-    if v == 0:
-        return "0.0"
-    # Use repr's round-trip property, then normalise to Dart's style:
-    # strip leading zero from the exponent ('1e-06' → '1e-6').
-    s = repr(v)
-    m = re.match(r"^(-?\d+(?:\.\d+)?)e([+-])0*(\d+)$", s)
-    if m:
-        mant, sign, exp = m.groups()
-        sign = "" if sign == "+" else "-"
-        return f"{mant}e{sign}{exp}"
-    return s
+    """Dart's `double.toString()`: the shortest text that reads back as the
+    same double, as Python's `repr`, but with an exponent only below 1e-6."""
+    text = repr(v)
+    if "e" not in text:
+        return text
+    if abs(v) >= 1e-6:
+        return format(Decimal(text), "f")
+    return re.sub(r"e-0*", "e-", text)
 
 
 def _sentinel_double(p: dict) -> Optional[tuple[str, str]]:
@@ -317,13 +278,6 @@ def _sentinel_duration(p: dict) -> tuple[str, str]:
 def _sentinel_enum(p: dict, enum_lookup: dict) -> Optional[tuple[str, str]]:
     """Pick a member that is NOT the one resolved as the field's default.
 
-    Default resolution mirrors `generate._resolve_enum_default`:
-      1. INT default → match member whose `value` equals it.
-      2. SYMBOL default (e.g. `QFACTOR`) → match member whose CONST
-         row carried that symbol (the `symbol` field on EnumValue).
-      3. Otherwise → fall back to `members[0]` (the field is nullable
-         on the lib side and the default at construction time is null).
-
     The sentinel is the first member *other than* the resolved default;
     if every member is the default (single-member enum), return None.
     """
@@ -332,21 +286,10 @@ def _sentinel_enum(p: dict, enum_lookup: dict) -> Optional[tuple[str, str]]:
     if not members:
         return None
 
-    raw_default = p.get("default")
-    default_member: dict = members[0]
-    di = _try_int(raw_default)
-    if di is not None:
-        default_member = next(
-            (m for m in members if m.get("value") == di),
-            members[0],
-        )
-    elif isinstance(raw_default, str) and raw_default:
-        if all(c.isalnum() or c == "_" for c in raw_default) and not raw_default[0].isdigit():
-            default_member = next(
-                (m for m in members if m.get("symbol") == raw_default),
-                members[0],
-            )
-
+    default_member = next(
+        (m for m in members if str(m["value"]) == p.get("default")),
+        members[0],
+    )
     chosen = next(
         (m for m in members if m["name"] != default_member["name"]),
         None,

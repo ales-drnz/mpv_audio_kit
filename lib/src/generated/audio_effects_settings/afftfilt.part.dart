@@ -20,10 +20,10 @@ part of '../audio_effects_settings.dart';
 /// Apply arbitrary expressions to samples in frequency domain.
 ///
 /// Parameters:
-/// - [imag]: Set frequency domain imaginary expression for each separate channel separated by '|'. Default is "im".  Each expression in `real` and `imag` can contain the following constants and functions: (range 0..0, default "im")
+/// - [imag]: Set frequency domain imaginary expression for each separate channel separated by '|'. Default is "im".  Each expression in `real` and `imag` can contain the following constants and functions: (default "im")
 /// - [overlap]: set window overlap (range 0..1, default 0.75)
-/// - [real]: Set frequency domain real expression for each separate channel separated by '|'. Default is "re". If the number of input channels is greater than the number of expressions, the last specified expression is used for the remaining output channels. (range 0..0, default "re")
-/// - [winFunc]: Set window function.  It accepts the following values: (default WFUNC_HANNING)
+/// - [real]: Set frequency domain real expression for each separate channel separated by '|'. Default is "re". If the number of input channels is greater than the number of expressions, the last specified expression is used for the remaining output channels. (default "re")
+/// - [winFunc]: Set window function.  It accepts the following values: (default hann)
 /// - [winSize]: Set window size. Allowed range is from 16 to 131072. Default is `4096` (range 16..131072, default 4096)
 final class AfftfiltEffect extends AudioEffect {
   /// Default value for [overlap].

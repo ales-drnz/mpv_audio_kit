@@ -20,10 +20,10 @@ part of '../audio_effects_settings.dart';
 /// Apply de-essing to the audio samples.
 ///
 /// Parameters:
-/// - [f]: How much of original frequency content to keep when de-essing. Allowed range is from 0 to 1. Default is 0.5. (range 0.0..1.0, default 0.5)
-/// - [i]: Set intensity for triggering de-essing. Allowed range is from 0 to 1. Default is 0. (range 0.0..1.0, default 0.0)
-/// - [m]: Set amount of ducking on treble part of sound. Allowed range is from 0 to 1. Default is 0.5. (range 0.0..1.0, default 0.5)
-/// - [s]: Set the output mode.  It accepts the following values: (range 0..2, default OUT_MODE)
+/// - [f]: How much of original frequency content to keep when de-essing. Allowed range is from 0 to 1. Default is 0.5. (range 0..1, default 0.5)
+/// - [i]: Set intensity for triggering de-essing. Allowed range is from 0 to 1. Default is 0. (range 0..1, default 0)
+/// - [m]: Set amount of ducking on treble part of sound. Allowed range is from 0 to 1. Default is 0.5. (range 0..1, default 0.5)
+/// - [s]: Set the output mode.  It accepts the following values: (default o)
 final class DeesserEffect extends AudioEffect {
   /// Default value for [f].
   static const double fDefault = 0.5;
@@ -122,12 +122,12 @@ final class DeesserEffect extends AudioEffect {
   /// Only non-default parameters are emitted.
   @override
   String toFilterString() {
-    assert(f >= fMin, 'deesser.f must be >= 0.0');
-    assert(f <= fMax, 'deesser.f must be <= 1.0');
-    assert(i >= iMin, 'deesser.i must be >= 0.0');
-    assert(i <= iMax, 'deesser.i must be <= 1.0');
-    assert(m >= mMin, 'deesser.m must be >= 0.0');
-    assert(m <= mMax, 'deesser.m must be <= 1.0');
+    assert(f >= fMin, 'deesser.f must be >= 0');
+    assert(f <= fMax, 'deesser.f must be <= 1');
+    assert(i >= iMin, 'deesser.i must be >= 0');
+    assert(i <= iMax, 'deesser.i must be <= 1');
+    assert(m >= mMin, 'deesser.m must be >= 0');
+    assert(m <= mMax, 'deesser.m must be <= 1');
     final parts = <String>[];
     if (f != 0.5) parts.add('f=' + _wireDouble(f));
     if (i != 0.0) parts.add('i=' + _wireDouble(i));

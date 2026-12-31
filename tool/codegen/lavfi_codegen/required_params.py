@@ -158,6 +158,23 @@ def apply_effective_ranges(schema: dict) -> None:
             declared[pname].update(bounds)
 
 
+# ── Options that are null when unset ────────────────────────────────────────
+# FFmpeg gives these strings no default, as it does others that the effects
+# hold as ''. The first versions of the API made them nullable, and an app
+# may pass null: they stay so.
+NULLABLE = {
+    "aformat": ["channel_layouts", "sample_fmts", "sample_rates"],
+    "channelmap": ["channel_layout"],
+}
+
+
+def apply_nullable(schema: dict) -> None:
+    """Drops the empty default of the [NULLABLE] options in [schema]."""
+    for fname, names in NULLABLE.items():
+        for pname in names:
+            schema["filters"][fname]["params"][pname]["default"] = None
+
+
 # ── Options a live command cannot reach ──────────────────────────────────────
 # Runtime options (AV_OPT_FLAG_RUNTIME_PARAM) of filters whose command
 # handler only stores the new value, while the filter derives what it runs
@@ -182,6 +199,15 @@ NOT_LIVE = {
     # on a filter created without delays and skips the size check that
     # config_input makes.
     "adelay": ["delays"],
+    # adynamicequalizer_template.c copies the threshold into the state of
+    # each channel once, when the filter starts.
+    "adynamicequalizer": ["threshold"],
+    # af_dynaudnorm.c looks at the boundary mode for the first frames, where
+    # it fills the gain history.
+    "dynaudnorm": ["altboundary"],
+    # af_surround.c activate takes the hop from the new overlap, but not the
+    # gain that config_output derived from it: the level is wrong.
+    "surround": ["overlap"],
 }
 
 

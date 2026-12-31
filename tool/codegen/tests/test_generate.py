@@ -23,13 +23,14 @@ UPDATE_GOLDEN=1 and review their diff.
 from __future__ import annotations
 
 import dataclasses
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from lavfi_codegen import generate, generate_studio_catalog, generate_tests
+from lavfi_codegen import generate, generate_studio_catalog, generate_tests, parse
 from lavfi_codegen.config import SHARED_ROOT, load_config
 
 HERE = Path(__file__).resolve().parent
@@ -224,3 +225,45 @@ class StudioCatalogTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OptionsTest(unittest.TestCase):
+    """The options of ffmpeg_options.json become the schema, and what the
+    codegen cannot turn into an effect stops it."""
+
+    def _read(self, options, whitelist=("f",), version="1.0"):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "ffmpeg_options.json"
+            path.write_text(json.dumps({
+                "ffmpeg": "1.0",
+                "filters": {"f": {"commands": True, "options": options}},
+            }))
+            return parse.read_options(path, set(whitelist), version)["filters"]["f"]
+
+    def test_the_default_of_an_enum_is_its_value_not_its_place(self):
+        # asoftclip: `hard` comes first and is -1, the default 0 is `tanh`.
+        got = self._read([
+            {"name": "type", "type": "INT", "unit": "t", "default": 0, "min": -1, "max": 7},
+            {"name": "hard", "type": "CONST", "unit": "t", "value": -1},
+            {"name": "tanh", "type": "CONST", "unit": "t", "value": 0},
+        ])
+        with mock.patch.dict(generate._ENUM_LOOKUP, got["enums"], clear=True):
+            self.assertEqual(generate._resolve_enum_default("FT", "0"), "tanh")
+            self.assertIsNone(generate._resolve_enum_default("FT", "9"))
+
+    def test_the_names_of_one_field_are_one_param(self):
+        row = {"type": "DOUBLE", "default": 0.1, "min": 1e-06, "max": 1}
+        got = self._read([
+            {"name": "f", **row}, {"name": "frequency", "alias_of": "f", **row}])
+        self.assertEqual(list(got["params"]), ["frequency"])
+        self.assertEqual(got["params"]["frequency"]["min"], "0.000001")
+
+    def test_what_has_no_dart_form_stops_the_codegen(self):
+        row = {"name": "x", "default": 0, "min": 0, "max": 1}
+        for case in (
+            {"options": [{**row, "type": "PIXEL_FMT"}]},
+            {"options": [], "whitelist": ("f", "missing")},
+            {"options": [], "version": "2.0"},
+        ):
+            with self.subTest(case=case), self.assertRaises(SystemExit):
+                self._read(**case)

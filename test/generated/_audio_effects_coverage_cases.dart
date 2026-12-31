@@ -287,7 +287,7 @@ const _filters = <_Filter>[
       ('dftype', AdynamicequalizerEffect(dftype: AdynamicequalizerDftype.lowpass), 'dftype=lowpass'),
       ('dqfactor', AdynamicequalizerEffect(dqfactor: 1000.0), 'dqfactor=1000.000'),
       ('makeup', AdynamicequalizerEffect(makeup: 1000.0), 'makeup=1000.000'),
-      ('mode', AdynamicequalizerEffect(mode: AdynamicequalizerMode.cutbelow), 'mode=cutbelow'),
+      ('mode', AdynamicequalizerEffect(mode: AdynamicequalizerMode.listen), 'mode=listen'),
       ('precision', AdynamicequalizerEffect(precision: AdynamicequalizerPrecision.float), 'precision=float'),
       ('range', AdynamicequalizerEffect(range: 2000.0), 'range=2000.000'),
       ('ratio', AdynamicequalizerEffect(ratio: 30.0), 'ratio=30.000'),
@@ -643,7 +643,7 @@ const _filters = <_Filter>[
       ('level', AlimiterEffect(level: false), 'level='),
       ('level_in', AlimiterEffect(levelIn: 64.0), 'level_in=64.000'),
       ('level_out', AlimiterEffect(levelOut: 64.0), 'level_out=64.000'),
-      ('limit', AlimiterEffect(limit: 0.0625), 'limit=0.062500'),
+      ('limit', AlimiterEffect(limit: 0.0625), 'limit=0.0625'),
       ('release', AlimiterEffect(release: 8000.0), 'release=8000.000'),
     ],
     bounds: [
@@ -829,7 +829,7 @@ const _filters = <_Filter>[
       ('ms', ApulsatorEffect(ms: 2000), 'ms=2000'),
       ('offset_l', ApulsatorEffect(offsetL: 1.0), 'offset_l=1.000'),
       ('offset_r', ApulsatorEffect(offsetR: 1.0), 'offset_r=1.000'),
-      ('timing', ApulsatorEffect(timing: ApulsatorTiming.ms), 'timing=ms'),
+      ('timing', ApulsatorEffect(timing: ApulsatorTiming.bpm), 'timing=bpm'),
       ('width', ApulsatorEffect(width: 2.0), 'width=2.000'),
     ],
     bounds: [
@@ -885,14 +885,22 @@ const _filters = <_Filter>[
     ],
   ),
   _Filter('asetrate', 'AsetrateEffect', AsetrateEffect(enabled: false), AsetrateEffect(),
+    wire: [
+      ('sample_rate', AsetrateEffect(sampleRate: 2147483647), 'sample_rate=2147483647'),
+    ],
+    bounds: [
+      ('sample_rate', 'sampleRateMin', AsetrateEffect(sampleRate: AsetrateEffect.sampleRateMin)),
+      ('sample_rate', 'sampleRateMax', AsetrateEffect(sampleRate: AsetrateEffect.sampleRateMax)),
+      ('sample_rate', 'sampleRateDefault', AsetrateEffect(sampleRate: AsetrateEffect.sampleRateDefault)),
+    ],
   ),
   _Filter('asoftclip', 'AsoftclipEffect', AsoftclipEffect(enabled: false), AsoftclipEffect(),
     wire: [
       ('output', AsoftclipEffect(output: 16.0), 'output=16.000'),
       ('oversample', AsoftclipEffect(oversample: 64), 'oversample=64'),
       ('param', AsoftclipEffect(param: 3.0), 'param=3.000'),
-      ('threshold', AsoftclipEffect(threshold: 1e-06), 'threshold=1e-6'),
-      ('type', AsoftclipEffect(type: AsoftclipTypes.tanh), 'type=tanh'),
+      ('threshold', AsoftclipEffect(threshold: 1e-06), 'threshold=0.000001'),
+      ('type', AsoftclipEffect(type: AsoftclipTypes.hard), 'type=hard'),
     ],
     bounds: [
       ('output', 'outputMin', AsoftclipEffect(output: AsoftclipEffect.outputMin)),
@@ -1600,7 +1608,7 @@ const _filters = <_Filter>[
       ('cdt_ms', HdcdEffect(cdtMs: 60000), 'cdt_ms=60000'),
       ('disable_autoconvert', HdcdEffect(disableAutoconvert: false), 'disable_autoconvert='),
       ('force_pe', HdcdEffect(forcePe: true), 'force_pe='),
-      ('process_stereo', HdcdEffect(processStereo: true), 'process_stereo='),
+      ('process_stereo', HdcdEffect(processStereo: false), 'process_stereo='),
     ],
     bounds: [
       ('cdt_ms', 'cdtMsMin', HdcdEffect(cdtMs: HdcdEffect.cdtMsMin)),

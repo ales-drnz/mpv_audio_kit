@@ -22,9 +22,9 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [level]: Set output gain applied to final output. Allowed range is from 0.0 to 1.0. Default value is 1.0. (range 0.0..1.0, default 1, runtime-tunable)
+/// - [level]: Set output gain applied to final output. Allowed range is from 0.0 to 1.0. Default value is 1.0. (range 0..1, default 1, runtime-tunable)
 /// - [order]: Set filter order used for filtering. Allowed range is from 1 to 16. Default value is 8. (range 1..16, default 8)
-/// - [shift]: Specify phase shift. Allowed range is from -1.0 to 1.0. Default value is 0.0. (range -1.0..1.0, default 0, runtime-tunable)
+/// - [shift]: Specify phase shift. Allowed range is from -1.0 to 1.0. Default value is 0.0. (range -1..1, default 0, runtime-tunable)
 final class AphaseshiftEffect extends AudioEffect {
   /// Default value for [level].
   static const double levelDefault = 1.0;
@@ -116,12 +116,12 @@ final class AphaseshiftEffect extends AudioEffect {
   /// Only non-default parameters are emitted.
   @override
   String toFilterString() {
-    assert(level >= levelMin, 'aphaseshift.level must be >= 0.0');
-    assert(level <= levelMax, 'aphaseshift.level must be <= 1.0');
+    assert(level >= levelMin, 'aphaseshift.level must be >= 0');
+    assert(level <= levelMax, 'aphaseshift.level must be <= 1');
     assert(order >= orderMin, 'aphaseshift.order must be >= 1');
     assert(order <= orderMax, 'aphaseshift.order must be <= 16');
-    assert(shift >= shiftMin, 'aphaseshift.shift must be >= -1.0');
-    assert(shift <= shiftMax, 'aphaseshift.shift must be <= 1.0');
+    assert(shift >= shiftMin, 'aphaseshift.shift must be >= -1');
+    assert(shift <= shiftMax, 'aphaseshift.shift must be <= 1');
     final parts = <String>[];
     if (level != 1.0) parts.add('level=' + _wireDouble(level));
     if (order != 8) parts.add('order=' + order.toString());

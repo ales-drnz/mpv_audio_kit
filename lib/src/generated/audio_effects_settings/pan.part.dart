@@ -27,7 +27,7 @@ part of '../audio_effects_settings.dart';
 /// "`l`|`outdef`|`outdef`|..."
 ///
 /// Parameters:
-/// - [args]:  (range 0..0, default "")
+/// - [args]:
 final class PanEffect extends AudioEffect {
   /// Whether this effect is applied. `false` keeps it in the
   /// list, with its settings, without inserting it in the chain.

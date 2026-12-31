@@ -24,13 +24,13 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [crossfeed]: Cross feed of left into right with inverted phase. This helps in suppressing the mono. If the value is 1 it will cancel all the signal common to both channels. Default is 0.3. (range 0..0.8, default .3, runtime-tunable)
+/// - [crossfeed]: Cross feed of left into right with inverted phase. This helps in suppressing the mono. If the value is 1 it will cancel all the signal common to both channels. Default is 0.3. (range 0..0.8, default 0.3, runtime-tunable)
 /// - [delay]: Time in milliseconds of the delay of left signal into right and vice versa. Default is 20 milliseconds. (range 1..100, default 20)
-/// - [drymix]: Set level of input signal of original channel. Default is 0.8. (range 0..1.0, default .8, runtime-tunable)
-/// - [feedback]: Amount of gain in delayed signal into right and vice versa. Gives a delay effect of left signal in right output and vice versa which gives widening effect. Default is 0.3. (range 0..0.9, default .3, runtime-tunable)
+/// - [drymix]: Set level of input signal of original channel. Default is 0.8. (range 0..1, default 0.8, runtime-tunable)
+/// - [feedback]: Amount of gain in delayed signal into right and vice versa. Gives a delay effect of left signal in right output and vice versa which gives widening effect. Default is 0.3. (range 0..0.9, default 0.3, runtime-tunable)
 final class StereowidenEffect extends AudioEffect {
   /// Default value for [crossfeed].
-  static const double crossfeedDefault = .3;
+  static const double crossfeedDefault = 0.3;
 
   /// Minimum value for [crossfeed].
   static const double crossfeedMin = 0.0;
@@ -48,7 +48,7 @@ final class StereowidenEffect extends AudioEffect {
   static const double delayMax = 100.0;
 
   /// Default value for [drymix].
-  static const double drymixDefault = .8;
+  static const double drymixDefault = 0.8;
 
   /// Minimum value for [drymix].
   static const double drymixMin = 0.0;
@@ -57,7 +57,7 @@ final class StereowidenEffect extends AudioEffect {
   static const double drymixMax = 1.0;
 
   /// Default value for [feedback].
-  static const double feedbackDefault = .3;
+  static const double feedbackDefault = 0.3;
 
   /// Minimum value for [feedback].
   static const double feedbackMin = 0.0;
@@ -87,10 +87,10 @@ final class StereowidenEffect extends AudioEffect {
   /// Each parameter defaults to its ffmpeg default.
   const StereowidenEffect({
     this.enabled = true,
-    this.crossfeed = .3,
+    this.crossfeed = 0.3,
     this.delay = 20.0,
-    this.drymix = .8,
-    this.feedback = .3,
+    this.drymix = 0.8,
+    this.feedback = 0.3,
   });
 
   @override
@@ -140,14 +140,14 @@ final class StereowidenEffect extends AudioEffect {
     assert(delay >= delayMin, 'stereowiden.delay must be >= 1');
     assert(delay <= delayMax, 'stereowiden.delay must be <= 100');
     assert(drymix >= drymixMin, 'stereowiden.drymix must be >= 0');
-    assert(drymix <= drymixMax, 'stereowiden.drymix must be <= 1.0');
+    assert(drymix <= drymixMax, 'stereowiden.drymix must be <= 1');
     assert(feedback >= feedbackMin, 'stereowiden.feedback must be >= 0');
     assert(feedback <= feedbackMax, 'stereowiden.feedback must be <= 0.9');
     final parts = <String>[];
-    if (crossfeed != .3) parts.add('crossfeed=' + _wireDouble(crossfeed));
+    if (crossfeed != 0.3) parts.add('crossfeed=' + _wireDouble(crossfeed));
     if (delay != 20.0) parts.add('delay=' + _wireDouble(delay));
-    if (drymix != .8) parts.add('drymix=' + _wireDouble(drymix));
-    if (feedback != .3) parts.add('feedback=' + _wireDouble(feedback));
+    if (drymix != 0.8) parts.add('drymix=' + _wireDouble(drymix));
+    if (feedback != 0.3) parts.add('feedback=' + _wireDouble(feedback));
     return parts.isEmpty
         ? 'lavfi-stereowiden'
         : 'lavfi-stereowiden=' + parts.join(':');

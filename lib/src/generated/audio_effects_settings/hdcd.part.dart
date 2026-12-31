@@ -25,19 +25,19 @@ part of '../audio_effects_settings.dart';
 ///
 /// When using the filter with wav, note the default encoding for wav is 16-bit,
 /// so the resulting 20-bit stream will be truncated back to 16-bit. Use something
-/// like @command{-acodec pcm_s24le} after the filter to get 24-bit PCM output.
+/// like `-acodec pcm_s24le` after the filter to get 24-bit PCM output.
 ///
 /// ffmpeg -i HDCD16.wav -af hdcd -c:a pcm_s24le OUT24.wav
 ///
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [analyzeMode]: Replace audio with a solid tone and adjust the amplitude to signal some specific aspect of the decoding process. The output file can be loaded in an audio editor alongside the original to aid analysis.  `analyze_mode=pe:force_pe=true` can be used to see all samples above the PE level.  Modes are: (range 0..4, default HDCD_ANA_OFF)
-/// - [bitsPerSample]: Valid bits per sample (location of the true LSB). (range 16..24, default 16)
+/// - [analyzeMode]: Replace audio with a solid tone and adjust the amplitude to signal some specific aspect of the decoding process. The output file can be loaded in an audio editor alongside the original to aid analysis.  `analyze_mode=pe:force_pe=true` can be used to see all samples above the PE level.  Modes are: (default off)
+/// - [bitsPerSample]: Valid bits per sample (location of the true LSB). (default n16)
 /// - [cdtMs]: Set the code detect timer period in ms. (range 100..60000, default 2000)
-/// - [disableAutoconvert]: Disable any automatic format conversion or resampling in the filter graph. (range 0..1, default 1)
-/// - [forcePe]: Always extend peaks above -3dBFS even if PE isn't signaled. (range 0..1, default 0)
-/// - [processStereo]: Process the stereo channels together. If target_gain does not match between channels, consider it invalid and use the last valid target_gain. (range 0..1, default HDCD_PROCESS_STEREO_DEFAULT)
+/// - [disableAutoconvert]: Disable any automatic format conversion or resampling in the filter graph. (default true)
+/// - [forcePe]: Always extend peaks above -3dBFS even if PE isn't signaled. (default false)
+/// - [processStereo]: Process the stereo channels together. If target_gain does not match between channels, consider it invalid and use the last valid target_gain. (default true)
 final class HdcdEffect extends AudioEffect {
   /// Default value for [cdtMs].
   static const int cdtMsDefault = 2000;
@@ -81,7 +81,7 @@ final class HdcdEffect extends AudioEffect {
     this.cdtMs = 2000,
     this.disableAutoconvert = true,
     this.forcePe = false,
-    this.processStereo = false,
+    this.processStereo = true,
   });
 
   @override
@@ -151,7 +151,7 @@ final class HdcdEffect extends AudioEffect {
     if (disableAutoconvert != true)
       parts.add('disable_autoconvert=' + (disableAutoconvert ? '1' : '0'));
     if (forcePe != false) parts.add('force_pe=' + (forcePe ? '1' : '0'));
-    if (processStereo != false)
+    if (processStereo != true)
       parts.add('process_stereo=' + (processStereo ? '1' : '0'));
     return parts.isEmpty ? 'lavfi-hdcd' : 'lavfi-hdcd=' + parts.join(':');
   }

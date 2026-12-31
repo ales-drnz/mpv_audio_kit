@@ -25,13 +25,13 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [asc]: When gain reduction is always needed ASC takes care of releasing to an average reduction level rather than reaching a reduction of 0 in the release time. (range 0..1, default 0, runtime-tunable)
+/// - [asc]: When gain reduction is always needed ASC takes care of releasing to an average reduction level rather than reaching a reduction of 0 in the release time. (default false, runtime-tunable)
 /// - [ascLevel]: Select how much the release time is affected by ASC, 0 means nearly no changes in release time while 1 produces higher release times. (range 0..1, default 0.5, runtime-tunable)
 /// - [attack]: The limiter will reach its attenuation level in this amount of time in milliseconds. Default is 5 milliseconds. (range 0.1..80, default 5)
-/// - [latency]: Compensate the delay introduced by using the lookahead buffer set with attack parameter. Also flush the valid audio data in the lookahead buffer when the stream hits EOF. (range 0..1, default 0)
-/// - [level]: Auto level output signal. Default is enabled. This normalizes audio back to 0dB if enabled. (range 0..1, default 1, runtime-tunable)
-/// - [levelIn]: Set input gain. Default is 1. (range .015625..64, default 1, runtime-tunable)
-/// - [levelOut]: Set output gain. Default is 1. (range .015625..64, default 1, runtime-tunable)
+/// - [latency]: Compensate the delay introduced by using the lookahead buffer set with attack parameter. Also flush the valid audio data in the lookahead buffer when the stream hits EOF. (default false)
+/// - [level]: Auto level output signal. Default is enabled. This normalizes audio back to 0dB if enabled. (default true, runtime-tunable)
+/// - [levelIn]: Set input gain. Default is 1. (range 0.015625..64, default 1, runtime-tunable)
+/// - [levelOut]: Set output gain. Default is 1. (range 0.015625..64, default 1, runtime-tunable)
 /// - [limit]: Don't let signals above this level pass the limiter. Default is 1. (range 0.0625..1, default 1, runtime-tunable)
 /// - [release]: Come back from limiting to attenuation 1.0 in this amount of milliseconds. Default is 50 milliseconds. (range 1..8000, default 50, runtime-tunable)
 final class AlimiterEffect extends AudioEffect {
@@ -57,7 +57,7 @@ final class AlimiterEffect extends AudioEffect {
   static const double levelInDefault = 1.0;
 
   /// Minimum value for [levelIn].
-  static const double levelInMin = .015625;
+  static const double levelInMin = 0.015625;
 
   /// Maximum value for [levelIn].
   static const double levelInMax = 64.0;
@@ -66,7 +66,7 @@ final class AlimiterEffect extends AudioEffect {
   static const double levelOutDefault = 1.0;
 
   /// Minimum value for [levelOut].
-  static const double levelOutMin = .015625;
+  static const double levelOutMin = 0.015625;
 
   /// Maximum value for [levelOut].
   static const double levelOutMax = 64.0;
@@ -209,9 +209,9 @@ final class AlimiterEffect extends AudioEffect {
     assert(ascLevel <= ascLevelMax, 'alimiter.asc_level must be <= 1');
     assert(attack >= attackMin, 'alimiter.attack must be >= 0.1');
     assert(attack <= attackMax, 'alimiter.attack must be <= 80');
-    assert(levelIn >= levelInMin, 'alimiter.level_in must be >= .015625');
+    assert(levelIn >= levelInMin, 'alimiter.level_in must be >= 0.015625');
     assert(levelIn <= levelInMax, 'alimiter.level_in must be <= 64');
-    assert(levelOut >= levelOutMin, 'alimiter.level_out must be >= .015625');
+    assert(levelOut >= levelOutMin, 'alimiter.level_out must be >= 0.015625');
     assert(levelOut <= levelOutMax, 'alimiter.level_out must be <= 64');
     assert(limit >= limitMin, 'alimiter.limit must be >= 0.0625');
     assert(limit <= limitMax, 'alimiter.limit must be <= 1');

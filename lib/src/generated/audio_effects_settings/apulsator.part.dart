@@ -39,11 +39,11 @@ part of '../audio_effects_settings.dart';
 /// - [hz]: Set frequency in Hz. Default is 2. Allowed range is \[0.01 - 100\]. Only used if timing is set to hz. (range 0.01..100, default 2)
 /// - [levelIn]: Set input gain. By default it is 1. Range is \[0.015625 - 64\]. (range 0.015625..64, default 1)
 /// - [levelOut]: Set output gain. By default it is 1. Range is \[0.015625 - 64\]. (range 0.015625..64, default 1)
-/// - [mode]: Set waveform shape the LFO will use. Can be one of: sine, triangle, square, sawup or sawdown. Default is sine. (range 0..4, default SINE)
+/// - [mode]: Set waveform shape the LFO will use. Can be one of: sine, triangle, square, sawup or sawdown. Default is sine. (default sine)
 /// - [ms]: Set ms. Default is 500. Allowed range is \[10 - 2000\]. Only used if timing is set to ms. (range 10..2000, default 500)
 /// - [offsetL]: Set left channel offset. Default is 0. Allowed range is \[0 - 1\]. (range 0..1, default 0)
-/// - [offsetR]: Set right channel offset. Default is 0.5. Allowed range is \[0 - 1\]. (range 0..1, default .5)
-/// - [timing]: Set possible timing mode. Can be one of: bpm, ms or hz. Default is hz. (range 0..2, default 2)
+/// - [offsetR]: Set right channel offset. Default is 0.5. Allowed range is \[0 - 1\]. (range 0..1, default 0.5)
+/// - [timing]: Set possible timing mode. Can be one of: bpm, ms or hz. Default is hz. (default hz)
 /// - [width]: Set pulse width. Default is 1. Allowed range is \[0 - 2\]. (range 0..2, default 1)
 final class ApulsatorEffect extends AudioEffect {
   /// Default value for [amount].
@@ -110,7 +110,7 @@ final class ApulsatorEffect extends AudioEffect {
   static const double offsetLMax = 1.0;
 
   /// Default value for [offsetR].
-  static const double offsetRDefault = .5;
+  static const double offsetRDefault = 0.5;
 
   /// Minimum value for [offsetR].
   static const double offsetRMin = 0.0;
@@ -178,7 +178,7 @@ final class ApulsatorEffect extends AudioEffect {
     this.mode = ApulsatorMode.sine,
     this.ms = 500,
     this.offsetL = 0.0,
-    this.offsetR = .5,
+    this.offsetR = 0.5,
     this.timing = ApulsatorTiming.hz,
     this.width = 1.0,
   });
@@ -286,7 +286,7 @@ final class ApulsatorEffect extends AudioEffect {
     if (mode != ApulsatorMode.sine) parts.add('mode=' + mode.mpvValue);
     if (ms != 500) parts.add('ms=' + ms.toString());
     if (offsetL != 0.0) parts.add('offset_l=' + _wireDouble(offsetL));
-    if (offsetR != .5) parts.add('offset_r=' + _wireDouble(offsetR));
+    if (offsetR != 0.5) parts.add('offset_r=' + _wireDouble(offsetR));
     if (timing != ApulsatorTiming.hz) parts.add('timing=' + timing.mpvValue);
     if (width != 1.0) parts.add('width=' + _wireDouble(width));
     return parts.isEmpty

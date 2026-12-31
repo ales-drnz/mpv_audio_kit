@@ -26,18 +26,18 @@ part of '../audio_effects_settings.dart';
 /// The filter accepts the following options:
 ///
 /// Parameters:
-/// - [leftBalance]: set left balance (range -1..1, default -1.0)
+/// - [leftBalance]: set left balance (range -1..1, default -1)
 /// - [leftDelay]: set left delay (range 0..40, default 2.05)
 /// - [leftGain]: set left gain (range 0.015625..64, default 1)
-/// - [leftPhase]: set left phase (range 0..1, default 0)
+/// - [leftPhase]: set left phase (default false)
 /// - [levelIn]: Set input level. By default is `1`, or 0dB (range 0.015625..64, default 1)
 /// - [levelOut]: Set output level. By default is `1`, or 0dB. (range 0.015625..64, default 1)
-/// - [middlePhase]: set middle phase (range 0..1, default 0)
-/// - [middleSource]: Set kind of middle source. Can be one of the following: (range 0..3, default 2)
+/// - [middlePhase]: set middle phase (default false)
+/// - [middleSource]: Set kind of middle source. Can be one of the following: (default mid)
 /// - [rightBalance]: set right balance (range -1..1, default 1)
 /// - [rightDelay]: set right delay (range 0..40, default 2.12)
 /// - [rightGain]: set right gain (range 0.015625..64, default 1)
-/// - [rightPhase]: set right phase (range 0..1, default 1)
+/// - [rightPhase]: set right phase (default true)
 /// - [sideGain]: Set gain applied to side part of signal. By default is `1`. (range 0.015625..64, default 1)
 final class HaasEffect extends AudioEffect {
   /// Default value for [leftBalance].
