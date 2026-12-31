@@ -39,9 +39,9 @@ import 'media_blob_io.dart' if (dart.library.js_interop) 'media_blob_web.dart';
 ///
 /// Equality compares every field ([uri], [extras], [httpHeaders],
 /// [httpChunkSize], [streamLavfOptions], [demuxerLavfOptions], [start],
-/// [end] and [waveformDurationHint]), so two instances that differ in any of them are not equal:
-/// useful when diffing playlists for re-render decisions. The maps compare
-/// by content, their values by `==`.
+/// [end] and [waveformDurationHint]), so two instances that differ in any of
+/// them are not equal: useful when diffing playlists for re-render decisions.
+/// The maps compare by content, their values by `==`.
 ///
 /// {@category Playback}
 final class Media {
