@@ -403,6 +403,25 @@ void main() {
     expect(session.properties['demuxer-read-retry'], 'yes');
   });
 
+  test('a budget that ends while an open runs leaves the intent to that '
+      'open', () async {
+    await player.setNetworkRecovery(
+      const NetworkRecovery(giveUpAfter: Duration.zero),
+    );
+    session.reads['playlist'] = (0, _playlist([5]));
+    await openFails(5, _causeNetwork);
+    session.hold();
+    final opening = player.open(const Media('/tmp/next.wav'), play: true);
+    await settle();
+    timers.fire();
+    await settle();
+    session.release();
+    await opening;
+    await settle();
+    expect(player.state.playback.playWhenReady, isTrue);
+    expect(session.properties['pause'], 'no');
+  });
+
   test('the recovery gives up after its budget: paused, on the entry, '
       'and play() tries again', () async {
     await player.setNetworkRecovery(
