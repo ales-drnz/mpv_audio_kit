@@ -56,6 +56,8 @@ dev_dependencies:
   # flutter_test pins test_api, so the test a Flutter resolves stays
   # behind the latest (1.31.1 on Flutter 3.47.9, 1.34.0 out).
   test: ^1.25.0
+  # The runner of test/suite/. flutter_test pins it.
+  test_api: ^0.7.8
 
 flutter:
   # The web module (libmpv.mjs, libmpv.wasm, mak_webaudio_processor.js)
