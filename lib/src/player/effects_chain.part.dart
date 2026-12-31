@@ -70,6 +70,8 @@ final class _EffectsChain {
     if (written && listEquals(effects, previous)) {
       return Future.value();
     }
+    // Before the state too: in debug a value out of its range throws here.
+    final chain = playerEffectsChain(effects);
     final cmds = written ? audioEffectsDiff(previous, effects) : null;
     final Future<void> settled;
     if (cmds != null) {
@@ -82,7 +84,7 @@ final class _EffectsChain {
       if (cmds.isNotEmpty && ramp.isEmpty) _readHeld();
       settled = _settleCommands(_settled, rcs, effects, previous);
     } else {
-      settled = _rewrite(_settled, effects);
+      settled = _rewrite(_settled, effects, chain);
     }
     _settled = settled.then((_) {}, onError: (Object _) {});
     _player._updateField(
@@ -190,7 +192,7 @@ final class _EffectsChain {
       return;
     }
     final effects = _player._state.settings.audioEffects;
-    final setRc = await _setChain(audioEffectsChain(effects));
+    final setRc = await _setChain(playerEffectsChain(effects));
     if (setRc < 0) {
       _player._internalLog(
         'Restoring the effects chain over a resume point failed: '
@@ -216,7 +218,7 @@ final class _EffectsChain {
         accepted,
       );
       unawaited(
-        _setChain(audioEffectsChain(accepted)).then((rc) {
+        _setChain(playerEffectsChain(accepted)).then((rc) {
           if (rc < 0) {
             _player._internalLog(
               'Writing back the effects chain mpv accepted failed: '
@@ -260,7 +262,7 @@ final class _EffectsChain {
       _player._internalLog(afCommandRefusedLog, level: LogLevel.debug);
     }
     final healed = _player._state.settings.audioEffects;
-    final healRc = await _setChain(audioEffectsChain(healed));
+    final healRc = await _setChain(playerEffectsChain(healed));
     if (healRc >= 0) {
       _accepted = healed;
       return;
@@ -273,8 +275,12 @@ final class _EffectsChain {
   /// rolled back to the last list mpv accepted (unless a later update
   /// already replaced it), and the [MpvCommandException] propagates to the
   /// caller.
-  Future<void> _rewrite(Future<void> prior, List<AudioEffect> effects) async {
-    final rewrite = _setChain(audioEffectsChain(effects));
+  Future<void> _rewrite(
+    Future<void> prior,
+    List<AudioEffect> effects,
+    String chain,
+  ) async {
+    final rewrite = _setChain(chain);
     await prior;
     final rc = await rewrite;
     if (rc >= 0) {

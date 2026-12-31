@@ -18,6 +18,7 @@ import '../dsp/loudness_meter_pipeline.dart';
 import '../dsp/loudness_scan_pipeline.dart';
 import '../dsp/spectrum_pipeline.dart';
 import '../dsp/waveform_pipeline.dart';
+import '../effects/player_chain.dart';
 import '../events/mpv_hook_event.dart';
 import '../events/mpv_log_entry.dart';
 import '../events/player_error.dart';

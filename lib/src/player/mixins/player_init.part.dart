@@ -188,6 +188,9 @@ mixin _InitModule on _PlayerBase, _DispatchModule, _TeardownModule {
     // fails in time for the recovery, whose attempts then run every few
     // seconds. setNetworkTimeout changes it.
     'network-timeout': '15',
+    // mpv's 16 taps start to fall at 16 kHz when 44.1 kHz plays on a
+    // 48 kHz output: 3 dB less at 18 kHz.
+    'audio-resample-filter-size': '32',
   };
 
   Map<String, String> _buildPostInitOptions() => {

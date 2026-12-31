@@ -58,6 +58,22 @@ void main() {
       expect(await player.getRawProperty('af'), af);
     });
 
+    // Asserts are on under test, as in a debug build.
+    test('a live change out of its range throws before the state '
+        'changes', () async {
+      const before = [EqualizerEffect(gain: 3)];
+      await player.setAudioEffects(before);
+      final af = await player.getRawProperty('af');
+      await expectLater(
+        player.setAudioEffects(const [
+          EqualizerEffect(gain: EqualizerEffect.gainMax + 1),
+        ]),
+        throwsA(isA<AssertionError>()),
+      );
+      expect(player.state.settings.audioEffects, before);
+      expect(await player.getRawProperty('af'), af);
+    });
+
     test('a params key that is no option name is refused before the '
         'state changes', () async {
       await player.setAudioEffects(accepted);
