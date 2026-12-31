@@ -5,20 +5,20 @@
 - [MIGRATION.md](MIGRATION.md) shows what to change.
 
 **Added**
-- `player.analysis` works with HLS, DASH and the tracks a music server converts while it sends them, with exact samples, given `Media.waveformDurationHint` when the track does not say how long it is.
+- `player.analysis` works with HLS, DASH and the tracks a music server converts while it sends them, with exact samples.
 - `TrackSamples.growth` tells how much of an HLS, DASH or converted track can be read without waiting, and whether more is on its way.
 - `SamplesUnavailableReason.notKept` says that the player no longer has that part of a stream.
 - `stream.exclusiveOutput` tells when exclusive mode is gained or lost.
 
 **Changed**
 - `player.analysis` reads the track that plays from what the player downloads, where it downloaded the track once more.
-- With `setPrefetchPlaylist(true)`, the next track is analysed from the same download as well, once the player has begun it.
+- With `setPrefetchPlaylist(true)`, the next track is analysed from its one download too.
 - `stream.waveform` and `stream.loudnessScan` cover the whole of an HLS or DASH track once it has downloaded.
 - `stream.loudnessScan` gives at once the loudness that `player.analysis` has measured.
 - libmpv is now [libmpv-r37](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r37).
 
 **Fixed**
-- The first two segments of an HLS or DASH track are asked for once, where they were asked for twice.
+- The first two segments of an HLS or DASH track are no longer asked for twice.
 - The first samples of an M4A file, and of an MP3 at 8 kHz, are heard as the file has them.
 - `openTrack(exact: false)` finds the right place in an M4A joined from several files.
 - `openTrack()` finds the right place in an MP4 with MP3, FLAC or ALAC whose times are a little off.

@@ -257,7 +257,11 @@ final timer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
 
 `growth.samples` is how many samples you can read without waiting, and `growth.growing` says whether more can come. An ordinary file does not grow: `samples` is the length it declares, also while it downloads over HTTP, and 0 when it declares none.
 
-A stream is exact from its start for as long as the download goes on without a gap. After a seek far ahead the player leaves a part out. A read from there on then throws a `SamplesUnavailableException` with the reason `notKept`, also where the music plays now, and `analyze` and `watch` cannot finish. What came before the gap can still be read. The same exception comes when a segment of the stream is lost, when its times jump ahead by more than a second, and when the start of a very long track no longer fits in the cache. A file over HTTP has no such limit, because the player opens it again for the missing part.
+A stream is exact from its start up to the first gap. A seek far ahead leaves one, because the player skips that part:
+
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/growth.svg" width="100%" alt="A stream of 4 minutes in three moments. While it downloads, what has arrived is exact, a read further on waits, and growth.growing is true. After a seek far ahead the start is still exact, and a read past it throws notKept. Once downloaded, all of it is exact and growing is false."></picture>
+
+From the gap on, a read throws a `SamplesUnavailableException` with the reason `notKept`, and `analyze` and `watch` cannot finish. A lost segment leaves a gap too, and so do times that jump ahead by more than a second. In a very long track the start can drop out of the cache, with the same result. A file over HTTP has no such limit, because the player opens it again for the missing part.
 
 ### A waveform to zoom into
 
