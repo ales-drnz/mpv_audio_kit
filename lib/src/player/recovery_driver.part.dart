@@ -499,6 +499,9 @@ final class _RecoveryDriver {
   }
 
   void _onReadStop(int id) {
+    // The core reads the two one after the other, so the cause can come just
+    // after the error: an entry that waits already waits for it too.
+    if (_readCause == null && _machine.entryId == id) return;
     final cause = _readErrorCause;
     if (cause == null) return;
     final position = _player._state.playback.position;

@@ -2338,6 +2338,27 @@ void main() {
       expect(errors, isEmpty);
     });
 
+    test(
+      'the next one refused, told before its cause, is one refusal',
+      () async {
+        await gone();
+        await opensAndStops();
+        session.emit(MpvEventPropertyInt('network-held', 0));
+        session.emit(MpvEventPropertyUnavailable('demuxer-read-cause'));
+        await settle();
+        session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+        await settle();
+        session.emit(MpvEventPropertyString('demuxer-read-cause', 'gone'));
+        session.emit(MpvEventPropertyInt('network-held', 1));
+        await settle();
+        expect(errors, [
+          isA<NetworkError>()
+              .having((e) => e.cause, 'cause', NetworkCause.blocked)
+              .having((e) => e.attempt, 'attempt', 1),
+        ]);
+      },
+    );
+
     test('a skip that no hold answers is a refusal', () async {
       await gone();
       await opensAndStops();
