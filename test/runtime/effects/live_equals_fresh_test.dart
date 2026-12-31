@@ -15,7 +15,6 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:test/test.dart';
 
 import '../../_helpers/pcm_render.dart';
-import '../../_helpers/release_gate.dart';
 import '../../_helpers/setter_test_helpers.dart';
 import '../../_helpers/wav_builder.dart';
 
