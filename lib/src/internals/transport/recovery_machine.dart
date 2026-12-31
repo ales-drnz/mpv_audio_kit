@@ -588,23 +588,24 @@ final class RecoveryMachine {
       e = _episode(entryId, mode, NetworkCause.blocked, at);
       effects = _replace(e, paused);
     }
-    if (e.gone == null) {
+    final stops = e.gone == null;
+    if (stops) {
       if (e.mode != RecoveryMode.open && (e.inFlight || e.confirming)) {
         effects.add(ReportFailure(NetworkCause.blocked, e.attempt));
       }
       e.gone = _Gone.reopen;
-      if (!e.renews) e.before = e.attempt;
     }
-    _tell(e, NetworkCause.blocked);
+    _tell(e, NetworkCause.blocked, anew: stops && !e.renews);
     return (e, effects);
   }
 
   // The server's answer to entry [e], or that there is none. The refusals
-  // count from the first answer after an outage, whichever way it waits.
-  void _tell(_Episode e, NetworkCause cause) {
-    if (e.cause == NetworkCause.network && cause != NetworkCause.network) {
-      e.before = e.attempt;
-    }
+  // count from the first answer after an outage, whichever way it waits, and
+  // [anew] when what failed until now was another way to read.
+  void _tell(_Episode e, NetworkCause cause, {bool anew = false}) {
+    final answers =
+        e.cause == NetworkCause.network && cause != NetworkCause.network;
+    if (anew || answers) e.before = e.attempt;
     e.cause = cause;
   }
 
@@ -1075,13 +1076,16 @@ final class RecoveryMachine {
       e.gone = null;
     }
     if (cause == NetworkCause.blocked) e.renews = true;
-    _tell(e, cause);
     // The cache ran dry while the read was tried again: the core holds the
     // entry now. Not the other way: the core reports the read error with
     // the hold, or after it, and a read again from the end of the cache
     // would not wake a decoder that reached its end; a seek does.
-    if (mode != e.mode &&
-        !(e.mode == RecoveryMode.held && mode == RecoveryMode.read)) {
+    final moves =
+        mode != e.mode &&
+        !(e.mode == RecoveryMode.held && mode == RecoveryMode.read);
+    // The reads that failed while the cache played are no refusals.
+    _tell(e, cause, anew: moves && !e.reopened);
+    if (moves) {
       if (mode != RecoveryMode.read) _stops(e);
       final place = _place(e, resumeAt);
       e.mode = mode;
@@ -1089,8 +1093,6 @@ final class RecoveryMachine {
       if (mode != RecoveryMode.open || resumeAt > Duration.zero) {
         e.resumeAt = place;
       }
-      // Not the reads that failed while the cache played.
-      if (!e.reopened) e.before = e.attempt;
     }
     if (e.givenUp) return _publish(const []);
     // Held and refused now, it waits for nothing: the server is there.
