@@ -35,9 +35,9 @@ them apart, and who does what?
 Stop at the first one.
 
 * **Ask again: libmpv.** A segment refused when it opens is asked for three
-  more times within about 3 s, in HLS and DASH alike. Only then does the
-  reading stop, with the cause `gone`, and the entry is held as for the
-  network. The refused segment stays the next one to read.
+  more times over 2.5 s, in HLS and DASH alike. Only then does the reading
+  stop, with the cause `gone`, and the entry is held as for the network. The
+  refused segment stays the next one to read.
 * **Open again: the player.** `RecoveryMachine` takes `gone` as it takes a
   refusal (401, 403): the entry opens again from a fresh URL and goes on from
   the same time, since a new list may number its segments in another way. It

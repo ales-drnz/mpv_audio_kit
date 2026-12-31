@@ -52,12 +52,12 @@ final class SourceResolveRequest {
 
   /// Whether the URL the resolver gave before no longer works, so a fresh
   /// one is needed. `false` for the regular pre-open resolution
-  /// (`on_load`), and while an entry waits for the network. `true` when the resolver is re-invoked after a failed
-  /// open (`on_load_fail`), and on the first ask when the player opens an
-  /// entry again because its server refused the URL (HTTP 401 or 403) or
-  /// no longer has the stream it gave. At most one retry is attempted per
-  /// load; after a failed open, only when the resolver returns a URL
-  /// different from [uri].
+  /// (`on_load`), and while an entry waits for the network or a busy server.
+  /// `true` when the resolver is re-invoked after a failed open
+  /// (`on_load_fail`), and on the first ask when the player opens an entry
+  /// again because its server refused the URL (HTTP 401 or 403) or no longer
+  /// has the stream it gave. At most one retry is attempted per load; after a
+  /// failed open, only when the resolver returns a URL different from [uri].
   final bool isRetry;
 
   /// Creates the request for one resolution pass. Instances are built

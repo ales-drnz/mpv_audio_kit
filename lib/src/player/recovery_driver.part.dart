@@ -289,9 +289,9 @@ final class _RecoveryDriver {
     }
   }
 
-  /// The cause of the read error the core tells; null for the content (a
-  /// file gone, data it could not parse), which no attempt mends: the core
-  /// ends the entry as before.
+  /// The cause of the read error the core tells; null for the content (data
+  /// it could not parse), which no attempt mends: the core ends the entry as
+  /// before.
   NetworkCause? get _readErrorCause => switch (_readCause) {
     'content' => null,
     'server' => NetworkCause.server,
@@ -300,7 +300,7 @@ final class _RecoveryDriver {
   };
 
   /// Whether the source of the entry no longer has what comes next: the core
-  /// asked for it a few times before it said so.
+  /// asked for a segment four times before it said so.
   bool get _sourceGone => _readCause == 'gone';
 
   /// `demuxer-retry-after`: the seconds the server asked to wait, null
