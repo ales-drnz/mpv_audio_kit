@@ -683,6 +683,9 @@ final class _RecoveryDriver {
           );
         case SkipEntry(:final entryId):
           unawaited(_skip(entryId));
+        // The open that runs owns the intent, and its content the pause.
+        case GiveUp() when _player._transport.loadsInFlight > 0:
+          break;
         case GiveUp():
           _pausedByGiveUp = _player._state.playback.playWhenReady;
           _player._transport.claimIntent(false);
