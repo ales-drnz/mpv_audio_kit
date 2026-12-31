@@ -362,7 +362,16 @@ jobs:
       - name: flutter test -x network
         run: |
           ulimit -c unlimited
-          flutter test -x network --coverage
+          flutter test -x network --coverage --file-reporter json:suite.json
+      - name: The tests that skipped
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/skips_report.py linux-x64 suite-linux suite.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: skips-suite-linux
+          path: skips-suite-linux.json
+          if-no-files-found: error
       # The number goes to the summary and the lcov file to an artifact; the
       # step fails under the floor of tool/metrics/coverage_floor.txt.
       - name: Coverage
@@ -418,7 +427,17 @@ jobs:
           ulimit -c unlimited
           flutter test -r expanded test/runtime/network/netlab_test.dart \
             test/runtime/network/netlab_matrix_test.dart \
-            test/runtime/network/seek_cost_test.dart
+            test/runtime/network/seek_cost_test.dart \
+            --file-reporter json:netlab.json
+      - name: The tests that skipped
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/skips_report.py linux-x64 network-lab netlab.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: skips-network-lab
+          path: skips-network-lab.json
+          if-no-files-found: error
       - name: Native backtraces of crashed test processes
         if: failure()
         run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
@@ -462,7 +481,18 @@ jobs:
       # The files whose result can depend on the host: the Dart-only ones
       # give here what they give on Linux, which runs them all.
       - name: flutter test -x network (files that touch the host)
-        run: flutter test -x network $(scripts/ci/platform_tests.sh --shard ${{ matrix.shard }}/2)
+        run: >-
+          flutter test -x network --file-reporter json:suite.json
+          $(scripts/ci/platform_tests.sh --shard ${{ matrix.shard }}/2)
+      - name: The tests that skipped
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/skips_report.py macos-arm64 macos-${{ matrix.shard }} suite.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: skips-macos-${{ matrix.shard }}
+          path: skips-macos-${{ matrix.shard }}.json
+          if-no-files-found: error
 
   # The files of Test (macOS), on Windows: the ones that name it in their
   # @TestOn ran nowhere on it, and the Windows branch of the test resolver
@@ -498,6 +528,15 @@ jobs:
         run: scripts/ci/native_crash.sh setup
       - name: flutter test -x network (files that touch the host)
         run: scripts/ci/platform_tests.sh | scripts/ci/test_batches.sh -x network
+      - name: The tests that skipped
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/skips_report.py windows-x64 suite-windows test-batches/*.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: skips-suite-windows
+          path: skips-suite-windows.json
+          if-no-files-found: error
       - name: Upload the batch reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -550,7 +589,7 @@ jobs:
       - name: flutter test -x network
         run: |
           ulimit -c unlimited
-          flutter test -x network
+          flutter test -x network --file-reporter json:suite.json
       - name: Native backtraces of crashed test processes
         if: failure()
         run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
@@ -558,7 +597,16 @@ jobs:
         run: |
           flutter pub downgrade
           flutter analyze lib hook
-          flutter test test/packaging/hook_*_test.dart
+          flutter test test/packaging/hook_*_test.dart --file-reporter json:hook.json
+      - name: The tests that skipped
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/skips_report.py linux-x64 floor suite.json hook.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: skips-floor
+          path: skips-floor.json
+          if-no-files-found: error
 
   # The web backend in Chrome, on libmpv built as WebAssembly. The module
   # is the web build of the libmpv the other jobs bundle, the run's when
@@ -626,7 +674,7 @@ jobs:
         timeout-minutes: 20
         run: |
           test/web/with_net_server.sh --platform chrome --wasm \
-            --cross-origin-isolation test/web 2>&1 | tee build/web-test-logs/wasm.txt
+            --cross-origin-isolation --file-reporter json:wasm.json test/web 2>&1 | tee build/web-test-logs/wasm.txt
       # The sound running, as after a gesture: Chrome without the autoplay
       # policy (chrome_autoplay.sh) for the file that plays it, and for the
       # cases of every platform.
@@ -647,7 +695,7 @@ jobs:
         timeout-minutes: 10
         run: |
           flutter test --platform chrome test/web/web_compile_test.dart \
-            test/web/web_isolation_test.dart 2>&1 |
+            test/web/web_isolation_test.dart --file-reporter json:ddc.json 2>&1 |
             tee build/web-test-logs/ddc.txt
       # The production path, which the steps above do not take: flutter
       # build web with dart2js (what Firefox and Safari get), the module
