@@ -307,6 +307,13 @@ final class _Episode {
 
   int attempt = 0;
 
+  /// The attempts made before the server gave the answer that stops the
+  /// entry now: those of an outage are no refusals.
+  int before = 0;
+
+  /// The attempts made since that answer.
+  int get refused => attempt - before;
+
   /// The last position [RecoveryMachine.progress] saw.
   Duration? playedTo;
   bool paused = false;
@@ -373,14 +380,18 @@ final class _Debt {
     : entryId = e.entryId,
       farthest = e.farthest,
       since = e.since,
+      cause = e.cause,
       attempt = e.attempt,
+      before = e.before,
       gone = e.gone,
       asked = e.asked;
 
   final int entryId;
   final Duration farthest;
   final DateTime since;
+  final NetworkCause cause;
   final int attempt;
+  final int before;
   final _Gone? gone;
   final _Asked? asked;
 
@@ -436,9 +447,10 @@ final class RecoveryMachine {
     Duration(seconds: 60),
   ];
 
-  /// What is left of a budget found spent at least this long after its end:
-  /// the app slept, or the clock jumped, and nothing was tried meanwhile.
-  static const _afterSleep = Duration(seconds: 30);
+  /// The least time left to try in: of a budget found spent at least this long
+  /// after its end (the app slept, or the clock jumped, and nothing was tried
+  /// meanwhile), and for the first fresh source to start playing.
+  static const _grace = Duration(seconds: 30);
 
   /// Whether the app has a source resolver, which can give an entry a fresh
   /// URL and tell its address again.
@@ -535,11 +547,7 @@ final class RecoveryMachine {
     bool canSkip = false,
   }) {
     final (e, effects) = _lose(entryId, RecoveryMode.held, at, paused);
-    // Opened again, it goes on from the point: until it plays the core may
-    // tell a position before it, or none, which reads as zero.
-    final place = e.mode == RecoveryMode.open && at < e.resumeAt
-        ? e.resumeAt
-        : at;
+    final place = _place(e, at);
     if (e.gone == _Gone.reopen) e.farthest = place;
     _stops(e);
     e
@@ -563,8 +571,7 @@ final class RecoveryMachine {
   }
 
   // The source of entry [entryId] is gone: its episode, and what ends with
-  // the one in course. The attempts for another error do not count for this
-  // one, and one in course failed.
+  // the one in course, whose attempt failed.
   (_Episode, List<RecoveryEffect>) _lose(
     int entryId,
     RecoveryMode mode,
@@ -581,14 +588,29 @@ final class RecoveryMachine {
       if (e.mode != RecoveryMode.open && (e.inFlight || e.confirming)) {
         effects.add(ReportFailure(NetworkCause.blocked, e.attempt));
       }
-      e
-        ..gone = _Gone.reopen
-        ..attempt = 0;
+      e.gone = _Gone.reopen;
+      if (!e.renews) e.before = e.attempt;
     }
-    return (e..cause = NetworkCause.blocked, effects);
+    _tell(e, NetworkCause.blocked);
+    return (e, effects);
   }
 
-  /// The source of entry [entryId], which waits for the network, is at
+  // The server's answer to entry [e], or that there is none. The refusals
+  // count from the first answer after an outage, whichever way it waits.
+  void _tell(_Episode e, NetworkCause cause) {
+    if (e.cause == NetworkCause.network && cause != NetworkCause.network) {
+      e.before = e.attempt;
+    }
+    e.cause = cause;
+  }
+
+  // Where entry [e] stopped when the core tells [at]. Opened again, it goes on
+  // from the point: until it plays the core may tell a position before it, or
+  // none, which reads as zero.
+  Duration _place(_Episode e, Duration at) =>
+      e.mode == RecoveryMode.open && at < e.resumeAt ? e.resumeAt : at;
+
+  /// The source of entry [entryId], which waits for its server, is at
   /// another address. Once an attempt at the old one fails after this, and the
   /// cache has played out, the entry opens there from where it stopped: a
   /// short cut goes on in place, with what the cache holds.
@@ -611,8 +633,8 @@ final class RecoveryMachine {
   // The source opened again failed as the one before it.
   List<RecoveryEffect> _sourceFailed(_Episode e, {bool canSkip = false}) {
     e.gone = _Gone.reopen;
-    final failed = e.attempt >= (hasResolver ? refusals : 1);
-    return canSkip && !e.paused && failed ? _leave(e) : _fail(e);
+
+    return canSkip && _refusedForGood(e) ? _leave(e) : _fail(e);
   }
 
   // The entry failed: the one after it plays.
@@ -704,14 +726,14 @@ final class RecoveryMachine {
     bool canSkip = false,
   }) {
     final e = _e;
-    if (canSkip &&
-        e != null &&
-        e.entryId == entryId &&
-        retryAfter == Duration.zero &&
-        cause != NetworkCause.network &&
-        _refusedForGood(e)) {
-      e.cause = cause;
-      return _leave(e);
+    if (e != null && e.entryId == entryId && e.inFlight) {
+      _tell(e, cause);
+      if (canSkip &&
+          e.farthest == Duration.zero &&
+          retryAfter == Duration.zero &&
+          _refusedForGood(e)) {
+        return _leave(e);
+      }
     }
     return _failure(
       entryId,
@@ -723,14 +745,12 @@ final class RecoveryMachine {
     );
   }
 
-  // Refused again at the last attempt it gets, and never played: the entry
-  // after it plays.
+  // Refused at the last attempt it gets when another entry can play. A source
+  // that is gone, and that no resolver replaces, gets one.
   bool _refusedForGood(_Episode e) =>
-      e.mode == RecoveryMode.open &&
-      e.inFlight &&
       !e.paused &&
-      e.attempt >= refusals &&
-      e.farthest == Duration.zero;
+      e.cause != NetworkCause.network &&
+      e.refused >= (e.gone == null || hasResolver ? refusals : 1);
 
   /// How many attempts an entry that its server refuses to open
   /// ([openFailed]) or no longer has ([gone]) gets, when another one comes
@@ -975,6 +995,7 @@ final class RecoveryMachine {
     e.givenUp = false;
     e.since = _now();
     e.attempt++;
+    e.before = e.attempt;
     e.confirming = false;
     e.inFlight = true;
     // Its deadline also while paused: a seek the core never answers fails.
@@ -1044,6 +1065,7 @@ final class RecoveryMachine {
       return _publish(effects);
     }
     _asked(e, retryAfter);
+    final refused = cause == NetworkCause.blocked && !e.renews;
     // An open that fails leaves the entry without the fresh URL it needs; a
     // source that was read has one.
     if (mode != RecoveryMode.open) {
@@ -1051,6 +1073,7 @@ final class RecoveryMachine {
       e.gone = null;
     }
     if (cause == NetworkCause.blocked) e.renews = true;
+    _tell(e, cause);
     // The cache ran dry while the read was tried again: the core holds the
     // entry now. Not the other way: the core reports the read error with
     // the hold, or after it, and a read again from the end of the cache
@@ -1058,17 +1081,31 @@ final class RecoveryMachine {
     if (mode != e.mode &&
         !(e.mode == RecoveryMode.held && mode == RecoveryMode.read)) {
       if (mode != RecoveryMode.read) _stops(e);
+      final place = _place(e, resumeAt);
       e.mode = mode;
       e.starved = false;
       if (mode != RecoveryMode.open || resumeAt > Duration.zero) {
-        e.resumeAt = resumeAt;
+        e.resumeAt = place;
       }
+      // Not the reads that failed while the cache played.
+      if (!e.reopened) e.before = e.attempt;
     }
-    e.cause = cause;
     if (e.givenUp) return _publish(const []);
-    if (e.inFlight || e.confirming) return _fail(e);
+    // Held and refused now, it waits for nothing: the server is there.
+    final reopens =
+        refused &&
+        e.mode == RecoveryMode.held &&
+        retryAfter == Duration.zero &&
+        !e.paused;
+    if (e.inFlight || e.confirming) {
+      return _fail(e, next: reopens ? _attempt : null);
+    }
     // The cache played out, and the old address failed before that.
-    if (_leavesAddress(e)) return _attempt(e);
+    if (reopens || _leavesAddress(e)) return _attempt(e);
+    // Nothing was due, as for a source that was gone: it is now.
+    if (e.attemptAt == null) {
+      return _publish(e.paused ? const [] : _scheduleNext(e));
+    }
     // Held now, the budget runs: it may end before the attempt that waits.
     return rebudget();
   }
@@ -1101,10 +1138,13 @@ final class RecoveryMachine {
         ..stopped = true
         ..reopened = true
         ..since = debt.since
+        ..cause = debt.cause
         ..attempt = debt.attempt
+        ..before = debt.before
         ..farthest = debt.farthest
         ..gone = debt.gone
         ..asked = debt.asked;
+      _tell(next, cause);
     }
     return next;
   }
@@ -1162,11 +1202,12 @@ final class RecoveryMachine {
   }
 
   List<RecoveryEffect> _attempt(_Episode e, {bool force = false}) {
-    if (!force && _spent(e)) return _giveUp(e);
     final gone = e.gone;
+    // Part of the attempt that opened this source.
+    if (gone == _Gone.skip) return _skipSegment(e);
+    if (!force && _spent(e)) return _giveUp(e);
     // What a source that is gone left in the cache plays out first.
     if (gone != null && e.mode == RecoveryMode.read) return _publish(const []);
-    if (gone == _Gone.skip) return _skipSegment(e);
     e.attempt++;
     e.inFlight = true;
     e.grew = false;
@@ -1219,9 +1260,9 @@ final class RecoveryMachine {
   }
 
   // Whether to ask where the entry is, with this attempt: only [after] some
-  // failed on the network, and then ever more rarely.
+  // failed for another reason than a refused URL, and then ever more rarely.
   bool _asks(_Episode e, {required int after}) {
-    if (!hasResolver || e.cause != NetworkCause.network || e.attempt <= after) {
+    if (!hasResolver || e.cause == NetworkCause.blocked || e.attempt <= after) {
       return false;
     }
     final now = _now();
@@ -1260,9 +1301,9 @@ final class RecoveryMachine {
   }) {
     e.inFlight = false;
     e.confirming = false;
+    // A refused URL has a road of its own.
     if (e.move == _Move.told) {
-      // The server that answered is the right one.
-      e.move = e.cause == NetworkCause.network ? _Move.due : null;
+      e.move = e.cause == NetworkCause.blocked ? null : _Move.due;
     }
     if (_leavesAddress(e)) next = _attempt;
     final effects = <RecoveryEffect>[
@@ -1281,7 +1322,10 @@ final class RecoveryMachine {
   // Whether the entry goes to its new address now: held, with nothing left to
   // play, and the old one failed.
   bool _leavesAddress(_Episode e) =>
-      e.move == _Move.due && e.mode == RecoveryMode.held && !e.paused;
+      e.move == _Move.due &&
+      e.mode == RecoveryMode.held &&
+      e.retryAfter == Duration.zero &&
+      !e.paused;
 
   // When the budget of [e] ends, null for never. What the cache plays is
   // no wait: the give-up would pause it, and the hold comes where it ends.
@@ -1289,8 +1333,14 @@ final class RecoveryMachine {
   // timeout of its protocol): the budget then runs from the last position
   // played ([progress]).
   DateTime? _ends(_Episode e) {
-    final budget = giveUpAfter;
+    var budget = giveUpAfter;
     if (budget == null) return null;
+    // The first fresh source of an entry that was refused is no waiting: the
+    // server is there. It comes whatever the budget, with time to start.
+    if (e.renews && !e.reopened && e.mode == RecoveryMode.held) return null;
+    if (e.renews && e.confirming && e.refused == 1 && budget < _grace) {
+      budget = _grace;
+    }
     if (e.mode == RecoveryMode.read && !e.starved) {
       return e.confirming ? (e.movedAt ?? e.since).add(budget) : null;
     }
@@ -1299,7 +1349,7 @@ final class RecoveryMachine {
 
   // Whether the budget of [e] is spent. Found so long after its end, the app
   // slept through it: the network can take seconds to come back after the
-  // waking, so [_afterSleep] of attempts is left, counted from now. Once
+  // waking, so [_grace] of attempts is left, counted from now. Once
   // until the app is back in the foreground: an open that hangs as long, with
   // no sleep, would go on for ever.
   bool _spent(_Episode e) {
@@ -1307,10 +1357,10 @@ final class RecoveryMachine {
     if (ends == null) return false;
     final now = _now();
     if (now.isBefore(ends)) return false;
-    if (e.extended || now.isBefore(ends.add(_afterSleep))) return true;
+    if (e.extended || now.isBefore(ends.add(_grace))) return true;
     e
       ..extended = true
-      ..since = now.subtract(giveUpAfter! - _afterSleep)
+      ..since = now.subtract(giveUpAfter! - _grace)
       ..movedAt = null;
     return false;
   }
@@ -1321,10 +1371,10 @@ final class RecoveryMachine {
     final now = _now();
     final opens =
         e.cause == NetworkCause.blocked && e.mode != RecoveryMode.read;
-    final refused = opens ? e.attempt - refusals : -1;
-    final delay = refused < 0
-        ? _delay(e.attempt)
-        : refusedBackoff[min(refused, refusedBackoff.length - 1)];
+    final rare = opens ? e.refused - refusals : -1;
+    final delay = rare < 0
+        ? _delay(e.refused)
+        : refusedBackoff[min(rare, refusedBackoff.length - 1)];
     e.attemptAt = now.add(e.retryAfter > delay ? e.retryAfter : delay);
     return _arm(e, now);
   }

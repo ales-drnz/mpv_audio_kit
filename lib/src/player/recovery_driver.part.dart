@@ -220,14 +220,14 @@ final class _RecoveryDriver {
   }
 
   /// `demuxer-read-cause`: why the reading of the current entry stopped,
-  /// null when the core has none. An attempt that reads on can find the
-  /// source gone (a server back without the session) with the flags as they
-  /// were: the change of the cause tells it alone.
+  /// null when the core has none. An attempt can fail for another reason than
+  /// the one before it (a server that is back, and refuses) with the flags as
+  /// they were: the change of the cause tells it alone.
   void onReadCause(Object? cause) {
     if (cause == _readCause) return;
     _readCause = cause as String?;
     final id = _current;
-    if (!_sourceGone || id == null || !_enabled) return;
+    if (cause == null || id == null || !_enabled) return;
     if (_held) {
       _onHold(id);
     } else if (_readError) {

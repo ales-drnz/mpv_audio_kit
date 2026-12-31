@@ -2167,6 +2167,34 @@ void main() {
   });
 
   group('a source that is gone', () {
+    for (final cause in ['gone', 'blocked']) {
+      test('$cause found by an attempt, with the hold as it was, opens again '
+          'at once', () async {
+        await heldWith();
+        timers.fire();
+        await settle();
+        session.commands.clear();
+        session.emit(MpvEventPropertyString('demuxer-read-cause', cause));
+        await settle();
+        expect(session.commands, [
+          ['playlist-play-index', '0'],
+        ]);
+      });
+    }
+
+    test('in the cache, then lost to the network: the attempts go '
+        'on', () async {
+      await playsWithCache();
+      session.emit(MpvEventPropertyString('demuxer-read-cause', 'gone'));
+      session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+      await settle();
+      expect(timers.live, isEmpty);
+      session.emit(MpvEventPropertyString('demuxer-read-cause', 'network'));
+      session.emit(MpvEventPropertyInt('network-held', 1));
+      await settle();
+      expect(timers.live, isNotEmpty);
+    });
+
     void queue(List<int> ids) {
       session.reads['playlist'] = (0, _playlist(ids));
       session.emit(MpvEventPropertyNode('playlist', _playlist(ids)));
@@ -2600,8 +2628,8 @@ void main() {
       expect(opens(), hasLength(1));
     });
 
-    test('is not asked for when the server answers, or while the cache '
-        'plays', () async {
+    test('is asked for when the server is busy, not at the first read while '
+        'the cache plays', () async {
       await playsWithCache();
       session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
       await settle();
@@ -2609,7 +2637,7 @@ void main() {
       await settle();
       expect(asked, isEmpty);
       await attempt(cause: 'server');
-      expect(asked, isEmpty);
+      expect(asked, [false]);
     });
 
     test('the URL of a prefetch before it is not taken for it', () async {

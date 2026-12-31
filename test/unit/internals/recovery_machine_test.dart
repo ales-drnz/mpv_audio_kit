@@ -780,7 +780,14 @@ void main() {
           const ReportFailure(blocked, 4),
           const TryOpen(7, at: at20),
         ]);
-        expect(r.m.wait.attempt, 1, reason: 'not those of the outage');
+        // Not those of the outage: this source is the first that fails.
+        r.run(r.m.opened(7));
+        expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
+        r.run(r.m.released(7));
+        expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+          const ReportFailure(blocked, 5),
+          if (!r.m.hasResolver) const SkipEntry(7),
+        ]);
       }
     });
 
@@ -938,6 +945,103 @@ void main() {
       r.run(r.m.held(7, at: at20));
       expect(r.m.renews(7), isFalse);
       expect(r.fire(), [TryHeld.effect]);
+    });
+  });
+
+  group('a server that is back after an outage', () {
+    const at20 = Duration(seconds: 20);
+
+    test('and refuses the URL: a held entry opens again at once', () {
+      for (var outage = 1; outage < 12; outage++) {
+        final r = _Rig();
+        r.run(r.m.held(7, at: at20));
+        for (var n = 0; n < outage; n++) {
+          r.fire();
+          r.run(r.m.held(7, at: at20));
+        }
+        r.fire();
+        expect(r.run(r.m.held(7, at: at20, cause: NetworkCause.blocked)), [
+          ReportFailure(NetworkCause.blocked, outage + 1),
+          const TryOpen(7, at: at20),
+        ]);
+        // Refused too, the next ones come as after a first refusal.
+        r.run(r.m.openFailed(7, NetworkCause.blocked));
+        expect(r.delay, _s * 2);
+      }
+    });
+
+    test('and is busy: an entry that never played gets all its '
+        'attempts', () {
+      for (var outage = 1; outage < 6; outage++) {
+        final r = _Rig();
+        List<RecoveryEffect> fails(NetworkCause cause) =>
+            r.run(r.m.openFailed(9, cause, canSkip: true));
+        for (var n = 0; n < outage; n++) {
+          fails(NetworkCause.network);
+          r.fire();
+        }
+        for (var n = 0; n < 3; n++) {
+          expect(
+            fails(NetworkCause.server).whereType<SkipEntry>(),
+            isEmpty,
+            reason: '503 number ${n + 1} after $outage failures',
+          );
+          r.fire();
+        }
+        expect(fails(NetworkCause.server).last, const SkipEntry(9));
+      }
+    });
+
+    test('a source gone in the cache, then a hold of the network: the '
+        'attempts go on', () {
+      final r = _Rig();
+      r.run(r.m.readGone(7, resumeAt: at20));
+      expect(r.timer, isNull);
+      r.run(r.m.held(7, at: at20));
+      expect(r.m.wait.nextRetryAt, isNotNull);
+      expect(r.fire(), [TryHeld.effect]);
+    });
+  });
+
+  group('a budget of zero', () {
+    const at20 = Duration(seconds: 20);
+
+    test('an outage is given up at once', () {
+      final r = _Rig()..m.giveUpAfter = Duration.zero;
+      r.run(r.m.held(7, at: at20));
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.network, 0, givenUp: true),
+        GiveUp.effect,
+      ]);
+    });
+
+    test('a refused or gone source still gets a fresh one, with time to '
+        'start, and no more', () {
+      for (final gone in [true, false]) {
+        final r = _Rig()..m.giveUpAfter = Duration.zero;
+        List<RecoveryEffect> refused() => r.run(
+          gone
+              ? r.m.gone(7, at: at20)
+              : r.m.held(7, at: at20, cause: NetworkCause.blocked),
+        );
+        // Found while the cache played, too.
+        if (!gone) {
+          r.run(r.m.readError(7, resumeAt: at20, cause: NetworkCause.blocked));
+          expect(r.fire(), [TryRead.effect]);
+        }
+        final first = refused();
+        expect(first.isEmpty || !gone ? r.fire() : first, [
+          const TryOpen(7, at: at20),
+        ]);
+        r.run(r.m.opened(7));
+        expect(r.fire(), isEmpty, reason: 'it fills its cache');
+        expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+        if (gone) {
+          expect(refused(), [SkipSegment.effect]);
+          r.run(r.m.released(7));
+        }
+        expect(refused().last, GiveUp.effect);
+      }
     });
   });
 
@@ -1166,9 +1270,9 @@ void main() {
       expect(asks(r), hasLength(2));
     });
 
-    test('is not asked for when the server answered, or with nobody '
-        'to tell', () {
-      expect(asks(failing(cause: NetworkCause.server)), isEmpty);
+    test('is asked for when a server is busy too, not with nobody to '
+        'tell', () {
+      expect(asks(failing(cause: NetworkCause.server)), hasLength(1));
       expect(asks(failing(resolver: false)), isEmpty);
     });
 
@@ -1240,11 +1344,23 @@ void main() {
       expect(r.fire().contains(TryHeld.effect), isTrue);
     });
 
-    test('is not used when the old server answers, busy', () {
-      final r = failing();
+    test('is used when the old server is busy, after the wait it asks '
+        'for', () {
+      final r = failing(cause: NetworkCause.server);
       r.m.moved(7);
-      r.run(r.m.held(7, at: at20, cause: NetworkCause.server));
-      expect(r.fire(), [TryHeld.effect]);
+      expect(
+        r.run(
+          r.m.held(
+            7,
+            at: at20,
+            cause: NetworkCause.server,
+            retryAfter: _s * 20,
+          ),
+        ),
+        [const ReportFailure(NetworkCause.server, 2)],
+      );
+      expect(r.delay, _s * 20);
+      expect(r.fire(), [const TryOpen(7, at: at20)]);
     });
 
     test('is tried at play() when the old one failed while paused', () {
