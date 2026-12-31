@@ -1409,6 +1409,19 @@ void main() {
       expect(r.delay, _s * 5);
     });
 
+    test('is not lost when the old one refuses the URL while the cache '
+        'plays: the entry opens once that played out', () {
+      final r = _Rig()..m.hasResolver = true;
+      const blocked = NetworkCause.blocked;
+      r.run(r.m.readError(7, resumeAt: _s * 30));
+      r.fire();
+      r.m.moved(7);
+      r.run(r.m.readError(7, resumeAt: _s * 30, cause: blocked));
+      expect(r.run(r.m.held(7, at: _s * 30, cause: blocked)), [
+        const TryOpen(7, at: Duration(seconds: 30)),
+      ]);
+    });
+
     test('is not used when the old address works again', () {
       final r = failing();
       r.m.moved(7);

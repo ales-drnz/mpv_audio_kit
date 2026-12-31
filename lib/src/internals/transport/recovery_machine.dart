@@ -708,7 +708,6 @@ final class RecoveryMachine {
     if (e.stopped) return;
     e
       ..stopped = true
-      ..extended = false
       ..since = _now();
   }
 
@@ -1305,10 +1304,7 @@ final class RecoveryMachine {
   }) {
     e.inFlight = false;
     e.confirming = false;
-    // A refused URL has a road of its own.
-    if (e.move == _Move.told) {
-      e.move = e.cause == NetworkCause.blocked ? null : _Move.due;
-    }
+    if (e.move == _Move.told) e.move = _Move.due;
     if (_leavesAddress(e)) next = _attempt;
     final effects = <RecoveryEffect>[
       ..._cancel(e),
@@ -1364,8 +1360,7 @@ final class RecoveryMachine {
     if (e.extended || now.isBefore(ends.add(_grace))) return true;
     e
       ..extended = true
-      ..since = now.subtract(giveUpAfter! - _grace)
-      ..movedAt = null;
+      ..since = now.subtract(giveUpAfter! - _grace);
     return false;
   }
 
