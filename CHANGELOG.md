@@ -1,4 +1,4 @@
-## [0.11.0] - 30-12-2026
+## [0.11.0] - 31-12-2026
 
 **Breaking**
 - A class of yours that implements `PlayerStream` needs `exclusiveOutput`.
