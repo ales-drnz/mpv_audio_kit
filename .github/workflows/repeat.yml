@@ -65,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025-vs2026]
+        os: [macos-26, windows-2025]
         half: [1, 2]
     defaults:
       run:

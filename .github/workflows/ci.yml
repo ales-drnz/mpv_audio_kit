@@ -471,7 +471,7 @@ jobs:
     name: Test (Windows)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: windows-2025-vs2026
+    runs-on: windows-2025
     timeout-minutes: 45
     defaults:
       run:
@@ -691,7 +691,7 @@ jobs:
             os: ubuntu-24.04
             command: flutter build linux --debug
           - name: Windows
-            os: windows-2025-vs2026
+            os: windows-2025
             command: flutter build windows --debug
           # Then the darwin media session suite, which links the plugin's
           # Swift against the FlutterMacOS.framework this build leaves in
@@ -914,7 +914,7 @@ jobs:
       matrix:
         include:
           - {name: Linux, os: ubuntu-24.04, build: linux}
-          - {name: Windows, os: windows-2025-vs2026, build: windows}
+          - {name: Windows, os: windows-2025, build: windows}
           - {name: macOS, os: macos-26, build: macos}
           - {name: iOS, os: macos-26, build: ios --no-codesign}
           - {name: Android, os: ubuntu-24.04, build: apk}
