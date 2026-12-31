@@ -101,10 +101,9 @@ void main() {
               'silently or the stream is unreachable.',
         );
       },
-      // Extra slack on the test timeout itself: handshake + first audio packet
-      // on a 128 kbps stream typically lands in 2-4 s, but emulators and
-      // tunneled networks add latency.
-      timeout: const Timeout(Duration(seconds: 30)),
+      // Past the waits inside, up to 20 s to reach the host and 15 for mpv, so
+      // that the one that ran out says so.
+      timeout: const Timeout(Duration(seconds: 60)),
     );
   });
 }

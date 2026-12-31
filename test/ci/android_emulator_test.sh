@@ -71,6 +71,13 @@ case \${what:-pass} in
     echo 'Error waiting for a debug connection: The log reader stopped unexpectedly'
     echo "  Failed to load \"\$2\": Unable to start the app on the device."
     echo '00:00 +0 -1: Some tests failed.'; exit 1 ;;
+  no-install | refused)
+    echo "00:00 +0 -1: loading \$2 [E]"
+    echo 'Error: ADB exited with exit code 1'
+    [ "\$what" = refused ] && echo 'adb: failed to install app-debug.apk: Failure [INSTALL_FAILED_NO_MATCHING_ABIS]' ||
+      echo 'adb: failed to install app-debug.apk: '
+    echo "  Failed to load \"\$2\": Unable to start the app on the device."
+    echo '00:00 +0 -1: Some tests failed.'; exit 1 ;;
   no-dds | crash)
     [ "\$what" = crash ] &&
       echo 'I/am_crash( 9): [1,0,com.alesdrnz.mpv_audio_kit_test_app,0,Native crash,Segmentation fault]' >> emu-logs/logcat-34.txt
@@ -125,6 +132,10 @@ expect_eq 'the job is green too' 0 "$exit"
 
 emulator "$t=no-log,pass"
 expect_eq 'a try whose log reader stopped is made again' 'pass 2' "$(line $t) $(tries $t)"
+emulator "$t=no-install,pass"
+expect_eq 'an install that adb lost, without a reason, is made again' 'pass 2' "$(line $t) $(tries $t)"
+emulator "$t=refused,pass"
+expect_eq 'an app that Android refuses is a failure' 'fail 1' "$(line $t) $(tries $t)"
 emulator "$t=crash-log,pass"
 expect_eq 'an app that crashed under a stopped log reader is a failure' 'fail 1' "$(line $t) $(tries $t)"
 emulator "$t=crash,pass"
