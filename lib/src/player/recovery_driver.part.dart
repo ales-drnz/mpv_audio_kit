@@ -56,7 +56,7 @@ final class _RecoveryDriver {
   bool _starved = false;
 
   /// Why the reading stopped (`demuxer-read-cause`: network, server,
-  /// blocked, content), null when the core does not tell (the network),
+  /// blocked, content, gone), null when the core does not tell (the network),
   /// and the Retry-After of the server (`demuxer-retry-after`). mpv sends
   /// them before the flags.
   String? _readCause;
@@ -85,6 +85,10 @@ final class _RecoveryDriver {
   /// The entry [_skip] asked the core to leave, until its START_FILE.
   int? _leaving;
 
+  /// The entry [_skip] leaves while the core holds it: its end is a failure
+  /// ([takeFailed]), where the core only tells that it was stopped.
+  int? _failed;
+
   /// Whether the driver shows the entry buffering ([_publish]).
   bool _buffering = false;
 
@@ -96,7 +100,7 @@ final class _RecoveryDriver {
   int _epoch = 0;
 
   /// Whether entry [entryId] opens again because its server refused the URL
-  /// it had.
+  /// it had, or no longer has what it gives.
   bool renews(int? entryId) => _machine.renews(entryId);
 
   /// Whether an entry waits for the network.
@@ -152,6 +156,7 @@ final class _RecoveryDriver {
     final own = _opening == entryId;
     _opening = null;
     _leaving = null;
+    _failed = null;
     // The point an own open goes on from: the core keeps a seek sent while
     // the file opens for the start of its playback (patch
     // seek_while_loading), so no sample of its start plays first.
@@ -202,8 +207,20 @@ final class _RecoveryDriver {
   }
 
   /// `demuxer-read-cause`: why the reading of the current entry stopped,
-  /// null when the core has none.
-  void onReadCause(Object? cause) => _readCause = cause as String?;
+  /// null when the core has none. An attempt that reads on can find the
+  /// source gone (a server back without the session) with the flags as they
+  /// were: the change of the cause tells it alone.
+  void onReadCause(Object? cause) {
+    if (cause == _readCause) return;
+    _readCause = cause as String?;
+    final id = _current;
+    if (!_sourceGone || id == null || !_enabled) return;
+    if (_held) {
+      _onHold(id);
+    } else if (_readError) {
+      _onReadStop(id);
+    }
+  }
 
   /// The cause of the read error the core tells; null for the content (a
   /// file gone, data it could not parse), which no attempt mends: the core
@@ -211,9 +228,13 @@ final class _RecoveryDriver {
   NetworkCause? get _readErrorCause => switch (_readCause) {
     'content' => null,
     'server' => NetworkCause.server,
-    'blocked' => NetworkCause.blocked,
+    'blocked' || 'gone' => NetworkCause.blocked,
     _ => NetworkCause.network,
   };
+
+  /// Whether the source of the entry no longer has what comes next: the core
+  /// asked for it a few times before it said so.
+  bool get _sourceGone => _readCause == 'gone';
 
   /// `demuxer-retry-after`: the seconds the server asked to wait, null
   /// when the core has none.
@@ -246,12 +267,11 @@ final class _RecoveryDriver {
       if (cause != null) {
         _idleKept = entryId;
         _player._kept.keep(entryId);
-        final at = _playlist.indexOf(entryId);
         _run(
           _machine.openFailed(
             entryId,
             cause,
-            canSkip: !_skipped && at >= 0 && at + 1 < _playlist.length,
+            canSkip: _canSkip(entryId),
             paused: _paused,
             retryAfter: retryAfter,
             resumeAt: from ?? Duration.zero,
@@ -265,6 +285,20 @@ final class _RecoveryDriver {
       _run(_machine.reset());
     }
     return false;
+  }
+
+  /// Whether entry [entryId] may be left for the one after it ([_skip]).
+  bool _canSkip(int entryId) {
+    final at = _playlist.indexOf(entryId);
+    return !_skipped && at >= 0 && at + 1 < _playlist.length;
+  }
+
+  /// Whether entry [entryId], which just ended, is the one [_skip] left
+  /// while the core held it.
+  bool takeFailed(int entryId) {
+    if (_failed != entryId) return false;
+    _failed = null;
+    return true;
   }
 
   /// Whether the player is paused: the attempts wait for play().
@@ -294,20 +328,23 @@ final class _RecoveryDriver {
     _held = held;
     final id = _current;
     if (id == null || !_enabled) return;
-    if (!held) {
-      _run(_machine.released(id));
-      return;
-    }
+    held ? _onHold(id) : _run(_machine.released(id));
+  }
+
+  void _onHold(int id) {
     final cause = _readErrorCause;
     if (cause == null) return;
+    final at = _player._state.playback.position;
     _run(
-      _machine.held(
-        id,
-        at: _player._state.playback.position,
-        paused: _paused,
-        cause: cause,
-        retryAfter: _retryAfter,
-      ),
+      _sourceGone
+          ? _machine.gone(id, at: at, paused: _paused, canSkip: _canSkip(id))
+          : _machine.held(
+              id,
+              at: at,
+              paused: _paused,
+              cause: cause,
+              retryAfter: _retryAfter,
+            ),
     );
   }
 
@@ -318,23 +355,28 @@ final class _RecoveryDriver {
     _readError = error;
     final id = _current;
     if (id == null || !_enabled) return;
-    if (!error) {
-      _run(_machine.readResumed(id));
-      return;
-    }
+    error ? _onReadStop(id) : _run(_machine.readResumed(id));
+  }
+
+  void _onReadStop(int id) {
     final cause = _readErrorCause;
     if (cause == null) return;
     final position = _player._state.playback.position;
     final cached = _player._state.network.buffer;
+    final resumeAt = cached > position ? cached : position;
     _run(
-      _machine.readError(
-        id,
-        resumeAt: cached > position ? cached : position,
-        paused: _paused,
-        cause: cause,
-        retryAfter: _retryAfter,
-      ),
+      _sourceGone
+          ? _machine.readGone(id, resumeAt: resumeAt, paused: _paused)
+          : _machine.readError(
+              id,
+              resumeAt: resumeAt,
+              paused: _paused,
+              cause: cause,
+              retryAfter: _retryAfter,
+            ),
     );
+    // No attempt follows that would find a hold not told.
+    if (_sourceGone) unawaited(_checkHeld(_epoch));
     if (_starved) _run(_machine.starved(id, true));
   }
 
@@ -459,6 +501,7 @@ final class _RecoveryDriver {
     _skipped = false;
     _idleKept = null;
     _opening = null;
+    _failed = null;
     _reopenAt = null;
     _run(_machine.reset());
   }
@@ -539,6 +582,8 @@ final class _RecoveryDriver {
           unawaited(_tryRead(_epoch));
         case TryHeld():
           unawaited(_tryHeld(_epoch));
+        case SkipSegment():
+          unawaited(_skipSegment(_epoch));
         case TryOpen(:final entryId):
           unawaited(_tryOpen(entryId, _epoch));
         case ReportFailure(:final cause, :final attempt, :final givenUp):
@@ -637,23 +682,37 @@ final class _RecoveryDriver {
     ]);
   }
 
+  /// Leaves out the segment the held entry cannot get. The core refuses it
+  /// for a source without segments.
+  Future<void> _skipSegment(int epoch) async {
+    try {
+      await _player._calls.prop('demuxer-read-skip', 'yes');
+    } on MpvCommandException {
+      final id = _machine.entryId;
+      if (id == null || epoch != _epoch || _player._disposed) return;
+      _run(_machine.unskippable(canSkip: _canSkip(id)));
+    }
+  }
+
   /// Tries the read again from the end of the cache, while it plays. The
   /// core refuses it when it cannot: the hold that follows reads it again,
   /// and the end of the entry ends the wait. Neither in time, the deadline
   /// of the attempt reports it failed.
   Future<void> _tryRead(int epoch) async {
-    // The core may hold the entry with no notification: held as the one
-    // before it, an entry that opened again and stopped at once reads as no
-    // change. Read on it stays held, and its budget would never run.
-    if (!_held) {
-      final held = await _player._readString('network-held') == 'yes';
-      if (epoch != _epoch || _player._disposed) return;
-      if (held && _machine.mode == RecoveryMode.read) {
-        onHeld(true);
-        return;
-      }
-    }
-    await _retryRead();
+    // Read on, an entry held already stays held, and its budget would never
+    // run.
+    await _checkHeld(epoch);
+    if (epoch != _epoch || _player._disposed) return;
+    if (_machine.mode == RecoveryMode.read) await _retryRead();
+  }
+
+  /// Reads whether the core holds the entry, which it may with no
+  /// notification: held as the one before it, an entry that opened again and
+  /// stopped at once reads as no change.
+  Future<void> _checkHeld(int epoch) async {
+    if (_held) return;
+    final held = await _player._readString('network-held') == 'yes';
+    if (held && epoch == _epoch && !_player._disposed) onHeld(true);
   }
 
   /// Asks the core to read on from the end of the cache. Returns whether it
@@ -668,14 +727,19 @@ final class _RecoveryDriver {
     }
   }
 
-  /// Leaves entry [entryId], which its server keeps refusing, for the one
-  /// after it. The idle core keeps the playlist, and [holdsOpen] the play
-  /// intent, until that one starts.
+  /// Leaves entry [entryId], which its server keeps refusing or no longer
+  /// has, for the one after it. A core idle on it keeps the playlist, and
+  /// [holdsOpen] the play intent, until that one starts; one that holds it
+  /// ends it then.
   Future<void> _skip(int entryId) async {
     _skipped = true;
+    final idle = _idleKept == entryId;
+    if (!idle) _failed = entryId;
     final epoch = _epoch;
     bool stale() =>
-        epoch != _epoch || _player._disposed || _idleKept != entryId;
+        epoch != _epoch ||
+        _player._disposed ||
+        (idle ? _idleKept : _failed) != entryId;
     final node = await _player._readPlaylist();
     if (stale()) return;
     final index = node?.indexWhere((e) => e is Map && e['id'] == entryId) ?? -1;
@@ -689,8 +753,15 @@ final class _RecoveryDriver {
       if (_leaving == entryId) _leaving = null;
       if (stale()) return;
     }
-    _idleKept = null;
-    _player._transport.onIdle(true);
+    if (idle) {
+      _idleKept = null;
+      _player._transport.onIdle(true);
+      return;
+    }
+    // Still held, and none plays in its place: it waits.
+    _failed = null;
+    _held = false;
+    onHeld(true);
   }
 
   /// Opens entry [entryId] again, found by its id: the playlist may have

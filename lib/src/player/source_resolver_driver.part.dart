@@ -114,8 +114,8 @@ final class _SourceResolverDriver {
     // The entry mpv is loading, `null` outside a START_FILE.
     final loading = _player._entries.loading;
     // The recovery opens the entry again because its server refused the URL
-    // it had: this ask is the one retry of the load, before a URL known to
-    // fail.
+    // it had, or no longer has what it gives: this ask is the one retry of
+    // the load, before a URL known to fail.
     final renews = hook == Hook.load && _player._recovery.renews(loading);
     final isRetry = renews || hook == Hook.loadFail;
     // mpv runs `on_prefetch` for the prefetch of the next entry.

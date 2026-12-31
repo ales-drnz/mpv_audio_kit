@@ -710,6 +710,228 @@ void main() {
     });
   });
 
+  group('a source that is gone', () {
+    const at20 = Duration(seconds: 20);
+    const blocked = NetworkCause.blocked;
+
+    // Held at 20 s, the entry opened again and stops there once more.
+    _Rig refusedAgain({Duration? plays}) {
+      final r = _Rig();
+      expect(r.run(r.m.gone(7, at: at20)), [const TryOpen(7, at: at20)]);
+      r.run(r.m.opened(7));
+      if (plays != null) r.run(r.m.progress(7, plays));
+      expect(r.run(r.m.gone(7, at: plays ?? Duration.zero)), [
+        SkipSegment.effect,
+      ]);
+      return r;
+    }
+
+    test('opens again at once where it stopped, silently', () {
+      final r = _Rig();
+      expect(r.run(r.m.gone(7, at: at20)), [const TryOpen(7, at: at20)]);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(r.m.wait.cause, blocked);
+      expect(r.m.wait.attempt, 1);
+      expect(r.m.renews(7), isTrue);
+      expect(r.m.renews(8), isFalse);
+      r.run(r.m.opened(7));
+      expect(r.run(r.m.progress(7, _s * 21)), isEmpty);
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.m.renews(7), isFalse);
+    });
+
+    test('nothing is tried while the cache plays, whatever is called', () {
+      final r = _Rig();
+      expect(r.run(r.m.readGone(7, resumeAt: _s * 30)), isEmpty);
+      expect(r.m.wait.phase, NetworkWaitPhase.reading);
+      expect(r.timer, isNull);
+      expect(r.run(r.m.play()), isEmpty);
+      expect(r.run(r.m.retry()), isEmpty);
+      expect(r.timer, isNull);
+      r.run(r.m.starved(7, true));
+      expect(r.run(r.m.gone(7, at: _s * 30)), [
+        const TryOpen(7, at: Duration(seconds: 30)),
+      ]);
+    });
+
+    test('found by a read tried again while the cache plays, that attempt '
+        'failed and the next is the open', () {
+      final r = _Rig();
+      r.run(r.m.readError(7, resumeAt: _s * 30));
+      expect(r.fire(), [TryRead.effect]);
+      expect(r.run(r.m.readGone(7, resumeAt: _s * 30)), [
+        const ReportFailure(blocked, 1),
+      ]);
+      expect(r.timer, isNull);
+      expect(r.run(r.m.gone(7, at: _s * 30)), [
+        const TryOpen(7, at: Duration(seconds: 30)),
+      ]);
+    });
+
+    test('found by a held entry that waited for the server, it opens again '
+        'at once', () {
+      for (final cause in [NetworkCause.network, NetworkCause.server]) {
+        final r = _Rig();
+        r.run(r.m.held(7, at: at20, cause: cause));
+        for (var n = 0; n < 4; n++) {
+          expect(r.fire().last, TryHeld.effect);
+        }
+        r.run(r.m.released(7));
+        expect(r.run(r.m.gone(7, at: at20)), [
+          const ReportFailure(blocked, 4),
+          const TryOpen(7, at: at20),
+        ]);
+        expect(r.m.wait.attempt, 1, reason: 'not those of the outage');
+      }
+    });
+
+    test('the read error told with the hold, or after it, changes '
+        'nothing', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      expect(r.run(r.m.readGone(7, resumeAt: at20)), isEmpty);
+      expect(r.m.mode, RecoveryMode.open);
+      r.run(r.m.opened(7));
+      expect(r.run(r.m.readGone(7, resumeAt: Duration.zero)), isEmpty);
+      expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
+      expect(r.run(r.m.readGone(7, resumeAt: at20)), isEmpty);
+      r.run(r.m.released(7));
+      expect(r.run(r.m.progress(7, _s * 26)), isEmpty);
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('a fresh source that stops there too leaves out one segment, and '
+        'the playback past it gives the attempts back', () {
+      final r = refusedAgain();
+      expect(r.all.whereType<ReportFailure>(), isEmpty);
+      r.run(r.m.released(7));
+      r.run(r.m.progress(7, _s * 26));
+      expect(r.m.wait, NetworkWait.none);
+      // Gone further on: a fresh source first, as the first time.
+      expect(r.run(r.m.gone(7, at: _s * 40)), [
+        const TryOpen(7, at: Duration(seconds: 40)),
+      ]);
+      expect(r.m.wait.attempt, 1);
+    });
+
+    test('a few samples played past the point are the same place', () {
+      refusedAgain(plays: at20 + _s ~/ 5);
+    });
+
+    test('a fresh source that stops well before the point failed', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.opened(7));
+      r.m.startsOver(7);
+      r.run(r.m.progress(7, _s * 5));
+      expect(r.run(r.m.gone(7, at: _s * 5)), [const ReportFailure(blocked, 1)]);
+    });
+
+    test('refused after the segment left out, that source failed; after '
+        'three the next entry plays', () {
+      final r = refusedAgain();
+      for (var n = 1; n < 3; n++) {
+        r.run(r.m.released(7));
+        expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+          ReportFailure(blocked, n),
+        ]);
+        expect(r.delay, _s * (2 * n));
+        expect(r.fire(), [const TryOpen(7, at: at20)]);
+        r.run(r.m.opened(7));
+        expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+          SkipSegment.effect,
+        ]);
+      }
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const ReportFailure(blocked, 3),
+        const SkipEntry(7),
+      ]);
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.timer, isNull);
+    });
+
+    test('with none to play in its place it waits, then gives up', () {
+      final r = refusedAgain();
+      r.m.giveUpAfter = const Duration(seconds: 30);
+      for (var n = 0; n < 20; n++) {
+        r.run(r.m.released(7));
+        r.run(r.m.gone(7, at: at20));
+        r.fire();
+        if (r.m.wait.phase == NetworkWaitPhase.givenUp) break;
+        r.run(r.m.opened(7));
+        r.run(r.m.gone(7, at: at20));
+      }
+      expect(r.m.wait.phase, NetworkWaitPhase.givenUp);
+      expect(r.all, contains(GiveUp.effect));
+      expect(r.run(r.m.play()), [const TryOpen(7, at: at20)]);
+    });
+
+    test('no answer to the skip by its deadline is a refusal', () {
+      final r = refusedAgain();
+      expect(r.delay, greaterThan(_s * 3), reason: 'the core asks for 3 s');
+      expect(r.fire(), [const ReportFailure(blocked, 1)]);
+      expect(r.fire(), [const TryOpen(7, at: at20)]);
+    });
+
+    test('a source without segments has failed at the first refusal', () {
+      final r = refusedAgain();
+      expect(r.run(r.m.unskippable(canSkip: true)), [
+        const ReportFailure(blocked, 1),
+        const SkipEntry(7),
+      ]);
+      expect(r.run(r.m.unskippable(canSkip: true)), isEmpty);
+      final alone = refusedAgain();
+      expect(alone.run(alone.m.unskippable()), [
+        const ReportFailure(blocked, 1),
+      ]);
+      expect(alone.m.wait.phase, NetworkWaitPhase.waiting);
+      expect(alone.delay, _s * 2);
+    });
+
+    test('paused, no step goes out until play()', () {
+      final r = _Rig();
+      expect(r.run(r.m.gone(7, at: at20, paused: true)), isEmpty);
+      expect(r.timer, isNull);
+      expect(r.run(r.m.play()), [const TryOpen(7, at: at20)]);
+      // Paused while it opens.
+      r.run(r.m.pause());
+      expect(r.run(r.m.gone(7, at: at20, paused: true)), isEmpty);
+      expect(r.timer, isNull);
+      expect(r.run(r.m.play()), [SkipSegment.effect]);
+      // Paused while it reads the next segment: the entry stays.
+      r.run(r.m.pause());
+      expect(r.run(r.m.unskippable(canSkip: true)), [
+        const ReportFailure(blocked, 1),
+      ]);
+      expect(r.timer, isNull);
+      expect(r.m.entryId, 7);
+    });
+
+    test('a seek of the user is another place: a fresh source again', () {
+      final r = refusedAgain();
+      r.run(r.m.seek(_s * 60));
+      expect(r.run(r.m.unskippable(canSkip: true)), isEmpty);
+      expect(
+        r.run(r.m.gone(7, at: _s * 60)).last,
+        const TryOpen(7, at: Duration(seconds: 60)),
+      );
+    });
+
+    test('an open that fails on the network still needs a fresh URL; a '
+        'network error of the fresh source reads on', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      expect(r.m.renews(7), isTrue);
+      expect(r.fire(), [const TryOpen(7, at: at20)]);
+      r.run(r.m.opened(7));
+      r.run(r.m.held(7, at: at20));
+      expect(r.m.renews(7), isFalse);
+      expect(r.fire(), [TryHeld.effect]);
+    });
+  });
+
   group('the cause the core tells', () {
     test('a held entry blocked (a signed URL that expired) opens again at '
         'where it stopped', () {
