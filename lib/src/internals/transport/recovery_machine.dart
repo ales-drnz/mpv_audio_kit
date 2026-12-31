@@ -536,10 +536,11 @@ final class RecoveryMachine {
   /// the server answered, there is nothing to wait for.
   ///
   /// A fresh source that stops at the same place, by the end of its cache
-  /// ([cachedTo]), has a hole there: that segment is left out ([SkipSegment]). When the next one does not come either, or
-  /// the source stops short of the place, it failed too. After [refusals] of
-  /// them, or one when no resolver gives another URL, the entry after this one
-  /// plays, with [canSkip]; without it the entry waits.
+  /// ([cachedTo]), has a hole there: that segment is left out ([SkipSegment]).
+  /// When the next one does not come either, or the source stops short of the
+  /// place, it failed too. After [refusals] of them, or one when no resolver
+  /// gives another URL, the entry after this one plays, with [canSkip];
+  /// without it the entry waits.
   List<RecoveryEffect> gone(
     int entryId, {
     required Duration at,
@@ -636,7 +637,6 @@ final class RecoveryMachine {
   // The source opened again failed as the one before it.
   List<RecoveryEffect> _sourceFailed(_Episode e, {bool canSkip = false}) {
     e.gone = _Gone.reopen;
-
     return canSkip && _refusedForGood(e) ? _leave(e) : _fail(e);
   }
 
@@ -1181,14 +1181,15 @@ final class RecoveryMachine {
     return _publish([...effects, ScheduleAttempt(_delay(e.attempt), token)]);
   }
 
+  // Whether the timer due at [due] fired so late that the app slept.
+  bool _slept(_Episode e, DateTime? due) =>
+      due != null && !e.paused && _now().isAfter(due.add(_delay(e.attempt)));
+
   // The core answered, and the read goes on in the protocol, which tries
   // again on its own (FFmpeg's reconnect) for as long as its timeout says,
   // with none for some (smb2 with no network-timeout). A new attempt would
   // cut that short: the deadline only checks the budget, so a read that
   // never goes on still gives up.
-  bool _slept(_Episode e, DateTime? due) =>
-      due != null && !e.paused && _now().isAfter(due.add(_delay(e.attempt)));
-
   List<RecoveryEffect> _watch(_Episode e) {
     if (_spent(e)) return _giveUp(e);
     final token = e.token = ++_tokens;
