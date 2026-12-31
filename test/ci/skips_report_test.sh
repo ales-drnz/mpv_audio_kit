@@ -59,5 +59,10 @@ write d.json '/x/test/a/one_test.dart|group second|false'
 report "one that another report of the job ran is none" 0 b.json d.json
 expect_eq "and leaves nothing" "" "$(skips)"
 report "a report that is not there is red" 1 no.json
+grep -v '"done"' d.json > cut.json
+report "one without an end too" 1 cut.json
+grep -v testDone d.json > cut.json
+report "a test that never ended is red" 1 cut.json
+expect_eq "and named" 1 "$(grep -c 'a/one_test.dart started "group second", which never ended' out.txt)"
 
 finish

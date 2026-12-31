@@ -7,7 +7,8 @@ skips-<part>.json for the release gate of libmpv-scripts.
 
   skips_report.py <platform> <part> <json report of flutter test>...
 
-A skip that no row names is red, and so is a row that names a test which ran
+A test that never ended is red, and so is a report without an end. A skip
+that no row names is red, and so is a row that names a test which ran
 here. A row with * covers all that its file skips, and the file of the gate
 says how many. A row whose reason starts with "sometimes:" names a test that
 the host decides, and is right either way. A test that one report of the job
@@ -22,9 +23,10 @@ from pathlib import Path
 from case_report import rows, under_test
 
 
-def tests(report):
-    """(file under test/, name, skipped) for each test of a json report."""
-    paths, names = {}, {}
+def tests(report, red):
+    """(file under test/, name, skipped) for each test of a json report. What
+    the run cut short goes to red."""
+    paths, names, open_ = {}, {}, {}
     ended = False
     for line in Path(report).read_text(encoding='utf-8', errors='replace').splitlines():
         try:
@@ -36,26 +38,30 @@ def tests(report):
             path = (event['suite']['path'] or '').replace('\\', '/')
             paths[event['suite']['id']] = re.sub(r'^.*?(?:^|/)test/', '', path)
         elif kind == 'testStart':
-            names[event['test']['id']] = (paths.get(event['test']['suiteID'], ''), event['test']['name'])
-        elif kind == 'testDone' and not event['hidden']:
-            yield *names[event['testID']], event['skipped']
+            test = event['test']['id']
+            names[test] = open_[test] = (paths.get(event['test']['suiteID'], ''), event['test']['name'])
+        elif kind == 'testDone':
+            open_.pop(event['testID'], None)
+            if not event['hidden']:
+                yield *names[event['testID']], event['skipped']
         elif kind == 'done':
             ended = True
+    red += [f'{file} started "{name}", which never ended' for file, name in open_.values()]
     if not ended:
-        print(f'::warning::{report} has no end: the run stopped short')
+        red.append(f'{report} has no end: the run stopped short')
 
 
 def main(platform, part, reports):
     if platform not in [row[0] for row in rows('case_platforms.tsv', 3)]:
         sys.exit(f'::error::{platform} is not in test/case_platforms.tsv')
     missing = [r for r in reports if not Path(r).is_file()]
-    seen = [t for r in reports if r not in missing for t in tests(r)]
+    red = [f'there is no report {r}' for r in missing]
+    seen = [t for r in reports if r not in missing for t in tests(r, red)]
     ran = {(file, name) for file, name, skipped in seen if not skipped}
     skipped = {(file, name) for file, name, skip in seen if skip} - ran
     listed = {(file, name): why for p, file, name, why in rows('expected_skips.tsv', 4)
               if p == platform and '.' in file}
 
-    red = [f'there is no report {r}' for r in missing]
     counts = Counter()
     for file, name in sorted(skipped):
         row = next((r for r in ((file, name), (file, '*')) if r in listed), None)
