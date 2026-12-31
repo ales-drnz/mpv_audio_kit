@@ -70,8 +70,14 @@ final class _RecoveryDriver {
   /// the state shows that point ([hides]), not what the core tells meanwhile.
   bool _resuming = false;
 
-  /// What the core told unavailable meanwhile, and nothing else since.
-  final Set<String> _hidden = {};
+  /// What the core told of these meanwhile, null for unavailable, and
+  /// nothing else since.
+  final Map<String, Object?> _hidden = {};
+
+  /// What the app may have set on the file that closes for an open of the
+  /// driver's, which mpv forgets with it: the chapters, the audio files added
+  /// and the track that plays. The A-B points stay in the state ([hides]).
+  ({List<Chapter> chapters, List<String> files, int? track})? _fileSettings;
 
   /// The segments the current entry left out before the driver opened it
   /// again.
@@ -186,8 +192,11 @@ final class _RecoveryDriver {
     // seek_while_loading), so no sample of its start plays first.
     final at = own ? _reopenAt : null;
     _reopenAt = null;
-    if (!own) {
+    if (own) {
+      _putBack();
+    } else {
       _skippedBefore = 0;
+      _fileSettings = null;
       _shows();
     }
     if (at != null) {
@@ -208,6 +217,40 @@ final class _RecoveryDriver {
     if (_machine.entryId != entryId || !own) {
       _run(_machine.reset());
     }
+  }
+
+  // Sets on the file that starts what the app had set on the one before it.
+  // mpv has saved by now what it puts back when the file ends, and selects
+  // the tracks only once it is open.
+  void _putBack() {
+    final playback = _player._state.playback;
+    _putPoint('ab-loop-a', playback.abLoopA);
+    _putPoint('ab-loop-b', playback.abLoopB);
+    // With no file added, mpv selects the same track on its own.
+    if (_fileSettings case (
+      chapters: _,
+      :final files,
+      :final track,
+    ) when files.isNotEmpty) {
+      unawaited(_player._calls.setAudioFiles(files, track: track));
+    }
+  }
+
+  void _putPoint(String name, Duration? at) {
+    if (at == null) return;
+    unawaited(
+      _player._calls.propRc(name, durationToSeconds(at).toStringAsFixed(6)),
+    );
+  }
+
+  /// The chapters of the file that opened are in the state: an entry that
+  /// opened again gets back the ones it had.
+  void onChapters() {
+    final chapters = _fileSettings?.chapters;
+    _fileSettings = null;
+    if (chapters == null) return;
+    if (listEquals(chapters, _player._state.file.chapters)) return;
+    unawaited(_player._calls.setChapterList(chapters));
   }
 
   /// The current entry opened.
@@ -238,27 +281,35 @@ final class _RecoveryDriver {
 
   /// Whether the state keeps what it shows of property [name], for which the
   /// core tells [raw] (null for unavailable): an entry that opens again has no
-  /// position and no duration for a while, but the app sees where it goes on.
+  /// position and no duration for a while, but the app sees where it goes on;
+  /// its A-B points are off until it starts.
   bool hides(String name, Object? raw) {
     if (!_resuming || !_hides.contains(name)) return false;
-    raw == null ? _hidden.add(name) : _hidden.remove(name);
-    return raw == null || name == 'time-pos';
+    final none = raw == null || raw == 'no';
+    none ? _hidden[name] = raw : _hidden.remove(name);
+    return none || name == 'time-pos';
   }
 
-  static const _hides = {'time-pos', 'duration', 'duration-estimated'};
+  static const _hides = {
+    'time-pos',
+    'duration',
+    'duration-estimated',
+    'ab-loop-a',
+    'ab-loop-b',
+  };
 
   // The state shows what the core tells again.
   void _shows() {
     if (!_resuming) return;
     _resuming = false;
-    final hidden = _hidden.toList();
+    final hidden = _hidden.entries.toList();
     _hidden.clear();
-    for (final name in hidden) {
-      _player._registry.dispatchUnavailable(
-        name,
-        _player._state,
-        commit: _player._commitState,
-      );
+    final registry = _player._registry;
+    final commit = _player._commitState;
+    for (final MapEntry(key: name, value: raw) in hidden) {
+      raw == null
+          ? registry.dispatchUnavailable(name, _player._state, commit: commit)
+          : registry.dispatch(name, raw, _player._state, commit: commit);
     }
   }
 
@@ -594,6 +645,7 @@ final class _RecoveryDriver {
     _opening = null;
     _failed = null;
     _reopenAt = null;
+    _fileSettings = null;
     _run(_machine.reset());
     _shows();
   }
@@ -744,6 +796,30 @@ final class _RecoveryDriver {
     _reopenAt = at;
     _resuming = true;
     _showsPlace();
+  }
+
+  // Keeps what the app may have set on the file that closes. A file that
+  // never opened has nothing, and leaves what the one before it had.
+  void _keep() {
+    final file = _player._state.file;
+    if (file.tracks.isEmpty) return;
+    _fileSettings = (
+      chapters: file.chapters,
+      files: [
+        for (final track in file.tracks)
+          // An Android descriptor is closed with its file: the number may
+          // name another one by then.
+          if ((track.type, track.externalFilename) case (
+            'audio',
+            final name?,
+          ) when !isFdUri(name))
+            name,
+      ],
+      track: [
+        for (final track in file.tracks)
+          if (track.type == 'audio' && track.selected) track.id,
+      ].firstOrNull,
+    );
   }
 
   /// Reads the held entry again from the end of its cache, with no seek:
@@ -925,6 +1001,7 @@ final class _RecoveryDriver {
     // Now and not at the attempt: a seek of the user during the read of the
     // playlist moved it.
     _takePlace();
+    _keep();
     final rc = await _player._calls.command(['playlist-play-index', '$index']);
     // Refused, no END_FILE comes to tell the attempt failed.
     if (rc >= 0 || epoch != _epoch || _player._disposed) return;

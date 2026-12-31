@@ -217,6 +217,16 @@ final class CoreCalls {
           {'title': ch.title ?? '', 'time': ch.time.inMicroseconds / 1e6},
       ]);
 
+  /// Gives the file that opens the audio [files] beside its own tracks, and
+  /// selects [track] (mpv's own choice when null), for as long as it is
+  /// loaded.
+  Future<void> setAudioFiles(List<String> files, {int? track}) async {
+    await Future.wait([
+      _mpv.setNodeProperty('file-local-options/audio-files', files),
+      if (track != null) propRc('file-local-options/aid', '$track'),
+    ]);
+  }
+
   /// mpv's description of error [code].
   String errorString(int code) => _mpv.errorString(code);
 

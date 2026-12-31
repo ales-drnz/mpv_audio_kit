@@ -97,6 +97,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
     if (chapterList != null) {
       _dispatchProperty('chapter-list', chapterList);
     }
+    _recovery.onChapters();
     // The new entry reaches the state snapshot before the cover, waveform and
     // loudness resets below, so a listener pairing them with
     // `state.playback.playlist` or `state.file.path` sees the new track. The
