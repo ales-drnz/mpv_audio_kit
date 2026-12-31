@@ -1067,7 +1067,7 @@ final class RecoveryMachine {
       if (!paused) effects.addAll(_scheduleNext(next));
       return _publish(effects);
     }
-    _asked(e, retryAfter);
+    _waitsAtLeast(e, retryAfter);
     final refused = cause == NetworkCause.blocked && !e.renews;
     // An open that fails leaves the entry without the fresh URL it needs; a
     // source that was read has one.
@@ -1117,7 +1117,7 @@ final class RecoveryMachine {
   // The server asked for a wait of [retryAfter]: an attempt that waits for
   // less comes after it. The core tells the same one again with the hold that
   // follows a read error.
-  void _asked(_Episode e, Duration retryAfter) {
+  void _waitsAtLeast(_Episode e, Duration retryAfter) {
     if (retryAfter == e.retryAfter) return;
     e.retryAfter = retryAfter;
     final until = _now().add(retryAfter);
