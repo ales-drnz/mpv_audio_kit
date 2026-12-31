@@ -156,6 +156,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       :openCause,
       :openRetryAfter,
     ) = ended;
+    final at = position == null ? null : secondsToDuration(position);
     final skippedSegments = _recovery.skippedSegments(ended.skippedSegments);
     final media = _entries.onEndFile(entryId);
     _analysis.onEndFile(entryId);
@@ -176,6 +177,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       reason: typedReason,
       openCause: openCause,
       skipped: ended.skippedSegments,
+      position: at,
       retryAfter: Duration(seconds: openRetryAfter ?? 0),
     );
     if (waits) _reapplyPlaylist();
@@ -184,7 +186,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
         reason: typedReason,
         error: error,
         media: media,
-        position: position == null ? null : secondsToDuration(position),
+        position: at,
         duration: duration == null ? null : secondsToDuration(duration),
         readError: readError,
         skippedSegments: skippedSegments,

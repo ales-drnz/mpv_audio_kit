@@ -2588,6 +2588,48 @@ void main() {
       expect(player.state.playback.duration, Duration.zero);
     });
 
+    group('goes on from where the core closed it', () {
+      List<String> lastSeek() => session.commands.lastWhere(
+        (c) => c.first == 'seek',
+        orElse: () => const [],
+      );
+
+      test('not from the position the state had, also after an open that '
+          'failed', () async {
+        await reopens();
+        session.endFile(7, reason: 2, position: 42.31);
+        session.startFile(7);
+        await settle();
+        expect(lastSeek(), ['seek', '42.310000', 'absolute']);
+        expect(player.state.playback.position.inMilliseconds, 42310);
+        session.endFile(7, reason: _error, error: -13, openCause: 1);
+        await settle();
+        session.commands.clear();
+        timers.fire();
+        await settle();
+        session.startFile(7);
+        await settle();
+        expect(lastSeek(), ['seek', '42.310000', 'absolute']);
+      });
+
+      test('unless that is before the place it goes to', () async {
+        await reopens();
+        session.endFile(7, reason: 2, position: 0);
+        session.startFile(7);
+        await settle();
+        expect(lastSeek(), ['seek', '42.000000', 'absolute']);
+      });
+
+      test('unless the user moved it meanwhile', () async {
+        await reopens();
+        await player.seek(const Duration(seconds: 10));
+        session.endFile(7, reason: 2, position: 42.31);
+        session.startFile(7);
+        await settle();
+        expect(lastSeek(), ['seek', '10.000000', 'absolute']);
+      });
+    });
+
     group('of what the app set on it', () {
       const chapter = Chapter(time: Duration(seconds: 3), title: 'mine');
       Map<String, Object?> track(int id, {bool plays = false, String? file}) =>

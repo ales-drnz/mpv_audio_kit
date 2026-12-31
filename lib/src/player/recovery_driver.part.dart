@@ -116,6 +116,9 @@ final class _RecoveryDriver {
   /// Counts the seeks of the user: an answer that comes after one is late.
   int _seeks = 0;
 
+  /// [_seeks] when the core last held the entry.
+  int _heldSeeks = 0;
+
   /// Whether the driver shows the entry buffering ([_publish]).
   bool _buffering = false;
 
@@ -367,14 +370,17 @@ final class _RecoveryDriver {
   /// is not that ends the wait of the entry; the stop that the driver's
   /// own new open of it caused leaves the wait to the open. [retryAfter]
   /// is what the server that refused the open asked to wait, zero for
-  /// nothing, and [skipped] the segments this open of the entry left out.
+  /// nothing, [skipped] the segments this open of the entry left out, and
+  /// [position] where the core closed it.
   bool onEndFile(
     int entryId, {
     required MpvEndFileReason reason,
     required int? openCause,
     int? skipped,
+    Duration? position,
     Duration retryAfter = Duration.zero,
   }) {
+    if (_opening == entryId && position != null) _closedAt(entryId, position);
     final waits = _onEndFile(entryId, reason, openCause, retryAfter);
     if (waits || _opening == entryId) {
       _skippedBefore += skipped ?? 0;
@@ -382,6 +388,14 @@ final class _RecoveryDriver {
       _shows();
     }
     return waits;
+  }
+
+  // The entry that opens again was closed at [position]. The user can have
+  // moved it since it was held.
+  void _closedAt(int entryId, Duration position) {
+    if (_reopenAt == null || _heldSeeks != _seeks) return;
+    _machine.closedAt(entryId, position);
+    _takePlace();
   }
 
   bool _onEndFile(
@@ -469,6 +483,7 @@ final class _RecoveryDriver {
     final cause = _readErrorCause;
     if (cause == null) return;
     final at = _player._state.playback.position;
+    _heldSeeks = _seeks;
     _run(
       _sourceGone
           ? _machine.gone(

@@ -21,6 +21,7 @@
 - A track opened for the first time gets all its attempts from a busy server after an outage.
 - `skippedSegments` counts the segments missing since the track started, also when the player opened it again.
 - An HLS or DASH track no longer loses a segment, or all the rest, without asking for a fresh source first.
+- A track that opens again goes on from where it stopped, with no instant played twice.
 - A track that opens again keeps its A-B loop, its chapters and the audio tracks you added.
 - Opening a track while the one before it fails no longer shows the player as paused while it plays.
 - An `EqualizerEffect`, `BassEffect` or `TrebleEffect` with a frequency the track does not have no longer crashes the app when it is changed.

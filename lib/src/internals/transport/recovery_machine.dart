@@ -649,6 +649,16 @@ final class RecoveryMachine {
         position < last - near;
   }
 
+  /// The core closed entry [entryId], which opens again, at [at]: it goes on
+  /// from there. The place known until now is a bit behind what the output
+  /// played, never past it.
+  void closedAt(int entryId, Duration at) {
+    final e = _e;
+    if (e == null || e.entryId != entryId || at <= e.resumeAt) return;
+    e.resumeAt = at;
+    if (at > e.farthest) e.farthest = at;
+  }
+
   /// Entry [entryId], opened again to go on from [resumeAt], cannot seek
   /// there: it plays from its start, and its playback ends the wait. The
   /// budget goes on short of the farthest it had played to.
