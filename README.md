@@ -23,7 +23,11 @@ final player = Player();
 await player.open(Media('https://example.com/audio.flac'), play: true);
 ```
 
-<a href="https://ales-drnz.github.io/mpv_studio/"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/mpv_studio.svg" width="100%" alt="MPV Studio, a full player built on mpv_audio_kit. Try it in your browser"></picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/mpv_studio.webp" width="100%" alt="MPV Studio playing a track on a desktop and on a phone"></a>
+Two apps are built on it: MPV Studio for professional work, and Flumael for listening to music.
+
+<a href="https://ales-drnz.github.io/mpv_studio/"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/mpv_studio.svg" width="100%" alt="MPV Studio, professional audio tools: effects, meters and the mpv console. Try it in your browser"></picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/mpv_studio.webp" width="100%" alt="MPV Studio playing a track on a desktop and on a phone"></a>
+
+<a href="https://github.com/ales-drnz/flumael"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/flumael.svg" width="100%" alt="Flumael, for listening to your music, from your server, NAS or device. View on GitHub"></picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/flumael.webp" width="100%" alt="Flumael playing an album on a desktop and on a phone, in the colour of its cover"></a>
 
 ---
 
@@ -253,7 +257,7 @@ The guides:
 And also:
 
 - [API reference](https://pub.dev/documentation/mpv_audio_kit/latest/): every class and method
-- [Example app](https://pub.dev/packages/mpv_audio_kit/example) and [mpv_studio](https://github.com/ales-drnz/mpv_studio), a full player
+- [Example app](https://pub.dev/packages/mpv_audio_kit/example), and the apps [MPV Studio](https://github.com/ales-drnz/mpv_studio) and [Flumael](https://github.com/ales-drnz/flumael)
 - [CHANGELOG](https://pub.dev/packages/mpv_audio_kit/changelog) and [MIGRATION](https://github.com/ales-drnz/mpv_audio_kit/blob/main/MIGRATION.md)
 
 ---
