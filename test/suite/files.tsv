@@ -1,0 +1,38 @@
+# The test files that do not simply run in the app of the suite, read by
+# scripts/ci/suite_app.py. Every other file of test/runtime, test/generated and
+# test/media_session runs there, a new one too. out: not in the app. alone: in a
+# process of its own. Four columns with one tab between them.
+# <platform or *>	<file under test/>	<out or alone>	<why>
+*	media_session/hot_restart_disable_test.dart	alone	the tracker of Hot Restart starts once in a process
+*	media_session/no_plugin_test.dart	out	it wants an engine without the plugin, and the app has it
+*	media_session/output_reset_without_core_test.dart	alone	it gives the first ensureInitialized of the process a libmpv that is not there
+*	runtime/analysis/waveform_rolling_live_test.dart	out	the public internet, tag network
+*	runtime/hooks/prefetch_continue_off_main_test.dart	out	it starts a shell that reads a FIFO
+*	runtime/lifecycle/build_mode_profile_test.dart	out	it compiles a program with the Dart SDK
+*	runtime/lifecycle/init_failure_test.dart	alone	it gives the first ensureInitialized of the process a libmpv that is not there
+*	runtime/lifecycle/libmpv_pin_copy_test.dart	out	a second copy of libmpv, as Windows and Linux load it by path
+*	runtime/lifecycle/locale_invariant_test.dart	out	the C library and the locales of a desktop
+*	runtime/lifecycle/locale_numeric_macos_test.dart	out	the C library of macOS
+*	runtime/lifecycle/second_vm_reap_test.dart	alone	the tracker of Hot Restart starts once in a process
+*	runtime/network/chaos_test.dart	out	a run by hand, with MAK_CHAOS
+*	runtime/network/netlab_matrix_test.dart	out	the network lab has the fixtures
+*	runtime/network/netlab_test.dart	out	the network lab has the fixtures
+*	runtime/network/seek_cost_test.dart	out	the network lab has the tracks
+*	runtime/network/soak_test.dart	out	a run by hand, with MAK_SOAK
+*	runtime/network/streaming_test.dart	out	the public internet, tag network
+*	runtime/network/tls_embedded_ca_test.dart	out	the public internet, tag network
+*	runtime/setters/exclusive_macos_test.dart	out	the exclusive output of macOS, on a device of the host
+*	runtime/shim/dispose_destroy_off_main_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/dispose_hooks_shim_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/dispose_late_exit_destroy_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/dispose_open_unconfirmed_exit_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/end_of_content_shim_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/hot_restart_first_player_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/hot_restart_reap_bound_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/isolate_diagnostics_internal_log_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/libmpv_pin_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/load_races_shim_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/main_isolate_stall_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/reap_off_main_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/register_hook_concurrent_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+*	runtime/shim/transition_playing_shim_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
