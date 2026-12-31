@@ -7,9 +7,10 @@ name: webOS headless
 # alsa-lib). Its own engine, AOT code, plugin library and Dart run as on
 # the TV; .github/webos/mak_headless_embedder.c drives the engine through
 # Flutter's embedder API in place of the runner, which needs the TV's
-# compositor. ALSA's default device writes to a file: the app plays an
-# asset, writes MAK_WEBOS_RESULT to the log, and check_tone.py finds the
-# 440 Hz sine in what ao_alsa wrote. Not covered: the TV's sandbox and its
+# compositor. ALSA's default device writes to a file: the app runs
+# the cases of every platform (scripts/ci/cases_app.sh), a line of its log for
+# each, then plays an asset, and check_tone.py finds the 440 Hz sine in what
+# ao_alsa wrote. Not covered: the TV's sandbox and its
 # sound server.
 #
 # The NDK's licence allows it on our machines only, the runner included:
@@ -27,10 +28,13 @@ on:
       - 'webos/**'
       - 'lib/**'
       - 'pubspec.yaml'
+      - 'scripts/ci/case_report.py'
+      - 'scripts/ci/cases_app.sh'
       - 'scripts/ci/resolve_libmpv_run.sh'
-      - 'test/fixtures/fragments_8s.mp4'
       - 'test/fixtures/sine_5s.flac'
-      - 'test_app/integration_test/_helpers/gone_*.dart'
+      - 'test/*.tsv'
+      - 'test_app/assets/fixtures/**'
+      - 'test_app/integration_test/_helpers/cases/**'
       - '.github/webos/**'
       - '.github/workflows/webos-headless.yml'
   workflow_dispatch:
@@ -118,6 +122,7 @@ jobs:
             kit/scripts/ci/fetch_libs.sh "$run" webos-armv7l "$RUNNER_TEMP/libmpv"
             ls -la "$RUNNER_TEMP/libmpv"
             echo "MPV_AUDIO_KIT_LIBMPV=$RUNNER_TEMP/libmpv/libmpv_webos-armv7l.so" >> "$GITHUB_ENV"
+            echo "MAK_BUILD=$run" >> "$GITHUB_ENV"
           else
             echo "The pinned release: webos/CMakeLists.txt downloads its libmpv."
           fi
@@ -126,53 +131,7 @@ jobs:
           cd "$RUNNER_TEMP"
           flutter-webos create --platforms webos --project-name mak_webos_check app
           cd app
-          rm -rf test
-          mkdir -p assets
-          cp "$GITHUB_WORKSPACE"/kit/test/fixtures/{sine_5s.flac,fragments_8s.mp4} assets/
-          cp "$GITHUB_WORKSPACE"/kit/test_app/integration_test/_helpers/gone_*.dart lib/
-          python3 - <<'PY'
-          import os, re
-          p = 'pubspec.yaml'
-          s = open(p).read()
-          s = s.replace('dependencies:\n', 'dependencies:\n  mpv_audio_kit:\n    path: ' + os.environ['GITHUB_WORKSPACE'] + '/kit\n', 1)
-          s = re.sub(r'(\nflutter:\n)', r'\1  assets:\n    - assets/sine_5s.flac\n    - assets/fragments_8s.mp4\n', s, count=1)
-          open(p, 'w').write(s)
-          PY
-          cat > lib/main.dart <<'DART'
-          import 'package:flutter/widgets.dart';
-          import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-
-          import 'gone_app.dart';
-
-          Future<void> main() async {
-            WidgetsFlutterBinding.ensureInitialized();
-            runApp(const ColoredBox(color: Color(0xFF000000)));
-            try {
-              MpvAudioKit.ensureInitialized();
-              print('MAK_WEBOS_LIB ${MpvAudioKit.libraryPath}');
-              final player = Player();
-              await player.ready;
-              await player.open(Media('asset://assets/sine_5s.flac'));
-              await player.play();
-              final at = await player.stream.position
-                  .firstWhere((p) => p > const Duration(seconds: 2))
-                  .timeout(const Duration(seconds: 90));
-              final driver = player.state.output.currentAo;
-              // Not `playing` too: a slow runner can reach the end of the
-              // 5 s file before this line.
-              final ok = driver == 'alsa';
-              final params = player.state.output.audioOutParams;
-              await player.dispose();
-              // A source that is gone in the middle of a track. Before the
-              // result, which ends the embedder.
-              print('MAK_WEBOS_GONE ${await goneResult()}');
-              print('MAK_WEBOS_RESULT ${ok ? 'PASS' : 'FAIL'} ao=$driver '
-                  'position=$at params=$params');
-            } catch (e, s) {
-              print('MAK_WEBOS_RESULT FAIL $e\n$s');
-            }
-          }
-          DART
+          bash "$GITHUB_WORKSPACE/kit/scripts/ci/cases_app.sh" . webos-armv7l "$GITHUB_WORKSPACE/kit/test/fixtures/sine_5s.flac"
           flutter-webos pub get
       - name: Build the IPK
         run: |
@@ -217,12 +176,20 @@ jobs:
           out="$RUNNER_TEMP/out.raw"
           sed "s#MAK_ALSA_OUT#$out#" "$GITHUB_WORKSPACE/kit/.github/webos/asound.conf" > "$RUNNER_TEMP/asound.conf"
           o="$RUNNER_TEMP/overlay"
-          timeout 600 qemu-arm-static -L "$WEBOS_SYSROOT" \
+          timeout 1500 qemu-arm-static -L "$WEBOS_SYSROOT" \
             -E LD_LIBRARY_PATH="$RUNNER_TEMP/stub:/usr/lib:/lib:$o/usr/lib/arm-linux-gnueabi:$o/lib/arm-linux-gnueabi" \
             -E ALSA_CONFIG_PATH="$RUNNER_TEMP/asound.conf" \
             -E FONTCONFIG_FILE="$o/etc/fonts/fonts.conf" -E HOME="$RUNNER_TEMP" \
-            "$WEBOS_APP/mak_headless_embedder" 480 2>&1 | grep -v '^\[pmlog [67] ' | tee run.txt
-          grep -q "^MAK_WEBOS_LIB .*/lib/libmpv_audio_kit_webos.so$" run.txt
-          grep -q "^MAK_WEBOS_RESULT PASS" run.txt
-          grep -qE "^MAK_WEBOS_GONE (PASS|SKIP)" run.txt
+            "$WEBOS_APP/mak_headless_embedder" 1380 2>&1 | grep -v '^\[pmlog [67] ' | tee run.txt
+          grep -q "^MAK_APP_LIB .*/lib/libmpv_audio_kit_webos.so$" run.txt
+          grep -q "^MAK_APP_RESULT PASS" run.txt
           python3 "$GITHUB_WORKSPACE/kit/.github/webos/check_tone.py" "$out"
+      - name: The file of the cases
+        if: ${{ !cancelled() }}
+        run: python3 kit/scripts/ci/case_report.py webos-armv7l run.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cases-webos-armv7l
+          path: cases-webos-armv7l.json
+          if-no-files-found: error

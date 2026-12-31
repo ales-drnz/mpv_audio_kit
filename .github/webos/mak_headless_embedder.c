@@ -9,7 +9,7 @@
 // (lib/libapp.so), its assets and its plugins' libraries are the ones the
 // TV runs. Every platform message gets an empty answer, as on a TV without
 // the plugin's native side. The Dart log goes to stdout; the program exits
-// 0 once a line has "MAK_WEBOS_RESULT PASS", 1 on "MAK_WEBOS_RESULT FAIL"
+// 0 once a line has "MAK_APP_RESULT PASS", 1 on "MAK_APP_RESULT FAIL"
 // or after the timeout (argv[1], seconds, default 120).
 #include <libgen.h>
 #include <limits.h>
@@ -28,8 +28,8 @@ static void on_log(const char *tag, const char *message, void *user_data) {
   (void)tag; (void)user_data;
   printf("%s\n", message);
   fflush(stdout);
-  if (strstr(message, "MAK_WEBOS_RESULT PASS")) result = 0;
-  else if (strstr(message, "MAK_WEBOS_RESULT FAIL")) result = 1;
+  if (strstr(message, "MAK_APP_RESULT PASS")) result = 0;
+  else if (strstr(message, "MAK_APP_RESULT FAIL")) result = 1;
 }
 
 static bool on_present(void *user_data, const void *allocation,
@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
   };
   FlutterEngineAOTData aot = NULL;
   if (FlutterEngineCreateAOTData(&source, &aot) != kSuccess) {
-    fprintf(stderr, "MAK_WEBOS_RESULT FAIL no AOT data in %s\n", app);
+    fprintf(stderr, "MAK_APP_RESULT FAIL no AOT data in %s\n", app);
     return 1;
   }
 
@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
 
   FlutterEngineResult r = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &engine);
   if (r != kSuccess) {
-    fprintf(stderr, "MAK_WEBOS_RESULT FAIL FlutterEngineRun: %d\n", r);
+    fprintf(stderr, "MAK_APP_RESULT FAIL FlutterEngineRun: %d\n", r);
     return 1;
   }
   FlutterWindowMetricsEvent metrics = {0};
@@ -93,7 +93,7 @@ int main(int argc, char **argv) {
 
   struct timespec tick = {0, 100 * 1000 * 1000};
   for (int i = 0; i < timeout * 10 && result < 0; i++) nanosleep(&tick, NULL);
-  if (result < 0) printf("MAK_WEBOS_RESULT FAIL no result in %d s\n", timeout);
+  if (result < 0) printf("MAK_APP_RESULT FAIL no result in %d s\n", timeout);
   fflush(stdout);
   // The engine's threads may still hold libmpv: the process ends here.
   _exit(result == 0 ? 0 : 1);

@@ -8,7 +8,8 @@
 # the kit that plays <audio> as an asset, signs its HAP with the OpenHarmony
 # debug keys and prints the path of the signed HAP. Installed on the Oniro
 # emulator (hdc install, aa start -a EntryAbility -b dev.mak.makohos), it
-# writes MAK_OHOS_RESULT PASS or FAIL to hilog.
+# writes MAK_APP_RESULT PASS or FAIL to hilog, and the lines of the cases
+# (scripts/ci/cases_app.sh).
 #
 # <libmpv dir> holds libmpv_ohos-<arch>.so (the libmpv user define, until a
 # release pins them). The work dir must have what setup.sh puts there:
@@ -37,7 +38,6 @@ set -euo pipefail
 work="$(cd "${1:?usage: test_hap.sh <work dir> <libmpv dir> <audio>}" && pwd)"
 libmpv="$(cd "${2:?}" && pwd)"
 audio="$(cd "$(dirname "${3:?}")" && pwd)/$(basename "$3")"
-asset="$(basename "$audio")"
 kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 arch="${OHOS_TARGET_PLATFORM:-ohos-x64}"
 
@@ -48,20 +48,15 @@ app="$work/makohos"
 
 rm -rf "$app"
 (cd "$work" && flutter create --platforms ohos --org dev.mak --project-name makohos makohos >/dev/null) || true
-mkdir -p "$app/assets" "$app/libmpv"
-cp "$audio" "$app/assets/$asset"
-cp "$kit/test/fixtures/fragments_8s.mp4" "$app/assets/"
-cp "$kit"/test_app/integration_test/_helpers/gone_*.dart "$app/lib/"
+bash "$kit/scripts/ci/cases_app.sh" "$app" ohos-x86_64 "$audio"
+mkdir -p "$app/libmpv"
 cp "$libmpv"/libmpv_ohos-*.so "$app/libmpv/"
-rm -rf "$app/test"
 
-python3 -I - "$app" "$kit" "$asset" <<'PY'
-import json, re, sys
-app, kit, asset = sys.argv[1], sys.argv[2], sys.argv[3]
+python3 -I - "$app" <<'PY'
+import re, sys
+app = sys.argv[1]
 p = f'{app}/pubspec.yaml'
 s = open(p).read()
-s = s.replace('dependencies:\n', f'dependencies:\n  mpv_audio_kit:\n    path: {kit}\n', 1)
-s = re.sub(r'(\nflutter:\n)', r'\1  assets:\n    - assets/' + asset + r'\n    - assets/fragments_8s.mp4\n', s, count=1)
 s += '\nhooks:\n  user_defines:\n    mpv_audio_kit:\n      libmpv: libmpv\n'
 open(p, 'w').write(s)
 p = f'{app}/ohos/build-profile.json5'
@@ -83,62 +78,11 @@ if '"requestPermissions": [' in s:
     s = s.replace('"requestPermissions": [', '"requestPermissions": [\n      {"name": "ohos.permission.KEEP_BACKGROUND_RUNNING"},', 1)
 else:
     s = s.replace('"abilities": [', '"requestPermissions": [{"name": "ohos.permission.KEEP_BACKGROUND_RUNNING"}],\n    "abilities": [', 1)
-# The sockets of the case of a source that is gone.
+# The sockets of the cases of the network.
 if 'ohos.permission.INTERNET' not in s:
     s = s.replace('"requestPermissions": [', '"requestPermissions": [\n      {"name": "ohos.permission.INTERNET"},', 1)
 open(p, 'w').write(s)
 PY
-
-sed "s/@ASSET@/$asset/" > "$app/lib/main.dart" <<'DART'
-import 'dart:async';
-import 'dart:io';
-
-import 'package:flutter/widgets.dart';
-import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-
-import 'gone_app.dart';
-
-// Plays the asset: MAK_OHOS_RESULT says it plays through ohaudio. Then it
-// turns the media session on and, for 5 s, takes note of the commands the
-// system sends it: MAK_OHOS_SESSION. ohos-emulator.yml reads the session
-// the system holds (hidumper) and what its System UI shows. Last, a source
-// that is gone in the middle of a track: MAK_OHOS_GONE.
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ColoredBox(color: Color(0xFF000000)));
-  try {
-    MpvAudioKit.ensureInitialized();
-    print('MAK_OHOS_LIB os=${Platform.operatingSystem}');
-    final player = Player();
-    await player.ready;
-    await player.setLoop(Loop.file);
-    await player.open(Media('asset://assets/@ASSET@'));
-    await player.play();
-    final at = await player.stream.position
-        .firstWhere((p) => p > const Duration(seconds: 2))
-        .timeout(const Duration(seconds: 90));
-    final driver = player.state.output.currentAo;
-    final ok = driver == 'ohaudio' && player.state.playback.playing;
-    print('MAK_OHOS_RESULT ${ok ? 'PASS' : 'FAIL'} ao=$driver '
-        'position=$at params=${player.state.output.audioOutParams}');
-    final commands = <String>[];
-    final sub = player.stream.mediaSessionCommands
-        .listen((c) => commands.add(c.runtimeType.toString()));
-    await player.setMediaSession(
-      const MediaSession(title: 'mpv_audio_kit on OHOS', artist: 'makohos'),
-    );
-    await Future<void>.delayed(const Duration(seconds: 5));
-    print('MAK_OHOS_SESSION commands=$commands '
-        'playing=${player.state.playback.playing}');
-    await sub.cancel();
-    await player.setMediaSession(null);
-    await player.dispose();
-    print('MAK_OHOS_GONE ${await goneResult()}');
-  } catch (e, s) {
-    print('MAK_OHOS_RESULT FAIL $e\n$s');
-  }
-}
-DART
 
 (cd "$app" && flutter pub get >/dev/null && flutter build hap --debug --target-platform "$arch") >&2 || true
 unsigned="$app/ohos/entry/build/default/outputs/default/entry-default-unsigned.hap"

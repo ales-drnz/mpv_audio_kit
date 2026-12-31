@@ -3,8 +3,9 @@ name: Tizen emulator
 # The kit on the Tizen 10.0 emulator of the Tizen SDK (x86_64), started
 # headless with KVM, with the libmpv_tizen-x86_64.so of the pinned release or
 # of a libmpv-scripts Build: a small client plays a FLAC file through ao_tizen (sdb shell), and
-# an app built with flutter-tizen plays it as an asset and writes
-# MAK_TIZEN_RESULT to the log. The Samsung TV image would need a Samsung
+# an app built with flutter-tizen runs the cases of every platform
+# (scripts/ci/cases_app.sh) and plays the file as an asset: its log has a line
+# for each. The Samsung TV image would need a Samsung
 # certificate for the app and has sdb shell disabled; its audio APIs are
 # Tizen's, the ones this image has.
 #
@@ -20,10 +21,13 @@ on:
       - 'hook/**'
       - 'lib/**'
       - 'pubspec.yaml'
+      - 'scripts/ci/case_report.py'
+      - 'scripts/ci/cases_app.sh'
       - 'scripts/ci/resolve_libmpv_run.sh'
-      - 'test/fixtures/fragments_8s.mp4'
       - 'test/fixtures/sine_5s.flac'
-      - 'test_app/integration_test/_helpers/gone_*.dart'
+      - 'test/*.tsv'
+      - 'test_app/assets/fixtures/**'
+      - 'test_app/integration_test/_helpers/cases/**'
       - '.github/tizen/**'
       - '.github/workflows/tizen-emulator.yml'
   workflow_dispatch:
@@ -134,6 +138,7 @@ jobs:
           if [[ -n "$run" ]]; then
             kit/scripts/ci/fetch_libs.sh "$run" tizen-x86_64 "$RUNNER_TEMP/libmpv"
             echo "MAK_LIBMPV_DEFINE=$RUNNER_TEMP/libmpv" >> "$GITHUB_ENV"
+            echo "MAK_BUILD=$run" >> "$GITHUB_ENV"
           else
             release="libmpv-$(sed -n "s/^const String libmpvRelease = '\([^']*\)';/\1/p" kit/lib/src/internals/library/libmpv_release.dart)"
             sha="$(grep -A1 "^  '$asset':" kit/hook/build.dart | grep -oE '[0-9a-f]{64}')"
@@ -150,21 +155,13 @@ jobs:
           # x64 needs API 8.0 or later; the emulator is 10.0.
           sed -i 's/api-version="[^"]*"/api-version="10.0"/' tizen/tizen-manifest.xml
           grep -n "api-version" tizen/tizen-manifest.xml
-          mkdir -p assets
-          cp "$GITHUB_WORKSPACE"/kit/test/fixtures/{sine_5s.flac,fragments_8s.mp4} assets/
-          cp "$GITHUB_WORKSPACE"/kit/test_app/integration_test/_helpers/gone_*.dart lib/
+          bash "$GITHUB_WORKSPACE/kit/scripts/ci/cases_app.sh" . tizen-x86_64 "$GITHUB_WORKSPACE/kit/test/fixtures/sine_5s.flac"
           printf '\nhooks:\n  user_defines:\n    mpv_audio_kit:\n      tizen: true\n' >> pubspec.yaml
           if [[ -n "${MAK_LIBMPV_DEFINE:-}" ]]; then
             printf '      libmpv: %s\n' "$MAK_LIBMPV_DEFINE" >> pubspec.yaml
           fi
           python3 - <<'PY'
-          import re
-          p = 'pubspec.yaml'
-          s = open(p).read()
-          s = s.replace('dependencies:\n', 'dependencies:\n  mpv_audio_kit:\n    path: ' + __import__('os').environ['GITHUB_WORKSPACE'] + '/kit\n', 1)
-          s = re.sub(r'(\nflutter:\n)', r'\1  assets:\n    - assets/sine_5s.flac\n    - assets/fragments_8s.mp4\n', s, count=1)
-          open(p, 'w').write(s)
-          # The sockets of the case of a source that is gone.
+          # The sockets of the cases of the network.
           p = 'tizen/tizen-manifest.xml'
           s = open(p).read()
           internet = '<privilege>http://tizen.org/privilege/internet</privilege>'
@@ -175,40 +172,6 @@ jobs:
                   s = s.replace('</manifest>', f'<privileges>{internet}</privileges>\n</manifest>', 1)
           open(p, 'w').write(s)
           PY
-          cat > lib/main.dart <<'DART'
-          import 'package:flutter/widgets.dart';
-          import 'package:mpv_audio_kit/mpv_audio_kit.dart';
-
-          import 'gone_app.dart';
-
-          Future<void> main() async {
-            WidgetsFlutterBinding.ensureInitialized();
-            runApp(const ColoredBox(color: Color(0xFF000000)));
-            try {
-              MpvAudioKit.ensureInitialized();
-              final player = Player();
-              await player.ready;
-              await player.open(Media('asset://assets/sine_5s.flac'));
-              await player.play();
-              final at = await player.stream.position
-                  .firstWhere((p) => p > const Duration(seconds: 2))
-                  .timeout(const Duration(seconds: 40));
-              // currentAo is the output mpv resolved (audioDriver is the
-              // requested one, empty for the automatic choice).
-              final driver = player.state.output.currentAo;
-              final ok = driver == 'tizen' && player.state.playback.playing;
-              final params = player.state.output.audioOutParams;
-              await player.dispose();
-              // A source that is gone in the middle of a track.
-              print('MAK_TIZEN_GONE ${await goneResult()}');
-              print('MAK_TIZEN_RESULT ${ok ? 'PASS' : 'FAIL'} ao=$driver '
-                  'position=$at params=$params');
-            } catch (e, s) {
-              print('MAK_TIZEN_RESULT FAIL $e\n$s');
-            }
-          }
-          DART
-          sed -i 's/^          //' lib/main.dart
           cat pubspec.yaml
           flutter-tizen pub get
       - name: Build the TPK
@@ -291,14 +254,26 @@ jobs:
           echo "appid: $appid"
           sdb dlog -c
           sdb shell "app_launcher -s $appid" || true
-          for i in $(seq 150); do
-            sdb dlog -d 2>/dev/null > dlog.txt || true
-            grep -q MAK_TIZEN_RESULT dlog.txt && break
+          # The whole log as it goes: the ring of the device is smaller than
+          # what the cases write. The play after them says the last line.
+          sdb dlog > dlog.txt 2>/dev/null &
+          logger=$!
+          for i in $(seq 600); do
+            grep -q MAK_APP_RESULT dlog.txt && break
             sleep 2
           done
-          grep -E "MAK_TIZEN_RESULT|MAK_TIZEN_GONE|ConsoleMessage|mpv|flutter" dlog.txt | tail -60
-          grep -q "MAK_TIZEN_RESULT PASS" dlog.txt
-          grep -qE "MAK_TIZEN_GONE (PASS|SKIP)" dlog.txt
+          kill $logger || true
+          grep -aE "MAK_|ConsoleMessage|mpv|flutter" dlog.txt | tail -80
+          grep -aq "MAK_APP_RESULT PASS" dlog.txt
+      - name: The file of the cases
+        if: ${{ !cancelled() }}
+        run: python3 kit/scripts/ci/case_report.py tizen-x86_64 "$RUNNER_TEMP/app/dlog.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cases-tizen-x86_64
+          path: cases-tizen-x86_64.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
