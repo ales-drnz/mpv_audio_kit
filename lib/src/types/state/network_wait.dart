@@ -14,7 +14,9 @@ enum NetworkCause {
 
   /// The request was refused: HTTP 401 or 403, a certificate the system
   /// does not trust, a page in place of the media (a captive portal), or
-  /// a request the browser blocked (web).
+  /// a request the browser blocked (web). Also a source that ends in the
+  /// middle of a track, because its server no longer has it: a stream it
+  /// converted and dropped, or a file that moved (HTTP 404).
   blocked,
 
   /// The server cannot send the media now: any HTTP 5xx, 408 or 425.

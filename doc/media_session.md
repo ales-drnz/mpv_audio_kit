@@ -158,7 +158,7 @@ What happens also depends on who interrupts. When the user starts music in anoth
 
 ### Playing along with other apps
 
-Normally your music takes the place of whatever another app is playing. That happens when it starts to play, not when you open a track. For background sounds, such as rain or white noise, you may want both to be heard:
+Normally your music takes the place of whatever another app is playing. That happens when it starts to play, not when you open a track. On iOS a track with more than two channels does it as soon as you open it. For background sounds, such as rain or white noise, you may want both to be heard:
 
 ```dart
 await player.setMediaSession(session.copyWith(mixWithOthers: true));

@@ -38,13 +38,18 @@ Waiting helps when the network is down, but not when the server answers and says
 | :--- | :--- |
 | No network, the server does not answer, or it asks to slow down (429) | Waits, up to five minutes |
 | The server refuses to open the track (401, 403) or cannot send it now (408, 425, 5xx) | Tries three more times in about seven seconds, then plays the next track |
-| The file is missing (404) or is not audio | Plays the next track at once |
+| The file is missing (404) or is not audio when the track opens | Plays the next track at once |
+| The server no longer has the track while it plays | Opens it again where it stopped, then plays the next track if that fails |
 
-If there is no next track, or the server refuses that one too, the player waits as it does without a network.
+If there is no next track, or the server refuses that one too, the player waits as it does without a network. A track that stays refused is then tried less often, at most once a minute.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/refused.svg" width="100%" alt="network waits on the entry. blocked and server, such as a 403, a 408 or a 5xx, get 3 attempts, 1, 3 and 7 s after the first open, and then the next entry plays. A 404, any other 4xx or a file that is not audio gives way to the next entry at once."></picture>
 
-A 401 or 403 often means that the token in the URL has expired. You can give the player a fresh URL each time a track opens, with a source resolver. The [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html) guide shows how.
+The last row is about servers that convert a track while they send it. After a long pause many of them throw the converted track away, and then answer 404 to the rest of it. The player asks for the track again and goes on from the same second. If the new copy lacks one piece of an HLS or DASH stream too, the player leaves that piece out and plays the rest.
+
+A 401 or 403 often means that the token in the URL has expired. You can give the player a fresh URL each time a track opens, with a source resolver. A track that stopped in the middle gets one too, so it does not start over.
+
+The player also asks while a track waits for the network, with `isRetry` false, in case the server can now be reached at another address: a server at home often has one on the Wi-Fi and another from outside. It asks once the first attempts failed, then more and more rarely, at most once a minute. If your resolver gives a URL with another host, port or scheme, and the old address still fails, the track goes on from there at the same second. A URL that only has another path or token changes nothing. The [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html) guide shows how.
 
 ### Changing how long it waits
 
@@ -54,7 +59,7 @@ await player.setNetworkRecovery(
 );
 ```
 
-Pass `null` to wait forever. With `NetworkRecovery.off` the player does not wait at all: a track that loses its connection ends, and the next one starts.
+Pass `null` to wait forever. With the screen off, a phone may stop your app once the sound has stopped. The track then goes on when the user comes back to the app. With `NetworkRecovery.off` the player does not wait at all: a track that loses its connection ends, and the next one starts.
 
 The wait has a few more rules, such as what a seek or a pause does in the meantime. They are in the reference of [setNetworkRecovery](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/Player/setNetworkRecovery.html).
 

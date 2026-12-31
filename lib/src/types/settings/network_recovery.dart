@@ -11,7 +11,8 @@
 /// ([NetworkState.wait], [PlayerStream.networkWait]), and each attempt that
 /// fails comes on [PlayerStream.error] as a [NetworkError]. A content error
 /// (a file that is not there, or not audio) moves to the next entry as
-/// before.
+/// before. A source that its server drops while it plays opens again where
+/// it stopped.
 ///
 /// Apply with [Player.setNetworkRecovery]; read it from
 /// [PlayerSettings.networkRecovery].

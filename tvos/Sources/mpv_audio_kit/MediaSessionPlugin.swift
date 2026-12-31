@@ -334,11 +334,12 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   /// plugin does that on the first playing push (see
   /// `activateSessionIfPlaying`), whatever the `interruptionPolicy`, which
   /// only governs how we react to an interruption. Enabling the media
-  /// session alone never stops another app's audio. mpv's AudioUnit
-  /// output activates the session on its own when it first starts, not
-  /// when a file opens paused, so without this plugin a player takes the
-  /// audio over as it begins to play. With `mixWithOthers`
-  /// the category takes `.mixWithOthers`: other apps keep playing, and iOS
+  /// session alone never stops another app's audio. mpv's outputs activate
+  /// the session on their own: for mono and stereo each time they start,
+  /// so a file that opens paused leaves the audio of another app alone,
+  /// and for more channels when they open, since the session tells how
+  /// many the route takes only once active. With `mixWithOthers` the
+  /// category takes `.mixWithOthers`: other apps keep playing, and iOS
   /// gives an app that mixes no Now Playing slot. Idempotent; re-applies
   /// the policy and the mixing on every call.
   private func applyAudioSessionConfig() {
@@ -371,7 +372,7 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       audioSessionWired = true
     }
     // Declare intent; the plugin activates on the first playing push, and
-    // mpv's output activates on its own when it starts. mpv's outputs keep
+    // mpv's output activates on its own (see above). mpv's outputs keep
     // the mixing options set here.
     let mix = (currentConfig["mixWithOthers"] as? Bool) ?? false
     let wasMixing = session.categoryOptions.contains(.mixWithOthers)
@@ -636,7 +637,7 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     #if os(iOS) || os(tvOS)
     // Activate on the first playing push, so enabling the session at app
     // launch does not stop another app's audio. mpv's output activates it
-    // too when it starts: whichever comes second changes nothing.
+    // too: whichever comes second changes nothing.
     activateSessionIfPlaying(playing)
     #endif
     let rate = (currentPlayback["rate"] as? Double) ?? 1.0

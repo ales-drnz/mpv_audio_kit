@@ -54,7 +54,7 @@ await player.open(Media(
 ));
 ```
 
-The header goes with every request for this track and with no other track. If your tokens expire, the [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html) guide shows how to get a new one each time a track opens.
+The header goes with every request for this track and with no other track. That includes a server that the first one redirects to, the servers a playlist names, and a new address that your resolver gives, so do not put a secret in it that those must not see. If your tokens expire, the [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html) guide shows how to get a new one each time a track opens.
 
 ## Controls
 

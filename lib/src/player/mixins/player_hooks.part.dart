@@ -168,6 +168,22 @@ mixin _HooksModule on _PlayerBase {
   ///   most once per load, and only when the returned URL differs from
   ///   the one that failed.
   ///
+  /// An entry that stops because its server refuses the URL (HTTP 401 or
+  /// 403), or no longer has the stream it gave, opens again where it was
+  /// ([Player.setNetworkRecovery]). The first call for that open has
+  /// [SourceResolveRequest.isRetry] `true`, and it is the only one: a
+  /// resolver that remembers its URL gives a fresh one.
+  ///
+  /// While an entry that played waits for the network, the resolver is also
+  /// asked where it is now, with [SourceResolveRequest.isRetry] `false`: once
+  /// an attempt failed, then after 5, 15 and 30 seconds, and then once a
+  /// minute. A URL with another scheme, host or port is used when the old
+  /// address fails again and the cache has played out, and the entry goes on
+  /// there from where it stopped.
+  /// The same ones change nothing, whatever the path and the query, and so do
+  /// `null`, an exception and an answer that takes more than ten seconds. The
+  /// attempts do not wait for it, and [NetworkRecovery.off] asks nothing.
+  ///
   /// Return the URL to play, or `null` (or the incoming
   /// [SourceResolveRequest.uri] unchanged) to leave the source alone:
   /// the default no-resolver behaviour is unaffected for entries the

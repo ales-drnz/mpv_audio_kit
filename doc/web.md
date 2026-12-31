@@ -103,7 +103,7 @@ Files dropped on the page work in the same way. The file stays on the disk and i
 
 ## Playing from a server
 
-The browser makes the requests, so its rules apply. The one you are most likely to meet is CORS: a server on another address must say that your page may read its files. If a track plays on your phone but not in the browser, look there first.
+The browser makes the requests, so its rules apply. The one you are most likely to meet is CORS: a server on another address must say that your page may read its files. That goes for its error replies too: without `Access-Control-Allow-Origin` on a 403 or a 404, the browser hides them and the player only sees a failed request. If a track plays on your phone but not in the browser, look there first.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/webnet.svg" width="100%" alt="Servers on another origin need Access-Control-Allow-Origin, and Content-Range exposed to seek. An https page opens http only on localhost. Forbidden headers are dropped. smb2, file and content do not open, Media.fromBlob does"></picture>
 

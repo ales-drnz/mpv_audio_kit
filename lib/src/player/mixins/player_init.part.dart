@@ -263,8 +263,10 @@ const DemuxerSettings _kPhoneOrTvDemuxer = DemuxerSettings(
 /// - `seg_max_retry` is an option of the HLS demuxer, which takes the
 ///   network options as its own (demux_lavf.c sets them on a demuxer that
 ///   opens its URL itself). With FFmpeg's 0 a segment that fails to open
-///   is skipped at once (hls.c, read_data_continuous). 4 gives it as many
-///   retries as a progressive stream gets reconnects. In `demuxer-lavf-o`
+///   fails at once (hls.c, read_data_continuous). 4 gives it as many
+///   retries as a progressive stream gets reconnects. With `network-hold` a
+///   segment the server refuses as missing (a 404) has a count of its own,
+///   3, the same as in DASH (patch_ffmpeg_segment_skips.py). In `demuxer-lavf-o`
 ///   it would rebuild the demuxer of every entry that sets it, and drop
 ///   its prefetch.
 /// `reconnect_streamed` is not among them: on a server without range

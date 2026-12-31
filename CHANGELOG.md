@@ -8,9 +8,16 @@
 **Changed**
 - Effects work in floating point, so an equaliser no longer distorts a loud FLAC or WAV before the limiter.
 - More of the treble is kept when the sample rate has to be converted.
+- On iOS, a mono or stereo track that opens paused no longer stops the audio of another app.
+- A source resolver is asked with `isRetry` at once when an entry opens again after its server refused it (401 or 403).
+- While a track waits for the network the source resolver is asked too, and a server at another address takes over where the track stopped.
+- A track that its server keeps refusing (401, 403), with none after it, is opened again after 15, 30 and then every 60 seconds, instead of every 5.
 - libmpv is now [libmpv-r38](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r38).
 
 **Fixed**
+- A track whose server no longer has it while it plays, such as a converted stream dropped after a long pause, opens again where it stopped.
+- A track that waited for the network while the phone slept is tried for another 30 seconds on waking, instead of being given up at once.
+- An HLS or DASH track no longer loses a segment, or all the rest, without asking for a fresh source first.
 - An `EqualizerEffect`, `BassEffect` or `TrebleEffect` with a frequency the track does not have no longer crashes the app when it is changed.
 - A `DynaudnormEffect.curve` that is not valid no longer crashes the app when it is changed.
 - An MP3 with a large tag at its end no longer shows a longer duration.

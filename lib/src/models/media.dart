@@ -67,6 +67,10 @@ final class Media {
 
   /// Optional HTTP headers for network streams.
   ///
+  /// They go with every request for this entry: also to a server it redirects
+  /// to, to the servers a playlist names, and to the address a source resolver
+  /// gives ([Player.setSourceResolver]).
+  ///
   /// Applied automatically on every load path: [Player.open],
   /// [Player.openAll], [Player.add] and [Player.replace] all attach
   /// these headers to the matching mpv `loadfile` as file-local
@@ -97,9 +101,11 @@ final class Media {
   ///   open is left to the recovery of the player
   ///   ([Player.setNetworkRecovery]), which tries it again for 5 minutes
   ///   by default;
-  /// - `seg_max_retry=4`: the HLS demuxer requests a segment that fails to
-  ///   open four more times. One the server does not have is then skipped;
-  ///   one lost to the network keeps the entry waiting.
+  /// - `seg_max_retry=4`: the HLS demuxer requests a segment that gets no
+  ///   answer four more times, then the entry waits. One the server does not
+  ///   have is requested three more times whatever the value, then the entry
+  ///   opens again ([Player.setNetworkRecovery]); with the recovery
+  ///   off this value counts for it too, and it is then skipped.
   ///
   /// A key set here wins over them, and over what [httpChunkSize] adds.
   /// The recovery of the player opens again a live stream (a radio) cut by

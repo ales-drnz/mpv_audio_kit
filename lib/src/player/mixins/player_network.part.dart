@@ -160,7 +160,19 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// An entry that its server refuses to open (an HTTP 401, 403, 408,
   /// 425 or 5xx) gets three attempts, then the next one plays and it ends with an
   /// [EndFileError]. When that one is refused too, or none comes after it,
-  /// the player waits.
+  /// the player waits, and tries after 15, 30 and then every 60 seconds an
+  /// entry refused with a 401 or 403, or whose server no longer has it.
+  ///
+  /// An entry whose source ends while it plays, because its server no longer
+  /// has it (a stream it converted and dropped, a file that moved), opens
+  /// again where it stopped, from a fresh URL when there is a source
+  /// resolver ([Player.setSourceResolver]). A segment of an HLS or DASH
+  /// stream that the fresh source does not have either is left out
+  /// ([MpvFileEndedEvent.skippedSegments]). When that does not help, after
+  /// three attempts, or one for a plain file or without a resolver, this
+  /// entry ends with an [EndFileError] and the next one plays; with none
+  /// after it, the player waits. The segments a live stream no longer has are
+  /// left out as they come.
   ///
   /// Not network errors: a file that is not there (HTTP 404), or is not
   /// audio, ends the entry as before. An HTTP 401 or 403, a certificate

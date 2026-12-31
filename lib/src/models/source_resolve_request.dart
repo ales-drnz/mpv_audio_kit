@@ -8,7 +8,11 @@ import 'media.dart';
 
 /// Resolves the URL mpv should actually open for a playlist entry, invoked
 /// by the library right before each stream open (and once more after a
-/// failed open, so an expired URL can be refreshed).
+/// failed open, so an expired URL can be refreshed). An entry whose server
+/// refused to go on opens again, and asks for a fresh URL first
+/// ([SourceResolveRequest.isRetry]). One that waits for the network asks now
+/// and then whether its server is at another address: see
+/// [Player.setSourceResolver].
 ///
 /// Return the URL to play, or `null` (or the unchanged
 /// [SourceResolveRequest.uri]) to keep the current one. Install with
@@ -41,14 +45,18 @@ final class SourceResolveRequest {
   final Media media;
 
   /// The URL mpv is about to open (the current `stream-open-filename`).
-  /// On a retry this is the URL that just failed, including any rewrite
-  /// applied on the initial attempt.
+  /// After a failed open this is the URL that just failed, including any
+  /// rewrite applied on the initial attempt. When an entry that played
+  /// opens again, it is the one of the entry.
   final String uri;
 
-  /// `false` for the regular pre-open resolution (`on_load`), `true`
-  /// when the resolver is re-invoked after a failed open
-  /// (`on_load_fail`): the "URL has expired" case. At most one retry
-  /// is attempted per load, and only when the resolver returns a URL
+  /// Whether the URL the resolver gave before no longer works, so a fresh
+  /// one is needed. `false` for the regular pre-open resolution
+  /// (`on_load`), and while an entry waits for the network. `true` when the resolver is re-invoked after a failed
+  /// open (`on_load_fail`), and on the first ask when the player opens an
+  /// entry again because its server refused the URL (HTTP 401 or 403) or
+  /// no longer has the stream it gave. At most one retry is attempted per
+  /// load; after a failed open, only when the resolver returns a URL
   /// different from [uri].
   final bool isRetry;
 
