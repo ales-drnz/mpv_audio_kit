@@ -46,7 +46,15 @@ final class _Transport {
       _player._updateLifecycle(playing: false);
       return;
     }
-    _apply(_machine.idleActive(idle));
+    _carryOut(_machine.idleActive(idle));
+  }
+
+  /// The last entry failed ([TransportMachine.loadFailed]).
+  void onLoadFailed() => _carryOut(_machine.loadFailed());
+
+  // [_apply] for an event, which has no caller to wait for the read.
+  void _carryOut(List<TransportEffect> effects) {
+    if (_apply(effects)) unawaited(_readIdle());
   }
 
   /// Claims the load epoch for a content-replacing call: every earlier
@@ -136,7 +144,8 @@ final class _Transport {
   }
 
   /// Reads `idle-active` and hands the answer back to the machine, unless
-  /// the player was disposed.
+  /// the player was disposed. A core idle on an entry that waits for the
+  /// network has not spent the intent, as in [onIdle].
   Future<void> _readIdle() async {
     if (_player._disposed) return;
     final (rc, idle) = await _player._calls.get(
@@ -144,7 +153,8 @@ final class _Transport {
       MpvFormat.mpvFormatString,
     );
     if (_player._disposed) return;
-    _apply(_machine.idleRead(idle: rc >= 0 && idle == 'yes'));
+    final spent = rc >= 0 && idle == 'yes' && !_player._recovery.holdsOpen;
+    _apply(_machine.idleRead(idle: spent));
   }
 }
 

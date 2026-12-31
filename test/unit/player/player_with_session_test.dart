@@ -320,6 +320,7 @@ void main() {
     test('a failed last entry is an error and turns the intent off', () async {
       final (player, session, ends, errors) = await started();
       await player.play();
+      session.reads['idle-active'] = (0, 'yes');
       session.endFile(1, reason: error, error: loadingFailed, lastEntry: true);
       await pumpEventQueue();
       expect(ends.single.reason, MpvEndFileReason.error);
@@ -329,6 +330,32 @@ void main() {
       expect(player.state.playback.playWhenReady, isFalse);
       await player.dispose();
     });
+
+    for (final (told, inFlight) in [('during', true), ('after', false)]) {
+      test('a failure told $told the open that replaced the entry leaves the '
+          'intent to that open', () async {
+        final (player, session, _, _) = await started();
+        await player.play();
+        if (inFlight) session.hold();
+        final opening = player.open(const Media('/tmp/next.wav'), play: true);
+        await pumpEventQueue();
+        if (!inFlight) await opening;
+        session.endFile(
+          1,
+          reason: error,
+          error: loadingFailed,
+          lastEntry: true,
+        );
+        session.emit(MpvEventPropertyInt('idle-active', 1));
+        session.reads['idle-active'] = (0, 'no');
+        await pumpEventQueue();
+        session.release();
+        await opening;
+        await pumpEventQueue();
+        expect(player.state.playback.playWhenReady, isTrue);
+        await player.dispose();
+      });
+    }
 
     test('a read error reaches the event and the state', () async {
       final (player, session, ends, _) = await started();
