@@ -114,6 +114,27 @@ void main() {
         timeout: const Timeout(Duration(seconds: 30)),
       );
 
+      test(
+        'an open while the entry before it fails keeps its intent',
+        () async {
+          for (var i = 0; i < 24; i++) {
+            final player = await buildPlayer();
+            addTearDown(player.dispose);
+            await player.open(const Media('x://'), play: true);
+            await Future<void>.delayed(Duration(milliseconds: i % 6));
+            await player.open(Media(fixturePath), play: true);
+            await waitUntil(() => player.state.playback.playing);
+            expect(
+              player.state.playback.playWhenReady,
+              isTrue,
+              reason: 'run $i',
+            );
+            await player.dispose();
+          }
+        },
+        timeout: const Timeout(Duration(minutes: 1)),
+      );
+
       test('pause() / play() toggle playWhenReady', () async {
         final player = await buildPlayer();
         addTearDown(() async {

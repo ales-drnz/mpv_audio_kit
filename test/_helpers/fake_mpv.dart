@@ -174,10 +174,14 @@ final class FakeMpvSession extends FakeMpv implements MpvSession {
   /// Completes once [start] ran.
   Future<void> get started => _started.future;
 
-  /// Hands [event] to the player.
+  /// Hands [event] to the player. A read of `idle-active` answers from then
+  /// on what its event told.
   void emit(MpvIsolateEvent event) {
     final onEvent = _onEvent;
     if (onEvent == null) throw StateError('emit before start');
+    if (event case MpvEventPropertyInt(name: 'idle-active', :final value)) {
+      reads['idle-active'] = (0, value == 0 ? 'no' : 'yes');
+    }
     onEvent(event);
   }
 

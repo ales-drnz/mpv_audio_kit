@@ -206,9 +206,8 @@ final class _Calls {
 
   void idle(bool value) => _apply(m.idleActive(value));
 
-  /// END_FILE with an error at the last entry: the player writes the
-  /// intent off itself.
-  void loadError() => intent = false;
+  /// END_FILE with an error at the last entry.
+  void loadError() => _apply(m.loadFailed());
 
   /// What holds after every step.
   bool get sound =>

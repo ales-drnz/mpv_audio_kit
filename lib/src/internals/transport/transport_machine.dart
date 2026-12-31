@@ -139,19 +139,27 @@ final class TransportMachine {
   void takePark() => _spentPark = _park;
 
   /// mpv entered its idle loop ([idle]) or left it. Past the first file,
-  /// an idle core has spent the intent, unless a load is giving it
-  /// content: then the reset waits for the loads to end.
+  /// an idle core has spent the intent ([_spendIfIdle]).
   List<TransportEffect> idleActive(bool idle) {
     if (!idle) {
       _idleResetPending = false;
       return const [];
     }
     if (!hasLoadedFile) return [SettleIdle.effect];
-    if (_loadsInFlight > 0) {
-      _idleResetPending = true;
-      return [SettleIdle.effect, ClearFinishedFile.effect];
-    }
-    return [SettleIdle.effect, WriteIntent.off, ClearFinishedFile.effect];
+    return [SettleIdle.effect, ClearFinishedFile.effect, ..._spendIfIdle()];
+  }
+
+  /// The last entry failed (MPV_EVENT_END_FILE), and mpv goes idle. It may
+  /// tell no change of `idle-active`: left and entered again within one
+  /// iteration of the playloop, the value reads as it was.
+  List<TransportEffect> loadFailed() => _spendIfIdle();
+
+  // An event tells what the core was: an open or a jump called since may have
+  // given it content, and owns the intent. So the core says whether it is
+  // idle now, once no load runs that is giving it content.
+  List<TransportEffect> _spendIfIdle() {
+    _idleResetPending = true;
+    return _loadsInFlight > 0 ? const [] : [ReadIdle.effect];
   }
 
   /// Claims the load epoch for a content-replacing call.

@@ -197,15 +197,9 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
           message: _calls.errorString(error),
         ),
       );
-      // A terminal load failure parks mpv idle, but the idle-active
-      // false→true round-trip can coalesce inside one playloop
-      // iteration: mpv's observer then emits NO property change at
-      // all, so the idle-active intent reset never fires and the
-      // play-pause button sticks on "playing". Settle the intent off
-      // this discrete event instead, gated on the failed entry being
-      // the last one so a mid-playlist failure that auto-advances
-      // doesn't flicker the button.
-      if (outcome.intentOff) _transport.writeIntent(false);
+      // Only for the last entry: a failure mid playlist goes on to the
+      // next one, and the play-pause button stays.
+      if (outcome.intentOff) _transport.onLoadFailed();
     }
     // mpv emits END_FILE(EOF) for EVERY finished entry, including a
     // gapless mid-playlist advance. Under the shipped `keep-open` the
