@@ -283,6 +283,41 @@ void main() {
       await until(() => player.state.network.wait == NetworkWait.none);
     });
 
+    test('a refused entry that opens again keeps the A-B points, the chapters '
+        'and the track the app gave it', () async {
+      server
+        ..bytesPerSecond = 2 * bytesPerSecond
+        ..cutAtOffset = 3 * bytesPerSecond
+        ..statusAfterDrop = 403;
+      await player.open(media('a.wav'), play: true);
+      await until(() => player.state.playback.position > Duration.zero);
+      await player.setAbLoopA(const Duration(seconds: 2));
+      await player.setAbLoopB(const Duration(seconds: 5));
+      await player.setChapters(const [
+        Chapter(time: Duration.zero, title: 'one'),
+        Chapter(time: Duration(seconds: 4), title: 'two'),
+      ]);
+      await player.addAudioTrack(Media(flacPath), select: false);
+      await until(() => player.state.file.tracks.length == 2);
+      final file = player.state.file;
+      await until(() => errors.length >= 2);
+      server.comeBack();
+      await until(
+        () => player.state.playback.position > const Duration(seconds: 4),
+      );
+      expect(player.state.file.chapters, file.chapters, reason: describe());
+      expect(
+        [for (final t in player.state.file.tracks) (t.id, t.selected)],
+        [for (final t in file.tracks) (t.id, t.selected)],
+        reason: describe(),
+      );
+      // The loop goes back to A.
+      await until(
+        () => player.state.playback.position < const Duration(seconds: 3),
+      );
+      expect(player.state.playback.abLoopB, const Duration(seconds: 5));
+    });
+
     for (final forced in [false, true]) {
       test('a live stream that drops opens again'
           '${forced ? ', also with force-seekable' : ''}', () async {

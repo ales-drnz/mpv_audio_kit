@@ -2567,6 +2567,118 @@ void main() {
       expect(player.state.playback.duration, Duration.zero);
     });
 
+    group('of what the app set on it', () {
+      const chapter = Chapter(time: Duration(seconds: 3), title: 'mine');
+      Map<String, Object?> track(int id, {bool plays = false, String? file}) =>
+          {
+            'id': id,
+            'type': 'audio',
+            'selected': plays,
+            'external': file != null,
+            'external-filename': ?file,
+          };
+
+      Future<void> sets() async {
+        await player.setAbLoopA(const Duration(seconds: 3));
+        await player.setAbLoopB(const Duration(seconds: 9));
+        session.emit(
+          MpvEventPropertyNode('track-list', [
+            track(1),
+            track(2, plays: true, file: '/dub.flac'),
+            track(3, file: 'fd://9'),
+          ]),
+        );
+        session.emit(
+          MpvEventPropertyNode('chapter-list', [
+            {'time': 3.0, 'title': 'mine'},
+          ]),
+        );
+        await settle();
+      }
+
+      // What mpv puts back when the file ends.
+      void clears() {
+        session.emit(MpvEventPropertyString('ab-loop-a', 'no'));
+        session.emit(MpvEventPropertyString('ab-loop-b', 'no'));
+        session.emit(MpvEventPropertyNode('track-list', const <Object?>[]));
+        session.emit(MpvEventPropertyNode('chapter-list', const <Object?>[]));
+      }
+
+      test('gets it back, also after an open that failed', () async {
+        await sets();
+        final points = <Duration?>[];
+        player.stream.abLoopA.listen(points.add);
+        await reopens();
+        points.clear();
+        session.endFile(7, reason: 2);
+        clears();
+        session.startFile(7);
+        session.endFile(7, reason: _error, error: -13, openCause: 1);
+        clears();
+        session.properties.clear();
+        session.nodes.clear();
+        timers.fire();
+        await settle();
+        session.startFile(7);
+        await settle();
+        expect(session.properties['ab-loop-a'], '3.000000');
+        expect(session.properties['ab-loop-b'], '9.000000');
+        session.emit(MpvEventPropertyString('ab-loop-a', '3.000000'));
+        session.emit(MpvEventPropertyString('ab-loop-b', '9.000000'));
+        expect(session.nodes['file-local-options/audio-files'], ['/dub.flac']);
+        expect(session.properties['file-local-options/aid'], '2');
+        session.emit(
+          MpvEventFileLoaded(timePos: 0, chapterList: const <Object?>[]),
+        );
+        await settle();
+        expect(session.nodes['chapter-list'], [
+          {'title': 'mine', 'time': 3.0},
+        ]);
+        session.emit(MpvEventPlaybackRestart(timePos: 42));
+        await settle();
+        expect(points, isEmpty);
+        expect(player.state.playback.abLoopB, const Duration(seconds: 9));
+      });
+
+      test('leaves its own chapters as they are', () async {
+        await sets();
+        await reopens();
+        session.nodes.clear();
+        session.endFile(7, reason: 2);
+        clears();
+        session.startFile(7);
+        session.emit(
+          MpvEventFileLoaded(
+            timePos: 0,
+            chapterList: [
+              {'time': 3.0, 'title': 'mine'},
+            ],
+          ),
+        );
+        await settle();
+        expect(session.nodes, isNot(contains('chapter-list')));
+        expect(player.state.file.chapters, [chapter]);
+      });
+
+      test('gives the entry after it none', () async {
+        await sets();
+        await reopens();
+        session.properties.clear();
+        session.nodes.clear();
+        session.endFile(7, reason: 2);
+        clears();
+        session.startFile(8);
+        session.emit(
+          MpvEventFileLoaded(timePos: 0, chapterList: const <Object?>[]),
+        );
+        await settle();
+        expect(session.properties, isNot(contains('ab-loop-a')));
+        expect(session.nodes, isEmpty);
+        expect(player.state.playback.abLoopA, isNull);
+        expect(player.state.playback.abLoopB, isNull);
+      });
+    });
+
     test('adds up the segments it left out', () async {
       final skipped = <int?>[];
       player.stream.endFile.listen((e) => skipped.add(e.skippedSegments));
