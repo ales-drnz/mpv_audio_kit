@@ -14,13 +14,21 @@ import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
+import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaController
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
+import com.alesdrnz.mpv_audio_kit.MpvMediaLibrary
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import io.flutter.plugin.common.EventChannel
@@ -140,7 +148,22 @@ internal object MediaSessionManager {
 
     private var appContext: Context? = null
     private var player: MpvControllerPlayer? = null
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
+
+    /** What the app lets others browse, when it does ([MpvMediaLibrary]). */
+    val library = MediaLibraryBridge().apply { onError = { player?.republish() } }
+
+    private val start = LibraryStart<MediaItem>()
+
+    /** What was chosen in the library and does not play yet: the session
+     *  shows it as loading. `null` when a track plays already. */
+    val starting: MediaItem? get() = start.shown?.takeIf { !playback.playing }
+
+    // Whether [MpvMediaSessionService] runs. A library's session lives as
+    // long as it does: Android keeps the binder a browser got, and hands it
+    // out again, so a session made anew by each enable would be lost to a
+    // car that is connected.
+    private var serviceRuns = false
     private var audioFocus: AudioFocusController? = null
 
     // The focus of a session the app turned off a moment ago, kept for the
@@ -182,22 +205,41 @@ internal object MediaSessionManager {
      * send it, and forwards the press to Dart as the `{type: "like"}` wire event
      * (matching the Apple contract). Transport commands ride on player commands
      * and never reach here.
+     *
+     * With a library ([MpvMediaLibrary]) it answers its browsers too. Only
+     * those [mayBrowse] accepts: the service is exported, and the names of
+     * what someone listens to are not for every app of the device.
      */
-    private val sessionCallback = object : MediaSession.Callback {
+    private val sessionCallback = object : MediaLibrarySession.Callback {
         override fun onConnect(
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
-            val sessionCommands =
+            val browses = library.source != null && mayBrowse(session, controller)
+            val sessionCommands = if (browses) {
+                // Voice comes as a play. There is no list of results.
+                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                    .remove(SessionCommand.COMMAND_CODE_LIBRARY_SEARCH)
+                    .remove(SessionCommand.COMMAND_CODE_LIBRARY_GET_SEARCH_RESULT)
+            } else {
                 MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-                    .add(SessionCommand(MediaSessionMappers.LIKE_ACTION, Bundle.EMPTY))
+            }
+                .add(SessionCommand(MediaSessionMappers.LIKE_ACTION, Bundle.EMPTY))
+                .build()
+            val playerCommands = if (browses || library.source == null) {
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+            } else {
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                    .remove(Player.COMMAND_SET_MEDIA_ITEM)
                     .build()
+            }
+            if (browses) library.source?.onClient(controller.packageName)
             // The builder of media3 1.11 with no defaults, given those the
             // deprecated AcceptedResultBuilder(session) set: every controller
             // keeps the player's default commands, trusted or not.
             return MediaSession.ConnectionResult.AcceptedResultBuilder()
                 .setAvailableSessionCommands(sessionCommands)
-                .setAvailablePlayerCommands(MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS)
+                .setAvailablePlayerCommands(playerCommands)
                 .build()
         }
 
@@ -215,7 +257,75 @@ internal object MediaSessionManager {
                 SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED),
             )
         }
+
+        // ── The library ─────────────────────────────────────────────────
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> = library.root(params)
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            library.children(browser, parentId, page, pageSize)
+
+        override fun onGetItem(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> = library.item(mediaId)
+
+        // Media3's own reads the item first, which a process just started
+        // does not have.
+        override fun onSubscribe(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> =
+            Futures.immediateFuture(LibraryResult.ofVoid())
+
+        // Only an id or some words come: what they are is the app's to say,
+        // when the player is told to play them ([startChosen]).
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: List<MediaItem>,
+        ): ListenableFuture<List<MediaItem>> = Futures.immediateFuture(mediaItems)
+
+        // Play with nothing loaded. Refused without a library, as Media3 does.
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            isForPlayback: Boolean,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            if (isForPlayback && library.source != null) {
+                Futures.immediateFuture(
+                    MediaSession.MediaItemsWithStartPosition(
+                        listOf(MediaLibraryBridge.RESUME), 0, 0,
+                    ),
+                )
+            } else {
+                Futures.immediateFailedFuture(UnsupportedOperationException())
+            }
     }
+
+    /** The system, who holds its permission for media or reads the
+     *  notifications, a car, and the app itself. */
+    private fun mayBrowse(session: MediaSession, controller: MediaSession.ControllerInfo) =
+        controller.isTrusted ||
+            controller.isPackageNameVerified && (
+                controller.packageName == appContext?.packageName ||
+                    session.isAutoCompanionController(controller) ||
+                    session.isAutomotiveController(controller)
+                )
 
     fun attach(context: Context) {
         appContext = context.applicationContext
@@ -344,6 +454,54 @@ internal object MediaSessionManager {
      *  the metadata of a new track once it has loaded. */
     private fun trackOf(m: MetadataSnapshot): Any = Pair(m.title, m.durationMs)
 
+    // ── The library ─────────────────────────────────────────────────────
+
+    /** A controller set [item] on the player. */
+    fun choose(item: MediaItem) = start.choose(library.known(item))
+
+    /** Whether the transport command is part of a choice that starts. */
+    val startSwallows: Boolean get() = start.swallows
+
+    /** Play: starts what was chosen in the library. False when nothing was,
+     *  and the play is Dart's. */
+    fun startChosen(): Boolean {
+        val (item, number) = start.onPlay() ?: return start.swallows
+        player?.republish()
+        mainHandler.postDelayed({
+            if (start.expire(number)) player?.republish()
+        }, START_MOST_MS)
+        library.play(item) { play ->
+            val did = play is MpvMediaLibrary.Play.Started
+            // While something plays its state cannot say it: a message does.
+            (play as? MpvMediaLibrary.Play.Failed)?.message?.let {
+                session?.sendError(SessionError(SessionError.ERROR_IO, it))
+            }
+            // Given up meanwhile, in the car or in the notification.
+            if (start.onAnswer(number, did, playback.playing)) {
+                forwardCommand(mapOf("type" to InterruptionLogic.PAUSE))
+            }
+            player?.republish()
+        }
+        return true
+    }
+
+    /** Pause or stop, from a controller. */
+    fun giveUpStart() = start.onPause()
+
+    fun notifyChildrenChanged(parentId: String) {
+        session?.notifyChildrenChanged(parentId, Int.MAX_VALUE, null)
+    }
+
+    fun onServiceCreated(context: Context) {
+        attach(context)
+        serviceRuns = true
+    }
+
+    fun onServiceDestroyed() {
+        serviceRuns = false
+        if (!enabled) releaseSession()
+    }
+
     // ── Snapshot mutations ──────────────────────────────────────────────
 
     private fun enable(
@@ -359,6 +517,7 @@ internal object MediaSessionManager {
         scrub.clear()
         enabled = true
         ensureSessionCreated()
+        session?.let { activityKeys.onSession(it.platformToken) }
         // A new session starts from a clean audio focus. An enable with no
         // disable before it (a Hot Restart whose disable never arrived)
         // would keep the old latch and play intent, and the next focus gain
@@ -409,6 +568,7 @@ internal object MediaSessionManager {
 
     private fun updateMetadata(metadata: Map<*, *>) = runOnMain {
         this.metadata = parseMetadata(metadata)
+        start.onTrack()
         // A scrub made on the previous track will never land on this one.
         scrub.onTrack(trackOf(this.metadata))
         publish()
@@ -417,6 +577,7 @@ internal object MediaSessionManager {
     private fun updatePlayback(playback: Map<*, *>) = runOnMain {
         val pb = parsePlayback(playback)
         this.playback = pb
+        start.onPlayback(pb.playing)
         // The slider tracks playback again once Dart confirms the landed
         // position; a stale push mid-seek keeps it pinned.
         scrub.onPlayback(pb.positionMs)
@@ -435,6 +596,9 @@ internal object MediaSessionManager {
      *  and lose a call in progress and its resume. A detach, or an enable
      *  that failed, releases it at once. */
     private fun disable(handoverFrom: Any? = null) = runOnMain {
+        // A session that only serves a library is not one an earlier Dart
+        // left on, which a new one turns off as it starts.
+        if (!enabled && library.source != null) return@runOnMain releaseHandover()
         enabled = false
         engines.onDisabled()
         releaseHandover()
@@ -453,6 +617,9 @@ internal object MediaSessionManager {
         metadata = MetadataSnapshot.EMPTY
         playback = PlaybackSnapshot.EMPTY
         scrub.clear()
+        start.clear()
+        // The session of a library stays, without its buttons.
+        if (library.source != null) applyButtons()
         lastButtons = emptyList()
         // Publish the idle/empty state first so Media3 removes the
         // notification and demotes the foreground service, THEN release.
@@ -463,12 +630,18 @@ internal object MediaSessionManager {
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         stopService()
+        activityKeys.onSession(null)
+        // A library's session goes with the service, which stays while a car
+        // is connected.
+        if (library.source == null || !serviceRuns) releaseSession()
+    }
+
+    private fun releaseSession() {
         // Media3's documented onDestroy order: release the Player BEFORE the
         // MediaSession it wraps, or the player's release-time notifications hit
         // a dead session and log "already released" spam.
         player?.release()
         player = null
-        activityKeys.onSession(null)
         session?.release()
         session = null
     }
@@ -488,10 +661,9 @@ internal object MediaSessionManager {
                     PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
                 )
             }
-            val builder = MediaSession.Builder(ctx, player!!)
-                .setCallback(sessionCallback)
+            val builder = MediaLibrarySession.Builder(ctx, player!!, sessionCallback)
             if (pending != null) builder.setSessionActivity(pending)
-            session = builder.build().also { activityKeys.onSession(it.platformToken) }
+            session = builder.build()
         }
     }
 
@@ -508,8 +680,14 @@ internal object MediaSessionManager {
     /** The activity of the engine [engine] went. */
     fun detachActivity(engine: Any) = activityKeys.detach(engine)
 
-    /** Resolved by [MpvMediaSessionService.onGetSession]. */
     fun currentSession(): MediaSession? = session
+
+    /** Resolved by [MpvMediaSessionService.onGetSession]. A library's is
+     *  there before Dart is. */
+    fun sessionForService(): MediaLibrarySession? {
+        if (library.source != null) ensureSessionCreated()
+        return session
+    }
 
     private fun releaseHandover() {
         mainHandler.removeCallbacks(handoverRelease)
@@ -655,6 +833,9 @@ internal object MediaSessionManager {
      *  enable of its engine (see [disable]). A crossfade hands the session
      *  over in well under a second. */
     private const val HANDOVER_MS = 2_000L
+
+    /** How long a choice in the library is shown as loading, at most. */
+    private const val START_MOST_MS = 60_000L
 
     private fun runOnMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) {

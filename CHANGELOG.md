@@ -3,6 +3,7 @@
 **Added**
 - `openTrack()` reads the exact samples of a live stream, from what the player still keeps of it.
 - `AsetrateEffect` has its `sampleRate`.
+- On Android, `MpvMediaLibrary` lets Android Auto browse the lists of your app and play from them, also by voice and with the app closed.
 
 **Changed**
 - Effects work in floating point, so an equaliser no longer distorts a loud FLAC or WAV before the limiter.

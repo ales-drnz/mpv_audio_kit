@@ -9,6 +9,7 @@ import android.os.Looper
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.SimpleBasePlayer
@@ -53,6 +54,7 @@ internal class MpvControllerPlayer(looper: Looper) : SimpleBasePlayer(looper) {
     fun republish() = invalidateState()
 
     override fun getState(): State {
+        mgr.starting?.let { return startingState(it) }
         if (!mgr.enabled) return idleState(playWhenReady = false)
 
         val cfg = mgr.config
@@ -97,7 +99,10 @@ internal class MpvControllerPlayer(looper: Looper) : SimpleBasePlayer(looper) {
 
         return State.Builder()
             .setAvailableCommands(
-                MediaSessionMappers.buildCommands(cfg.actions, pb.seekable),
+                MediaSessionMappers.buildCommands(cfg.actions, pb.seekable)
+                    .buildUpon()
+                    .addIf(Player.COMMAND_SET_MEDIA_ITEM, mgr.library.source != null)
+                    .build(),
             )
             // STATE_ENDED at true end-of-content (Dart's eof-reached) so the OS
             // parks the scrubber at duration and renders a finished track;
@@ -151,17 +156,51 @@ internal class MpvControllerPlayer(looper: Looper) : SimpleBasePlayer(looper) {
 
     private fun idleState(playWhenReady: Boolean): State =
         State.Builder()
-            // COMMAND_RELEASE even while idle, so release() actually tears
-            // down listeners instead of early-returning.
-            .setAvailableCommands(
-                Player.Commands.Builder().add(Player.COMMAND_RELEASE).build(),
-            )
+            .setAvailableCommands(idleCommands())
             .setPlaybackState(Player.STATE_IDLE)
+            // A browser that got no list shows why in its place.
+            .setPlayerError(
+                mgr.library.error?.let {
+                    PlaybackException(it, null, PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
+                },
+            )
             .setPlayWhenReady(
                 playWhenReady,
                 Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST,
             )
             .build()
+
+    // COMMAND_RELEASE even while idle, so release() actually tears down
+    // listeners instead of early-returning. With a library something can be
+    // chosen, and Play goes on with what the app wants.
+    private fun idleCommands(): Player.Commands =
+        Player.Commands.Builder()
+            .add(Player.COMMAND_RELEASE)
+            .addIf(Player.COMMAND_SET_MEDIA_ITEM, mgr.library.source != null)
+            .addIf(Player.COMMAND_PLAY_PAUSE, mgr.library.source != null)
+            .addIf(Player.COMMAND_GET_CURRENT_MEDIA_ITEM, mgr.library.source != null)
+            .addIf(Player.COMMAND_GET_TIMELINE, mgr.library.source != null)
+            .addIf(Player.COMMAND_GET_METADATA, mgr.library.source != null)
+            .build()
+
+    /** What was chosen in the library and has not begun: loading, with the
+     *  words of its row. */
+    private fun startingState(item: MediaItem): State {
+        val words = item.mediaMetadata
+        return State.Builder()
+            .setAvailableCommands(idleCommands())
+            .setPlaybackState(Player.STATE_BUFFERING)
+            .setPlayWhenReady(true, Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+            .setPlaylist(
+                listOf(
+                    MediaItemData.Builder("mpv-starting")
+                        .setMediaItem(item)
+                        .setMediaMetadata(words.buildUpon().setArtist(words.subtitle).build())
+                        .build(),
+                ),
+            )
+            .build()
+    }
 
     /**
      * Builds the State playlist. When the consumer advertises next /
@@ -243,7 +282,18 @@ internal class MpvControllerPlayer(looper: Looper) : SimpleBasePlayer(looper) {
     //    locally (Dart is the source of truth; the resulting update*
     //    re-publishes). The lone exception is the scrub freeze. ──────────
 
+    /** Chosen in the library: it starts with the play that follows. */
+    override fun handleSetMediaItems(
+        mediaItems: List<MediaItem>,
+        startIndex: Int,
+        startPositionMs: Long,
+    ): ListenableFuture<*> {
+        mediaItems.firstOrNull()?.let(mgr::choose)
+        return Futures.immediateVoidFuture()
+    }
+
     override fun handleSetPlayWhenReady(playWhenReady: Boolean): ListenableFuture<*> {
+        if (playWhenReady && mgr.startChosen()) return Futures.immediateVoidFuture()
         forwardTransport(if (playWhenReady) InterruptionLogic.PLAY else InterruptionLogic.PAUSE)
         return Futures.immediateVoidFuture()
     }
@@ -256,7 +306,10 @@ internal class MpvControllerPlayer(looper: Looper) : SimpleBasePlayer(looper) {
     // A pause or a stop during a call is the user's: the end of the call
     // must not play again.
     private fun forwardTransport(type: String) {
-        if (InterruptionLogic.disarmsResume(type)) mgr.disarmResume()
+        if (InterruptionLogic.disarmsResume(type)) {
+            mgr.giveUpStart()
+            mgr.disarmResume()
+        }
         mgr.forwardCommand(mapOf("type" to type))
     }
 
@@ -265,6 +318,7 @@ internal class MpvControllerPlayer(looper: Looper) : SimpleBasePlayer(looper) {
         positionMs: Long,
         seekCommand: Int,
     ): ListenableFuture<*> {
+        if (mgr.startSwallows) return Futures.immediateVoidFuture()
         when (seekCommand) {
             Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
             Player.COMMAND_SEEK_TO_NEXT,

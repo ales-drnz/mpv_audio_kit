@@ -8,8 +8,8 @@ package com.alesdrnz.mpv_audio_kit.media_session
 import android.content.Intent
 import android.util.Log
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 
 /**
  * Hosts the Media3 session so the now-playing notification and
@@ -21,12 +21,19 @@ import androidx.media3.session.MediaSessionService
  * vends it to connecting controllers (System UI, Bluetooth, Auto). This
  * keeps the session lifecycle tied to Dart's `setMediaSession`, not to
  * Media3's service-creation schedule.
+ *
+ * An app with a [com.alesdrnz.mpv_audio_kit.MpvMediaLibrary] source is the
+ * exception: a car binds the service before Dart runs, so the session is
+ * there from the first bind to the end of the service. The manifest of the
+ * package declares the service as a `MediaSessionService` alone: an app that
+ * can be browsed adds the actions of a library to it.
  */
 @UnstableApi
-internal class MpvMediaSessionService : MediaSessionService() {
+internal class MpvMediaSessionService : MediaLibraryService() {
 
     override fun onCreate() {
         super.onCreate()
+        MediaSessionManager.onServiceCreated(this)
         // A play started from the background, the end of a long call on
         // Android 12 and later, may not bring the service back to the
         // foreground. Pause then, instead of playing in a process Android
@@ -42,8 +49,8 @@ internal class MpvMediaSessionService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
-        MediaSessionManager.currentSession()
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? =
+        MediaSessionManager.sessionForService()
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // An engine that goes with the task turns the session off on its
@@ -57,10 +64,11 @@ internal class MpvMediaSessionService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        // The manager owns the session — it releases it in `disable`. The
-        // service only drops its reference by being destroyed; it must not
-        // double-release.
+        // The manager owns the session — it releases it in `disable`, or
+        // here one that only served a library. The service only drops its
+        // reference by being destroyed; it must not double-release.
         clearListener()
+        MediaSessionManager.onServiceDestroyed()
         super.onDestroy()
     }
 
