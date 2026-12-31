@@ -221,9 +221,6 @@ final class RecoveryMachine {
 
   final DateTime Function() _now;
 
-  /// How much two stops at the same place differ (a packet, a read ahead).
-  static const _slack = Duration(milliseconds: 500);
-
   /// The delays before each attempt; the last one repeats. The network
   /// that comes back is found by the next attempt, so the last delay is
   /// also the longest the user waits for it once back: 5 s, as ExoPlayer.
@@ -234,8 +231,18 @@ final class RecoveryMachine {
     Duration(seconds: 5),
   ];
 
-  /// How long an episode lasts before the machine gives up; `null` never.
-  Duration? giveUpAfter = const Duration(minutes: 5);
+  /// How many attempts an entry that its server refuses to open
+  /// ([openFailed]) or no longer has ([gone]) gets, when another one comes
+  /// after it.
+  static const refusals = 3;
+
+  /// The delays after [refusals] attempts, for an entry its server refuses
+  /// or no longer has: each open can start new work on the server.
+  static const refusedBackoff = [
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
 
   /// How long after each question for the address ([AskAddress]) the next one
   /// may come; the last repeats. An answer can cost the app a request.
@@ -250,6 +257,22 @@ final class RecoveryMachine {
   /// after its end (the app slept, or the clock jumped, and nothing was tried
   /// meanwhile), and for the first fresh source to start playing.
   static const _grace = Duration(seconds: 30);
+
+  /// How long an entry that opened again has to play before its next stop
+  /// starts a new budget, though it did not pass the farthest it had played
+  /// to.
+  static const healthy = Duration(seconds: 30);
+
+  /// How long the core has to read on: longer than it asks again for the
+  /// segment after the one left out (2.5 s). Refused too, the hold that
+  /// follows may be no change to tell.
+  static const _skipDeadline = Duration(seconds: 5);
+
+  /// How much two stops at the same place differ (a packet, a read ahead).
+  static const _slack = Duration(milliseconds: 500);
+
+  /// How long an episode lasts before the machine gives up; `null` never.
+  Duration? giveUpAfter = const Duration(minutes: 5);
 
   /// Whether the app has a source resolver, which can give an entry a fresh
   /// URL and tell its address again.
@@ -287,14 +310,6 @@ final class RecoveryMachine {
     final e = _e;
     return e != null && e.entryId == entryId && e.renews;
   }
-
-  /// The delays after [refusals] attempts, for an entry its server refuses
-  /// or no longer has: each open can start new work on the server.
-  static const refusedBackoff = [
-    Duration(seconds: 15),
-    Duration(seconds: 30),
-    Duration(seconds: 60),
-  ];
 
   static Duration _delay(int attempt) =>
       backoff[attempt < backoff.length ? attempt : backoff.length - 1];
@@ -554,11 +569,6 @@ final class RecoveryMachine {
       e.cause != NetworkCause.network &&
       e.refused >= (e.gone == null || hasResolver ? refusals : 1);
 
-  /// How many attempts an entry that its server refuses to open
-  /// ([openFailed]) or no longer has ([gone]) gets, when another one comes
-  /// after it.
-  static const refusals = 3;
-
   /// Entry [entryId] opened (MPV_EVENT_FILE_LOADED).
   List<RecoveryEffect> opened(int entryId) =>
       _answered(entryId, RecoveryMode.open);
@@ -656,11 +666,6 @@ final class RecoveryMachine {
     }
     if (position > d.farthest + _slack || d.played >= healthy) _debt = null;
   }
-
-  /// How long an entry that opened again has to play before its next stop
-  /// starts a new budget, though it did not pass the farthest it had played
-  /// to.
-  static const healthy = Duration(seconds: 30);
 
   // A position of an entry that does not play. While it opens the core has
   // none, which reads as zero: no loop, and no place it played to. Held, the
@@ -1090,11 +1095,6 @@ final class RecoveryMachine {
       ..._schedule(e, _skipDeadline),
     ]);
   }
-
-  /// How long the core has to read on: longer than it asks again for the
-  /// segment after the one left out (about 3 s). Refused too, the hold that
-  /// follows may be no change to tell.
-  static const _skipDeadline = Duration(seconds: 5);
 
   // The attempt in course failed: reported, then [next] at once when its
   // deadline passed (the deadline was the delay before it), else the next
