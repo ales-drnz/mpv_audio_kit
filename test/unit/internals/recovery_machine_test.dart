@@ -665,12 +665,11 @@ void main() {
       r.clock = r.clock.add(const Duration(minutes: 6));
       expect(r.fire(), [const TryOpen(9)]);
       expect(r.m.wait.phase, NetworkWaitPhase.waiting);
-      // It fails: the budget is spent, the give-up follows.
+      // It fails: the give-up does not follow at once.
       expect(r.run(r.m.openFailed(9, NetworkCause.network)), [
         const ReportFailure(NetworkCause.network, 1),
-        const ReportFailure(NetworkCause.network, 1, givenUp: true),
-        GiveUp.effect,
       ]);
+      expect(r.delay, _s * 2);
     });
 
     test('an attempt whose deadline fires late (the app slept) is tried '
@@ -1026,6 +1025,92 @@ void main() {
         r.run(refused());
         expect(r.delay, lessThanOrEqualTo(_s * 5));
       }
+    });
+  });
+
+  group('after a sleep longer than the budget', () {
+    const at20 = Duration(seconds: 20);
+
+    // Attempts for about 30 s from now, then the give-up.
+    void triesOn(_Rig r, List<RecoveryEffect> Function() fails) {
+      final woken = r.clock;
+      var tries = 0;
+      while (!r.all.contains(GiveUp.effect)) {
+        final effects = r.fire();
+        if (effects.any((e) => e is TryHeld || e is TryOpen)) {
+          tries++;
+          r.run(fails());
+        }
+        expect(tries, lessThan(20), reason: 'for ever');
+      }
+      expect(tries, greaterThanOrEqualTo(4));
+      expect(r.clock.difference(woken).inSeconds, inInclusiveRange(28, 32));
+    }
+
+    void sleep(_Rig r) => r.clock = r.clock.add(const Duration(minutes: 20));
+
+    test('an attempt in course that fails on waking is not the last', () {
+      final r = _Rig();
+      List<RecoveryEffect> held() => r.m.held(7, at: at20);
+      r.run(held());
+      r.fire();
+      sleep(r);
+      expect(r.run(held()), [const ReportFailure(NetworkCause.network, 1)]);
+      triesOn(r, held);
+    });
+
+    test('nor is an open, which has no timer', () {
+      final r = _Rig();
+      List<RecoveryEffect> fails() => r.m.openFailed(7, NetworkCause.network);
+      r.run(fails());
+      r.fire();
+      sleep(r);
+      expect(r.run(fails()), [const ReportFailure(NetworkCause.network, 1)]);
+      triesOn(r, fails);
+    });
+
+    test('nor is the attempt of the app back in the foreground', () {
+      final r = _Rig();
+      List<RecoveryEffect> held() => r.m.held(7, at: at20);
+      r.run(held());
+      sleep(r);
+      expect(r.run(r.m.wake()), [TryHeld.effect]);
+      r.clock = r.clock.add(const Duration(milliseconds: 50));
+      r.run(held());
+      triesOn(r, held);
+    });
+
+    test('nor is one after the clock jumped', () {
+      final r = _Rig();
+      List<RecoveryEffect> held() => r.m.held(7, at: at20);
+      r.run(held());
+      r.clock = r.clock.add(const Duration(days: 2000));
+      expect(r.fire(), [TryHeld.effect]);
+      r.run(held());
+      triesOn(r, held);
+    });
+
+    test('opens that hang past the budget, with no sleep, do end', () {
+      final r = _Rig();
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      for (var n = 0; n < 20 && !r.all.contains(GiveUp.effect); n++) {
+        r.fire();
+        r.clock = r.clock.add(const Duration(minutes: 2));
+        r.run(r.m.openFailed(7, NetworkCause.network));
+      }
+      expect(r.all, contains(GiveUp.effect));
+    });
+
+    test('each return to the foreground has its own', () {
+      final r = _Rig();
+      List<RecoveryEffect> held() => r.m.held(7, at: at20);
+      r.run(held());
+      for (var n = 0; n < 2; n++) {
+        sleep(r);
+        r.run(r.m.wake());
+        r.run(held());
+      }
+      triesOn(r, held);
     });
   });
 

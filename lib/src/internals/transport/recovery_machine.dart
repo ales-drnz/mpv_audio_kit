@@ -301,6 +301,10 @@ final class _Episode {
   /// The cache grew since the attempt in course went out.
   bool grew = false;
 
+  /// The budget was found spent long after its end, and got a last stretch
+  /// ([RecoveryMachine._spent]).
+  bool extended = false;
+
   int attempt = 0;
 
   /// The last position [RecoveryMachine.progress] saw.
@@ -431,6 +435,10 @@ final class RecoveryMachine {
     Duration(seconds: 30),
     Duration(seconds: 60),
   ];
+
+  /// What is left of a budget found spent at least this long after its end:
+  /// the app slept, or the clock jumped, and nothing was tried meanwhile.
+  static const _afterSleep = Duration(seconds: 30);
 
   /// Whether the app has a source resolver, which can give an entry a fresh
   /// URL and tell its address again.
@@ -672,8 +680,11 @@ final class RecoveryMachine {
   // The playback stopped: the budget runs from here, but only the first
   // time it stops at this place.
   void _stops(_Episode e) {
-    if (!e.stopped) e.since = _now();
-    e.stopped = true;
+    if (e.stopped) return;
+    e
+      ..stopped = true
+      ..extended = false
+      ..since = _now();
   }
 
   /// The hold of entry [entryId] ended: a seek reads it again.
@@ -926,6 +937,7 @@ final class RecoveryMachine {
     if (e == null || e.paused || e.givenUp || e.inFlight || e.confirming) {
       return const [];
     }
+    e.extended = false;
     final at = e.attemptAt;
     if (e.retryAfter > Duration.zero && at != null && _now().isBefore(at)) {
       return const [];
@@ -943,6 +955,7 @@ final class RecoveryMachine {
     if (e == null) return const [];
     e.farthest = to;
     e.stopped = false;
+    e.extended = false;
     e.gone = null;
     if (e.mode == RecoveryMode.open) {
       e.resumeAt = to;
@@ -1142,6 +1155,7 @@ final class RecoveryMachine {
 
   List<RecoveryEffect> _again(_Episode e) {
     e.givenUp = false;
+    e.extended = false;
     e.since = _now();
     if (e.inFlight || e.confirming) return _publish(const []);
     return _attempt(e);
@@ -1283,9 +1297,22 @@ final class RecoveryMachine {
     return e.since.add(budget);
   }
 
+  // Whether the budget of [e] is spent. Found so long after its end, the app
+  // slept through it: the network can take seconds to come back after the
+  // waking, so [_afterSleep] of attempts is left, counted from now. Once
+  // until the app is back in the foreground: an open that hangs as long, with
+  // no sleep, would go on for ever.
   bool _spent(_Episode e) {
     final ends = _ends(e);
-    return ends != null && !_now().isBefore(ends);
+    if (ends == null) return false;
+    final now = _now();
+    if (now.isBefore(ends)) return false;
+    if (e.extended || now.isBefore(ends.add(_afterSleep))) return true;
+    e
+      ..extended = true
+      ..since = now.subtract(giveUpAfter! - _afterSleep)
+      ..movedAt = null;
+    return false;
   }
 
   // The next attempt after its delay, or after the Retry-After of the last
