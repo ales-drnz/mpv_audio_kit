@@ -335,8 +335,9 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
   /// `activateSessionIfPlaying`), whatever the `interruptionPolicy`, which
   /// only governs how we react to an interruption. Enabling the media
   /// session alone never stops another app's audio. mpv's AudioUnit
-  /// output activates the session on its own when it opens, as soon as a
-  /// file loads, even paused, and that does stop it. With `mixWithOthers`
+  /// output activates the session on its own when it first starts, not
+  /// when a file opens paused, so without this plugin a player takes the
+  /// audio over as it begins to play. With `mixWithOthers`
   /// the category takes `.mixWithOthers`: other apps keep playing, and iOS
   /// gives an app that mixes no Now Playing slot. Idempotent; re-applies
   /// the policy and the mixing on every call.
@@ -370,8 +371,8 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
       audioSessionWired = true
     }
     // Declare intent; the plugin activates on the first playing push, and
-    // mpv's output activates on its own when it opens. mpv's outputs keep
-    // the mixing options set here when they open.
+    // mpv's output activates on its own when it starts. mpv's outputs keep
+    // the mixing options set here.
     let mix = (currentConfig["mixWithOthers"] as? Bool) ?? false
     let wasMixing = session.categoryOptions.contains(.mixWithOthers)
     try? session.setCategory(
@@ -634,8 +635,8 @@ public class MediaSessionPlugin: NSObject, FlutterPlugin, FlutterStreamHandler {
     let playing = (currentPlayback["playing"] as? Bool) ?? false
     #if os(iOS) || os(tvOS)
     // Activate on the first playing push, so enabling the session at app
-    // launch does not stop another app's audio. mpv's output has usually
-    // activated it already: it does so when it opens, even paused.
+    // launch does not stop another app's audio. mpv's output activates it
+    // too when it starts: whichever comes second changes nothing.
     activateSessionIfPlaying(playing)
     #endif
     let rate = (currentPlayback["rate"] as? Double) ?? 1.0
