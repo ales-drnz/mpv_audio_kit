@@ -19,7 +19,11 @@ player.stream.networkWait.listen((wait) {
     case NetworkWaitPhase.reading: // the connection is down, but the cache still plays
       hideMessage();
     case NetworkWaitPhase.waiting:
-      showMessage('Waiting for the network');
+      showMessage(
+        wait.cause == NetworkCause.network
+            ? 'Waiting for the network'
+            : 'The server does not give this track, trying again',
+      );
     case NetworkWaitPhase.givenUp:
       showMessage('No connection', onRetry: player.retry);
   }
@@ -37,7 +41,7 @@ Waiting helps when the network is down, but not when the server answers and says
 | What went wrong | What the player does |
 | :--- | :--- |
 | No network, the server does not answer, or it asks to slow down (429) | Waits, up to five minutes |
-| The server refuses to open the track (401, 403) or cannot send it now (408, 425, 5xx) | Tries three more times in about seven seconds, then plays the next track |
+| The server refuses to open the track (401, 403, or a web page in place of the audio) or cannot send it now (408, 425, 5xx) | Tries three more times in about seven seconds, then plays the next track |
 | The file is missing (404) or is not audio when the track opens | Plays the next track at once |
 | The server no longer has the track while it plays | Opens it again where it stopped, then plays the next track if that fails |
 
@@ -49,7 +53,7 @@ The last row is about servers that convert a track while they send it. After a l
 
 A 401 or 403 often means that the token in the URL has expired. You can give the player a fresh URL each time a track opens, with a source resolver. A track that stopped in the middle gets one too, so it does not start over.
 
-The player also asks while a track waits for the network, with `isRetry` false, in case the server can now be reached at another address: a server at home often has one on the Wi-Fi and another from outside. It asks once the first attempts failed, then more and more rarely, at most once a minute. If your resolver gives a URL with another host, port or scheme, and the old address still fails, the track goes on from there at the same second. A URL that only has another path or token changes nothing. The [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html) guide shows how.
+The player also asks while a track waits for the network or for a busy server, with `isRetry` false, in case the track can now be had at another address: a server at home often has one on the Wi-Fi and another from outside, and some services have several servers. It asks once the first attempts failed, then more and more rarely, at most once a minute. If your resolver gives a URL with another host, port or scheme, and the old address still fails, the track goes on from there at the same second. A URL that only has another path or token changes nothing. The [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html) guide shows how.
 
 ### Changing how long it waits
 
@@ -59,7 +63,9 @@ await player.setNetworkRecovery(
 );
 ```
 
-Pass `null` to wait forever. With the screen off, a phone may stop your app once the sound has stopped. The track then goes on when the user comes back to the app. With `NetworkRecovery.off` the player does not wait at all: a track that loses its connection ends, and the next one starts.
+Pass `null` to wait forever. With the screen off, a phone may stop your app once the sound has stopped. The track then goes on when the user comes back to the app. If your app does not want to wait, pass `Duration.zero`. The player then stays on the track, pauses and sends a `NetworkError` with `givenUp` as soon as the sound stops. A track that its server refuses, or no longer has, is still opened again once from a fresh URL.
+
+With `NetworkRecovery.off` a track that loses its connection ends, and the next one starts. Nothing on this page about waiting or opening again applies then. The engine itself still tries a connection for a few seconds before the track ends.
 
 The wait has a few more rules, such as what a seek or a pause does in the meantime. They are in the reference of [setNetworkRecovery](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/Player/setNetworkRecovery.html).
 

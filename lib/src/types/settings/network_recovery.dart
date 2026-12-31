@@ -38,6 +38,10 @@ final class NetworkRecovery {
   /// never gives up.
   /// `null` never gives up. Given up, the entry stays the current one,
   /// paused.
+  ///
+  /// [Duration.zero] is for an app that wants no waiting: given up as soon as
+  /// the playback stops. An entry that its server refused, or no longer has,
+  /// still opens again once from a fresh URL.
   final Duration? giveUpAfter;
 
   @override

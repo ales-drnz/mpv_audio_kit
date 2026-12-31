@@ -60,7 +60,8 @@ Stop at the first one.
   follows if that URL fails. A resolver that remembers its URL would
   otherwise give the dead one back.
 * **Another address: the app tells, the player compares.** An entry held for
-  the network asks the source resolver where it is, `isRetry` false. An
+  the network, or for a server that is busy, asks the source resolver where it
+  is, `isRetry` false: a service can have several servers. An
   answer can cost the app a request, so it asks once an attempt failed, then
   after 5, 15 and 30 s, then once a minute, one question at a time and at
   most ten seconds each. Only another scheme, host or port counts: a signed
@@ -70,6 +71,15 @@ Stop at the first one.
   short cut. The entry then opens on the road above, with the answer it
   already has, and only once the cache has played out. While it still plays
   the question comes after two failed reads, so the answer is there in time.
+* **An outage is no refusal.** The refusals of an entry count from the first
+  answer of its server, in one count for a held entry, one that opens and one
+  that is gone. What failed while nobody answered would otherwise use up the
+  attempts, or make the fresh URL late.
+* **No waiting, still one fresh source.** The first one comes whatever the
+  budget, because the server is there: a budget of zero then means no wait,
+  not no repair.
+* **The app sees one track.** While the entry opens again its position and
+  duration stay those it goes on with, and its left out segments add up.
 * **Public API.** The app sees `NetworkCause.blocked`. A new value would break
   every `switch` over the enum, and what the app can do is the same.
 

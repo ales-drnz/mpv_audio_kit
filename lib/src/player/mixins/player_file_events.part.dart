@@ -20,6 +20,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
     // time, and spends the play intent of the generation.
     _transport.onRestart();
     if (_state.playback.completed) _updateLifecycle(completed: false);
+    _recovery.onRestart();
     _applyPolledPosition(timePos);
     _streams.seekCompleted.add(null);
   }
@@ -36,7 +37,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       lastEntry: ended.lastEntry,
       live: ended.live,
       readError: ended.readError,
-      skippedSegments: ended.skippedSegments,
+      skippedSegments: _recovery.skippedSegments(ended.skippedSegments),
     );
   }
 
@@ -147,10 +148,10 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       :position,
       :duration,
       :readError,
-      :skippedSegments,
       :openCause,
       :openRetryAfter,
     ) = ended;
+    final skippedSegments = _recovery.skippedSegments(ended.skippedSegments);
     final media = _entries.onEndFile(entryId);
     _analysis.onEndFile(entryId);
     _onFileSettled();
@@ -169,6 +170,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       entryId,
       reason: typedReason,
       openCause: openCause,
+      skipped: ended.skippedSegments,
       retryAfter: Duration(seconds: openRetryAfter ?? 0),
     );
     if (waits) _reapplyPlaylist();
@@ -261,8 +263,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
   /// by the event isolate at dispatch time). `null` means the read failed
   /// or the property was unavailable: nothing is applied.
   void _applyPolledPosition(double? seconds) {
-    if (seconds == null) return;
-    final pos = Duration(microseconds: (seconds * 1e6).round());
-    _updateField((s) => s.copyWith(position: pos), _reactives.position, pos);
+    if (seconds == null || _recovery.hides('time-pos', seconds)) return;
+    _showPosition(Duration(microseconds: (seconds * 1e6).round()));
   }
 }

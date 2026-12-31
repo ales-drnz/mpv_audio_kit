@@ -32,17 +32,21 @@ mixin _PropertiesModule on _PlayerBase, _AnalysisModule {
   /// by the event isolate: the registry applies them in order, and the cell
   /// moves once.
   void _dispatchGroup(List<MpvIsolateEvent> events) {
+    final changes = [
+      for (final e in events)
+        switch (e) {
+          MpvEventPropertyNode(:final name, :final value) => (name, value),
+          MpvEventPropertyString(:final name, :final value) => (name, value),
+          MpvEventPropertyDouble(:final name, :final value) => (name, value),
+          MpvEventPropertyInt(:final name, :final value) => (name, value),
+          MpvEventPropertyUnavailable(:final name) => (name, null),
+          _ => throw StateError('not a property change: $e'),
+        },
+    ];
     _registry.dispatchGroup(
       [
-        for (final e in events)
-          switch (e) {
-            MpvEventPropertyNode(:final name, :final value) => (name, value),
-            MpvEventPropertyString(:final name, :final value) => (name, value),
-            MpvEventPropertyDouble(:final name, :final value) => (name, value),
-            MpvEventPropertyInt(:final name, :final value) => (name, value),
-            MpvEventPropertyUnavailable(:final name) => (name, null),
-            _ => throw StateError('not a property change: $e'),
-          },
+        for (final (name, raw) in changes)
+          if (!_recovery.hides(name, raw)) (name, raw),
       ],
       _state,
       commit: _commitState,
@@ -62,6 +66,7 @@ mixin _PropertiesModule on _PlayerBase, _AnalysisModule {
   /// (parser, reducer) pair (node parsing with player-side context, derived
   /// fields aggregating multiple mpv properties, etc.).
   void _dispatchProperty(String name, Object? raw) {
+    if (_recovery.hides(name, raw)) return;
     // `commit` assigns the reduced state to `_state` BEFORE the spec's
     // onChange fires, so a hook that reads + mutates `_state` (the
     // idle-active hook settling the transport) builds on the reduced state
@@ -99,6 +104,7 @@ mixin _PropertiesModule on _PlayerBase, _AnalysisModule {
   /// property unavailable, so a stopped player or a file without that value
   /// doesn't keep the previous file's title, duration, size and so on.
   void _dispatchUnavailable(String name) {
+    if (_recovery.hides(name, null)) return;
     if (_registry.specFor(name) != null) {
       _registry.dispatchUnavailable(name, _state, commit: _commitState);
       return;

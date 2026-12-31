@@ -71,8 +71,9 @@ final class EndFileError extends PlayerError {
     required this.message,
   });
 
-  /// Whether the file failed to load: it is not there, or, with the recovery
-  /// off, the network failed.
+  /// Whether the file failed to load: it is not there, its server kept
+  /// refusing it or no longer has it, or, with the recovery off, the network
+  /// failed.
   bool get isLoadingError => code == MpvError.mpvErrorLoadingFailed;
 
   /// Whether the audio output failed to initialize.
@@ -245,6 +246,10 @@ extension EndFileErrorX on EndFileError {
 /// ```
 final class MpvFileEndedEvent {
   /// Why the file ended.
+  ///
+  /// [MpvEndFileReason.stop] also when the player opens the same entry again
+  /// to go on from where its server stopped it ([Player.setNetworkRecovery]):
+  /// [NetworkState.wait] is not [NetworkWait.none] then.
   final MpvEndFileReason reason;
 
   /// mpv error code. Non-zero only when [reason] is [MpvEndFileReason.error].
@@ -289,7 +294,8 @@ final class MpvFileEndedEvent {
   final bool? readError;
 
   /// How many HLS or DASH segments the entry lost to errors since it
-  /// opened, whole (one that did not open) or in part (a read that broke
+  /// started, also over the times the player opened it again
+  /// ([Player.setNetworkRecovery]), whole (one that did not open) or in part (a read that broke
   /// off). `0` for every other format. The segments a live stream drops
   /// because the player fell behind do not count.
   ///

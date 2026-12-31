@@ -215,7 +215,9 @@ void main() {
       addTearDown(moved.close);
       final asked = <bool>[];
       final positions = <Duration>[];
-      final sub = player.stream.position.listen(positions.add);
+      final sub = player.stream.position.listen((p) {
+        if (player.state.playback.playlist.index == 0) positions.add(p);
+      });
       addTearDown(sub.cancel);
       var away = false;
       await player.setSourceResolver((r) {
@@ -252,8 +254,8 @@ void main() {
       expect(first.readError, isFalse, reason: describe());
       expect(asked, everyElement(isFalse), reason: describe());
       expect(
-        positions.takeWhile((p) => p > Duration.zero),
-        everyElement(greaterThan(stopped - const Duration(seconds: 1))),
+        positions,
+        everyElement(greaterThanOrEqualTo(stopped)),
         reason: 'from where it stopped, $stopped',
       );
       expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());

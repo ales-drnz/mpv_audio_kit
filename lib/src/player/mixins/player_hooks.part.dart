@@ -174,8 +174,8 @@ mixin _HooksModule on _PlayerBase {
   /// [SourceResolveRequest.isRetry] `true`, and it is the only one: a
   /// resolver that remembers its URL gives a fresh one.
   ///
-  /// While an entry that played waits for the network, the resolver is also
-  /// asked where it is now, with [SourceResolveRequest.isRetry] `false`: once
+  /// While an entry that played waits for the network, or for a server that
+  /// is busy (HTTP 5xx), the resolver is also asked where it is now, with [SourceResolveRequest.isRetry] `false`: once
   /// an attempt failed, then after 5, 15 and 30 seconds, and then once a
   /// minute. A URL with another scheme, host or port is used when the old
   /// address fails again and the cache has played out, and the entry goes on

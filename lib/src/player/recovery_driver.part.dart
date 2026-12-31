@@ -66,6 +66,17 @@ final class _RecoveryDriver {
   /// point a server refused to read on from ([TryOpen.at]).
   Duration? _reopenAt;
 
+  /// Whether the entry opens again to go on from a point and has not played:
+  /// the state shows that point ([hides]), not what the core tells meanwhile.
+  bool _resuming = false;
+
+  /// What the core told unavailable meanwhile, and nothing else since.
+  final Set<String> _hidden = {};
+
+  /// The segments the current entry left out before the driver opened it
+  /// again.
+  int _skippedBefore = 0;
+
   /// The last seek accepted while the entry that starts now opens, with no
   /// wait in course: an open that then fails goes on from there.
   Duration? _openingSeek;
@@ -175,6 +186,10 @@ final class _RecoveryDriver {
     // seek_while_loading), so no sample of its start plays first.
     final at = own ? _reopenAt : null;
     _reopenAt = null;
+    if (!own) {
+      _skippedBefore = 0;
+      _shows();
+    }
     if (at != null) {
       unawaited(
         _player._calls.command([
@@ -216,8 +231,47 @@ final class _RecoveryDriver {
       seekable = await _player._readString('partially-seekable') != 'yes';
     }
     if (seekable || epoch != _epoch || _player._disposed) return;
-    if (_current == id) _machine.startsOver(id);
+    if (_current != id) return;
+    _machine.startsOver(id);
+    _shows();
   }
+
+  /// Whether the state keeps what it shows of property [name], for which the
+  /// core tells [raw] (null for unavailable): an entry that opens again has no
+  /// position and no duration for a while, but the app sees where it goes on.
+  bool hides(String name, Object? raw) {
+    if (!_resuming || !_hides.contains(name)) return false;
+    raw == null ? _hidden.add(name) : _hidden.remove(name);
+    return raw == null || name == 'time-pos';
+  }
+
+  static const _hides = {'time-pos', 'duration', 'duration-estimated'};
+
+  // The state shows what the core tells again.
+  void _shows() {
+    if (!_resuming) return;
+    _resuming = false;
+    final hidden = _hidden.toList();
+    _hidden.clear();
+    for (final name in hidden) {
+      _player._registry.dispatchUnavailable(
+        name,
+        _player._state,
+        commit: _player._commitState,
+      );
+    }
+  }
+
+  /// The current entry plays from a position the core tells with it.
+  void onRestart() {
+    _hidden.remove('time-pos');
+    _shows();
+  }
+
+  /// The segments left out of the current entry, with the [skipped] ones of
+  /// its last open.
+  int? skippedSegments(int? skipped) =>
+      skipped == null ? null : _skippedBefore + skipped;
 
   /// `demuxer-read-cause`: why the reading of the current entry stopped,
   /// null when the core has none. An attempt can fail for another reason than
@@ -262,13 +316,29 @@ final class _RecoveryDriver {
   /// is not that ends the wait of the entry; the stop that the driver's
   /// own new open of it caused leaves the wait to the open. [retryAfter]
   /// is what the server that refused the open asked to wait, zero for
-  /// nothing.
+  /// nothing, and [skipped] the segments this open of the entry left out.
   bool onEndFile(
     int entryId, {
     required MpvEndFileReason reason,
     required int? openCause,
+    int? skipped,
     Duration retryAfter = Duration.zero,
   }) {
+    final waits = _onEndFile(entryId, reason, openCause, retryAfter);
+    if (waits || _opening == entryId) {
+      _skippedBefore += skipped ?? 0;
+    } else if (_current == entryId) {
+      _shows();
+    }
+    return waits;
+  }
+
+  bool _onEndFile(
+    int entryId,
+    MpvEndFileReason reason,
+    int? openCause,
+    Duration retryAfter,
+  ) {
     final waiting = _machine.entryId == entryId;
     final from = _current == entryId ? _openingSeek : null;
     if (_current == entryId) {
@@ -489,6 +559,7 @@ final class _RecoveryDriver {
     if (_opening != null) {
       _reopenAt = to;
       _run(_machine.seek(to));
+      _showsPlace();
       return true;
     }
     final idle = holdsOpen;
@@ -518,6 +589,7 @@ final class _RecoveryDriver {
     _failed = null;
     _reopenAt = null;
     _run(_machine.reset());
+    _shows();
   }
 
   /// The content was replaced, or the playlist cleared: mpv took it. The
@@ -644,6 +716,11 @@ final class _RecoveryDriver {
       playing: waiting ? false : null,
       buffering: waiting,
     );
+  }
+
+  // The state shows where the entry that opens again goes on.
+  void _showsPlace() {
+    if (_resuming) _player._showPosition(_machine.resumeAt);
   }
 
   /// Reads the held entry again from the end of its cache, with no seek:
@@ -827,6 +904,10 @@ final class _RecoveryDriver {
     // of the playlist moved it.
     final at = _machine.resumeAt;
     _reopenAt = at > Duration.zero ? at : null;
+    if (at > Duration.zero) {
+      _resuming = true;
+      _showsPlace();
+    }
     final rc = await _player._calls.command(['playlist-play-index', '$index']);
     // Refused, no END_FILE comes to tell the attempt failed.
     if (rc >= 0 || epoch != _epoch || _player._disposed) return;

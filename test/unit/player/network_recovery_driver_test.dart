@@ -2463,6 +2463,105 @@ void main() {
     );
   });
 
+  group('an entry that opens again', () {
+    late List<Duration> positions;
+    late List<Duration> durations;
+
+    // Held at 42 s of 300, refused; the driver opens it again.
+    Future<void> reopens() async {
+      await heldWith(cause: 'gone');
+      session.emit(MpvEventPropertyNode('playlist', _playlist([7, 8])));
+      positions = [];
+      durations = [];
+      player.stream.position.listen(positions.add);
+      player.stream.duration.listen(durations.add);
+      await settle();
+      positions.clear();
+      durations.clear();
+    }
+
+    // The core drops the values of the file it closes.
+    void drops() {
+      session.emit(MpvEventPropertyUnavailable('time-pos'));
+      session.emit(MpvEventPropertyUnavailable('duration'));
+    }
+
+    // It opens the file, which has no position until it plays.
+    Future<void> opened() async {
+      session.endFile(7, reason: 2, skippedSegments: 2);
+      session.startFile(7);
+      drops();
+      session.emit(MpvEventFileLoaded(timePos: 0));
+      session.emit(MpvEventPropertyDouble('time-pos', 0));
+      session.emit(MpvEventPropertyDouble('duration', 300));
+      await settle();
+    }
+
+    test('shows where it goes on, never its start', () async {
+      await reopens();
+      await opened();
+      expect(player.state.playback.position, const Duration(seconds: 42));
+      expect(player.state.playback.duration, const Duration(seconds: 300));
+      session.emit(MpvEventPlaybackRestart(timePos: 42));
+      session.emit(MpvEventPropertyDouble('time-pos', 43));
+      await settle();
+      expect(positions, [const Duration(seconds: 43)]);
+      expect(durations, isEmpty);
+    });
+
+    test('shows it while the opens fail, and when it is given up', () async {
+      await reopens();
+      session.endFile(7, reason: 2);
+      session.startFile(7);
+      drops();
+      session.endFile(7, reason: _error, error: -13, openCause: 1);
+      session.emit(MpvEventPropertyInt('idle-active', 1));
+      await settle();
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration.zero),
+      );
+      timers.fire();
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.givenUp);
+      expect(positions, isEmpty);
+      expect(player.state.playback.position, const Duration(seconds: 42));
+    });
+
+    test('that cannot seek shows its start, where it plays', () async {
+      await reopens();
+      session.reads['seekable'] = (0, 'no');
+      await opened();
+      session.emit(MpvEventPropertyDouble('time-pos', 1));
+      await settle();
+      expect(positions, [const Duration(seconds: 1)]);
+    });
+
+    test('left for another one, hides nothing of that one', () async {
+      await reopens();
+      session.endFile(7, reason: 2);
+      session.startFile(7);
+      drops();
+      session.endFile(7, reason: 2);
+      session.startFile(8);
+      await settle();
+      expect(player.state.playback.position, Duration.zero);
+      expect(player.state.playback.duration, Duration.zero);
+    });
+
+    test('adds up the segments it left out', () async {
+      final skipped = <int?>[];
+      player.stream.endFile.listen((e) => skipped.add(e.skippedSegments));
+      await reopens();
+      await opened();
+      session.endFile(7, reason: _eof, skippedSegments: 1);
+      // Another run of it starts from none.
+      session.startFile(7);
+      session.endFile(7, reason: _eof, skippedSegments: 1);
+      await settle();
+      expect(skipped, [2, 3, 1]);
+    });
+  });
+
   group('a server at another address', () {
     final asked = <bool>[];
     late FutureOr<String?> Function() answer;

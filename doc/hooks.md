@@ -23,6 +23,8 @@ If the URL does not open, the player asks once more, with `isRetry` set. The lin
 
 `isRetry` is also set when a track stops in the middle because its server refuses the URL or no longer has the stream. The player then opens the track again at the same place, and asks once for a fresh URL.
 
+Your resolver can be called more often than once per track. A track that cannot open is tried again a few times, and each attempt asks. While a track waits in the middle, the player also asks now and then whether it can be had at another address: [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html) explains when. If a URL costs you a request or money, keep the last one and return it when `isRetry` is false.
+
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/resolver.svg" width="100%" alt="At on_load mpv holds the open, the resolver has 15 s to answer, and its URL replaces the one of the entry. If the open fails it runs once more with isRetry true. A table tells what follows when it returns null or a file URL, throws, or runs past the timeout."></picture>
 
 Let the resolver throw when it cannot get a URL. The player can then tell a missing network, where it waits, from a server that refuses. For this the error must be a `TimeoutException` or one of the network errors of `dart:io`, such as `SocketException`. The [Network and cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network%20and%20cache-topic.html) guide explains what happens in each case.

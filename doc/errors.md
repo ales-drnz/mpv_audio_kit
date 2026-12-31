@@ -46,6 +46,22 @@ player.stream.error.listen((error) {
 });
 ```
 
+### Stopping after several failures
+
+When a track fails, the next one starts. If all of them fail, the player goes through the whole playlist. To stop after three in a row, count them, and start again from zero when a track plays:
+
+```dart
+var failures = 0;
+
+player.stream.error.listen((error) {
+  if (error is EndFileError && ++failures == 3) player.stop();
+});
+
+player.stream.playing.listen((playing) {
+  if (playing) failures = 0;
+});
+```
+
 ## When there is no sound
 
 If no audio device can be opened, the player does not stop. The position moves on, but nothing is heard. You find out from the `LogError` whose prefix is `mpv_audio_kit`, as in the example above.
@@ -109,6 +125,8 @@ player.stream.endFile.listen((event) {
 ```
 
 `eof` alone is not enough. A stream that breaks off can also end with it, so check `readError`. `skippedSegments` does the same for HLS and DASH, where a track arrives in small pieces and some of them can be missing.
+
+A track that its server dropped or refused in the middle is opened again by the player, and this sends an event too, with the reason `stop`. The track goes on after it, and `skippedSegments` counts the pieces missing since the track first started.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/end.svg" width="100%" alt="Seven ways an entry ends, with endFile.reason and what follows. eof: it played to its end, or was cut with NetworkRecovery.off. stop: the app moved on. error: a 404, or no network, and then it waits. redirect: a playlist file. The last entry sends nothing until it is stopped."></picture>
 

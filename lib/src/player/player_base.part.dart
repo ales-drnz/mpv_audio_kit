@@ -338,6 +338,13 @@ abstract class _PlayerBase {
     _state = updater(_state);
   }
 
+  /// Shows [position], as the core tells it or as the recovery holds it.
+  void _showPosition(Duration position) => _updateField(
+    (s) => s.copyWith(position: position),
+    _reactives.position,
+    position,
+  );
+
   /// The body of a typed setter: past the [_gate], writes [wire] to the
   /// mpv property [name], then, once mpv confirmed the write, folds
   /// [value] into [cell] and into the state through [fold] (see

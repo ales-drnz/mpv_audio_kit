@@ -285,6 +285,10 @@ void main() {
               asked.add(r.isRetry);
               return r.isRetry ? other.url('a.flac') : server.url('s0/a.flac');
             });
+            final positions = <Duration>[];
+            player.stream.position.listen((p) {
+              if (player.state.playback.playlist.index == 0) positions.add(p);
+            });
             await player.openAll([
               const Media('track://1'),
               Media(shortPath),
@@ -294,11 +298,14 @@ void main() {
             if (!fresh) return;
             expect(end.reason, MpvEndFileReason.eof, reason: describe());
             expect(end.readError, isFalse, reason: describe());
-            expect(
-              other.gets('/a.flac').where((r) => r.start > 0),
-              isNotEmpty,
-              reason: 'from where it stopped\n${describe()}',
-            );
+            expect(other.gets('/a.flac'), isNotEmpty, reason: describe());
+            for (var n = 1; n < positions.length; n++) {
+              expect(
+                positions[n],
+                greaterThanOrEqualTo(positions[n - 1]),
+                reason: 'goes on from where it stopped: $positions',
+              );
+            }
           },
           timeout: const Timeout(Duration(seconds: 60)),
         );
