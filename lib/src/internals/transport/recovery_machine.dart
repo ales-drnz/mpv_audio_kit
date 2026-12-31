@@ -352,7 +352,8 @@ final class RecoveryMachine {
   /// A fresh source that stops at the same place, by the end of its cache
   /// ([cachedTo]), has a hole there: that segment is left out ([SkipSegment]).
   /// When the next one does not come either, or the source stops short of the
-  /// place, it failed too. After [refusals] of them, or one when no resolver
+  /// place, it failed too. One that stops well past the place played what lies
+  /// between: that is another loss, with its own attempts. After [refusals] of them, or one when no resolver
   /// gives another URL, the entry after this one plays, with [canSkip];
   /// without it the entry waits.
   List<RecoveryEffect> gone(
@@ -362,7 +363,13 @@ final class RecoveryMachine {
     bool paused = false,
     bool canSkip = false,
   }) {
-    final (e, effects) = _lose(entryId, RecoveryMode.held, at, paused);
+    final (e, effects) = _lose(
+      entryId,
+      RecoveryMode.held,
+      at,
+      paused,
+      another: _gotPast(at, cachedTo),
+    );
     final place = _place(e, at);
     // Not where the output was: how far behind it is, is a matter of chance.
     final stop = cachedTo > place ? cachedTo : place;
@@ -388,17 +395,27 @@ final class RecoveryMachine {
         : [...effects, ..._attempt(e)];
   }
 
-  // The source of entry [entryId] is gone: its episode, and what ends with
-  // the one in course, whose attempt failed.
+  // Whether the source opened again read on to [at], or its cache to
+  // [cachedTo], well past the place where the one before it stopped.
+  bool _gotPast(Duration at, Duration cachedTo) => switch (_e) {
+    _Episode(gone: _Gone.reopened || _Gone.skipped, :final farthest) =>
+      at > farthest + _slack || cachedTo > farthest + _slack,
+    _ => false,
+  };
+
+  // The source of entry [entryId] is gone: its episode, a new one for
+  // [another] loss, and what ends with the one in course, whose attempt
+  // failed.
   (_Episode, List<RecoveryEffect>) _lose(
     int entryId,
     RecoveryMode mode,
     Duration at,
-    bool paused,
-  ) {
+    bool paused, {
+    bool another = false,
+  }) {
     var e = _e;
     var effects = <RecoveryEffect>[];
-    if (e == null || e.entryId != entryId) {
+    if (e == null || e.entryId != entryId || another) {
       e = _episode(entryId, mode, NetworkCause.blocked, at);
       effects = _replace(e, paused);
     }

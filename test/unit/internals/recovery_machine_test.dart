@@ -871,6 +871,37 @@ void main() {
       expect(r.timer, isNull);
     });
 
+    test('refused well past the segment left out, what lay between played: '
+        'another loss, with its own attempts', () {
+      for (final resolver in [true, false]) {
+        final r = refusedAgain(resolver: resolver);
+        r.run(r.m.released(7));
+        for (var n = 0; n < 4; n++) {
+          final hole = _s * (24 + 4 * n);
+          expect(r.run(r.m.gone(7, at: hole, canSkip: true)), [
+            TryOpen(7, at: hole),
+          ]);
+          expect(r.m.wait.attempt, 1);
+          r.run(r.m.opened(7));
+          expect(r.run(r.m.gone(7, at: hole, canSkip: true)), [
+            SkipSegment.effect,
+          ]);
+          r.run(r.m.released(7));
+        }
+        expect(r.all.whereType<ReportFailure>(), isEmpty);
+      }
+    });
+
+    test('a fresh source that reads on past the point and stops there asks '
+        'for another', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.opened(7));
+      expect(r.run(r.m.gone(7, at: _s * 40)), [
+        const TryOpen(7, at: Duration(seconds: 40)),
+      ]);
+    });
+
     test('the attempts a busy server had are not its refusals', () {
       final r = _Rig()..m.hasResolver = true;
       const server = NetworkCause.server;
