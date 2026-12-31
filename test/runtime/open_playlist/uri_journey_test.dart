@@ -10,11 +10,8 @@
 // broke something once (test/_helpers/file_names.dart); the pure half of
 // the journey is in test/unit/internals/uri_resolver_property_test.dart.
 //
-// POSIX hosts: Windows forbids most of these names, and its paths have
-// cases of their own in file_url_media_test.dart.
-
-@TestOn('mac-os || linux')
-library;
+// Windows forbids some of these names and has others of its own
+// (windowsPieces). There a path has no form with the name raw after file://.
 
 import 'dart:io';
 
@@ -46,7 +43,9 @@ void main() {
     /// system takes no such name.
     String? copyAs(String name) {
       try {
-        return File(source).copySync('${dir.path}/$name').path;
+        return File(
+          source,
+        ).copySync('${dir.path}${Platform.pathSeparator}$name').path;
       } on FileSystemException {
         return null;
       }
@@ -79,18 +78,22 @@ void main() {
     test(
       'every form of every name comes back from the playlist as it went in',
       () async {
-        final pieces = [...plainPieces, ...percentPieces, ...openPercentPieces];
+        final pieces = Platform.isWindows
+            ? windowsPieces
+            : [...plainPieces, ...percentPieces, ...openPercentPieces];
         final uris = <String>[];
         for (final (i, piece) in pieces.indexed) {
           final path = copyAs('$i a${piece}b.wav');
           if (path == null) continue;
           uris
             ..add(path)
-            ..add(Uri.file(path, windows: false).toString());
+            ..add(Uri.file(path, windows: Platform.isWindows).toString());
           // Raw after file://, a % would be an escape of another name.
-          if (!piece.contains('%')) uris.add('file://$path');
+          if (!Platform.isWindows && !piece.contains('%')) {
+            uris.add('file://$path');
+          }
         }
-        expect(uris.length, greaterThan(pieces.length * 2));
+        expect(uris.length, greaterThanOrEqualTo(pieces.length * 2));
         final medias = [
           for (final (n, uri) in uris.indexed) Media(uri, extras: {'n': n}),
         ];
@@ -117,7 +120,10 @@ void main() {
       "quote'\"s.wav",
       'tab\there.wav',
     ];
+    // A colon there writes to a hidden stream of the file.
+    final forbidden = RegExp(r'[\\:*?"<>|\t]');
     for (final name in hard) {
+      if (Platform.isWindows && forbidden.hasMatch(name)) continue;
       test('mpv opens ${name.replaceAll('\t', r'\t')} by its path and by the '
           'URL of it', () async {
         final path = copyAs('one $name');
@@ -127,8 +133,8 @@ void main() {
         }
         final forms = [
           path,
-          Uri.file(path, windows: false).toString(),
-          if (!name.contains('%')) 'file://$path',
+          Uri.file(path, windows: Platform.isWindows).toString(),
+          if (!Platform.isWindows && !name.contains('%')) 'file://$path',
         ];
         for (final (n, uri) in forms.indexed) {
           final loaded = player.stream.seekCompleted.first.timeout(
@@ -174,7 +180,7 @@ void main() {
           return;
         }
         final url =
-            '${Uri.directory(dir.path, windows: false)}caf%E9%20%251.wav';
+            '${Uri.directory(dir.path, windows: Platform.isWindows)}caf%E9%20%251.wav';
         final loaded = player.stream.seekCompleted.first.timeout(
           const Duration(seconds: 10),
         );
@@ -189,6 +195,7 @@ void main() {
         );
       },
       timeout: const Timeout(Duration(seconds: 60)),
+      testOn: '!windows',
     );
   });
 }

@@ -25,6 +25,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Both for android_system_test. -->
+        <activity android:name=".SecondActivity" android:exported="false" />
+        <provider
+            android:name=".TestFiles"
+            android:authorities="com.alesdrnz.mpv_audio_kit_test_app.files"
+            android:exported="false" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

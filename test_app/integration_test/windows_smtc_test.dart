@@ -7,7 +7,8 @@
 // SystemMediaTransportControls of the process hold (the smtc* keys of
 // debugMediaSessionState in windows/media_session_smtc.cpp), so a green run
 // proves that the session reached the transport controls, not only the
-// plugin's copy of it. CI runs it in the Build Windows job of ci.yml.
+// plugin's copy of it, and a button pressed through the system reaches the
+// player. CI runs it in the Build Windows job of ci.yml.
 
 import 'dart:io';
 
@@ -18,6 +19,32 @@ import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import '_helpers/asset_fixture.dart';
 import '_helpers/cover_file.dart';
 import '_helpers/session_probe.dart';
+
+/// Presses Pause in the media flyout of Windows, for the session of the test:
+/// GlobalSystemMediaTransportControlsSessionManager is what the flyout and
+/// the media keys use. Exits with 1 when the system has no such session.
+const _pressPause = r'''
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTask = [WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {
+  $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and
+  $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } |
+  Select-Object -First 1
+function Wait($operation, $type) {
+  $task = $asTask.MakeGenericMethod($type).Invoke($null, @($operation))
+  $task.Wait() | Out-Null
+  $task.Result
+}
+$control = 'Windows.Media.Control.GlobalSystemMediaTransportControlsSession'
+$manager = [Type]"${control}Manager, Windows.Media.Control, ContentType=WindowsRuntime"
+$properties = [Type]"${control}MediaProperties, Windows.Media.Control, ContentType=WindowsRuntime"
+$sessions = (Wait ($manager::RequestAsync()) $manager).GetSessions()
+foreach ($session in $sessions) {
+  if ((Wait ($session.TryGetMediaPropertiesAsync()) $properties).Title -ne 'Button') { continue }
+  if (Wait ($session.TryPauseAsync()) ([bool])) { exit 0 }
+  Write-Output 'the session refused the button'; exit 1
+}
+Write-Output "no session of the test among $($sessions.Count)"; exit 1
+''';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -96,6 +123,31 @@ void main() {
         (s) => s['smtcThumbnail'] == true,
         reader: readMediaSession,
       );
+    }, skip: !Platform.isWindows);
+
+    testWidgets('a button of the system reaches the player', (_) async {
+      final fixture = await materializeFixture('sine_440hz_1s.wav');
+      await player.setLoop(Loop.file);
+      await player.setMediaSession(const MediaSession(title: 'Button'));
+      await player.open(Media(fixture), play: true);
+      await pumpUntil(
+        (s) => s['smtcTitle'] == 'Button' && s['smtcStatus'] == 'playing',
+        reader: readMediaSession,
+      );
+      final paused = player.stream.playing.firstWhere((p) => !p);
+      // The first start of PowerShell on a new machine takes a while.
+      final button = await Process.run('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        _pressPause,
+      ]).timeout(const Duration(minutes: 2));
+      expect(
+        button.exitCode,
+        0,
+        reason: 'the system did not press: ${button.stdout}${button.stderr}',
+      );
+      await paused.timeout(const Duration(seconds: 30));
     }, skip: !Platform.isWindows);
 
     testWidgets('disable stops and clears the transport controls', (_) async {

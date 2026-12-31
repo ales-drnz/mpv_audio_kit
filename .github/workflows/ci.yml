@@ -1010,11 +1010,15 @@ jobs:
       # Playing of the system holds, and windows_smtc_test what the
       # SystemMediaTransportControls hold.
       - name: Media session integration tests
-        if: matrix.name == 'Windows'
+        if: matrix.name == 'Windows' || matrix.name == 'macOS (SwiftPM)'
         timeout-minutes: 20
         working-directory: test_app
         shell: bash
         run: |
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            flutter test -d macos -r expanded integration_test/media_session_test.dart
+            exit
+          fi
           for f in media_session_test windows_smtc_test; do
             flutter test -d windows -r expanded "integration_test/$f.dart"
           done

@@ -392,6 +392,9 @@ run android_owner_exit_test.dart
 run android_engine_exit_test.dart
 run media_session_test.dart
 run android_focus_foreground_test.dart
+# A content provider, a media browser and an activity made again: the oldest
+# Android and one of today.
+if [ "$api" = 24 ] || [ "$api" = 34 ]; then run android_system_test.dart; fi
 # The cases of every platform, their file for the release gate below.
 run cases_test.dart
 # The player through the bundled libmpv: a file opens, plays and seeks, each

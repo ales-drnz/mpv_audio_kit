@@ -32,6 +32,7 @@ on:
       - 'pubspec.yaml'
       - 'test_app/integration_test/smoke_test.dart'
       - 'test_app/integration_test/cases_test.dart'
+      - 'test_app/integration_test/media_session_test.dart'
       - 'test_app/integration_test/_helpers/**'
       - 'test_app/assets/fixtures/**'
       - 'test/*.tsv'
@@ -96,7 +97,7 @@ jobs:
           flutter-tvos pub add "mpv_audio_kit:{\"path\":\"$GITHUB_WORKSPACE\"}" path_provider path_provider_tvos
           flutter-tvos pub add 'dev:integration_test:{"sdk":"flutter"}'
           mkdir -p integration_test assets
-          cp "$GITHUB_WORKSPACE"/test_app/integration_test/{smoke,cases}_test.dart integration_test/
+          cp "$GITHUB_WORKSPACE"/test_app/integration_test/{smoke,media_session,cases}_test.dart integration_test/
           cp -R "$GITHUB_WORKSPACE/test_app/integration_test/_helpers" integration_test/
           cp -R "$GITHUB_WORKSPACE/test_app/assets/fixtures" assets/
           ls assets/fixtures
@@ -151,7 +152,7 @@ jobs:
           mkdir -p ../logs
           printf '### tvOS simulator\n\n' >> "$GITHUB_STEP_SUMMARY"
           failed=0
-          for name in smoke cases; do
+          for name in smoke media_session cases; do
             log="../logs/$name"
             flutter-tvos build tvos --simulator --debug \
               -t "integration_test/${name}_test.dart" \
