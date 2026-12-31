@@ -45,7 +45,7 @@ void _ffmpegPatchGroup(
     reason =
         'this libmpv has no FFmpeg patch of libmpv-scripts (a build '
         'against a system FFmpeg)';
-    if (Platform.environment['CI'] == 'true') {
+    if (testEnvironment('CI') == 'true') {
       test(description, () => fail(reason!));
       return;
     }

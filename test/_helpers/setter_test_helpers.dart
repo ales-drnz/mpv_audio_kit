@@ -84,7 +84,7 @@ void runtimeSuite(
     // On CI the library and the fixtures are always there: a missing one
     // means the hook or its output path changed, and skipping would leave
     // the runtime suites silently out of the run.
-    if (Platform.environment['CI'] == 'true') {
+    if (testEnvironment('CI') == 'true') {
       test('libmpv and fixtures are available', () => fail(reason));
       return;
     }
@@ -99,7 +99,7 @@ void runtimeSuite(
 /// sets from the manifest of the libmpv-scripts run it took the binary
 /// from, or else the pinned [libmpvRelease].
 int expectedLibmpvRelease() {
-  final name = Platform.environment['MAK_LIBMPV_RELEASE'] ?? libmpvRelease;
+  final name = testEnvironment('MAK_LIBMPV_RELEASE') ?? libmpvRelease;
   return releaseNumber(name) ??
       (throw StateError('MAK_LIBMPV_RELEASE is not a release: $name'));
 }
@@ -108,7 +108,7 @@ int expectedLibmpvRelease() {
 /// skipping: on CI, unless MAK_ALLOW_OLDER_LIBMPV=1 says the older binary
 /// is meant.
 bool get strictLibmpvRelease =>
-    Platform.environment['CI'] == 'true' &&
+    testEnvironment('CI') == 'true' &&
     Platform.environment['MAK_ALLOW_OLDER_LIBMPV'] != '1';
 
 /// The [releaseGate] of a test of libmpv-r[release] on the bundled libmpv,
@@ -172,7 +172,7 @@ void analysisSuite(
 /// CI=true: on CI all of them are always there, and a skip would leave the
 /// test silently out of the run.
 void skipMissing(String reason) {
-  if (Platform.environment['CI'] == 'true') fail(reason);
+  if (testEnvironment('CI') == 'true') fail(reason);
   markTestSkipped(reason);
 }
 
@@ -204,7 +204,7 @@ Future<String?> probeAudioOutput() async {
 /// CI job runs a PulseAudio null sink, so there a missing device means the
 /// sink broke, and the test fails. Other runners may have no device.
 void skipWithoutAudioDevice(String reason) {
-  if (Platform.environment['CI'] == 'true' && Platform.isLinux) fail(reason);
+  if (testEnvironment('CI') == 'true' && Platform.isLinux) fail(reason);
   markTestSkipped(reason);
 }
 

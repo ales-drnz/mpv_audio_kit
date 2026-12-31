@@ -4,6 +4,17 @@
 
 import 'dart:io';
 
+/// The environment of the run: a variable of the process, or in an app on a
+/// device, where the job cannot set one, the define of the build.
+String? testEnvironment(String name) {
+  const defines = {
+    'CI': String.fromEnvironment('MAK_CI'),
+    'MAK_LIBMPV_RELEASE': String.fromEnvironment('MAK_LIBMPV_RELEASE'),
+  };
+  final define = defines[name] ?? '';
+  return Platform.environment[name] ?? (define.isEmpty ? null : define);
+}
+
 /// The file of the libmpv the build hook bundled for this `flutter test`
 /// run, for the few tests that need the binary itself (reading its bytes,
 /// loading it behind a shim) rather than the `@Native` bindings, which
@@ -13,15 +24,20 @@ import 'dart:io';
 /// asset under `build/native_assets/<os>/`, named as the hook names it. On
 /// macOS the flutter tester installs the framework's binary as a bare
 /// dylib, while an app build keeps the framework: both are looked for.
+/// An app that runs the suite (test/suite/) has it among its own frameworks.
 /// Returns `null` when it is not there.
 String? resolveLibmpv() {
   final dir = '${Directory.current.path}/build/native_assets';
+  final app = File(Platform.resolvedExecutable).parent.path;
+  const framework = 'Frameworks/libmpv_audio_kit.framework/libmpv_audio_kit';
   final candidates = switch (Platform.operatingSystem) {
     'linux' => ['$dir/linux/libmpv_audio_kit.so'],
     'macos' => [
       '$dir/macos/libmpv_audio_kit',
       '$dir/macos/libmpv_audio_kit.framework/libmpv_audio_kit',
+      '$app/../$framework',
     ],
+    'ios' => ['$app/$framework'],
     'windows' => ['$dir\\windows\\mpv_audio_kit.dll'],
     _ => const <String>[],
   };
