@@ -18,7 +18,7 @@
 # Each check has the name of its step in ci.yml: test/ci/workflows_test.sh
 # fails when a step there has no check here and no line in "only in CI".
 #
-# Only in CI: Install libmpv runtime dependencies, FFmpeg version of the codegen, Publish dry run (its check of
+# Only in CI: Install libmpv runtime dependencies, FFmpeg version of the codegen, Codegen options, Publish dry run (its check of
 # the versions runs here).
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

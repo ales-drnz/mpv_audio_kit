@@ -3,9 +3,9 @@ description: >-
   Bundles the libraries of a libmpv-scripts CI run instead of the pinned
   release, through the build hook's libmpv user define, and sets
   MAK_LIBMPV_RELEASE to the run's release, the one the release-gated tests
-  then expect. Its dir output is where the run's release is, for the web
-  module of the browser tests. For testing a libmpv build before its
-  release exists. Does nothing without a run id.
+  then expect, and MAK_BUILD to the run. Its dir output is where the run's
+  release is, for the web module of the browser tests. For testing a libmpv
+  build before its release exists. Does nothing without a run id.
 inputs:
   run-id:
     description: The libmpv-scripts workflow run whose libmpv-release artifact to use.
@@ -71,6 +71,8 @@ runs:
     - id: release
       if: steps.check.outputs.use == 'true'
       shell: bash
+      env:
+        RUN_ID: ${{ inputs.run-id }}
       run: |
         echo "dir=$RUNNER_TEMP/libmpv" >> "$GITHUB_OUTPUT"
         manifest="$RUNNER_TEMP/libmpv/manifest.json"
@@ -81,6 +83,8 @@ runs:
         release=$(jq -r .release "$manifest" | tr -d '\r')
         echo "Manifest of the run: $(jq -c '{release, source}' "$manifest" | tr -d '\r')"
         echo "MAK_LIBMPV_RELEASE=$release" >> "$GITHUB_ENV"
+        # For the files of the release gate (scripts/ci/case_report.py).
+        echo "MAK_BUILD=$RUN_ID" >> "$GITHUB_ENV"
         # The user define skips the hook's checksums, so a table that does
         # not match these binaries would stay green until the release. The
         # web module is pinned by the manifest copy of tool/codegen, which

@@ -1,0 +1,67 @@
+# The skips that are meant, read by scripts/ci/case_report.py and by the release
+# gate of libmpv-scripts. A skip that is not here is red, and so is a row whose
+# test or case ran. Four columns with one tab between them. The second is a case,
+# with * in the third, or a test file (its path under test/, with a dot), with the
+# name of the test or * for all that it skips.
+# <platform>	<file or case>	<test name or *>	<why>
+linux-x64	packaging/web_module_test.dart	the web module in web/, when there, is whole and the one of the pinned manifest	the web module is not in web/ here; Test (Web) has it
+linux-x64	runtime/pcm/pcm_stream_test.dart	bursts and jitter play without an underrun	sometimes: a host that stalls runs a plain file dry too
+macos-arm64	packaging/web_module_test.dart	the web module in web/, when there, is whole and the one of the pinned manifest	the web module is not in web/ here; Test (Web) has it
+macos-arm64	runtime/pcm/pcm_stream_test.dart	bursts and jitter play without an underrun	sometimes: a host that stalls runs a plain file dry too
+windows-x64	packaging/web_module_test.dart	the web module in web/, when there, is whole and the one of the pinned manifest	the web module is not in web/ here; Test (Web) has it
+windows-x64	runtime/pcm/pcm_stream_test.dart	bursts and jitter play without an underrun	sometimes: a host that stalls runs a plain file dry too
+linux-x64	runtime/network/chaos_test.dart	*	a run by hand, with MAK_CHAOS
+linux-x64	runtime/network/soak_test.dart	*	a run by hand, with MAK_SOAK
+linux-x64	runtime/network/netlab_test.dart	*	the network lab has the fixtures
+linux-x64	runtime/network/netlab_matrix_test.dart	*	the network lab has the fixtures
+linux-x64	runtime/network/seek_cost_test.dart	*	the network lab has the tracks
+linux-x64	runtime/codec/registry_coverage_test.dart	Decoder registry — every core audio decoder is compiled in every Apple-only audio decoder is registered on macOS / iOS	AudioToolbox is there on Apple alone
+windows-x64	runtime/codec/registry_coverage_test.dart	Decoder registry — every core audio decoder is compiled in every Apple-only audio decoder is registered on macOS / iOS	AudioToolbox is there on Apple alone
+linux-x64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet
+macos-arm64	runtime/errors/error_paths_audio_output_test.dart	a fallback to the null output lands on stream.error once	needs ALSA
+windows-x64	runtime/errors/error_paths_audio_output_test.dart	a fallback to the null output lands on stream.error once	needs ALSA
+macos-arm64	runtime/open_playlist/uri_journey_test.dart	a Latin-1 name, which no Dart string holds, opens by its URL	the file system takes no name that is not UTF-8
+windows-x64	packaging/darwin_package_test.dart	sync_tvos_sources.sh --check agrees that the copies are in sync	a script of macOS and Linux
+windows-x64	runtime/analysis/analysis_r18_test.dart	The analysis an fd:// source is analysed like its path	descriptors of POSIX
+windows-x64	runtime/network/stream_lavf_defaults_test.dart	a source that does not speak HTTP is left as it was an fd:// descriptor	descriptors of POSIX
+windows-x64	runtime/transport/parked_position_test.dart	an fd:// descriptor	descriptors of POSIX
+windows-x64	runtime/transport/resume_playback_test.dart	an fd:// entry writeResumeConfig saves nothing for it	descriptors of POSIX
+windows-x64	runtime/transport/resume_playback_test.dart	an fd:// entry does not take a resume point saved under its number	descriptors of POSIX
+windows-x64	runtime/effects/convolution_effect_test.dart	ConvolutionEffect a backslash and a space at the end stay in the name	a separator on Windows
+windows-x64	runtime/pcm/pcm_stream_test.dart	lowLatency starts sooner on a real output	the runner has no sound device
+windows-x64	runtime/setters/system_mixer_test.dart	system mixer (ao-volume / ao-mute) setSystemVolume round-trips on a backend that exposes it	the runner has no sound device
+windows-x64	C1	*	the runner has no sound device
+web-chrome	C10a	*	the browser speaks TLS
+web-chrome	C10b	*	the browser speaks TLS
+web-firefox	C10a	*	the browser speaks TLS
+web-firefox	C10b	*	the browser speaks TLS
+linux-arm64	packaging/web_module_test.dart	the web module in web/, when there, is whole and the one of the pinned manifest	the web module is not in web/ here; Test (Web) has it
+linux-arm64	runtime/pcm/pcm_stream_test.dart	bursts and jitter play without an underrun	sometimes: a host that stalls runs a plain file dry too
+windows-arm64	packaging/web_module_test.dart	the web module in web/, when there, is whole and the one of the pinned manifest	the web module is not in web/ here; Test (Web) has it
+windows-arm64	runtime/pcm/pcm_stream_test.dart	bursts and jitter play without an underrun	sometimes: a host that stalls runs a plain file dry too
+linux-arm64	runtime/network/chaos_test.dart	*	a run by hand, with MAK_CHAOS
+linux-arm64	runtime/network/soak_test.dart	*	a run by hand, with MAK_SOAK
+linux-arm64	runtime/network/netlab_test.dart	*	the network lab has the fixtures
+linux-arm64	runtime/network/netlab_matrix_test.dart	*	the network lab has the fixtures
+linux-arm64	runtime/network/seek_cost_test.dart	*	the network lab has the tracks
+linux-arm64	runtime/codec/registry_coverage_test.dart	Decoder registry — every core audio decoder is compiled in every Apple-only audio decoder is registered on macOS / iOS	AudioToolbox is there on Apple alone
+windows-arm64	runtime/codec/registry_coverage_test.dart	Decoder registry — every core audio decoder is compiled in every Apple-only audio decoder is registered on macOS / iOS	AudioToolbox is there on Apple alone
+linux-arm64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet
+windows-arm64	runtime/errors/error_paths_audio_output_test.dart	a fallback to the null output lands on stream.error once	needs ALSA
+windows-arm64	packaging/darwin_package_test.dart	sync_tvos_sources.sh --check agrees that the copies are in sync	a script of macOS and Linux
+windows-arm64	runtime/analysis/analysis_r18_test.dart	The analysis an fd:// source is analysed like its path	descriptors of POSIX
+windows-arm64	runtime/network/stream_lavf_defaults_test.dart	a source that does not speak HTTP is left as it was an fd:// descriptor	descriptors of POSIX
+windows-arm64	runtime/transport/parked_position_test.dart	an fd:// descriptor	descriptors of POSIX
+windows-arm64	runtime/transport/resume_playback_test.dart	an fd:// entry writeResumeConfig saves nothing for it	descriptors of POSIX
+windows-arm64	runtime/transport/resume_playback_test.dart	an fd:// entry does not take a resume point saved under its number	descriptors of POSIX
+windows-arm64	runtime/effects/convolution_effect_test.dart	ConvolutionEffect a backslash and a space at the end stay in the name	a separator on Windows
+windows-arm64	runtime/pcm/pcm_stream_test.dart	lowLatency starts sooner on a real output	the runner has no sound device
+windows-arm64	runtime/setters/system_mixer_test.dart	system mixer (ao-volume / ao-mute) setSystemVolume round-trips on a backend that exposes it	the runner has no sound device
+windows-arm64	C1	*	the runner has no sound device
+web-safari	C10a	*	the browser speaks TLS
+web-safari	C10b	*	the browser speaks TLS
+web-chrome	web/web_cases_test.dart	cases C10a a server with its own certificate is refused, then trusted	the browser speaks TLS
+web-chrome	web/web_cases_test.dart	cases C10b a public server is trusted	the browser speaks TLS
+macos-arm64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet
+windows-x64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet
+windows-arm64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet

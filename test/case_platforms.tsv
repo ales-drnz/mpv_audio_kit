@@ -1,0 +1,23 @@
+# The platforms of the cases (test_app/integration_test/_helpers/cases), read by
+# scripts/ci/case_report.py and by the release gate of libmpv-scripts. Three
+# columns with one tab between them. trial: its results are shown and hold no
+# release.
+# <platform>	<required or trial>	<why>
+macos-arm64	required	the whole suite runs there too
+android-api24	required	the oldest Android of the package
+android-api29	required	the last one before the relocations of Android 11
+android-api34	required	a phone of today
+android-tv	required	Android TV, API 36
+android-wear	required	Wear OS, API 34
+ios-sim	required	the simulator of iOS
+tvos-sim	required	the simulator of tvOS
+linux-x64	required	the whole suite runs there too
+windows-x64	required	the whole suite runs there too
+web-chrome	required	the browser of the web tests
+tizen-x86_64	required	the emulator of Tizen 10.0
+webos-armv7l	required	an app of webOS under qemu, on the sysroot of the TVs
+ohos-x86_64	required	the Oniro emulator of OpenHarmony 7.0
+web-firefox	required	the app that dart2js makes, the one Firefox gets
+linux-arm64	required	the library of a Raspberry Pi and of arm servers
+windows-arm64	trial	not run on GitHub yet, since 31-12-2026
+web-safari	trial	not run on GitHub yet, since 31-12-2026

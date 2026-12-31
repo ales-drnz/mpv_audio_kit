@@ -19,7 +19,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
-import '../../../test_app/integration_test/_helpers/gone_server.dart';
+import '../../../test_app/integration_test/_helpers/cases/case_server.dart';
 import '../../_helpers/range_http_server.dart';
 import '../../_helpers/setter_test_helpers.dart';
 

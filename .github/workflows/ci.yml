@@ -689,15 +689,18 @@ jobs:
               ../scripts/check_android_relocs.sh build/apk_libmpv
           - name: Linux
             os: ubuntu-24.04
+            cases: linux-x64
             command: flutter build linux --debug
           - name: Windows
             os: windows-2025
+            cases: windows-x64
             command: flutter build windows --debug
           # Then the darwin media session suite, which links the plugin's
           # Swift against the FlutterMacOS.framework this build leaves in
           # Build/Products/Debug (test/media_session/darwin/run.sh).
           - name: macOS (SwiftPM)
             os: macos-26
+            cases: macos-arm64
             command: >-
               flutter build macos --debug &&
               ../scripts/ci/check_apple_frameworks.sh build/macos/Build/Products/Debug/mpv_audio_kit_test_app.app/Contents/Frameworks &&
@@ -814,6 +817,7 @@ jobs:
         run: >-
           scripts/ci/apt_install.sh ninja-build libgtk-3-dev
           xvfb dbus dbus-session-bus-common libglib2.0-bin libasound2t64
+          pulseaudio pulseaudio-utils
       - name: Disable Swift Package Manager
         if: matrix.swiftpm == 'off'
         run: flutter config --no-enable-swift-package-manager
@@ -867,8 +871,29 @@ jobs:
           for f in smoke_test codec_coverage_test; do
             flutter test -d "$device" -r expanded "integration_test/$f.dart"
           done
-      # media_session_test reads the plugin's probe, windows_smtc_test what
-      # the SystemMediaTransportControls themselves hold.
+      # The cases of every platform (scripts/ci/cases_desktop.sh), and their
+      # file for the release gate. On Linux with the null sink of Test (Linux)
+      # as the output.
+      - name: The cases of every platform
+        if: matrix.cases
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            pulseaudio --start --exit-idle-time=-1
+            pactl load-module module-null-sink sink_name=ci_null norewinds=1
+            pactl set-default-sink ci_null
+          fi
+          scripts/ci/cases_desktop.sh ${{ matrix.cases }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && matrix.cases }}
+        with:
+          name: cases-${{ matrix.cases }}
+          path: cases-${{ matrix.cases }}.json
+          if-no-files-found: error
+      # media_session_test reads the plugin's probe, on macOS what the Now
+      # Playing of the system holds, and windows_smtc_test what the
+      # SystemMediaTransportControls hold.
       - name: Media session integration tests
         if: matrix.name == 'Windows'
         timeout-minutes: 20
