@@ -432,12 +432,15 @@ final class RecoveryMachine {
   /// The source of entry [entryId], which waits for its server, is at
   /// another address. Once an attempt at the old one fails after this, and the
   /// cache has played out, the entry opens there from where it stopped: a
-  /// short cut goes on in place, with what the cache holds.
-  void moved(int entryId) {
+  /// short cut goes on in place, with what the cache holds. Returns whether
+  /// the entry takes it: not one that opens meanwhile, which asks on its own.
+  bool moved(int entryId) {
     final e = _e;
-    if (e?.entryId == entryId && e?.mode != RecoveryMode.open) {
-      e!.move = _Move.told;
+    if (e == null || e.entryId != entryId || e.mode == RecoveryMode.open) {
+      return false;
     }
+    e.move = _Move.told;
+    return true;
   }
 
   /// The core refused [SkipSegment]: the source has no segments, and one

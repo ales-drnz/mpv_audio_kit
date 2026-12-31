@@ -1466,11 +1466,11 @@ void main() {
 
     test('is no news for another entry, nor for one that opens', () {
       final r = failing();
-      r.m.moved(8);
+      expect(r.m.moved(8), isFalse);
       expect(r.fire().last, isNot(isA<TryOpen>()));
       final opens = _Rig();
       opens.run(opens.m.openFailed(7, NetworkCause.network));
-      opens.m.moved(7);
+      expect(opens.m.moved(7), isFalse);
       expect(opens.fire(), [const TryOpen(7)]);
     });
   });
