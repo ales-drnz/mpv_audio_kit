@@ -1,3 +1,22 @@
+## [0.11.1] - 31-12-2026
+
+**Added**
+- `openTrack()` reads the exact samples of a live stream, from what the player still keeps of it.
+- `AsetrateEffect` has its `sampleRate`.
+
+**Changed**
+- Effects work in floating point, so an equaliser no longer distorts a loud FLAC or WAV before the limiter.
+- More of the treble is kept when the sample rate has to be converted.
+- libmpv is now [libmpv-r38](https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r38).
+
+**Fixed**
+- An `EqualizerEffect`, `BassEffect` or `TrebleEffect` with a frequency the track does not have no longer crashes the app when it is changed.
+- A `DynaudnormEffect.curve` that is not valid no longer crashes the app when it is changed.
+- An MP3 with a large tag at its end no longer shows a longer duration.
+- The position no longer jumps by up to half a second when the speed changes.
+- `AsoftclipTypes.hard`, the `listen` mode of `AdynamicequalizerEffect` and `HdcdEffect(processStereo: false)` are applied.
+- `BiquadEffect` is exact at low frequencies too.
+
 ## [0.11.0] - 31-12-2026
 
 **Breaking**

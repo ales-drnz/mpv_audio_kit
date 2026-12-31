@@ -26,7 +26,15 @@ To play from the network, add the permission to `android/app/src/main/AndroidMan
 
 Flutter adds it by itself to debug builds. If you forget it, everything works until you try a release build.
 
-To play in the background you have nothing to declare, but you need to turn on the [media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html). Without it, Android may freeze or stop the app once the user leaves it.
+To play in the background you have nothing to declare, but you need to turn on the [media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html). Without it, Android may freeze or stop the app once the user leaves it. From Android 17, the sound then stops without an error.
+
+If your app targets Android 17 (API level 37) and plays from the local network, such as a NAS or a music server at home, it also needs a permission that the user grants. Declare it, and ask for it before you open the track:
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+```
+
+With a lower target, do not add it.
 
 ### iOS
 

@@ -24,6 +24,8 @@ await player.setAudioEffects(const []);
 
 If FFmpeg refuses a value, the call throws an `MpvCommandException`. The effects you had before stay in place, so the music is not affected.
 
+A few effects also depend on the file: `HdcdEffect` needs 16-bit stereo, for example. When one cannot start on a track, the call does not throw. The track plays without that effect, which stays in the list for the next one, and `stream.error` says why.
+
 ## Finding the right effect
 
 | To do this | Use |
@@ -40,6 +42,8 @@ If FFmpeg refuses a value, the call throws an `MpvCommandException`. The effects
 | Add an echo or a chorus | `AechoEffect`, `ChorusEffect` |
 
 Every class is named after its FFmpeg filter, and its parameters after the options of that filter: `acompressor` is `AcompressorEffect`, and `level_in` is `levelIn`. The [AudioEffect](https://pub.dev/documentation/mpv_audio_kit/latest/mpv_audio_kit/AudioEffect-class.html) reference links to all of them.
+
+Most effects do something useful as they are, but not all. `EqualizerEffect()` changes nothing until you give it a frequency and a gain. `BiquadEffect()` is silent without its coefficients. `AintegralEffect()` makes the sound many times louder, so put a limiter after it.
 
 To change only the speed or the pitch, you do not need an effect. Use `setRate` and `setPitch`.
 

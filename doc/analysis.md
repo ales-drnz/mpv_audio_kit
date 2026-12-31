@@ -240,7 +240,7 @@ Every value is the one the file holds. In a WAV, FLAC, ALAC, WavPack, TTA or MP3
 
 ### Tracks that are still downloading
 
-Over the network, the samples come from what the player has already downloaded. That includes HLS, DASH and tracks a music server converts while it sends them, which cannot be opened a second time. If such a track does not say how long it is, pass its length as `Media.waveformDurationHint`. Without it the player takes it for a radio, and `openTrack` throws `notReopenable`.
+Over the network, the samples come from what the player has already downloaded. That includes HLS, DASH and tracks a music server converts while it sends them, which cannot be opened a second time. If such a track does not say how long it is, pass its length as `Media.waveformDurationHint`. Without it the player takes it for a [live stream](#live-streams).
 
 A read of a part that has not arrived yet waits for it, also while the player waits for a network that went away. For HLS, DASH and a track converted while it is sent, `track.growth` tells you what is there before you ask:
 
@@ -262,6 +262,23 @@ A stream is exact from its start up to the first gap. A seek far ahead leaves on
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/growth.svg" width="100%" alt="A stream of 4 minutes in three moments. While it downloads, what has arrived is exact, a read further on waits, and growth.growing is true. After a seek far ahead the start is still exact, and a read past it throws notKept. Once downloaded, all of it is exact and growing is false."></picture>
 
 From the gap on, a read throws a `SamplesUnavailableException` with the reason `notKept`, and `analyze` and `watch` cannot finish. A lost segment leaves a gap too, and so do times that jump ahead by more than a second. In a very long track the start can drop out of the cache, with the same result. A file over HTTP has no such limit, because the player opens it again for the missing part.
+
+### Live streams
+
+A radio, or an HLS or DASH stream that is on the air, is read from what the player still keeps of it, and never asked for a second time. Sample 0 is the first one that is still there when you open the track, and `positionOf` tells its place on the clock of the player:
+
+```dart
+final track = await player.analysis.openTrack(exact: false);
+
+final now = track.sampleAt(player.state.playback.position);
+final range = await track.read(first: now, count: 4096);
+```
+
+`growth` tells how far the stream has arrived, as above. What the player no longer keeps is gone: a read of it throws `notKept`. How much it keeps depends on [the cache](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Network-topic.html).
+
+One track covers one unbroken stretch. When a part is lost, the clock jumps or the format changes, `growth.growing` turns false while the station plays on. Close the track and open it again to follow what comes next.
+
+With `exact: false`, a read near the end of an AAC or AC-3 stream is quick at any time. Without it, the player first decodes all it keeps before that point, which can be hours of audio.
 
 ### A waveform to zoom into
 
@@ -335,7 +352,7 @@ player.analysis.analyze(4, request: const AnalysisRequest(energy: false));
 
 Over the network, the track that plays is measured as it downloads. So is the next one with `setPrefetchPlaylist(true)`, from the moment `stream.prefetchState` says `ready`. The other entries of the playlist are downloaded for it, so measure them when the user asks for it or on a connection that has room.
 
-Some sources cannot be measured. A radio has no end. HLS, DASH and a track converted while it is sent are read only while the player downloads them, so not before their turn comes, and not with the cache switched off. `openTrack` and `analyze` then give you a `SamplesUnavailableException`, whose `reason` says why, and `watch` gives a result with the same reason in `unavailable`.
+Some sources cannot be measured. A radio has no end, so only `openTrack` reads it. HLS, DASH, a radio and a track converted while it is sent are read only while the player downloads them, so not before their turn comes, and not with the cache switched off. `openTrack` and `analyze` then give you a `SamplesUnavailableException`, whose `reason` says why, and `watch` gives a result with the same reason in `unavailable`.
 
 With a [source resolver](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html), the player asks it for the URL of a track that does not play yet. Hooks do not run for an analysis, so a header set in a hook is missing there: use `Media.httpHeaders` for it.
 
