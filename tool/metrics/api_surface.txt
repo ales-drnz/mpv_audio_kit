@@ -1316,9 +1316,13 @@ AsetrateEffect.@override String toFilterString()
 AsetrateEffect.@override String toString()
 AsetrateEffect.@override bool operator ==(Object other)
 AsetrateEffect.@override int get hashCode
-AsetrateEffect.AsetrateEffect copyWith({bool? enabled})
+AsetrateEffect.AsetrateEffect copyWith({bool? enabled, int? sampleRate})
 AsetrateEffect.final bool enabled
-AsetrateEffect.new const ({this.enabled = true})
+AsetrateEffect.final int sampleRate
+AsetrateEffect.new const ({this.enabled = true, this.sampleRate = 44100})
+AsetrateEffect.static const int sampleRateDefault = 44100
+AsetrateEffect.static const int sampleRateMax = 2147483647
+AsetrateEffect.static const int sampleRateMin = 1
 AsetrateEffect: final class AsetrateEffect extends AudioEffect
 AsoftclipEffect.@override AudioFilter get filter
 AsoftclipEffect.@override String get filterName
