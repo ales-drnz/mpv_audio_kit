@@ -670,16 +670,8 @@ final class _RecoveryDriver {
         case CancelAttempt():
           _cancelTimer?.call();
           _cancelTimer = null;
-        case TryRead():
-          unawaited(_tryRead(_epoch));
-        case TryHeld():
-          unawaited(_tryHeld(_epoch));
-        case AskAddress():
-          unawaited(_askAddress(_epoch));
-        case SkipSegment():
-          unawaited(_skipSegment(_epoch));
-        case TryOpen(:final entryId):
-          unawaited(_tryOpen(entryId, _epoch));
+        case AttemptEffect():
+          unawaited(_try(effect, _epoch));
         case ReportFailure(:final cause, :final attempt, :final givenUp):
           _player._streams.errors.add(
             NetworkError(
@@ -700,6 +692,15 @@ final class _RecoveryDriver {
       }
     }
   }
+
+  /// Carries out [effect] for the episode [epoch].
+  Future<void> _try(AttemptEffect effect, int epoch) => switch (effect) {
+    TryRead() => _tryRead(epoch),
+    TryHeld() => _tryHeld(epoch),
+    AskAddress() => _askAddress(epoch),
+    SkipSegment() => _skipSegment(epoch),
+    TryOpen(:final entryId) => _tryOpen(entryId, epoch),
+  };
 
   void _publish(NetworkWait wait) {
     if (wait.phase == NetworkWaitPhase.none) {
@@ -727,6 +728,19 @@ final class _RecoveryDriver {
   // The state shows where the entry that opens again goes on.
   void _showsPlace() {
     if (_resuming) _player._showPosition(_machine.resumeAt);
+  }
+
+  // The entry that opens now goes on from where the machine says, and the
+  // state shows that; at the start there is nothing to go on from.
+  void _takePlace() {
+    final at = _machine.resumeAt;
+    if (at == Duration.zero) {
+      _reopenAt = null;
+      return;
+    }
+    _reopenAt = at;
+    _resuming = true;
+    _showsPlace();
   }
 
   /// Reads the held entry again from the end of its cache, with no seek:
@@ -905,14 +919,9 @@ final class _RecoveryDriver {
       _address = null;
       _player._resolver.keep(entryId, uri, address);
     }
-    // Read here and not at the attempt: a seek of the user during the read
-    // of the playlist moved it.
-    final at = _machine.resumeAt;
-    _reopenAt = at > Duration.zero ? at : null;
-    if (at > Duration.zero) {
-      _resuming = true;
-      _showsPlace();
-    }
+    // Now and not at the attempt: a seek of the user during the read of the
+    // playlist moved it.
+    _takePlace();
     final rc = await _player._calls.command(['playlist-play-index', '$index']);
     // Refused, no END_FILE comes to tell the attempt failed.
     if (rc >= 0 || epoch != _epoch || _player._disposed) return;
