@@ -21,6 +21,7 @@ test/web/
 ├── web_compile_test.dart    compiles with every web compiler, DDC included
 ├── web_isolation_test.dart  a page without isolation fails the player at once
 ├── web_recovery_test.dart   the network recovery, on servers that go down
+├── web_gone_test.dart       sources that stop in the middle of a track
 └── web_*_test.dart          the suites, under dart2wasm only
 ```
 

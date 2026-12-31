@@ -37,6 +37,8 @@ on:
       - 'scripts/ci/resolve_libmpv_run.sh'
       - 'ohos/**'
       - '.github/ohos/**'
+      - 'test/fixtures/fragments_8s.mp4'
+      - 'test_app/integration_test/_helpers/gone_*.dart'
       - '.github/workflows/ohos-emulator.yml'
   workflow_dispatch:
     inputs:
@@ -206,11 +208,17 @@ jobs:
             grep -q MAK_OHOS_SESSION hilog.txt && break
             sleep 2
           done
+          for i in $(seq 80); do
+            h shell "hilog -x" > hilog.txt 2>&1 || true
+            grep -q MAK_OHOS_GONE hilog.txt && break
+            sleep 3
+          done
           grep -E "MAK_OHOS_|ohaudio" hilog.txt | tail -20
           grep -E "bundle name|session type|session tag|is active" session.txt || true
           h shell "ls -l /data/log/faultlog/faultlogger/ | grep makohos" || true
           grep -q "MAK_OHOS_LIB os=ohos" hilog.txt
           grep -q "MAK_OHOS_RESULT PASS" hilog.txt
+          grep -qE "MAK_OHOS_GONE (PASS|SKIP)" hilog.txt
           # An active AVSession of type audio, of the app, with the tag of
           # the plugin, and its title and artist in the System UI.
           grep -Eq "bundle name *: dev.mak.makohos" session.txt

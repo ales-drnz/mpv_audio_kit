@@ -28,7 +28,9 @@ on:
       - 'lib/**'
       - 'pubspec.yaml'
       - 'scripts/ci/resolve_libmpv_run.sh'
+      - 'test/fixtures/fragments_8s.mp4'
       - 'test/fixtures/sine_5s.flac'
+      - 'test_app/integration_test/_helpers/gone_*.dart'
       - '.github/webos/**'
       - '.github/workflows/webos-headless.yml'
   workflow_dispatch:
@@ -126,18 +128,21 @@ jobs:
           cd app
           rm -rf test
           mkdir -p assets
-          cp "$GITHUB_WORKSPACE/kit/test/fixtures/sine_5s.flac" assets/
+          cp "$GITHUB_WORKSPACE"/kit/test/fixtures/{sine_5s.flac,fragments_8s.mp4} assets/
+          cp "$GITHUB_WORKSPACE"/kit/test_app/integration_test/_helpers/gone_*.dart lib/
           python3 - <<'PY'
           import os, re
           p = 'pubspec.yaml'
           s = open(p).read()
           s = s.replace('dependencies:\n', 'dependencies:\n  mpv_audio_kit:\n    path: ' + os.environ['GITHUB_WORKSPACE'] + '/kit\n', 1)
-          s = re.sub(r'(\nflutter:\n)', r'\1  assets:\n    - assets/sine_5s.flac\n', s, count=1)
+          s = re.sub(r'(\nflutter:\n)', r'\1  assets:\n    - assets/sine_5s.flac\n    - assets/fragments_8s.mp4\n', s, count=1)
           open(p, 'w').write(s)
           PY
           cat > lib/main.dart <<'DART'
           import 'package:flutter/widgets.dart';
           import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+
+          import 'gone_app.dart';
 
           Future<void> main() async {
             WidgetsFlutterBinding.ensureInitialized();
@@ -156,9 +161,13 @@ jobs:
               // Not `playing` too: a slow runner can reach the end of the
               // 5 s file before this line.
               final ok = driver == 'alsa';
-              print('MAK_WEBOS_RESULT ${ok ? 'PASS' : 'FAIL'} ao=$driver '
-                  'position=$at params=${player.state.output.audioOutParams}');
+              final params = player.state.output.audioOutParams;
               await player.dispose();
+              // A source that is gone in the middle of a track. Before the
+              // result, which ends the embedder.
+              print('MAK_WEBOS_GONE ${await goneResult()}');
+              print('MAK_WEBOS_RESULT ${ok ? 'PASS' : 'FAIL'} ao=$driver '
+                  'position=$at params=$params');
             } catch (e, s) {
               print('MAK_WEBOS_RESULT FAIL $e\n$s');
             }
@@ -215,4 +224,5 @@ jobs:
             "$WEBOS_APP/mak_headless_embedder" 480 2>&1 | grep -v '^\[pmlog [67] ' | tee run.txt
           grep -q "^MAK_WEBOS_LIB .*/lib/libmpv_audio_kit_webos.so$" run.txt
           grep -q "^MAK_WEBOS_RESULT PASS" run.txt
+          grep -qE "^MAK_WEBOS_GONE (PASS|SKIP)" run.txt
           python3 "$GITHUB_WORKSPACE/kit/.github/webos/check_tone.py" "$out"

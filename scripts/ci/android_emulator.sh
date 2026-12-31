@@ -382,6 +382,8 @@ run android_owner_exit_test.dart
 run android_engine_exit_test.dart
 run media_session_test.dart
 run android_focus_foreground_test.dart
+# The sockets of libmpv and the server of the app, on every API.
+run gone_source_test.dart
 # The player through the bundled libmpv: a file opens, plays and seeks, each
 # codec decodes and TLS connects. One phone is enough: the binary is the
 # same on every API.

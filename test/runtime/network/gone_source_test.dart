@@ -19,35 +19,9 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
+import '../../../test_app/integration_test/_helpers/gone_server.dart';
 import '../../_helpers/range_http_server.dart';
 import '../../_helpers/setter_test_helpers.dart';
-
-const _segments = 8;
-
-/// The initialization part and the one-second fragments of an MP4 file, each
-/// fragment a `moof` box and what follows it.
-List<Uint8List> _fragments(Uint8List file) {
-  final cuts = <int>[0];
-  for (var i = 0; i < file.length;) {
-    final size = ByteData.sublistView(file, i).getUint32(0);
-    if (String.fromCharCodes(file, i + 4, i + 8) == 'moof') cuts.add(i);
-    i += size;
-  }
-  cuts.add(file.length);
-  return [
-    for (var i = 0; i + 1 < cuts.length; i++)
-      Uint8List.sublistView(file, cuts[i], cuts[i + 1]),
-  ];
-}
-
-const _hls =
-    '#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-TARGETDURATION:2\n'
-    '#EXT-X-MEDIA-SEQUENCE:0\n';
-
-String _playlist({bool ended = true, String type = 'VOD'}) =>
-    '$_hls#EXT-X-PLAYLIST-TYPE:$type\n#EXT-X-MAP:URI="init.mp4"\n'
-    '${[for (var i = 0; i < _segments; i++) '#EXTINF:1.0,\n$i.m4s\n'].join()}'
-    '${ended ? '#EXT-X-ENDLIST\n' : ''}';
 
 const _manifest =
     '<?xml version="1.0" encoding="utf-8"?>\n'
@@ -86,13 +60,13 @@ void main() {
 
       /// Puts source [s] on the server, without the segments [missing].
       void put(int s, {Set<int> missing = const {}, String? playlist}) {
-        final parts = _fragments(File(fragmentsPath).readAsBytesSync());
+        final parts = mp4Fragments(File(fragmentsPath).readAsBytesSync());
         Uint8List text(String t) => Uint8List.fromList(t.codeUnits);
         files.addAll({
-          's$s/a.m3u8': text(playlist ?? _playlist()),
+          's$s/a.m3u8': text(playlist ?? hlsPlaylist()),
           's$s/a.mpd': text(_manifest),
           's$s/init.mp4': parts.first,
-          for (var i = 0; i < _segments; i++)
+          for (var i = 0; i < goneSegments; i++)
             if (!missing.contains(i)) 's$s/$i.m4s': parts[i + 1],
         });
       }
@@ -145,7 +119,7 @@ void main() {
         return ended.lastWhere((e) => e.media?.uri != Media(shortPath).uri);
       }
 
-      Set<int> from(int i) => {for (var n = i; n < _segments; n++) n};
+      Set<int> from(int i) => {for (var n = i; n < goneSegments; n++) n};
 
       for (final name in ['a.m3u8', 'a.mpd']) {
         group(name == 'a.mpd' ? 'DASH' : 'HLS', () {
@@ -177,7 +151,7 @@ void main() {
           }, timeout: const Timeout(Duration(seconds: 60)));
 
           test('the last segment asks for no fresh source', () async {
-            put(0, missing: {_segments - 1});
+            put(0, missing: {goneSegments - 1});
             await play(name);
             final end = await firstEnd();
             expect(end.reason, MpvEndFileReason.eof, reason: describe());
@@ -244,15 +218,15 @@ void main() {
         () async {
           put(
             0,
-            missing: {_segments - 1},
-            playlist: _playlist(ended: false, type: 'EVENT'),
+            missing: {goneSegments - 1},
+            playlist: hlsPlaylist(ended: false, type: 'EVENT'),
           );
           await player.openAll([
             Media(server.url('s0/a.m3u8')),
             Media(shortPath),
           ], play: true);
           await waitUntil(
-            () => server.gets('/s0/${_segments - 1}.m4s').length >= 2,
+            () => server.gets('/s0/${goneSegments - 1}.m4s').length >= 2,
             timeout: const Duration(seconds: 30),
             reason: () => describe(),
           );
@@ -287,7 +261,11 @@ void main() {
             });
             final positions = <Duration>[];
             player.stream.position.listen((p) {
-              if (player.state.playback.playlist.index == 0) positions.add(p);
+              // Once it ended the position starts over, before the index moves.
+              final over = ended.any((e) => e.reason == MpvEndFileReason.eof);
+              if (player.state.playback.playlist.index == 0 && !over) {
+                positions.add(p);
+              }
             });
             await player.openAll([
               const Media('track://1'),

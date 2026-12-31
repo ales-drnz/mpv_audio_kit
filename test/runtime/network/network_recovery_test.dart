@@ -216,7 +216,11 @@ void main() {
       final asked = <bool>[];
       final positions = <Duration>[];
       final sub = player.stream.position.listen((p) {
-        if (player.state.playback.playlist.index == 0) positions.add(p);
+        // Once it ended the position starts over, before the index moves.
+        final over = ended.any((e) => e.reason == MpvEndFileReason.eof);
+        if (player.state.playback.playlist.index == 0 && !over) {
+          positions.add(p);
+        }
       });
       addTearDown(sub.cancel);
       var away = false;

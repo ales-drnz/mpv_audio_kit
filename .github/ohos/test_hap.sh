@@ -50,6 +50,8 @@ rm -rf "$app"
 (cd "$work" && flutter create --platforms ohos --org dev.mak --project-name makohos makohos >/dev/null) || true
 mkdir -p "$app/assets" "$app/libmpv"
 cp "$audio" "$app/assets/$asset"
+cp "$kit/test/fixtures/fragments_8s.mp4" "$app/assets/"
+cp "$kit"/test_app/integration_test/_helpers/gone_*.dart "$app/lib/"
 cp "$libmpv"/libmpv_ohos-*.so "$app/libmpv/"
 rm -rf "$app/test"
 
@@ -59,7 +61,7 @@ app, kit, asset = sys.argv[1], sys.argv[2], sys.argv[3]
 p = f'{app}/pubspec.yaml'
 s = open(p).read()
 s = s.replace('dependencies:\n', f'dependencies:\n  mpv_audio_kit:\n    path: {kit}\n', 1)
-s = re.sub(r'(\nflutter:\n)', r'\1  assets:\n    - assets/' + asset + r'\n', s, count=1)
+s = re.sub(r'(\nflutter:\n)', r'\1  assets:\n    - assets/' + asset + r'\n    - assets/fragments_8s.mp4\n', s, count=1)
 s += '\nhooks:\n  user_defines:\n    mpv_audio_kit:\n      libmpv: libmpv\n'
 open(p, 'w').write(s)
 p = f'{app}/ohos/build-profile.json5'
@@ -81,6 +83,9 @@ if '"requestPermissions": [' in s:
     s = s.replace('"requestPermissions": [', '"requestPermissions": [\n      {"name": "ohos.permission.KEEP_BACKGROUND_RUNNING"},', 1)
 else:
     s = s.replace('"abilities": [', '"requestPermissions": [{"name": "ohos.permission.KEEP_BACKGROUND_RUNNING"}],\n    "abilities": [', 1)
+# The sockets of the case of a source that is gone.
+if 'ohos.permission.INTERNET' not in s:
+    s = s.replace('"requestPermissions": [', '"requestPermissions": [\n      {"name": "ohos.permission.INTERNET"},', 1)
 open(p, 'w').write(s)
 PY
 
@@ -91,10 +96,13 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
+import 'gone_app.dart';
+
 // Plays the asset: MAK_OHOS_RESULT says it plays through ohaudio. Then it
 // turns the media session on and, for 5 s, takes note of the commands the
 // system sends it: MAK_OHOS_SESSION. ohos-emulator.yml reads the session
-// the system holds (hidumper) and what its System UI shows.
+// the system holds (hidumper) and what its System UI shows. Last, a source
+// that is gone in the middle of a track: MAK_OHOS_GONE.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ColoredBox(color: Color(0xFF000000)));
@@ -125,6 +133,7 @@ Future<void> main() async {
     await sub.cancel();
     await player.setMediaSession(null);
     await player.dispose();
+    print('MAK_OHOS_GONE ${await goneResult()}');
   } catch (e, s) {
     print('MAK_OHOS_RESULT FAIL $e\n$s');
   }
