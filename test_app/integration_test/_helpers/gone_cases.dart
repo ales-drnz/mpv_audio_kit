@@ -47,13 +47,16 @@ final class GoneCase {
     final errors = <PlayerError>[];
     final positions = <Duration>[];
     MpvFileEndedEvent? end;
-    var toldFirst = false;
     var waited = false;
     final next = Completer<void>();
-    // Once it ended the position starts over, a moment before the index moves.
-    bool onTrack() =>
-        player.state.playback.playlist.index == 0 &&
-        end?.reason != MpvEndFileReason.eof;
+    // The end and the index come in either order. A stop is the player that
+    // opens the track again.
+    bool ended() => end != null && end!.reason != MpvEndFileReason.stop;
+    bool onFirst() => player.state.playback.playlist.index == 0;
+    void onChange() {
+      if (ended() && !onFirst() && !next.isCompleted) next.complete();
+    }
+
     final subs = [
       player.stream.error.listen((e) {
         if (e is! LogError) errors.add(e);
@@ -62,18 +65,13 @@ final class GoneCase {
         if (w.phase == NetworkWaitPhase.waiting) waited = true;
       }),
       player.stream.position.listen((p) {
-        if (onTrack()) positions.add(p);
+        if (onFirst() && !ended()) positions.add(p);
       }),
       player.stream.endFile.listen((e) {
-        if (e.media?.uri == 'track://1' || e.media?.uri == '$base$first') {
-          end = e;
-        }
+        end = e;
+        onChange();
       }),
-      player.stream.playlist.listen((p) {
-        if (p.index != 1 || next.isCompleted) return;
-        toldFirst = errors.any((e) => e is EndFileError);
-        next.complete();
-      }),
+      player.stream.playlist.listen((_) => onChange()),
     ];
     String describe() =>
         '$name\nasked: $asked\nerrors: $errors\nend: $end\n'
@@ -102,10 +100,11 @@ final class GoneCase {
       // As long as the slowest emulator needs: nothing is measured.
       await next.future.timeout(
         const Duration(minutes: 3),
-        onTimeout: () => check(false, 'the next track never came'),
+        onTimeout: () =>
+            check(false, 'the next track never came, or in silence'),
       );
       if (fresh == null) {
-        check(toldFirst, 'the next track played in silence');
+        check(errors.any((e) => e is EndFileError), 'the error is not told');
         check(end?.reason == MpvEndFileReason.error, 'no error at its end');
         return;
       }
