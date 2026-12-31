@@ -870,12 +870,43 @@ final class RecoveryMachine {
         ..retryAfter = retryAfter
         ..renews = cause == NetworkCause.blocked
         ..gone = null;
-      final effects = _replace(next, paused);
-      if (!paused) effects.addAll(_scheduleNext(next));
-      return _publish(effects);
+      return _begins(next, paused);
     }
     _waitsAtLeast(e, retryAfter);
     final refused = cause == NetworkCause.blocked && !e.renews;
+    _waitsAs(e, mode, cause, resumeAt);
+    if (e.givenUp) return _publish(const []);
+    // Held and refused now, it waits for nothing: the server is there.
+    final reopens = refused && _canOpen(e);
+    if (e.inFlight || e.confirming) {
+      return _fail(e, next: reopens ? _attempt : null);
+    }
+    // The cache played out, and the old address failed before that.
+    if (reopens || _leavesAddress(e)) return _attempt(e);
+    // Nothing was due, as for a source that was gone: it is now.
+    if (e.attemptAt == null) {
+      return _publish(e.paused ? const [] : _scheduleNext(e));
+    }
+    // Held now, the budget runs: it may end before the attempt that waits.
+    return rebudget();
+  }
+
+  // The first failure of the episode [next]: its attempt comes after the first
+  // delay.
+  List<RecoveryEffect> _begins(_Episode next, bool paused) {
+    final effects = _replace(next, paused);
+    if (!paused) effects.addAll(_scheduleNext(next));
+    return _publish(effects);
+  }
+
+  // What the failure told by the core says of entry [e]: whether it needs a
+  // fresh URL, how it waits, and where.
+  void _waitsAs(
+    _Episode e,
+    RecoveryMode mode,
+    NetworkCause cause,
+    Duration resumeAt,
+  ) {
     // An open that fails leaves the entry without the fresh URL it needs; a
     // source that was read has one.
     if (mode != RecoveryMode.open) {
@@ -892,33 +923,14 @@ final class RecoveryMachine {
         !(e.mode == RecoveryMode.held && mode == RecoveryMode.read);
     // The reads that failed while the cache played are no refusals.
     _tell(e, cause, anew: moves && !e.reopened);
-    if (moves) {
-      if (mode != RecoveryMode.read) _stops(e);
-      final place = _place(e, resumeAt);
-      e.mode = mode;
-      e.starved = false;
-      if (mode != RecoveryMode.open || resumeAt > Duration.zero) {
-        e.resumeAt = place;
-      }
+    if (!moves) return;
+    if (mode != RecoveryMode.read) _stops(e);
+    final place = _place(e, resumeAt);
+    e.mode = mode;
+    e.starved = false;
+    if (mode != RecoveryMode.open || resumeAt > Duration.zero) {
+      e.resumeAt = place;
     }
-    if (e.givenUp) return _publish(const []);
-    // Held and refused now, it waits for nothing: the server is there.
-    final reopens =
-        refused &&
-        e.mode == RecoveryMode.held &&
-        retryAfter == Duration.zero &&
-        !e.paused;
-    if (e.inFlight || e.confirming) {
-      return _fail(e, next: reopens ? _attempt : null);
-    }
-    // The cache played out, and the old address failed before that.
-    if (reopens || _leavesAddress(e)) return _attempt(e);
-    // Nothing was due, as for a source that was gone: it is now.
-    if (e.attemptAt == null) {
-      return _publish(e.paused ? const [] : _scheduleNext(e));
-    }
-    // Held now, the budget runs: it may end before the attempt that waits.
-    return rebudget();
   }
 
   // The server asked for a wait of [retryAfter]: an attempt that waits for
@@ -1014,61 +1026,61 @@ final class RecoveryMachine {
   }
 
   List<RecoveryEffect> _attempt(_Episode e, {bool force = false}) {
-    final gone = e.gone;
     // Part of the attempt that opened this source.
-    if (gone == _Gone.skip) return _skipSegment(e);
+    if (e.gone == _Gone.skip) return _skipSegment(e);
     if (!force && _spent(e)) return _giveUp(e);
     // What a source that is gone left in the cache plays out first.
-    if (gone != null && e.mode == RecoveryMode.read) return _publish(const []);
-    e.attempt++;
-    e.inFlight = true;
-    e.grew = false;
-    // Waited: it counts for this attempt only.
-    e.retryAfter = Duration.zero;
-    if (e.fromStart && e.mode == RecoveryMode.held) {
-      e.fromStart = false;
-      e.mode = RecoveryMode.open;
-      e.resumeAt = Duration.zero;
+    if (e.gone != null && e.mode == RecoveryMode.read) {
+      return _publish(const []);
     }
+    e
+      ..attempt += 1
+      ..inFlight = true
+      ..grew = false
+      // Waited: it counts for this attempt only.
+      ..retryAfter = Duration.zero;
+    _leavesHold(e);
     final effects = _cancel(e);
-    final reopens = e.renews || e.move == _Move.due;
-    if (e.mode == RecoveryMode.open || reopens) {
-      e.reopened = e.reopened || e.mode != RecoveryMode.read;
-      if (e.mode != RecoveryMode.read) e.playedTo = null;
-    }
     switch (e.mode) {
       case RecoveryMode.read:
         effects.add(TryRead.effect);
         if (_asks(e, after: 2)) effects.add(AskAddress.effect);
-      case RecoveryMode.held when reopens:
-        // The server refuses to read on, or is elsewhere: the entry opens
-        // again from its URL (a new redirect, the source resolver), at where
-        // it stopped.
-        e
-          ..mode = RecoveryMode.open
-          ..move = null;
-        if (gone != null) e.gone = _Gone.reopened;
-        effects.add(TryOpen(e.entryId, at: e.resumeAt));
       case RecoveryMode.held:
         effects.add(TryHeld.effect);
         if (_asks(e, after: 1)) effects.add(AskAddress.effect);
       case RecoveryMode.open:
-        effects.add(
-          TryOpen(
-            e.entryId,
-            at: e.resumeAt > Duration.zero ? e.resumeAt : null,
-          ),
-        );
+        e
+          ..reopened = true
+          ..playedTo = null;
+        final at = e.resumeAt > Duration.zero ? e.resumeAt : null;
+        // A failed open always ends with END_FILE: no deadline.
+        return _publish(effects..add(TryOpen(e.entryId, at: at)));
     }
     // An attempt that fails may not show. The read error can come back
     // before its end is seen; the hold that a seek ends and that the same
     // read starts again is one notification, or none, as mpv reports a
     // property once per playloop iteration. Without an answer by the next
-    // delay, it failed. A failed open always ends with END_FILE.
-    if (e.mode != RecoveryMode.open) {
-      effects.addAll(_schedule(e, _delay(e.attempt)));
+    // delay, it failed.
+    return _publish(effects..addAll(_schedule(e, _delay(e.attempt))));
+  }
+
+  // The held entry [e] opens again where an attempt cannot read on: from its
+  // start when it cannot seek, else at where it stopped, from its URL (a new
+  // redirect, the source resolver), when its server refuses to read on or is
+  // elsewhere.
+  void _leavesHold(_Episode e) {
+    if (e.mode != RecoveryMode.held) return;
+    if (e.fromStart) {
+      e
+        ..fromStart = false
+        ..mode = RecoveryMode.open
+        ..resumeAt = Duration.zero;
+    } else if (e.renews || e.move == _Move.due) {
+      e
+        ..mode = RecoveryMode.open
+        ..move = null;
+      if (e.gone != null) e.gone = _Gone.reopened;
     }
-    return _publish(effects);
   }
 
   // Whether to ask where the entry is, with this attempt: only [after] some
@@ -1125,30 +1137,37 @@ final class RecoveryMachine {
 
   // Whether the entry goes to its new address now: held, with nothing left to
   // play, and the old one failed.
-  bool _leavesAddress(_Episode e) =>
-      e.move == _Move.due &&
-      e.mode == RecoveryMode.held &&
-      e.retryAfter == Duration.zero &&
-      !e.paused;
+  bool _leavesAddress(_Episode e) => e.move == _Move.due && _canOpen(e);
 
-  // When the budget of [e] ends, null for never. What the cache plays is
-  // no wait: the give-up would pause it, and the hold comes where it ends.
-  // Once the core answered no hold may come (a read that hangs, with no
-  // timeout of its protocol): the budget then runs from the last position
-  // played ([progress]).
+  // Whether the held entry [e] may open again now: it plays, and the server
+  // asked for no wait.
+  bool _canOpen(_Episode e) =>
+      e.mode == RecoveryMode.held && e.retryAfter == Duration.zero && !e.paused;
+
+  // When the budget of [e] ends, null for never.
   DateTime? _ends(_Episode e) {
-    var budget = giveUpAfter;
-    if (budget == null) return null;
-    // The first fresh source of an entry that was refused is no waiting: the
-    // server is there. It comes whatever the budget, with time to start.
+    final budget = _budget(e);
+    return budget == null ? null : _runsFrom(e)?.add(budget);
+  }
+
+  // How long the budget of [e] is, null for no end. The first fresh source of
+  // an entry that was refused has time to start, whatever the budget.
+  Duration? _budget(_Episode e) {
+    final budget = giveUpAfter;
+    final starts = e.renews && e.confirming && e.refused == 1;
+    return budget != null && starts && budget < _grace ? _grace : budget;
+  }
+
+  // From when the budget of [e] runs, null while it does not.
+  DateTime? _runsFrom(_Episode e) {
+    // The first fresh source comes with no waiting: the server is there.
     if (e.renews && !e.reopened && e.mode == RecoveryMode.held) return null;
-    if (e.renews && e.confirming && e.refused == 1 && budget < _grace) {
-      budget = _grace;
-    }
-    if (e.mode == RecoveryMode.read && !e.starved) {
-      return e.confirming ? (e.movedAt ?? e.since).add(budget) : null;
-    }
-    return e.since.add(budget);
+    if (e.mode != RecoveryMode.read || e.starved) return e.since;
+    // What the cache plays is no wait: the give-up would pause it, and the
+    // hold comes where it ends. Once the core answered no hold may come (a
+    // read that hangs, with no timeout of its protocol): the budget then runs
+    // from the last position played ([progress]).
+    return e.confirming ? e.movedAt ?? e.since : null;
   }
 
   // Whether the budget of [e] is spent. Found so long after its end, the app
