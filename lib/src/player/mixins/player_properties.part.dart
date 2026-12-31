@@ -31,27 +31,23 @@ mixin _PropertiesModule on _PlayerBase, _AnalysisModule {
   /// Changes of several properties that back one state cell, held together
   /// by the event isolate: the registry applies them in order, and the cell
   /// moves once.
-  void _dispatchGroup(List<MpvIsolateEvent> events) {
-    final changes = [
+  void _dispatchGroup(List<MpvIsolateEvent> events) => _registry.dispatchGroup(
+    [
       for (final e in events)
-        switch (e) {
-          MpvEventPropertyNode(:final name, :final value) => (name, value),
-          MpvEventPropertyString(:final name, :final value) => (name, value),
-          MpvEventPropertyDouble(:final name, :final value) => (name, value),
-          MpvEventPropertyInt(:final name, :final value) => (name, value),
-          MpvEventPropertyUnavailable(:final name) => (name, null),
-          _ => throw StateError('not a property change: $e'),
-        },
-    ];
-    _registry.dispatchGroup(
-      [
-        for (final (name, raw) in changes)
-          if (!_recovery.hides(name, raw)) (name, raw),
-      ],
-      _state,
-      commit: _commitState,
-    );
-  }
+        if (_changeOf(e) case final c when !_recovery.hides(c.$1, c.$2)) c,
+    ],
+    _state,
+    commit: _commitState,
+  );
+
+  static (String, Object?) _changeOf(MpvIsolateEvent event) => switch (event) {
+    MpvEventPropertyNode(:final name, :final value) => (name, value),
+    MpvEventPropertyString(:final name, :final value) => (name, value),
+    MpvEventPropertyDouble(:final name, :final value) => (name, value),
+    MpvEventPropertyInt(:final name, :final value) => (name, value),
+    MpvEventPropertyUnavailable(:final name) => (name, null),
+    _ => throw StateError('not a property change: $event'),
+  };
 
   /// Test-only entry point that exercises the same dispatch pipeline as
   /// the real event isolate. Lets integration tests force a property
