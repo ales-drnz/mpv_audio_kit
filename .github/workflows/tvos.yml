@@ -2,8 +2,9 @@ name: tvOS
 
 # The plugin on the tvOS simulator through flutter-tvos
 # (https://fluttertv.dev): an app from its template, with the kit as a path
-# dependency and test_app's smoke test (libmpv loads, a file opens, plays,
-# is observed, and the player goes), run as the app on the simulator. ci.yml
+# dependency, test_app's smoke test (libmpv loads, a file opens, plays,
+# is observed, and the player goes) and the cases of every platform, run as
+# the app on the simulator. ci.yml
 # only checks that tvos/ holds the darwin sources: this builds them, links
 # libmpv_tvos.xcframework and runs them.
 #
@@ -30,8 +31,11 @@ on:
       - 'lib/**'
       - 'pubspec.yaml'
       - 'test_app/integration_test/smoke_test.dart'
-      - 'test_app/integration_test/gone_source_test.dart'
+      - 'test_app/integration_test/cases_test.dart'
       - 'test_app/integration_test/_helpers/**'
+      - 'test_app/assets/fixtures/**'
+      - 'test/*.tsv'
+      - 'scripts/ci/case_report.py'
       - 'scripts/ci/resolve_libmpv_run.sh'
       - '.github/workflows/tvos.yml'
   workflow_dispatch:
@@ -91,15 +95,15 @@ jobs:
           cd freshapp
           flutter-tvos pub add "mpv_audio_kit:{\"path\":\"$GITHUB_WORKSPACE\"}" path_provider path_provider_tvos
           flutter-tvos pub add 'dev:integration_test:{"sdk":"flutter"}'
-          mkdir -p integration_test assets/fixtures
-          cp "$GITHUB_WORKSPACE"/test_app/integration_test/{smoke,gone_source}_test.dart integration_test/
+          mkdir -p integration_test assets
+          cp "$GITHUB_WORKSPACE"/test_app/integration_test/{smoke,cases}_test.dart integration_test/
           cp -R "$GITHUB_WORKSPACE/test_app/integration_test/_helpers" integration_test/
-          find "$GITHUB_WORKSPACE/test_app/assets/fixtures" -maxdepth 1 -type f -exec cp {} assets/fixtures/ \;
+          cp -R "$GITHUB_WORKSPACE/test_app/assets/fixtures" assets/
           ls assets/fixtures
           python3 - <<'PY'
           p = 'pubspec.yaml'
           s = open(p).read()
-          s = s.replace('  uses-material-design: true', '  uses-material-design: true\n  assets:\n    - assets/fixtures/', 1)
+          s = s.replace('  uses-material-design: true', '  uses-material-design: true\n  assets:\n    - assets/fixtures/\n    - assets/fixtures/codec/', 1)
           open(p, 'w').write(s)
           PY
       # The run's tvOS xcframework where tvos/Package.swift links a local
@@ -147,11 +151,11 @@ jobs:
           mkdir -p ../logs
           printf '### tvOS simulator\n\n' >> "$GITHUB_STEP_SUMMARY"
           failed=0
-          for name in smoke gone_source; do
+          for name in smoke cases; do
             log="../logs/$name"
             flutter-tvos build tvos --simulator --debug \
               -t "integration_test/${name}_test.dart" \
-              --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" \
+              --dart-define=MAK_PLATFORM=tvos-sim --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" \
               2>&1 | tee "$log.build.log" | tail -20
             app="$(find build/tvos -maxdepth 3 -name Runner.app -path '*appletvsimulator*' | head -1)"
             [ -n "$app" ] || { echo "::error::no Runner.app for the simulator"; exit 1; }
@@ -180,6 +184,17 @@ jobs:
             fi
           done
           exit $failed
+      - name: The file of the cases
+        if: ${{ !cancelled() }}
+        env:
+          MAK_BUILD: ${{ steps.libmpv.outputs.run }}
+        run: python3 scripts/ci/case_report.py tvos-sim "$RUNNER_TEMP"/logs/cases.{sim,console}.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cases-tvos-sim
+          path: cases-tvos-sim.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

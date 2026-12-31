@@ -30,9 +30,9 @@
 //                       answers 404: a segment that never opens.
 //
 // Beside it, on a port of its own, the server of
-// test_app/integration_test/_helpers/gone_server.dart.
+// test_app/integration_test/_helpers/cases/case_server.dart.
 //
-// Prints `MAK_WEB_GONE=<base URL>` of that one and `MAK_WEB_NET=<base URL>` of
+// Prints `MAK_WEB_CASES=<base URL>` of that one and `MAK_WEB_NET=<base URL>` of
 // this one once they listen, then serves until killed.
 
 import 'dart:async';
@@ -40,7 +40,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../../test_app/integration_test/_helpers/gone_server.dart';
+import '../../test_app/integration_test/_helpers/cases/case_server.dart';
 
 /// How long the bytes of a cut body stand before the connection breaks.
 const _cutDelay = Duration(seconds: 2);
@@ -49,8 +49,8 @@ Future<void> _breakLater() => Future<void>.delayed(_cutDelay);
 Future<void> main() async {
   final fixtures = Directory.fromUri(Platform.script.resolve('../fixtures/'));
   final fragments = File('${fixtures.path}fragments_8s.mp4');
-  final gone = await GoneServer.start(fragments.readAsBytesSync());
-  stdout.writeln('MAK_WEB_GONE=${gone.url}');
+  final cases = await CaseServer.start(fragments.readAsBytesSync());
+  stdout.writeln('MAK_WEB_CASES=${cases.url}');
   final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
   stdout.writeln('MAK_WEB_NET=http://127.0.0.1:${server.port}');
   await stdout.flush();

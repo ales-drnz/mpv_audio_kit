@@ -46,6 +46,8 @@ what=\$(sed -n "\${n}p" "\$FAKE/\$name" 2> /dev/null)
 # The part of the capture this app writes.
 echo 'I/flutter ( 1): The Dart VM service is listening on http://127.0.0.1:1/' >> emu-logs/logcat-34.txt
 echo "00:00 +0: loading \$2"
+[ "\$name" = cases_test.dart ] && echo "MAK_CASES C1" &&
+  echo "MAK_CASE {\"id\":\"C1\",\"name\":\"n\",\"result\":\"\${CASE:-pass}\",\"why\":\"\",\"ms\":1}"
 case \${what:-pass} in
   pass) echo '00:00 +0: a test'; echo '00:01 +1: All tests passed!' ;;
   fail) echo '00:00 +0: a test'; echo '00:01 +0 -1: a test [E]'; echo '00:01 +0 -1: Some tests failed.'; exit 1 ;;
@@ -120,6 +122,12 @@ k=android_remote_keys_test.dart
 emulator
 expect_eq 'API 34 runs the playback files' 'pass pass pass' \
   "$(line smoke_test.dart) $(line codec_coverage_test.dart) $(line tls_handshake_test.dart)"
+
+report="$FAKE/app/cases-android-api34.json"
+expect_eq 'the cases leave their file' 1 "$(grep -c '"result": "pass"' "$report")"
+expect_eq 'and the job is green' 0 "$exit"
+CASE=skip emulator
+expect_eq 'a case that skipped, which nobody expected, is red' 1 "$exit"
 
 emulator "$t=vm-timeout,pass"
 expect_eq 'flutter gave up on the app: tried again' pass "$(line $t)"

@@ -26,7 +26,14 @@
 #   bash ../scripts/ci/android_emulator.sh <api>
 set -u
 api=$1
-defines=(--dart-define=MAK_CI=true "--dart-define=MAK_LIBMPV_RELEASE=${MAK_LIBMPV_RELEASE:?the release of the libmpv under test}")
+# The platform of the cases (test/case_platforms.tsv).
+case $api in
+  *-tv) platform=android-tv ;;
+  *-wear) platform=android-wear ;;
+  *) platform=android-api$api ;;
+esac
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+defines=("--dart-define=MAK_PLATFORM=$platform" --dart-define=MAK_CI=true "--dart-define=MAK_LIBMPV_RELEASE=${MAK_LIBMPV_RELEASE:?the release of the libmpv under test}")
 mkdir -p emu-logs
 # adb with an end: a call on a device that stopped answering waits forever
 # otherwise (an adb wait-for-device once waited 94 minutes). For the calls
@@ -248,7 +255,10 @@ link_lost() { ! started "$1" && { lost || ! link_ok; }; }
 # once spent 16 minutes on four such tries). nostart says when a try ended
 # in one of the two ways.
 flutter_try() { # file, log
-  timeout -s INT -k 30 480 flutter test "integration_test/$1" -d emulator-5554 -r expanded "${defines[@]}" > "$2" 2>&1 &
+  local limit=480
+  # Every case of every platform is in this one.
+  [ "$1" = cases_test.dart ] && limit=1200
+  timeout -s INT -k 30 $limit flutter test "integration_test/$1" -d emulator-5554 -r expanded "${defines[@]}" > "$2" 2>&1 &
   ftpid=$!
   ft0=$SECONDS
   nostart=0
@@ -382,8 +392,8 @@ run android_owner_exit_test.dart
 run android_engine_exit_test.dart
 run media_session_test.dart
 run android_focus_foreground_test.dart
-# The sockets of libmpv and the server of the app, on every API.
-run gone_source_test.dart
+# The cases of every platform, their file for the release gate below.
+run cases_test.dart
 # The player through the bundled libmpv: a file opens, plays and seeks, each
 # codec decodes and TLS connects. One phone is enough: the binary is the
 # same on every API.
@@ -657,6 +667,9 @@ if [ ${#infra_files[@]} -gt 0 ]; then
     echo "::warning::the emulator of API $api did not come back for the second pass"
   fi
 fi
+# cases-<platform>.json, in the directory of the app: the last try counts.
+mapfile -t case_logs < <(ls -tr emu-logs/cases_test.dart-"$api"-*.log 2> /dev/null)
+python3 "$here/case_report.py" "$platform" "${case_logs[@]:-none}" || fails=$((fails + 1))
 {
   echo "### Android emulator API $api"
   echo

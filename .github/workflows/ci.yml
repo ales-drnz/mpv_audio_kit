@@ -628,7 +628,8 @@ jobs:
           test/web/with_net_server.sh --platform chrome --wasm \
             --cross-origin-isolation test/web 2>&1 | tee build/web-test-logs/wasm.txt
       # The sound running, as after a gesture: Chrome without the autoplay
-      # policy (chrome_autoplay.sh) for the file that plays it.
+      # policy (chrome_autoplay.sh) for the file that plays it, and for the
+      # cases of every platform.
       - name: flutter test --platform chrome --wasm, sound running
         if: steps.module.outputs.ready == 'true'
         timeout-minutes: 10
@@ -636,7 +637,8 @@ jobs:
           MAK_CHROME="$CHROME_EXECUTABLE" CHROME_EXECUTABLE="$PWD/test/web/chrome_autoplay.sh" \
             test/web/with_net_server.sh --platform chrome --wasm \
             --cross-origin-isolation --dart-define=MAK_WEB_AUTOPLAY=true \
-            test/web/web_audio_test.dart 2>&1 | tee build/web-test-logs/autoplay.txt
+            --file-reporter json:autoplay.json \
+            test/web/web_audio_test.dart test/web/web_cases_test.dart 2>&1 | tee build/web-test-logs/autoplay.txt
       # DDC, the default web compiler, cannot isolate the page and so runs
       # no core: the package has to compile through it, and a player there
       # fails at once with the reason.

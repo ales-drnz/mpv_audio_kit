@@ -20,12 +20,16 @@
 # result: a line of the summary, which the Summary job of both workflows
 # does not take for green.
 #
+# The part that runs cases_test.dart leaves cases-ios-sim.json, the file of
+# the release gate, in ../logs too (case_report.py).
+#
 # MAK_PART=1/2 runs the first of two parts, every other file: two jobs then
 # share the files.
 #
 #   bash ../kit/scripts/ci/ios_simulator.sh
 set -e -o pipefail
 : "${UDID:?the simulator}" "${MAK_LIBMPV_RELEASE:?the release of the libmpv under test}"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p ../logs
 failed=()
 infra=()
@@ -82,16 +86,18 @@ keep_evidence() { # the logs' path, without its end
 tests_ran() { grep -E '[0-9]+:[0-9]+ \+[0-9]+[^:]*: ' "$1" | grep -qv ': loading '; }
 # One file, three tries at most: sets result.
 run_file() { # file, tag of its logs
-  local f=$1 tag=$2 name attempt log rc crash
+  local f=$1 tag=$2 name attempt log rc crash limit=600
   name=$(basename "$f" .dart)
+  # Every case of every platform is in this one.
+  [ "$name" = cases_test ] && limit=1200
   result=fail
   for attempt in 1 2 3; do
     log="../logs/$name.$attempt$tag.log"
     echo "=== $f attempt $attempt$tag $(date -u +%T)"
     touch ../logs/.began
     set +e
-    perl -e 'alarm shift; exec @ARGV' 600 flutter test "$f" -d "$UDID" -r expanded -v \
-      --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" > "$log" 2>&1 &
+    perl -e 'alarm shift; exec @ARGV' $limit flutter test "$f" -d "$UDID" -r expanded -v \
+      --dart-define=MAK_PLATFORM=ios-sim --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE="$MAK_LIBMPV_RELEASE" > "$log" 2>&1 &
     pid=$!
     attach_wait "$f" "$log" "$pid"
     wait "$pid"
@@ -176,6 +182,12 @@ PY
         ;;
     esac
   done
+fi
+if grep -q '/cases_test.dart: ' ../logs/summary.txt; then
+  # The last try counts.
+  # shellcheck disable=SC2012
+  (cd ../logs && ls -tr cases_test.*.log | grep -v '\.sim\.log$' |
+    xargs python3 "$here/case_report.py" ios-sim) || failed+=('the cases')
 fi
 {
   echo "### iOS simulator"
