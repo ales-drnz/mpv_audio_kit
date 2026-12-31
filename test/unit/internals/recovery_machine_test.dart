@@ -715,8 +715,8 @@ void main() {
     const blocked = NetworkCause.blocked;
 
     // Held at 20 s, the entry opened again and stops there once more.
-    _Rig refusedAgain({Duration? plays}) {
-      final r = _Rig();
+    _Rig refusedAgain({Duration? plays, bool resolver = true}) {
+      final r = _Rig()..m.hasResolver = resolver;
       expect(r.run(r.m.gone(7, at: at20)), [const TryOpen(7, at: at20)]);
       r.run(r.m.opened(7));
       if (plays != null) r.run(r.m.progress(7, plays));
@@ -851,6 +851,16 @@ void main() {
       expect(r.timer, isNull);
     });
 
+    test('without a resolver there is one other source: the same URL opened '
+        'again', () {
+      final r = refusedAgain(resolver: false);
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const ReportFailure(blocked, 1),
+        const SkipEntry(7),
+      ]);
+    });
+
     test('with none to play in its place it waits, then gives up', () {
       final r = refusedAgain();
       r.m.giveUpAfter = const Duration(seconds: 30);
@@ -929,6 +939,126 @@ void main() {
       r.run(r.m.held(7, at: at20));
       expect(r.m.renews(7), isFalse);
       expect(r.fire(), [TryHeld.effect]);
+    });
+  });
+
+  group('a server at another address', () {
+    const at20 = Duration(seconds: 20);
+
+    // Held at 20 s, one attempt failed, and the next one just went out.
+    _Rig failing({
+      NetworkCause cause = NetworkCause.network,
+      bool resolver = true,
+    }) {
+      final r = _Rig();
+      r.m.hasResolver = resolver;
+      r.run(r.m.held(7, at: at20, cause: cause));
+      expect(r.fire(), [TryHeld.effect], reason: 'a blip asks nothing');
+      r.fire();
+      return r;
+    }
+
+    Iterable<AskAddress> asks(_Rig r) => r.all.whereType<AskAddress>();
+
+    test('is asked for once an attempt failed, then ever more rarely', () {
+      final r = failing()..m.giveUpAfter = null;
+      final start = r.clock;
+      final at = [Duration.zero];
+      while (at.length < 7) {
+        final before = asks(r).length;
+        r.fire();
+        if (asks(r).length > before) at.add(r.clock.difference(start));
+      }
+      for (final (n, gap) in [5, 15, 30, 60, 60, 60].indexed) {
+        expect(
+          (at[n + 1] - at[n]).inSeconds,
+          inInclusiveRange(gap, gap + 5),
+          reason: 'question ${n + 2} of $at',
+        );
+      }
+    });
+
+    test('an entry that opened again and stops there again goes on with the '
+        'same questions', () {
+      final r = failing();
+      r.m.moved(7);
+      r.fire();
+      r.run(r.m.opened(7));
+      r.run(r.m.progress(7, at20 + _s ~/ 5));
+      expect(r.m.wait, NetworkWait.none);
+      r.run(r.m.held(7, at: at20 + _s ~/ 5));
+      r.fire();
+      expect(asks(r), hasLength(2), reason: 'more than 5 s later');
+      r.fire();
+      r.fire();
+      expect(asks(r), hasLength(2));
+    });
+
+    test('is not asked for when the server answered, while the cache plays, '
+        'or with nobody to tell', () {
+      expect(asks(failing(cause: NetworkCause.server)), isEmpty);
+      expect(asks(failing(resolver: false)), isEmpty);
+      final reads = _Rig()..m.hasResolver = true;
+      reads.run(reads.m.readError(7, resumeAt: _s * 30));
+      for (var n = 0; n < 4; n++) {
+        reads.fire();
+      }
+      expect(asks(reads), isEmpty);
+    });
+
+    test('is used when the attempt in course fails after the answer', () {
+      final r = failing();
+      final sent = r.all.length;
+      r.m.moved(7);
+      expect(r.all, hasLength(sent));
+      expect(r.fire(), [
+        const ReportFailure(NetworkCause.network, 2),
+        const TryOpen(7, at: at20),
+      ]);
+      expect(r.timer, isNull);
+      expect(r.m.renews(7), isFalse, reason: 'its URL was not refused');
+      // Not there either: the next one waits its turn.
+      r.run(r.m.openFailed(7, NetworkCause.network));
+      expect(r.delay, _s * 5);
+    });
+
+    test('is not used when the old address works again', () {
+      final r = failing();
+      r.m.moved(7);
+      r.run(r.m.released(7));
+      expect(r.run(r.m.progress(7, _s * 21)), isEmpty);
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.all.whereType<TryOpen>(), isEmpty);
+      // The next cut starts from nothing.
+      r.run(r.m.held(7, at: _s * 60));
+      r.fire();
+      expect(r.fire().contains(TryHeld.effect), isTrue);
+    });
+
+    test('is not used when the old server answers, busy', () {
+      final r = failing();
+      r.m.moved(7);
+      r.run(r.m.held(7, at: at20, cause: NetworkCause.server));
+      expect(r.fire(), [TryHeld.effect]);
+    });
+
+    test('is tried at play() when the old one failed while paused', () {
+      final r = failing();
+      r.m.moved(7);
+      r.run(r.m.pause());
+      expect(r.fire(), [const ReportFailure(NetworkCause.network, 2)]);
+      expect(r.timer, isNull);
+      expect(r.run(r.m.play()), [const TryOpen(7, at: at20)]);
+    });
+
+    test('is no news for another entry, nor for one that opens', () {
+      final r = failing();
+      r.m.moved(8);
+      expect(r.fire().last, isNot(isA<TryOpen>()));
+      final opens = _Rig();
+      opens.run(opens.m.openFailed(7, NetworkCause.network));
+      opens.m.moved(7);
+      expect(opens.fire(), [const TryOpen(7)]);
     });
   });
 

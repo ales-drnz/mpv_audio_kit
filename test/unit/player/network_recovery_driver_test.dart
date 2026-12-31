@@ -2304,6 +2304,7 @@ void main() {
 
     test('three fresh sources that fail: the entry ends with an error and '
         'the next one plays', () async {
+      await player.setSourceResolver((r) => null);
       final ends = <MpvFileEndedEvent>[];
       final sub = player.stream.endFile.listen(ends.add);
       addTearDown(sub.cancel);
@@ -2402,6 +2403,7 @@ void main() {
       ('dispose()', (p) => p.dispose()),
     ]) {
       test('$name ends the wait between two sources', () async {
+        await player.setSourceResolver((r) => null);
         await gone(ids: [7, 8]);
         await opensAndStops();
         await refusesTheNext();
@@ -2431,6 +2433,212 @@ void main() {
         expect(timers.live, isEmpty);
       },
     );
+  });
+
+  group('a server at another address', () {
+    final asked = <bool>[];
+    late FutureOr<String?> Function() answer;
+
+    List<List<String>> opens() => [
+      for (final c in session.commands)
+        if (c.first == 'playlist-play-index') c,
+    ];
+
+    setUp(() async {
+      asked.clear();
+      answer = () => 'https://new.host/7.flac?token=2';
+      session.emit(MpvEventPropertyNode('playlist', _playlist([7, 8])));
+      session.reads['stream-open-filename'] = (0, 'http://host/7.flac?token=1');
+      session.reads['path'] = (0, 'http://host/7.flac');
+      await player.setSourceResolver((r) async {
+        asked.add(r.isRetry);
+        return await answer();
+      });
+    });
+
+    // Held for [cause], an attempt failed and the next one goes out.
+    Future<void> attempt({String cause = 'network'}) async {
+      await heldWith(cause: cause);
+      session.reads['playlist'] = (0, _playlist([7, 8]));
+      timers.fire();
+      await settle();
+      expect(asked, isEmpty, reason: 'a blip asks nothing');
+      timers.fire();
+      await settle();
+    }
+
+    // The attempt in course gets no answer by its deadline.
+    Future<void> fails() async {
+      timers.fire();
+      await settle();
+    }
+
+    test('opens again there where it stopped, with the answer it '
+        'has', () async {
+      await attempt();
+      expect(asked, [false]);
+      expect(opens(), isEmpty, reason: 'the old address first');
+      await fails();
+      expect(opens(), [
+        ['playlist-play-index', '0'],
+      ]);
+      session.reads['stream-open-filename'] = (0, 'http://host/7.flac');
+      session.startFile(7);
+      session.emit(MpvEventHookFired(1, 'on_load'));
+      await settle();
+      expect(
+        session.commands,
+        anyElement(equals(['seek', '42.000000', 'absolute'])),
+      );
+      expect(
+        session.properties['stream-open-filename'],
+        'https://new.host/7.flac?token=2',
+      );
+      expect(asked, [false], reason: 'the load asks no second time');
+      // Not there either: the one retry of the load, as for any.
+      session.emit(MpvEventHookFired(2, 'on_load_fail'));
+      await settle();
+      expect(asked, [false, true]);
+    });
+
+    for (final (name, reply) in <(String, FutureOr<String?> Function())>[
+      (
+        'the same server with another path and token',
+        () {
+          return 'http://host:80/v2/7.flac?token=2';
+        },
+      ),
+      ('no answer', () => null),
+      ('an exception', () => throw StateError('no')),
+    ]) {
+      test('$name changes nothing: the attempts go on', () async {
+        answer = reply;
+        await attempt();
+        await fails();
+        expect(opens(), isEmpty);
+        expect(asked, [false]);
+        expect(
+          session.requests.where((r) => r == 'set demuxer-read-retry'),
+          hasLength(3),
+        );
+      });
+    }
+
+    test('a slow answer holds up no attempt', () async {
+      final slow = Completer<String>();
+      answer = () => slow.future;
+      await attempt();
+      await fails();
+      expect(player.state.network.wait.attempt, 3);
+      expect(opens(), isEmpty);
+      slow.complete('http://new.host/7.flac');
+      await settle();
+      expect(opens(), isEmpty);
+      await fails();
+      expect(opens(), hasLength(1));
+    });
+
+    test('one that never comes is given up after ten seconds', () async {
+      answer = () => Completer<String>().future;
+      final limits = <Duration>[];
+      await runZoned(
+        attempt,
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, d, f) {
+            if (d > const Duration(seconds: 1)) limits.add(d);
+            return parent.createTimer(zone, Duration.zero, f);
+          },
+        ),
+      );
+      await settle();
+      expect(limits, [const Duration(seconds: 10)]);
+      await fails();
+      expect(opens(), isEmpty);
+    });
+
+    for (final (name, call) in <(String, Future<void> Function())>[
+      ('a seek', () => player.seek(const Duration(seconds: 10))),
+      ('another entry', () async => session.startFile(8)),
+      ('stop()', () => player.stop()),
+      ('dispose()', () => player.dispose()),
+      (
+        'the network back',
+        () async {
+          session.emit(MpvEventPropertyInt('network-held', 0));
+          session.emit(MpvEventPropertyDouble('time-pos', 43));
+        },
+      ),
+      ('no resolver any more', () => player.setSourceResolver(null)),
+    ]) {
+      test('an answer after $name comes too late', () async {
+        final slow = Completer<String>();
+        answer = () => slow.future;
+        await attempt();
+        await call();
+        await settle();
+        slow.complete('http://new.host/7.flac');
+        await settle();
+        for (var n = 0; n < 2 && timers.live.isNotEmpty; n++) {
+          await fails();
+        }
+        expect(opens(), isEmpty);
+      });
+    }
+
+    test('found while paused, it opens at play()', () async {
+      final slow = Completer<String>();
+      answer = () => slow.future;
+      await attempt();
+      await player.pause();
+      slow.complete('http://new.host/7.flac');
+      await settle();
+      await fails();
+      expect(opens(), isEmpty);
+      expect(player.state.playback.playWhenReady, isFalse);
+      await player.play();
+      await settle();
+      expect(opens(), hasLength(1));
+    });
+
+    test('is not asked for when the server answers, or while the cache '
+        'plays', () async {
+      await playsWithCache();
+      session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+      await settle();
+      timers.fire();
+      await settle();
+      expect(asked, isEmpty);
+      await attempt(cause: 'server');
+      expect(asked, isEmpty);
+    });
+
+    test('the URL of a prefetch before it is not taken for it', () async {
+      answer = () => 'http://cdn/8.flac';
+      session.reads['prefetch-open-filename'] = (0, 'http://host/8.flac');
+      session.reads['prefetch-playlist-entry-id'] = (0, 8);
+      session.emit(MpvEventHookFired(1, 'on_prefetch'));
+      await settle();
+      answer = () => 'http://new.host/7.flac';
+      asked.clear();
+      await attempt();
+      await fails();
+      session.reads['stream-open-filename'] = (0, 'http://host/7.flac');
+      session.startFile(7);
+      session.emit(MpvEventHookFired(2, 'on_load'));
+      await settle();
+      expect(
+        session.properties['stream-open-filename'],
+        'http://new.host/7.flac',
+      );
+      expect(asked, [false]);
+    });
+
+    test('is not asked for with the recovery off', () async {
+      await player.setNetworkRecovery(NetworkRecovery.off);
+      await heldWith();
+      expect(timers.live, isEmpty);
+      expect(asked, isEmpty);
+    });
   });
 
   group('a command while an attempt reads the playlist: the entry that '

@@ -89,6 +89,16 @@ final class _RecoveryDriver {
   /// ([takeFailed]), where the core only tells that it was stopped.
   int? _failed;
 
+  /// The address the app gave for the entry that waits, for the open that
+  /// follows ([_askAddress]).
+  String? _address;
+
+  /// Whether the app was asked for one and has not answered.
+  bool _asking = false;
+
+  /// Counts the seeks of the user: an answer that comes after one is late.
+  int _seeks = 0;
+
   /// Whether the driver shows the entry buffering ([_publish]).
   bool _buffering = false;
 
@@ -98,6 +108,9 @@ final class _RecoveryDriver {
   /// Counts the episodes and their ends: a command that awaited checks it
   /// is still in the one that asked for it.
   int _epoch = 0;
+
+  /// A source resolver was installed, or removed.
+  set hasResolver(bool has) => _machine.hasResolver = has;
 
   /// Whether entry [entryId] opens again because its server refused the URL
   /// it had, or no longer has what it gives.
@@ -472,6 +485,7 @@ final class _RecoveryDriver {
   /// recovery's alone: an entry that waits to open opens from [to], and an
   /// open of the driver's that has not started goes on from [to].
   bool onSeek(Duration to) {
+    _seeks++;
     if (_opening != null) {
       _reopenAt = to;
       _run(_machine.seek(to));
@@ -582,6 +596,8 @@ final class _RecoveryDriver {
           unawaited(_tryRead(_epoch));
         case TryHeld():
           unawaited(_tryHeld(_epoch));
+        case AskAddress():
+          unawaited(_askAddress(_epoch));
         case SkipSegment():
           unawaited(_skipSegment(_epoch));
         case TryOpen(:final entryId):
@@ -608,7 +624,10 @@ final class _RecoveryDriver {
   }
 
   void _publish(NetworkWait wait) {
-    if (wait.phase == NetworkWaitPhase.none) _epoch++;
+    if (wait.phase == NetworkWaitPhase.none) {
+      _epoch++;
+      _address = null;
+    }
     _player._updateField(
       (s) => s.copyWith(wait: wait),
       _player._reactives.networkWait,
@@ -680,6 +699,24 @@ final class _RecoveryDriver {
       durationToSeconds(position).toStringAsFixed(6),
       'absolute',
     ]);
+  }
+
+  /// Asks the source resolver for the address of the held entry, beside the
+  /// attempts, which go on.
+  Future<void> _askAddress(int epoch) async {
+    final id = _machine.entryId;
+    if (_asking || id == null) return;
+    _asking = true;
+    final seeks = _seeks;
+    try {
+      final url = await _player._resolver.movedTo(id);
+      if (url == null || epoch != _epoch || seeks != _seeks) return;
+      if (_player._disposed) return;
+      _address = url;
+      _machine.moved(id);
+    } finally {
+      _asking = false;
+    }
   }
 
   /// Leaves out the segment the held entry cannot get. The core refuses it
@@ -779,6 +816,13 @@ final class _RecoveryDriver {
       return;
     }
     _opening = entryId;
+    if ((_address, node[index]) case (
+      final address?,
+      {'filename': final String uri},
+    )) {
+      _address = null;
+      _player._resolver.keep(entryId, uri, address);
+    }
     // Read here and not at the attempt: a seek of the user during the read
     // of the playlist moved it.
     final at = _machine.resumeAt;

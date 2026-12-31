@@ -264,7 +264,12 @@ void main() {
         timeout: const Timeout(Duration(seconds: 60)),
       );
 
-      for (final (status, fresh) in [(404, true), (410, true), (416, false)]) {
+      for (final (status, fresh) in [
+        (404, true),
+        (410, true),
+        (401, true),
+        (416, false),
+      ]) {
         test(
           'a file refused with $status while it is read '
           '${fresh ? 'opens again from a fresh URL' : 'is not gone'}',

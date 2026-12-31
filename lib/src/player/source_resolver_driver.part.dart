@@ -5,9 +5,9 @@ part of 'player.dart';
 
 /// The source resolver of a player ([Player.setSourceResolver]): the
 /// resolver installed, the single retry of a load it allows, and the URL
-/// it gave for the prefetch of the next entry, which the load of that
-/// entry takes once. [_HooksModule] runs it from the `on_load`,
-/// `on_load_fail` and `on_prefetch` hooks.
+/// it gave ahead of a load (the prefetch of the next entry, a server at
+/// another address), which that load takes once. [_HooksModule] runs it
+/// from the `on_load`, `on_load_fail` and `on_prefetch` hooks.
 final class _SourceResolverDriver {
   _SourceResolverDriver(this._player);
 
@@ -29,18 +29,20 @@ final class _SourceResolverDriver {
   // otherwise put mpv in an infinite open-fail-reopen loop.
   bool _retried = false;
 
-  // What the resolver gave for the prefetch of the next entry: the URL mpv
-  // was about to open (`from`), the one it opened instead (`to`), the load
-  // epoch then (`load`), and the entry (`null` when its read failed). The
-  // load of that entry, or of that URL without one, in the same epoch takes
-  // it once (F10, kit-core-3).
-  ({String from, String to, _LoadTicket load, int? entry})? _prefetched;
+  // What the resolver gave ahead of a load, for the prefetch of the next
+  // entry or for one that opens again ([keep]): the URL mpv was about to
+  // open (`from`), the one to open instead (`to`), the load epoch then
+  // (`load`), and the entry (`null` when its read failed). The load of that
+  // entry, or of that URL without one, in the same epoch takes it once (F10,
+  // kit-core-3).
+  ({String from, String to, _LoadTicket load, int? entry})? _kept;
 
   /// Installs [resolver], `null` to turn the feature off. A URL kept from
-  /// the prefetch of the resolver before is dropped.
+  /// the resolver before is dropped.
   void install(SourceResolver? resolver) {
     _installed = resolver;
-    _prefetched = null;
+    _player._recovery.hasResolver = resolver != null;
+    _kept = null;
     _analysed.clear();
   }
 
@@ -142,10 +144,7 @@ final class _SourceResolverDriver {
       // same URL does not share (F14). So does the prefetch, which names its
       // entry.
       final entry = early ? await _prefetchEntryId() : loading;
-      final media =
-          _player._entries.mediaOf(entry) ??
-          _cachedMedia(current) ??
-          Media(current);
+      final media = _mediaOf(entry, current);
       _running = !early || _running;
       final target = await _targetUrl(
         resolver,
@@ -179,7 +178,7 @@ final class _SourceResolverDriver {
         target,
         media,
         load: true,
-        kept: _prefetched?.to,
+        kept: _kept?.to,
       );
     } catch (e, st) {
       _player._internalLog(
@@ -192,7 +191,7 @@ final class _SourceResolverDriver {
   }
 
   /// The URL to open for [request], `null` once the player was disposed.
-  /// When mpv [loads] the entry [loading], which the prefetch resolved, it
+  /// When mpv [loads] the entry [loading], which was resolved ahead, it
   /// opens the same URL without asking again: a resolver that gives a new
   /// URL on every call (a salt, a signed URL) would make mpv drop the
   /// prefetch. Another entry with the same URL asks for its own
@@ -205,8 +204,8 @@ final class _SourceResolverDriver {
   }) async {
     final current = request.uri;
     if (loads) {
-      final kept = _prefetched;
-      _prefetched = null;
+      final kept = _kept;
+      _kept = null;
       if (kept != null &&
           !request.isRetry &&
           kept.from == current &&
@@ -278,7 +277,7 @@ final class _SourceResolverDriver {
       }
       return;
     }
-    _prefetched = (from: current, to: target, load: asked, entry: entry);
+    _kept = (from: current, to: target, load: asked, entry: entry);
     if (changed) _player._mediaCache.putResolved(target, media, load: false);
   }
 
@@ -294,35 +293,85 @@ final class _SourceResolverDriver {
     if (resolver == null) return null;
     final known = retry ? null : _knownAddress(entry.id);
     if (known != null) return known;
-    try {
-      final asked = _targetUrl(
-        resolver,
-        SourceResolveRequest(
-          media: entry.media ?? Media(entry.uri),
-          uri: entry.uri,
-          isRetry: retry,
-        ),
-        loads: false,
-        loading: null,
-      );
+    final url = await _ask(
+      resolver,
+      SourceResolveRequest(
+        media: entry.media ?? Media(entry.uri),
+        uri: entry.uri,
+        isRetry: retry,
+      ),
       // The deadline a load gives it.
-      final limit = _player._hooks.timeouts[Hook.load.mpvValue];
-      final url = await (limit == null ? asked : asked.timeout(limit));
-      if (url != null && identical(resolver, _installed)) {
-        _analysed[entry.id] = url;
-      }
-      return url;
+      limit: _player._hooks.timeouts[Hook.load.mpvValue],
+      what: 'an analysis',
+    );
+    if (url != null && identical(resolver, _installed)) {
+      _analysed[entry.id] = url;
+    }
+    return url;
+  }
+
+  // Asks [resolver] outside of a load: `null` when it throws, or takes
+  // longer than [limit].
+  Future<String?> _ask(
+    SourceResolver resolver,
+    SourceResolveRequest request, {
+    required Duration? limit,
+    required String what,
+  }) async {
+    try {
+      final asked = _targetUrl(resolver, request, loads: false, loading: null);
+      return await (limit == null ? asked : asked.timeout(limit));
     } catch (e, st) {
       _player._internalLog(
-        'Source resolver threw for an analysis: $e\n$st',
+        'Source resolver threw for $what: $e\n$st',
         level: LogLevel.warn,
       );
       return null;
     }
   }
 
+  // How long the resolver has to tell where an entry is now: nothing waits
+  // for it, but no other question goes out meanwhile.
+  static const _moveLimit = Duration(seconds: 10);
+
+  /// The URL of entry [id], which plays, when its server is at another
+  /// address than the one it was opened from: `null` for the same scheme,
+  /// host and port, whatever the rest of the URL (a signed one differs at
+  /// every question), and when the resolver has no answer.
+  Future<String?> movedTo(int id) async {
+    final resolver = _installed;
+    if (resolver == null) return null;
+    final uri = await _player._readString('path');
+    if (uri == null || _player._disposed) return null;
+    final url = await _ask(
+      resolver,
+      SourceResolveRequest(media: _mediaOf(id, uri), uri: uri, isRetry: false),
+      limit: _moveLimit,
+      what: 'an entry that waits for the network',
+    );
+    if (url == null || url == uri || !identical(resolver, _installed)) {
+      return null;
+    }
+    final open = await _player._readString('stream-open-filename');
+    return open == null || _origin(open) == _origin(url) ? null : url;
+  }
+
+  static (String?, String?, int?) _origin(String url) {
+    final uri = Uri.tryParse(url);
+    return (uri?.scheme, uri?.host, uri?.port);
+  }
+
+  /// Keeps [url] for the load of entry [id] that follows, which mpv opens as
+  /// [uri]: it does not ask for one.
+  void keep(int id, String uri, String url) => _kept = (
+    from: uri,
+    to: url,
+    load: _player._transport.snapshotLoad(),
+    entry: id,
+  );
+
   String? _knownAddress(int entry) {
-    final kept = _prefetched;
+    final kept = _kept;
     if (kept != null && kept.entry == entry && !kept.load.superseded) {
       return kept.to;
     }
@@ -332,6 +381,10 @@ final class _SourceResolverDriver {
   /// Forgets the addresses of the entries that are not among [ids].
   void onPlaylist(Set<int> ids) =>
       _analysed.removeWhere((id, _) => !ids.contains(id));
+
+  /// The [Media] of [entry], which mpv opens as [uri].
+  Media _mediaOf(int? entry, String uri) =>
+      _player._entries.mediaOf(entry) ?? _cachedMedia(uri) ?? Media(uri);
 
   /// The [Media] cached under [uri]. On Windows mpv hands a local path
   /// back with backslashes, so a path the resolver returned with forward

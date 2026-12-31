@@ -11,6 +11,7 @@
 // (recovery_machine_test).
 
 import 'dart:async';
+import 'dart:math';
 
 import 'package:meta/meta.dart';
 
@@ -99,6 +100,20 @@ final class TryHeld extends RecoveryEffect {
   String toString() => 'TryHeld';
 }
 
+/// Ask the source resolver where the held entry is now, beside the attempt: a
+/// server can be reached at another address meanwhile. The player answers
+/// [RecoveryMachine.moved] when it is another one, and nothing otherwise.
+@internal
+final class AskAddress extends RecoveryEffect {
+  const AskAddress._();
+
+  /// The effect.
+  static const effect = AskAddress._();
+
+  @override
+  String toString() => 'AskAddress';
+}
+
 /// Leave out the segment the held entry cannot get, and read on from the
 /// next one (`demuxer-read-skip`). The player answers
 /// [RecoveryMachine.unskippable] when the core refuses.
@@ -115,8 +130,8 @@ final class SkipSegment extends RecoveryEffect {
 
 /// Open the entry [entryId] again, which failed to open, or which the
 /// server refused to read on (a signed URL that expired, a source that is
-/// gone): then [at] is where it stopped, and the player seeks there once it
-/// opened.
+/// gone), or whose server is at another address: then [at] is where it
+/// stopped, and the player seeks there once it opened.
 @internal
 final class TryOpen extends RecoveryEffect {
   const TryOpen(this.entryId, {this.at});
@@ -241,6 +256,18 @@ enum _Gone {
   skipped,
 }
 
+/// What is known of a source at another address: see [RecoveryMachine.moved].
+enum _Move {
+  /// The app told it: the attempt at the old one comes first.
+  told,
+
+  /// The old one failed since: the next attempt opens the entry there.
+  due,
+}
+
+/// How often the app was asked for the address, and when last.
+typedef _Asked = ({int times, DateTime at});
+
 final class _Episode {
   _Episode(this.entryId, this.mode, this.cause, this.since, this.resumeAt)
     : cachedTo = resumeAt,
@@ -296,6 +323,12 @@ final class _Episode {
   /// fresh one.
   bool renews = false;
 
+  /// Set once its source is at another address.
+  _Move? move;
+
+  /// The questions for the address so far, null for none.
+  _Asked? asked;
+
   /// Set once the source of the entry is gone, null when the reading stopped
   /// for another reason.
   _Gone? gone;
@@ -337,13 +370,15 @@ final class _Debt {
       farthest = e.farthest,
       since = e.since,
       attempt = e.attempt,
-      gone = e.gone;
+      gone = e.gone,
+      asked = e.asked;
 
   final int entryId;
   final Duration farthest;
   final DateTime since;
   final int attempt;
   final _Gone? gone;
+  final _Asked? asked;
 
   /// The last position, and how long it played since it opened.
   Duration last;
@@ -387,6 +422,19 @@ final class RecoveryMachine {
 
   /// How long an episode lasts before the machine gives up; `null` never.
   Duration? giveUpAfter = const Duration(minutes: 5);
+
+  /// How long after each question for the address ([AskAddress]) the next one
+  /// may come; the last repeats. An answer can cost the app a request.
+  static const askAgain = [
+    Duration(seconds: 5),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+
+  /// Whether the app has a source resolver, which can give an entry a fresh
+  /// URL and tell its address again.
+  bool hasResolver = false;
 
   _Episode? _e;
 
@@ -462,8 +510,8 @@ final class RecoveryMachine {
   /// A fresh source that lacks the same place has a hole there: that segment
   /// is left out ([SkipSegment]). When the next one does not come either, or
   /// the source stops short of the place, it failed too. After [refusals] of
-  /// them the entry after this one plays, with [canSkip]; without it the
-  /// entry waits.
+  /// them, or one when no resolver gives another URL, the entry after this one
+  /// plays, with [canSkip]; without it the entry waits.
   List<RecoveryEffect> gone(
     int entryId, {
     required Duration at,
@@ -524,6 +572,17 @@ final class RecoveryMachine {
     return (e..cause = NetworkCause.blocked, effects);
   }
 
+  /// The source of entry [entryId], held for the network, is at another
+  /// address. Once an attempt at the old one fails after this, the entry
+  /// opens there from where it stopped: a short cut goes on in place, with
+  /// what the cache holds.
+  void moved(int entryId) {
+    final e = _e;
+    if (e?.entryId == entryId && e?.mode == RecoveryMode.held) {
+      e!.move = _Move.told;
+    }
+  }
+
   /// The core refused [SkipSegment]: the source has no segments, and one
   /// more would lack the same. The entry after it plays, with [canSkip];
   /// without it the entry waits.
@@ -536,7 +595,8 @@ final class RecoveryMachine {
   // The source opened again failed as the one before it.
   List<RecoveryEffect> _sourceFailed(_Episode e, {bool canSkip = false}) {
     e.gone = _Gone.reopen;
-    return canSkip && !e.paused && e.attempt >= refusals ? _leave(e) : _fail(e);
+    final failed = e.attempt >= (hasResolver ? refusals : 1);
+    return canSkip && !e.paused && failed ? _leave(e) : _fail(e);
   }
 
   // The entry failed: the one after it plays.
@@ -1020,7 +1080,8 @@ final class RecoveryMachine {
         ..since = debt.since
         ..attempt = debt.attempt
         ..farthest = debt.farthest
-        ..gone = debt.gone;
+        ..gone = debt.gone
+        ..asked = debt.asked;
     }
     return next;
   }
@@ -1093,21 +1154,26 @@ final class RecoveryMachine {
       e.resumeAt = Duration.zero;
     }
     final effects = _cancel(e);
-    if (e.mode == RecoveryMode.open || e.renews) {
+    final reopens = e.renews || e.move == _Move.due;
+    if (e.mode == RecoveryMode.open || reopens) {
       e.reopened = e.reopened || e.mode != RecoveryMode.read;
       if (e.mode != RecoveryMode.read) e.playedTo = null;
     }
     switch (e.mode) {
       case RecoveryMode.read:
         effects.add(TryRead.effect);
-      case RecoveryMode.held when e.renews:
-        // The server refuses to read on: the entry opens again from its
-        // URL (a new redirect, the source resolver), at where it stopped.
-        e.mode = RecoveryMode.open;
+      case RecoveryMode.held when reopens:
+        // The server refuses to read on, or is elsewhere: the entry opens
+        // again from its URL (a new redirect, the source resolver), at where
+        // it stopped.
+        e
+          ..mode = RecoveryMode.open
+          ..move = null;
         if (gone != null) e.gone = _Gone.reopened;
         effects.add(TryOpen(e.entryId, at: e.resumeAt));
       case RecoveryMode.held:
         effects.add(TryHeld.effect);
+        if (_asks(e)) effects.add(AskAddress.effect);
       case RecoveryMode.open:
         effects.add(
           TryOpen(
@@ -1125,6 +1191,22 @@ final class RecoveryMachine {
       effects.addAll(_schedule(e, _delay(e.attempt)));
     }
     return _publish(effects);
+  }
+
+  // Whether to ask where the held entry is, with this attempt: only once one
+  // failed on the network, and then ever more rarely.
+  bool _asks(_Episode e) {
+    if (!hasResolver || e.cause != NetworkCause.network || e.attempt < 2) {
+      return false;
+    }
+    final now = _now();
+    final (:times, :at) = e.asked ?? (times: 0, at: now);
+    if (times > 0) {
+      final gap = askAgain[min(times, askAgain.length) - 1];
+      if (now.isBefore(at.add(gap))) return false;
+    }
+    e.asked = (times: times + 1, at: now);
+    return true;
   }
 
   // Leaves out the segment that two sources lack. It belongs to the attempt
@@ -1153,6 +1235,11 @@ final class RecoveryMachine {
   }) {
     e.inFlight = false;
     e.confirming = false;
+    if (e.move == _Move.told) {
+      // The server that answered is the right one.
+      e.move = e.cause == NetworkCause.network ? _Move.due : null;
+      if (e.move != null && !e.paused) next = _attempt;
+    }
     final effects = <RecoveryEffect>[
       ..._cancel(e),
       ReportFailure(e.cause, e.attempt),

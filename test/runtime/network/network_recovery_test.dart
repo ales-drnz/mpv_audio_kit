@@ -207,6 +207,58 @@ void main() {
       }, timeout: const Timeout(Duration(seconds: 90)));
     });
 
+    test('a server at another address takes over where the track '
+        'stopped', () async {
+      server.dropAfterBytes = flac.length ~/ 2;
+      server.outageAfterDrop = true;
+      final moved = await RangeHttpServer.start({'home/a.flac': flac});
+      addTearDown(moved.close);
+      final asked = <bool>[];
+      final positions = <Duration>[];
+      final sub = player.stream.position.listen(positions.add);
+      addTearDown(sub.cancel);
+      var away = false;
+      await player.setSourceResolver((r) {
+        if (r.media.uri != 'track://1') return null;
+        asked.add(r.isRetry);
+        return away
+            ? moved.url('home/a.flac?token=${asked.length}')
+            : server.url('a.flac?token=${asked.length}');
+      });
+      await player.openAll([
+        const Media('track://1', streamLavfOptions: noRetry),
+        Media(shortPath),
+      ], play: true);
+      // Asked once, it gives the old address with another token: nothing
+      // changes.
+      await waitUntil(
+        () => player.state.network.wait.attempt >= 3,
+        timeout: const Duration(seconds: 30),
+        reason: () => describe(),
+      );
+      expect(server.gets('/a.flac'), hasLength(1), reason: describe());
+      expect(asked, [false, false], reason: describe());
+      expect(moved.gets('/home/a.flac'), isEmpty);
+      final stopped = player.state.playback.position;
+      positions.clear();
+      away = true;
+      await waitUntil(
+        () => player.state.playback.playlist.index == 1,
+        timeout: const Duration(seconds: 30),
+        reason: () => '${describe()}\n${moved.describe()}',
+      );
+      final first = ended.lastWhere((e) => e.media?.uri == 'track://1');
+      expect(first.reason, MpvEndFileReason.eof, reason: describe());
+      expect(first.readError, isFalse, reason: describe());
+      expect(asked, everyElement(isFalse), reason: describe());
+      expect(
+        positions.takeWhile((p) => p > Duration.zero),
+        everyElement(greaterThan(stopped - const Duration(seconds: 1))),
+        reason: 'from where it stopped, $stopped',
+      );
+      expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());
+    }, timeout: const Timeout(Duration(seconds: 90)));
+
     group('an HLS stream whose server goes away during a segment', () {
       // FFmpeg asks for the next segment while it reads one: whether that
       // request comes before the server goes is a matter of a millisecond, so
