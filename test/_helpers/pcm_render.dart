@@ -91,8 +91,12 @@ final class PcmRig {
     return play(src.path);
   }
 
-  /// Plays the file at [path] and returns what ao=pcm wrote.
-  Future<({int rate, List<Float64List> channels})> play(String path) async {
+  /// Plays the file at [path] and returns what ao=pcm wrote. [paused] runs
+  /// once the file is loaded, before it plays.
+  Future<({int rate, List<Float64List> channels})> play(
+    String path, {
+    Future<void> Function()? paused,
+  }) async {
     final out = '${dir.path}/out.wav';
     await player.setRawProperty('ao', 'pcm');
     await player.setRawProperty('ao-pcm-file', out);
@@ -101,7 +105,15 @@ final class PcmRig {
     final done = player.stream.completed
         .firstWhere((c) => c)
         .timeout(const Duration(seconds: 20));
-    await player.open(Media(path), play: true);
+    if (paused == null) {
+      await player.open(Media(path), play: true);
+    } else {
+      final loaded = player.stream.seekCompleted.first;
+      await player.open(Media(path), play: false);
+      await loaded.timeout(const Duration(seconds: 10));
+      await paused();
+      await player.play();
+    }
     await done;
     // The file is whole once the output closes.
     await player.stop();

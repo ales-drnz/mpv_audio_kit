@@ -68,7 +68,7 @@ void main() {
     });
 
     test('resampling 44.1 to 48 kHz keeps 18 kHz', () async {
-      final input = sine(44100, 44100, 18000, level: 0.5);
+      final input = sine(44100, 44100, 18000);
       final src = rig.write('in.wav', wav([input, input], rate: 44100));
       await player.setRawProperty('audio-samplerate', '48000');
       final out = await rig.play(src.path);
