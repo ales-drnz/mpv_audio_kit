@@ -9,6 +9,7 @@
 
 import 'dart:math';
 
+import 'package:mpv_audio_kit/src/internals/transport/recovery_effects.dart';
 import 'package:mpv_audio_kit/src/internals/transport/recovery_machine.dart';
 import 'package:mpv_audio_kit/src/types/state/network_wait.dart';
 import 'package:test/test.dart';

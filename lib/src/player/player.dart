@@ -42,6 +42,7 @@ import '../internals/transport/end_file_reducer.dart';
 import '../internals/transport/entry_table.dart';
 import '../internals/transport/file_boundary.dart';
 import '../internals/transport/kept_stop.dart';
+import '../internals/transport/recovery_effects.dart';
 import '../internals/transport/recovery_machine.dart';
 import '../internals/transport/transport_machine.dart';
 import '../media_session/media_session_controller.dart';
