@@ -260,6 +260,10 @@ final class _Episode {
   /// The entry opened again in this episode.
   bool reopened = false;
 
+  /// The server refused the URL the entry reads from: to read on would fail
+  /// again, the entry opens again from a fresh one.
+  bool renews = false;
+
   /// The playback stopped at the farthest point, so the budget runs: a new
   /// open that stops there again does not start it anew.
   bool stopped = false;
@@ -367,6 +371,13 @@ final class RecoveryMachine {
 
   /// How the entry of the episode waits, `null` without one.
   RecoveryMode? get mode => _e?.mode;
+
+  /// Whether entry [entryId] waits because its server refused the URL it
+  /// had: it needs a fresh one.
+  bool renews(int? entryId) {
+    final e = _e;
+    return e != null && e.entryId == entryId && e.renews;
+  }
 
   static Duration _delay(int attempt) =>
       backoff[attempt < backoff.length ? attempt : backoff.length - 1];
@@ -787,7 +798,8 @@ final class RecoveryMachine {
     final e = _e;
     if (e == null || e.entryId != entryId) {
       final next = _Episode(entryId, mode, cause, _now(), resumeAt)
-        ..retryAfter = retryAfter;
+        ..retryAfter = retryAfter
+        ..renews = cause == NetworkCause.blocked;
       final debt = _debt;
       _debt = null;
       // Stopped again no farther than before: the same budget goes on.
@@ -804,6 +816,10 @@ final class RecoveryMachine {
       return _begin(next, paused);
     }
     _asked(e, retryAfter);
+    // An open that fails leaves the entry without the fresh URL it needs; a
+    // source that was read has one.
+    if (mode != RecoveryMode.open) e.renews = false;
+    if (cause == NetworkCause.blocked) e.renews = true;
     // The cache ran dry while the read was tried again: the core holds the
     // entry now. Not the other way: the core reports the read error with
     // the hold, or after it, and a read again from the end of the cache
@@ -900,14 +916,14 @@ final class RecoveryMachine {
       e.resumeAt = Duration.zero;
     }
     final effects = _cancel(e);
-    if (e.mode == RecoveryMode.open || e.cause == NetworkCause.blocked) {
+    if (e.mode == RecoveryMode.open || e.renews) {
       e.reopened = e.reopened || e.mode != RecoveryMode.read;
       if (e.mode != RecoveryMode.read) e.playedTo = null;
     }
     switch (e.mode) {
       case RecoveryMode.read:
         effects.add(TryRead.effect);
-      case RecoveryMode.held when e.cause == NetworkCause.blocked:
+      case RecoveryMode.held when e.renews:
         // The server refuses to read on: the entry opens again from its
         // URL (a new redirect, the source resolver), at where it stopped.
         e.mode = RecoveryMode.open;

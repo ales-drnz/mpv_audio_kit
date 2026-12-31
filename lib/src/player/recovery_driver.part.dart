@@ -95,6 +95,10 @@ final class _RecoveryDriver {
   /// is still in the one that asked for it.
   int _epoch = 0;
 
+  /// Whether entry [entryId] opens again because its server refused the URL
+  /// it had.
+  bool renews(int? entryId) => _machine.renews(entryId);
+
   /// Whether an entry waits for the network.
   bool get active => _machine.entryId != null;
 

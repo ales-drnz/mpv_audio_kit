@@ -2101,6 +2101,63 @@ void main() {
     });
   });
 
+  group('the URL of an entry that opens again', () {
+    final asked = <(bool, String)>[];
+
+    setUp(() async {
+      asked.clear();
+      session.reads['stream-open-filename'] = (0, 'track://7');
+      await player.setSourceResolver((r) {
+        asked.add((r.isRetry, r.uri));
+        return 'http://host/${asked.length}.flac';
+      });
+    });
+
+    Future<void> hook(String name, int id) async {
+      session.emit(MpvEventHookFired(id, name));
+      await settle();
+    }
+
+    test('refused (403), it is asked for once, as a retry', () async {
+      await heldWith(cause: 'blocked');
+      timers.fire();
+      await settle();
+      session.startFile(7);
+      await hook('on_load', 1);
+      expect(asked, [(true, 'track://7')]);
+      expect(session.properties['stream-open-filename'], 'http://host/1.flac');
+      await hook('on_load_fail', 2);
+      expect(asked, hasLength(1));
+      expect(session.continued, [1, 2]);
+    });
+
+    test('after an error of the network it is asked for as before', () async {
+      session.reads['playlist'] = (0, _playlist([7, 8]));
+      await openFails(7, _causeNetwork);
+      timers.fire();
+      await settle();
+      session.startFile(7);
+      await hook('on_load', 1);
+      await hook('on_load_fail', 2);
+      expect(asked.map((a) => a.$1), [false, true]);
+    });
+
+    test('the prefetch, another entry and one the user starts again are no '
+        'retry', () async {
+      await heldWith(cause: 'blocked');
+      session.reads['prefetch-open-filename'] = (0, 'track://8');
+      session.reads['prefetch-playlist-entry-id'] = (0, 8);
+      await hook('on_prefetch', 1);
+      session.reads['stream-open-filename'] = (0, 'track://9');
+      session.startFile(9);
+      await hook('on_load', 2);
+      session.startFile(7);
+      await hook('on_load', 3);
+      expect(asked, hasLength(3));
+      expect(asked.map((a) => a.$1), everyElement(isFalse));
+    });
+  });
+
   group('a command while an attempt reads the playlist: the entry that '
       'waited does not open', () {
     for (final (name, call) in <(String, Future<void> Function(Player))>[

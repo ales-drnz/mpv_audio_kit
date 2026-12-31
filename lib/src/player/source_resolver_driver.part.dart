@@ -111,11 +111,15 @@ final class _SourceResolverDriver {
     Hook hook,
     bool Function() pending,
   ) async {
-    final isRetry = hook == Hook.loadFail;
-    // mpv runs `on_prefetch` for the prefetch of the next entry.
-    final early = hook == Hook.prefetch;
     // The entry mpv is loading, `null` outside a START_FILE.
     final loading = _player._entries.loading;
+    // The recovery opens the entry again because its server refused the URL
+    // it had: this ask is the one retry of the load, before a URL known to
+    // fail.
+    final renews = hook == Hook.load && _player._recovery.renews(loading);
+    final isRetry = renews || hook == Hook.loadFail;
+    // mpv runs `on_prefetch` for the prefetch of the next entry.
+    final early = hook == Hook.prefetch;
     try {
       // One resolver-driven retry per load attempt: see
       // [_retried] for the loop hazard this caps. The flag is
@@ -124,6 +128,7 @@ final class _SourceResolverDriver {
       // `on_load` for the same attempt, and re-arming there would
       // reopen the infinite loop the flag exists to prevent.
       if (isRetry && _retried) return;
+      if (renews) _retried = true;
       // The load epoch mpv asked in: an open, stop or clear while the
       // resolver runs supersedes the URL it gives for the prefetch.
       final asked = _player._transport.snapshotLoad();
@@ -145,7 +150,7 @@ final class _SourceResolverDriver {
       final target = await _targetUrl(
         resolver,
         SourceResolveRequest(media: media, uri: current, isRetry: isRetry),
-        takesKept: !isRetry && !early,
+        loads: hook == Hook.load,
         loading: loading,
       );
       if (target == null) return;
@@ -187,22 +192,23 @@ final class _SourceResolverDriver {
   }
 
   /// The URL to open for [request], `null` once the player was disposed.
-  /// The load of an entry the prefetch resolved ([takesKept], the entry
-  /// [loading]) opens the same URL without asking again: a resolver that
-  /// gives a new URL on every call (a salt, a signed URL) would make mpv
-  /// drop the prefetch. Another entry with the same URL asks for its own
+  /// When mpv [loads] the entry [loading], which the prefetch resolved, it
+  /// opens the same URL without asking again: a resolver that gives a new
+  /// URL on every call (a salt, a signed URL) would make mpv drop the
+  /// prefetch. Another entry with the same URL asks for its own
   /// [Media]. A retry asks as before, so an expired URL is still renewed.
   Future<String?> _targetUrl(
     SourceResolver resolver,
     SourceResolveRequest request, {
-    required bool takesKept,
+    required bool loads,
     required int? loading,
   }) async {
     final current = request.uri;
-    if (takesKept) {
+    if (loads) {
       final kept = _prefetched;
       _prefetched = null;
       if (kept != null &&
+          !request.isRetry &&
           kept.from == current &&
           !kept.load.superseded &&
           (kept.entry == null || kept.entry == loading)) {
@@ -296,7 +302,7 @@ final class _SourceResolverDriver {
           uri: entry.uri,
           isRetry: retry,
         ),
-        takesKept: false,
+        loads: false,
         loading: null,
       );
       // The deadline a load gives it.
