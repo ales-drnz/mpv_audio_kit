@@ -18,7 +18,7 @@ milestone completed false
 milestone start
 milestone loaded resolved 0/1 cover=image/png
 milestone restart playing=false
-af @aek_equalizer_0:lavfi-equalizer=frequency=%8%1000.000:gain=%5%3.000
+af format=format=floatp,@aek_equalizer_0:lavfi-equalizer=frequency=%8%1000.000:gain=%5%3.000
 playing false to false
 duration 5.0
 duration 1.0
