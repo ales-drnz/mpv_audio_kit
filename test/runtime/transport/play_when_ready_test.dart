@@ -135,6 +135,17 @@ void main() {
         timeout: const Timeout(Duration(minutes: 1)),
       );
 
+      test('the error of the last entry finds the intent off', () async {
+        final player = await buildPlayer();
+        addTearDown(player.dispose);
+        final told = player.stream.error
+            .where((e) => e is EndFileError)
+            .map((_) => player.state.playback.playWhenReady)
+            .first;
+        await player.open(const Media('x://'), play: true);
+        expect(await told.timeout(const Duration(seconds: 10)), isFalse);
+      });
+
       test('pause() / play() toggle playWhenReady', () async {
         final player = await buildPlayer();
         addTearDown(() async {

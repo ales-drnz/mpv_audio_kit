@@ -1183,6 +1183,17 @@ void main() {
       ]);
     });
 
+    test('a page or a certificate in the way keeps the pace', () {
+      // It goes with a login elsewhere, and its opens start nothing there.
+      final r = _Rig();
+      final waits = opens(
+        r,
+        () => r.run(r.m.openFailed(7, NetworkCause.blocked, inTheWay: true)),
+      );
+      expect(waits.take(6), [1, 2, 4, 5, 5, 5]);
+      expect(waits.skip(3), everyElement(5));
+    });
+
     test('a seek of the user starts the count anew', () {
       final r = _Rig()..m.hasResolver = true;
       r.run(r.m.held(7, at: _s * 10, cause: NetworkCause.blocked));

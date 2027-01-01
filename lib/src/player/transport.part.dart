@@ -49,8 +49,10 @@ final class _Transport {
     _carryOut(_machine.idleActive(idle));
   }
 
-  /// The last entry failed ([TransportMachine.loadFailed]).
-  void onLoadFailed() => _carryOut(_machine.loadFailed());
+  /// The last entry failed ([TransportMachine.loadFailed]). Ends once the
+  /// intent is settled, or null when nothing is left to read.
+  Future<void>? onLoadFailed() =>
+      _apply(_machine.loadFailed()) ? _readIdle() : null;
 
   // [_apply] for an event, which has no caller to wait for the read.
   void _carryOut(List<TransportEffect> effects) {

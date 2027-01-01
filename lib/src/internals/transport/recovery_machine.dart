@@ -133,6 +133,10 @@ final class _Episode {
   /// fresh one.
   bool renews = false;
 
+  /// What blocked the last open is between the player and the server
+  /// ([openFailed]).
+  bool inTheWay = false;
+
   /// Set once its source is at another address.
   _Move? move;
 
@@ -237,7 +241,7 @@ final class RecoveryMachine {
   static const refusals = 3;
 
   /// The delays after [refusals] attempts, for an entry its server refuses
-  /// or no longer has: each open can start new work on the server.
+  /// (401, 403) or no longer has: each open can start new work on the server.
   static const refusedBackoff = [
     Duration(seconds: 15),
     Duration(seconds: 30),
@@ -563,7 +567,9 @@ final class RecoveryMachine {
   /// Entry [entryId] failed to open for [cause], and the core kept the
   /// playlist where it is. With [canSkip] an entry that never played and
   /// that its server keeps refusing is left for the next one ([SkipEntry])
-  /// after [refusals] attempts.
+  /// after [refusals] attempts. With [inTheWay] a page or a certificate took
+  /// the place of the server's answer, and may go at any time: its attempts
+  /// keep their pace.
   List<RecoveryEffect> openFailed(
     int entryId,
     NetworkCause cause, {
@@ -571,8 +577,10 @@ final class RecoveryMachine {
     Duration retryAfter = Duration.zero,
     Duration resumeAt = Duration.zero,
     bool canSkip = false,
+    bool inTheWay = false,
   }) {
     final e = _e;
+    if (e?.entryId == entryId) e!.inTheWay = inTheWay;
     if (e != null && e.entryId == entryId && e.inFlight) {
       _tell(e, cause);
       if (canSkip &&
@@ -1229,7 +1237,9 @@ final class RecoveryMachine {
   List<RecoveryEffect> _scheduleNext(_Episode e) {
     final now = _now();
     final opens =
-        e.cause == NetworkCause.blocked && e.mode != RecoveryMode.read;
+        e.cause == NetworkCause.blocked &&
+        e.mode != RecoveryMode.read &&
+        !e.inTheWay;
     final rare = opens ? e.refused - refusals : -1;
     final delay = rare < 0
         ? _delay(e.refused)

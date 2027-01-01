@@ -376,12 +376,13 @@ final class _RecoveryDriver {
     int entryId, {
     required MpvEndFileReason reason,
     required int? openCause,
+    int? openError,
     int? skipped,
     Duration? position,
     Duration retryAfter = Duration.zero,
   }) {
     if (_opening == entryId && position != null) _takePlace(entryId, position);
-    final waits = _onEndFile(entryId, reason, openCause, retryAfter);
+    final waits = _onEndFile(entryId, reason, openCause, openError, retryAfter);
     if (waits || _opening == entryId) {
       _skippedBefore += skipped ?? 0;
     } else if (_current == entryId) {
@@ -394,6 +395,7 @@ final class _RecoveryDriver {
     int entryId,
     MpvEndFileReason reason,
     int? openCause,
+    int? openError,
     Duration retryAfter,
   ) {
     final waiting = _machine.entryId == entryId;
@@ -412,6 +414,7 @@ final class _RecoveryDriver {
             entryId,
             cause,
             canSkip: _canSkip(entryId),
+            inTheWay: !const [_http401, _http403].contains(openError),
             paused: _paused,
             retryAfter: retryAfter,
             resumeAt: from ?? Duration.zero,
@@ -453,6 +456,11 @@ final class _RecoveryDriver {
         ? NetworkCause.server
         : cause;
   }
+
+  // AVERROR_HTTP_UNAUTHORIZED and AVERROR_HTTP_FORBIDDEN of FFmpeg, the same
+  // on every platform: the tag 0xF8 and the three digits, negated.
+  static const _http401 = -0x313034F8;
+  static const _http403 = -0x333034F8;
 
   static NetworkCause? _networkCause(int? openCause) => switch (openCause) {
     1 => NetworkCause.network,
