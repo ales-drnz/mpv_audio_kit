@@ -49,7 +49,7 @@ If there is no next track, or the server refuses that one too, the player waits 
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/refused.svg" width="100%" alt="network waits on the entry. blocked and server, such as a 403, a 408 or a 5xx, get 3 attempts, 1, 3 and 7 s after the first open, and then the next entry plays. A 404, any other 4xx or a file that is not audio gives way to the next entry at once."></picture>
 
-The last row is about servers that convert a track while they send it. After a long pause many of them throw the converted track away, and then answer 404 to the rest of it. The player asks for the track again and goes on from the same second. If the new copy lacks one piece of an HLS or DASH stream too, the player leaves that piece out and plays the rest.
+The last row is about servers that convert a track while they send it. After a long pause many of them throw the converted track away, and then answer 404 to the rest of it. The player asks for the track again and goes on from the same second. If a single piece of an HLS or DASH stream is missing, the player leaves it out and plays the rest. With a source resolver it asks for a fresh URL first, which may have that piece.
 
 A 401 or 403 often means that the token in the URL has expired. You can give the player a fresh URL each time a track opens, with a source resolver. A track that stopped in the middle gets one too, so it does not start over.
 

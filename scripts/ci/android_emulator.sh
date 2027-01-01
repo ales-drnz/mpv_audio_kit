@@ -340,7 +340,7 @@ exit_of() { # log, exit
 # The size of the capture of logcat: a try during which it did not grow
 # had a device whose log stalled, and flutter test, which reads logcat to
 # find the app, could not attach whatever the code.
-capture_size() { stat -c %s "emu-logs/logcat-$api.txt" 2> /dev/null || echo 0; }
+capture_size() { cat "emu-logs/logcat-$api.txt" 2> /dev/null | wc -c | tr -d ' '; }
 # Boots the emulator again, for a log that stalled or the second pass.
 reboot_device() { # why
   echo "::warning::$1 on API $api: booting the emulator again"
