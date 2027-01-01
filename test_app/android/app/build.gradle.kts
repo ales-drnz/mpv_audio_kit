@@ -32,6 +32,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // The app with lists for a car (run_car of scripts/ci/android_emulator.sh).
+    // The other tests want it without: a library changes the life of the session.
+    if (project.hasProperty("car")) {
+        sourceSets.getByName("debug") {
+            manifest.srcFile("src/car/AndroidManifest.xml")
+            java.srcDir("src/car/kotlin")
+        }
+    }
 }
 
 flutter {
