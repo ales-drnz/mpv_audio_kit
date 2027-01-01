@@ -450,6 +450,11 @@ void main() {
           Media(shortPath),
         ], play: true);
         await completed;
+        // The index and the end come on two streams.
+        await waitUntil(
+          () => indexes.isNotEmpty && indexes.last == 1,
+          reason: () => describe(),
+        );
         expect(
           waits.where((w) => w.phase == NetworkWaitPhase.waiting).first.cause,
           cause,
@@ -463,7 +468,6 @@ void main() {
         );
         expect(waitingIndexes.where((i) => i != 0), isEmpty);
         expect(errors, isEmpty, reason: 'the first attempt did not fail');
-        expect(indexes.last, 1, reason: describe());
       }
 
       test(
