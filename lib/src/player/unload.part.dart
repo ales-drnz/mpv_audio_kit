@@ -53,14 +53,16 @@ final class _Unload {
     _waiting = null;
   }
 
-  // A newer load has the state from now on. Without one it is over when mpv
-  // plays no file and the state shows none: at once on an idle core, which
-  // sends no END_FILE.
+  // A newer load has the state from now on, and mpv unloads nothing while a
+  // hook holds it: a slow source resolver, or a handler that awaits the stop
+  // itself. Without them it is over when mpv plays no file and the state
+  // shows none: at once on an idle core, which sends no END_FILE.
   bool get _over {
     final state = _player._state;
     return _player._disposed ||
         _player._transport.loadsInFlight != 0 ||
         _player._entries.starts != _starts ||
+        _player._hooks.holdsCore ||
         (_player._entries.playingId == null &&
             state.playback.duration == Duration.zero &&
             state.file.path.isEmpty);

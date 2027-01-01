@@ -473,6 +473,39 @@ void main() {
       expect(told, ['endFile', 'stop']);
     });
 
+    for (final hook in [Hook.load, Hook.unload]) {
+      test('at once while $hook holds the core', () async {
+        await player.registerHook(hook);
+        plays();
+        session.emit(MpvEventHookFired(7, hook.mpvValue));
+        await stops();
+        expect(told, ['stop']);
+      });
+    }
+
+    test('when the unload comes to a hook', () async {
+      await player.registerHook(Hook.unload);
+      plays();
+      await stops();
+      expect(told, isEmpty);
+      session.emit(MpvEventHookFired(7, Hook.unload.mpvValue));
+      await pumpEventQueue();
+      expect(told, ['stop']);
+    });
+
+    test('after the unload, with the hook of a prefetch pending', () async {
+      await player.registerHook(Hook.prefetch);
+      plays();
+      session.emit(MpvEventHookFired(7, Hook.prefetch.mpvValue));
+      await stops();
+      expect(told, isEmpty);
+      session.endFile(1, reason: 2);
+      session.emit(MpvEventPropertyUnavailable('path'));
+      session.emit(MpvEventPropertyUnavailable('duration'));
+      await pumpEventQueue();
+      expect(told, ['endFile', 'stop']);
+    });
+
     test('when the player is disposed', () async {
       plays();
       await stops();

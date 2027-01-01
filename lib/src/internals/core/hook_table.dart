@@ -7,6 +7,8 @@ import 'dart:async';
 
 import 'package:meta/meta.dart';
 
+import '../../types/enums/hook.dart';
+
 /// The hooks of one player: the names registered with mpv, the ones the
 /// app registered, the deadline of each, and the events still waiting for
 /// their continue.
@@ -66,6 +68,11 @@ class HookTable {
 
   /// Whether the event [id] still waits for its continue.
   bool isPending(int id) => _pending.containsKey(id);
+
+  /// Whether mpv waits for the continue of an event before it goes on with
+  /// the current file. It plays on while `on_prefetch` is pending.
+  bool get holdsCore =>
+      _pending.values.any((event) => event.$2 != Hook.prefetch.mpvValue);
 
   /// Takes the event [id] out, with its deadline: mpv's id and the hook
   /// name, or `null` when it was continued already.
