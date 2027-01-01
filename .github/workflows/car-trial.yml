@@ -38,7 +38,7 @@ jobs:
       fail-fast: false
       matrix:
         api: [24, 34]
-        kit: [green, red, plain]
+        kit: [green, mute]
     defaults:
       run:
         shell: bash
@@ -72,15 +72,12 @@ jobs:
           run-id: ${{ env.LIBMPV_RUN }}
           token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           pubspecs: test_app/pubspec.yaml
-      - name: The kit before the fix, or with a republish alone
-        if: matrix.kit != 'green'
+      - name: The kit that does not tell the browsers
+        if: matrix.kit == 'mute'
         run: |
-          git checkout -q 8d8d0e2a -- android/src/main
-          [ ${{ matrix.kit }} = red ] || {
-            sed -i 's/MediaSessionManager.library.source = source/&\n        MediaSessionManager.republishForTrial()/' android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/MpvMediaLibrary.kt
-            sed -i 's/^    fun choose(item: MediaItem) = .*/&\n    fun republishForTrial() { player?.republish() }/' android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/media_session/MediaSessionManager.kt
-          }
-          git diff HEAD --stat
+          f=android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/media_session/MediaSessionManager.kt
+          sed -i '/shownLists.toList().forEach/d' $f
+          git diff --stat; ! git diff --quiet -- $f
       - name: Build the test app once, as devices.yml does
         working-directory: test_app
         run: flutter pub get && flutter build apk --debug
@@ -95,8 +92,6 @@ jobs:
             echo "for n in $runs; do"'  t0=$SECONDS; tag=-$n; run_car; echo "run_car took $((SECONDS - t0)) s"; done; tag='
             echo 'cat "$summary"; [ $fails = 0 ] && [ $infras = 0 ]'
           } > scripts/ci/car_trial.sh
-          # Before the fix every case is asked, not only up to the first red.
-          [ ${{ matrix.kit }} = green ] || sed -i 's/car_case stranger && car_case early-stranger || return 1/car_case stranger; car_case early-stranger; :/' scripts/ci/car_trial.sh
           bash -n scripts/ci/car_trial.sh
       - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -124,6 +119,8 @@ jobs:
         kit: [green, red]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 20
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -146,9 +143,7 @@ jobs:
       - name: The decision as it was
         if: matrix.kit == 'red'
         run: |
-          f=android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/media_session/MediaLibraryBridge.kt
-          sed -i 's/val player = if (trusted) {/val player = if (trusted || !lists) {/' $f
-          ! git diff --quiet
+          git checkout -q 0825e25a -- android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/media_session/MediaLibraryBridge.kt
       - run: cd test_app && flutter pub get && flutter build apk --debug
       - run: cd test_app/android && for i in 1 2 3; do ./gradlew :mpv_audio_kit:testDebugUnitTest --rerun || exit 1; done
       - if: always()
