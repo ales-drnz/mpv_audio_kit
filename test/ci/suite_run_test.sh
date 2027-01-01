@@ -17,6 +17,14 @@ port, *tests = sys.argv[1:]
 if tests == ['absent']:
     sys.exit(3)
 host = socket.create_connection(('127.0.0.1', int(port)))
+if tests[0] == 'again' and not os.path.exists('again'):
+    # Android makes an activity again when the resources change: the engine
+    # goes, and the next one of the same process connects.
+    open('again', 'w').close()
+    host.close()
+    host = socket.create_connection(('127.0.0.1', int(port)))
+    time.sleep(1)
+    os._exit(0)
 after = int(host.makefile().readline())
 def say(**event):
     host.sendall((json.dumps(event) + '\n').encode())
@@ -65,6 +73,8 @@ expect_eq "is red in the report too" 1 "$(report | grep -c 'started "crash", whi
 run one hang two
 expect_eq "one that hangs, and the next" "1 1 files, 2 tests: 2 passed, 0 skipped, 1 red, 2" "$(said)"
 expect_eq "was looked at, and both were stopped" "1 2" "$(grep -c '^looked at it' "$scratch/out") $(grep -c '^stopped it' "$scratch/out")"
+run again two
+expect_eq "one whose first engine goes" "0 1 files, 2 tests: 2 passed, 0 skipped, 0 red, 2" "$(said)"
 run absent
 expect_eq "an app that never connects" "1 0 files, 0 tests: 0 passed, 0 skipped, 0 red, 3" "$(said)"
 expect_eq "is no end" 1 "$(grep -c 'STOPPED SHORT' "$scratch/out")"

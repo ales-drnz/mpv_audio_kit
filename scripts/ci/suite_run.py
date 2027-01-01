@@ -21,6 +21,7 @@ test that hangs leaves to read, before that.
 import argparse
 import json
 import os
+import select
 import signal
 import socket
 import subprocess
@@ -100,6 +101,9 @@ class Run:
     def start(self, server):
         """Starts the app once: whether it connected, and whether all is over."""
         self.starts += 1
+        # An app that connected twice left the second one here, dead by now.
+        while select.select([server], [], [], 0)[0]:
+            server.accept()[0].close()
         process = subprocess.Popen(self.args.start, start_new_session=os.name != 'nt')
         try:
             app, _ = server.accept()
