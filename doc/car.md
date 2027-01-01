@@ -6,7 +6,7 @@ With the media session on, a car shows what your app plays, and its buttons work
 await player.setMediaSession(const MediaSession());
 ```
 
-The car then shows the title, the artist, the cover and the position. Play, pause, next, previous and the seek bar work as on the lock screen. The [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html) guide explains how to change the texts, the cover and the buttons.
+The car then shows the title, the artist, the cover and the position. Play, pause, next and previous work as on the lock screen. The [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html) guide explains how to change the texts, the cover and the buttons.
 
 CarPlay needs nothing else. Android Auto opens only the apps that say they are for a car, so there you also add [the manifest](#the-manifest) and a source of lists, however short.
 
