@@ -69,14 +69,27 @@ see() {
   screen="$("$CAR_DIR/screen" read "$png" 2> /dev/null || true)"
   echo "$pictures: $screen"
 }
+red() { echo "::error title=CarPlay::$*"; exit 1; }
+# A picture that did not come says nothing of the car, so it is taken again.
+# One of a wrong screen, or a black one, is judged as it is.
+look() {
+  local try
+  for try in 1 2 3 4 5; do
+    see
+    [[ -z "$screen" ]] || return 0
+  done
+  red 'no picture of the car came, in five tries'
+}
 shows() { # each text
-  see
+  look
   local text
   for text in "$@"; do [[ " | $screen | " == *" | $text | "* ]] || return 1; done
 }
 # The time left of the track: the other one can be read with a stray sign.
 at() { grep -oE -- '-[0-9]+:[0-9]{2}' <<< "$screen" | head -1 || true; }
-moved_from() { see && [[ -n "$(at)" && "$(at)" != "$1" ]]; }
+timed() { look && [[ -n "$(at)" ]]; }
+moved_from() { timed && [[ "$(at)" != "$1" ]]; }
+read_time() { within "$wait" timed || red "no time left on the car, which shows \"$screen\""; }
 icons() { [[ "$screen" == *Calendar* && "$screen" == *Messages* ]]; }
 
 # A point of the 800x480 of the car. Its window shows it at half the size, 27
@@ -95,7 +108,6 @@ touch_car() {
   read -r x y <<< "$window"
   "$CAR_DIR/screen" touch $((x + 27 + $1 / 2)) $((y + 60 + $2 / 2))
 }
-red() { echo "::error title=CarPlay::$*"; exit 1; }
 got() { (($(grep -c . "$CAR_DIR/commands.txt") > $1)); }
 press() { # the command the app must get, x, y
   local before try
@@ -160,20 +172,25 @@ for round in 1 2; do
 done
 [[ -n "$opened" ]] || { echo '::error::the simulator of CarPlay did not open'; exit 1; }
 
-expect 'the texts and the cover of the first track' green 'Morning mix' 'Artist 1' 'Car test'
-within "$wait" moved_from "$(at)" || red "the position stays at $(at)"
+# A slow machine has shown Now Playing with nothing in it for 33 s, while the
+# app played.
+wait=$((wait * 3)) expect 'the texts and the cover of the first track' green 'Morning mix' 'Artist 1' 'Car test'
+read_time
+from="$(at)"
+within "$wait" moved_from "$from" || red "the position stays at $from"
 echo 'ok: the position moves'
 
 press next 665 266
 expect 'next goes to the second track' red 'Road trip' 'Artist 2' 'Car test'
 
 press pause 449 266
-sleep 3 # the picture of the car follows
-see
+sleep 3
+look # the car follows the app late on a slow machine: this one is not judged
+read_time
 paused="$(at)"
 sleep 5
-see
-[[ -n "$paused" && "$(at)" == "$paused" ]] || red "paused at $paused, the car shows $(at)"
+read_time
+[[ "$(at)" == "$paused" ]] || red "paused at $paused, the car shows $(at)"
 echo 'ok: pause stops the position'
 
 press play 449 266
