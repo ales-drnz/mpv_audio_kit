@@ -19,7 +19,6 @@ cat > "$bin/osascript" <<'SH'
 if [[ $FAULT == slow && "$*" == *AXRaise* && ! -e $CAR_DIR/there ]]; then touch "$CAR_DIR/there"; exit 1; fi
 echo '100 200'
 SH
-printf '#!/usr/bin/env bash\n' > "$bin/screencapture"
 printf '#!/usr/bin/env bash\n' > "$bin/open"
 printf '#!/usr/bin/env bash\necho /Xcode\n' > "$bin/xcode-select"
 cat > "$bin/xcrun" <<'SH'
@@ -41,7 +40,7 @@ if [[ $1 == read ]]; then
   ((playing)) && [[ $FAULT != frozen ]] && echo $(($(get time 10) + 1)) > time
   text=('' 'green | 1:20 | Morning mix | Artist 1' 'red | 1:20 | Road trip | Artist 2')
   [[ $FAULT == stale ]] && track=1
-  echo "${text[track]} | Car test | 0:$(get time 10) | -9:40"
+  echo "${text[track]} | Car test | 0:$(get time 10) € | -9:$((60 - $(get time 10)))"
   exit
 fi
 echo x >> touches

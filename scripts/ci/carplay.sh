@@ -13,8 +13,8 @@
 # What is read is the picture of the car, by carplay_screen.swift, and the
 # commands the app says it got. A slow machine loses touches, so one that
 # nothing answers is made again, three times at most. Its screen can also stay
-# black, or take no touch at all: until Now Playing is open it is closed and
-# opened again, three times. When that is not enough nothing of ours was
+# black, or take no touch at all: until Now Playing is open the phone starts
+# again, twice at most. When that is not enough nothing of ours was
 # tried, and the last line says so for the release checks of libmpv-scripts.
 #
 # The pictures and the log of mpv are left in CAR_DIR/out. The two tracks are
@@ -41,8 +41,7 @@ r = [r for r in json.load(sys.stdin)["runtimes"] if r["isAvailable"] and r["vers
 print(max(r, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"])' |
   xargs xcrun simctl create car "iPhone 17")"
 swiftc -O "$here/carplay_screen.swift" -o "$CAR_DIR/screen"
-xcrun simctl bootstatus "$udid" -b > /dev/null
-xcrun simctl install "$udid" "$app"
+trap 'cp "$CAR_DIR"/{commands,mpv}.txt "$out/" 2> /dev/null || true' EXIT
 
 simulator() {
   osascript -e 'tell application "Simulator" to activate' \
@@ -73,8 +72,8 @@ shows() { # each text
   local text
   for text in "$@"; do [[ " | $screen | " == *" | $text | "* ]] || return 1; done
 }
-# The time the track is at, which has the time left after it.
-at() { grep -oE '[0-9]+:[0-9]{2} \| -[0-9]+:[0-9]{2}' <<< "$screen" | cut -d' ' -f1 || true; }
+# The time left of the track: the other one can be read with a stray sign.
+at() { grep -oE -- '-[0-9]+:[0-9]{2}' <<< "$screen" | head -1 || true; }
 moved_from() { see && [[ -n "$(at)" && "$(at)" != "$1" ]]; }
 icons() { [[ "$screen" == *Calendar* && "$screen" == *Messages* ]]; }
 
@@ -117,40 +116,35 @@ expect() { # what, then the texts
   echo "ok: $what"
 }
 
-open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
-shut() { echo '::error::the simulator of CarPlay did not open'; exit 1; }
-displays='menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
 home() { see && icons; }
-# The app plays, and another one is in front, as on the phone of a driver.
-started=''
-start_app() {
-  [[ -z "$started" ]] || return 0
-  started=1
-  xcrun simctl launch "$udid" com.alesdrnz.mpvAudioKitTestApp
-  sleep 10
-  xcrun simctl launch "$udid" com.apple.Preferences
-}
 now_playing() { see && [[ -n "$screen" && "$screen" != none ]] && ! icons; }
 open_now_playing() {
-  within 90 simulator "click menu item \"CarPlay\" of $displays" || return 1
+  local try car='menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
+  xcrun simctl bootstatus "$udid" -b > /dev/null
+  xcrun simctl install "$udid" "$app" || return 1
+  open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
+  within 90 simulator "click menu item \"CarPlay\" of menu 1 of $car" || return 1
   within $((wait * 2)) home || return 1
-  start_app
-  local try
+  # The app plays, and another one is in front, as on the phone of a driver.
+  xcrun simctl launch "$udid" com.alesdrnz.mpvAudioKitTestApp || return 1
+  sleep 10
+  xcrun simctl launch "$udid" com.apple.Preferences || return 1
   for try in 1 2 3; do
     touch_car 366 100 || return 1 # the icon of Now Playing
     within $((wait / 3)) now_playing && return
-    perl -e 'alarm 20; exec @ARGV' screencapture -x "$out/mac-$pictures.png" || true
+    echo "touch $try opened nothing"
   done
   return 1
 }
+opened=''
 for round in 1 2 3; do
   if open_now_playing; then opened=1; break; fi
-  echo "round $round: no Now Playing, the screen of the car again"
-  # Its first item closes it.
-  simulator "click menu item 1 of $displays" || true
+  echo "round $round: no Now Playing"
+  osascript -e 'tell application "Simulator" to quit' || true
+  xcrun simctl shutdown "$udid" || true
   sleep 5
 done
-[[ -n "${opened:-}" ]] || shut
+[[ -n "$opened" ]] || { echo '::error::the simulator of CarPlay did not open'; exit 1; }
 
 expect 'the texts and the cover of the first track' green 'Morning mix' 'Artist 1' 'Car test'
 within "$wait" moved_from "$(at)" || red "the position stays at $(at)"
