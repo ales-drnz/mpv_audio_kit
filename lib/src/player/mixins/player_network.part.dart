@@ -166,9 +166,10 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// An entry whose source ends while it plays, because its server no longer
   /// has it (a stream it converted and dropped, a file that moved), opens
   /// again where it stopped, from a fresh URL when there is a source
-  /// resolver ([Player.setSourceResolver]). A segment of an HLS or DASH
-  /// stream that the fresh source does not have either is left out
-  /// ([MpvFileEndedEvent.skippedSegments]). While it opens again the position
+  /// resolver ([Player.setSourceResolver]). A single segment of an HLS or DASH
+  /// stream that is missing is left out
+  /// ([MpvFileEndedEvent.skippedSegments]), with a resolver only when the
+  /// fresh source does not have it either. While it opens again the position
   /// stays where it goes on. When that does not help, after
   /// three attempts, or one for a plain file or without a resolver, this
   /// entry ends with an [EndFileError] and the next one plays; with none

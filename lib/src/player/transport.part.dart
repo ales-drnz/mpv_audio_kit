@@ -79,6 +79,7 @@ final class _Transport {
     } finally {
       final completed = !_player._disposed && _player._state.playback.completed;
       if (_apply(_machine.endLoad(completed: completed))) await _readIdle();
+      if (!_player._disposed) _player._recovery.onLoadEnd();
     }
   }
 

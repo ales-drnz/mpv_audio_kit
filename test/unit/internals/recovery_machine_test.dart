@@ -15,8 +15,8 @@ import 'package:test/test.dart';
 
 /// A machine with a clock the test moves, and the timer it asked for.
 final class _Rig {
-  _Rig() {
-    m = RecoveryMachine(now: () => clock);
+  _Rig({bool resolver = false}) {
+    m = RecoveryMachine(now: () => clock)..hasResolver = resolver;
   }
 
   late final RecoveryMachine m;
@@ -714,9 +714,14 @@ void main() {
     const at20 = Duration(seconds: 20);
     const blocked = NetworkCause.blocked;
 
-    // Held at 20 s, the entry opened again and stops there once more.
+    // Held at 20 s, the entry opened again and stops there once more. Without
+    // a resolver two segments in a row were refused before that.
     _Rig refusedAgain({Duration? plays, bool resolver = true}) {
-      final r = _Rig()..m.hasResolver = resolver;
+      final r = _Rig(resolver: resolver);
+      if (!resolver) {
+        expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
+        r.run(r.m.released(7));
+      }
       expect(r.run(r.m.gone(7, at: at20)), [const TryOpen(7, at: at20)]);
       r.run(r.m.opened(7));
       if (plays != null) r.run(r.m.progress(7, plays));
@@ -727,7 +732,7 @@ void main() {
     }
 
     test('opens again at once where it stopped, silently', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       expect(r.run(r.m.gone(7, at: at20)), [const TryOpen(7, at: at20)]);
       expect(r.m.wait.phase, NetworkWaitPhase.waiting);
       expect(r.m.wait.cause, blocked);
@@ -741,7 +746,7 @@ void main() {
     });
 
     test('nothing is tried while the cache plays, whatever is called', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       expect(r.run(r.m.readGone(7, resumeAt: _s * 30)), isEmpty);
       expect(r.m.wait.phase, NetworkWaitPhase.reading);
       expect(r.timer, isNull);
@@ -756,7 +761,7 @@ void main() {
 
     test('found by a read tried again while the cache plays, that attempt '
         'failed and the next is the open', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       r.run(r.m.readError(7, resumeAt: _s * 30));
       expect(r.fire(), [TryRead.effect]);
       expect(r.run(r.m.readGone(7, resumeAt: _s * 30)), [
@@ -771,10 +776,10 @@ void main() {
     test('found by a held entry that waited for the server, it opens again '
         'at once', () {
       for (final cause in [NetworkCause.network, NetworkCause.server]) {
-        final r = _Rig();
+        final r = _Rig(resolver: true);
         r.run(r.m.held(7, at: at20, cause: cause));
         for (var n = 0; n < 4; n++) {
-          expect(r.fire().last, TryHeld.effect);
+          expect(r.fire(), contains(TryHeld.effect));
         }
         r.run(r.m.released(7));
         expect(r.run(r.m.gone(7, at: at20)), [
@@ -787,14 +792,13 @@ void main() {
         r.run(r.m.released(7));
         expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
           const ReportFailure(blocked, 5),
-          if (!r.m.hasResolver) const SkipEntry(7),
         ]);
       }
     });
 
     test('the read error told with the hold, or after it, changes '
         'nothing', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       r.run(r.m.gone(7, at: at20));
       expect(r.run(r.m.readGone(7, resumeAt: at20)), isEmpty);
       expect(r.m.mode, RecoveryMode.open);
@@ -827,7 +831,7 @@ void main() {
 
     test('the same place is where the cache ends, however far behind it the '
         'output was', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       r.run(r.m.gone(7, at: _s * 17, cachedTo: _s * 18));
       r.run(r.m.opened(7));
       // At three times the speed the output has more to play out.
@@ -839,7 +843,7 @@ void main() {
     });
 
     test('a fresh source that stops well before the point failed', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       r.run(r.m.gone(7, at: at20));
       r.run(r.m.opened(7));
       r.m.startsOver(7);
@@ -878,6 +882,12 @@ void main() {
         r.run(r.m.released(7));
         for (var n = 0; n < 4; n++) {
           final hole = _s * (24 + 4 * n);
+          if (!resolver) {
+            expect(r.run(r.m.gone(7, at: hole, canSkip: true)), [
+              SkipSegment.effect,
+            ]);
+            r.run(r.m.released(7));
+          }
           expect(r.run(r.m.gone(7, at: hole, canSkip: true)), [
             TryOpen(7, at: hole),
           ]);
@@ -894,7 +904,7 @@ void main() {
 
     test('a fresh source that reads on past the point and stops there asks '
         'for another', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       r.run(r.m.gone(7, at: at20));
       r.run(r.m.opened(7));
       expect(r.run(r.m.gone(7, at: _s * 40)), [
@@ -944,7 +954,7 @@ void main() {
 
     test('told by the read of a source opened again, the cache plays and '
         'ends the wait', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       r.run(r.m.gone(7, at: at20));
       r.run(r.m.opened(7));
       expect(r.run(r.m.readGone(7, resumeAt: _s * 24)), isEmpty);
@@ -1001,7 +1011,7 @@ void main() {
     });
 
     test('paused, no step goes out until play()', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       expect(r.run(r.m.gone(7, at: at20, paused: true)), isEmpty);
       expect(r.timer, isNull);
       expect(r.run(r.m.play()), [const TryOpen(7, at: at20)]);
@@ -1040,6 +1050,188 @@ void main() {
       r.run(r.m.held(7, at: at20));
       expect(r.m.renews(7), isFalse);
       expect(r.fire(), [TryHeld.effect]);
+    });
+  });
+
+  group('a source that is gone, without a resolver', () {
+    const at20 = Duration(seconds: 20);
+    const blocked = NetworkCause.blocked;
+
+    test('a segment missing alone is left out, and nothing opens again', () {
+      final r = _Rig();
+      for (final hole in [at20, _s * 24, _s * 60]) {
+        expect(r.run(r.m.gone(7, at: hole, canSkip: true)), [
+          SkipSegment.effect,
+        ]);
+        expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+        expect(r.m.wait.cause, blocked);
+        r.run(r.m.released(7));
+        r.run(r.m.progress(7, hole + _s * 2));
+        expect(r.m.wait, NetworkWait.none);
+        expect(r.m.takeRetakes(), isFalse);
+      }
+      expect(r.all.whereType<TryOpen>(), isEmpty);
+      expect(r.all.whereType<ReportFailure>(), isEmpty);
+    });
+
+    test('while the cache plays it is left out at once, and the wait is '
+        'over when the core reads on', () {
+      final r = _Rig();
+      expect(r.run(r.m.readGone(7, resumeAt: _s * 30)), [SkipSegment.effect]);
+      expect(r.m.wait.phase, NetworkWaitPhase.reading);
+      expect(r.run(r.m.play()), isEmpty);
+      expect(r.run(r.m.retry()), isEmpty);
+      r.run(r.m.readResumed(7));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.timer, isNull);
+      // The next loss, further on, is another one.
+      r.run(r.m.progress(7, _s * 31));
+      expect(r.run(r.m.readGone(7, resumeAt: _s * 33)), [SkipSegment.effect]);
+    });
+
+    test('the next one refused too, the source opens again at the first, '
+        'which was not played', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const TryOpen(7, at: at20),
+      ]);
+      expect(r.m.wait.attempt, 1);
+      expect(r.m.takeRetakes(), isTrue);
+      expect(r.m.takeRetakes(), isFalse, reason: 'once');
+      expect(r.all.whereType<ReportFailure>(), isEmpty);
+      r.run(r.m.opened(7));
+      r.run(r.m.progress(7, _s * 21));
+      expect(r.m.wait, NetworkWait.none);
+    });
+
+    test('refused while the cache plays, it opens once that played out', () {
+      for (final told in [true, false]) {
+        final r = _Rig();
+        r.run(r.m.readGone(7, resumeAt: _s * 30));
+        if (told) {
+          r.run(r.m.readResumed(7));
+          r.run(r.m.progress(7, _s * 25));
+          expect(r.run(r.m.readGone(7, resumeAt: _s * 30)), isEmpty);
+        } else {
+          expect(r.run(r.m.skipRefused(canSkip: true)), isEmpty);
+        }
+        expect(r.m.wait.phase, NetworkWaitPhase.reading);
+        expect(r.timer, isNull);
+        expect(r.run(r.m.gone(7, at: _s * 30, cachedTo: _s * 30)), [
+          const TryOpen(7, at: Duration(seconds: 30)),
+        ]);
+        expect(r.m.takeRetakes(), isTrue);
+      }
+    });
+
+    test('held before the core had the question, its answer is awaited', () {
+      final r = _Rig();
+      r.run(r.m.readGone(7, resumeAt: at20));
+      expect(r.run(r.m.gone(7, at: at20)), isEmpty);
+      expect(r.m.wait.phase, NetworkWaitPhase.waiting);
+      r.run(r.m.released(7));
+      r.run(r.m.progress(7, _s * 22));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.all.whereType<TryOpen>(), isEmpty);
+    });
+
+    test('opened again, it leaves one out, and the one after it ends the '
+        'entry', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.released(7));
+      r.run(r.m.gone(7, at: at20));
+      r.run(r.m.opened(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [SkipSegment.effect]);
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const ReportFailure(blocked, 1),
+        const SkipEntry(7),
+      ]);
+    });
+
+    test('the attempts of an outage before it are no refusals', () {
+      final r = _Rig();
+      r.run(r.m.held(7, at: at20));
+      for (var n = 0; n < 4; n++) {
+        expect(r.fire().last, TryHeld.effect);
+      }
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const ReportFailure(blocked, 4),
+        SkipSegment.effect,
+      ]);
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        const TryOpen(7, at: at20),
+      ]);
+    });
+
+    test('a file, with no segments, opens again at once, held or once the '
+        'cache played out', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      expect(r.run(r.m.unskippable(canSkip: true)), [
+        const TryOpen(7, at: at20),
+      ]);
+      expect(r.m.takeRetakes(), isFalse);
+      r.run(r.m.opened(7));
+      r.run(r.m.gone(7, at: at20, canSkip: true));
+      expect(r.run(r.m.unskippable(canSkip: true)), [
+        const ReportFailure(blocked, 1),
+        const SkipEntry(7),
+      ]);
+
+      final reads = _Rig();
+      reads.run(reads.m.readGone(7, resumeAt: at20));
+      expect(reads.run(reads.m.unskippable(canSkip: true)), isEmpty);
+      expect(reads.timer, isNull);
+      expect(reads.run(reads.m.gone(7, at: at20)), [
+        const TryOpen(7, at: at20),
+      ]);
+    });
+
+    test('a pause between the two refusals leaves out no second one', () {
+      for (final first in [true, false]) {
+        final r = _Rig();
+        r.run(r.m.gone(7, at: at20));
+        if (first) r.run(r.m.pause());
+        r.run(r.m.released(7));
+        if (!first) r.run(r.m.pause());
+        expect(r.m.wait, NetworkWait.none);
+        expect(r.run(r.m.gone(7, at: at20, paused: true)), isEmpty);
+        expect(r.run(r.m.play()), [const TryOpen(7, at: at20)]);
+      }
+    });
+
+    test('paused, it is left out at play()', () {
+      final r = _Rig();
+      expect(r.run(r.m.gone(7, at: at20, paused: true)), isEmpty);
+      expect(r.timer, isNull);
+      expect(r.run(r.m.play()), [SkipSegment.effect]);
+      expect(r.run(r.m.play()), isEmpty);
+    });
+
+    test('with a budget of zero it still gets its segment and its fresh '
+        'source', () {
+      final r = _Rig()..m.giveUpAfter = Duration.zero;
+      expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20)), [const TryOpen(7, at: at20)]);
+      r.run(r.m.opened(7));
+      expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
+      r.run(r.m.released(7));
+      expect(r.run(r.m.gone(7, at: at20)).last, GiveUp.effect);
+    });
+
+    test('a seek of the user asks for it again', () {
+      final r = _Rig();
+      r.run(r.m.readGone(7, resumeAt: _s * 30));
+      r.run(r.m.readResumed(7));
+      r.run(r.m.seek(_s * 28));
+      expect(r.run(r.m.readGone(7, resumeAt: _s * 30)), [SkipSegment.effect]);
     });
   });
 
@@ -1089,7 +1281,7 @@ void main() {
 
     test('a source gone in the cache, then a hold of the network: the '
         'attempts go on', () {
-      final r = _Rig();
+      final r = _Rig(resolver: true);
       r.run(r.m.readGone(7, resumeAt: at20));
       expect(r.timer, isNull);
       r.run(r.m.held(7, at: at20));
@@ -1113,7 +1305,7 @@ void main() {
     test('a refused or gone source still gets a fresh one, with time to '
         'start, and no more', () {
       for (final gone in [true, false]) {
-        final r = _Rig()..m.giveUpAfter = Duration.zero;
+        final r = _Rig(resolver: true)..m.giveUpAfter = Duration.zero;
         List<RecoveryEffect> refused() => r.run(
           gone
               ? r.m.gone(7, at: at20)
