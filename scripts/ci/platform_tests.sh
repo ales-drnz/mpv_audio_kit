@@ -11,23 +11,17 @@
 # runs the whole suite.
 # Test (macOS) in ci.yml runs only these.
 #
-# --shard I/N prints every N-th file from the I-th (0 to N-1) of the sorted
-# list: the shards share no file and together give the whole list. Test
-# (macOS) runs two, as two jobs: its runner has 3 cores, where package:test
-# runs one file at a time.
+# --alone prints the ones of them that hold a test tagged alone
+# (dart_test.yaml), for the step that runs those by themselves: with -t alone
+# package:test would load every file to look for the tag.
 #
-#   scripts/ci/platform_tests.sh [--shard I/N] [repository root]
+#   scripts/ci/platform_tests.sh [--alone] [repository root]
 set -euo pipefail
 
-shard=0 shards=1
-if [[ "${1:-}" == --shard ]]; then
-  if ! [[ "${2:-}" =~ ^([0-9]+)/([1-9][0-9]*)$ ]] ||
-    ((BASH_REMATCH[1] >= BASH_REMATCH[2])); then
-    echo "platform_tests.sh: --shard wants I/N with I below N, not '${2:-}'" >&2
-    exit 2
-  fi
-  shard="${BASH_REMATCH[1]}" shards="${BASH_REMATCH[2]}"
-  shift 2
+only=''
+if [[ "${1:-}" == --alone ]]; then
+  only="'alone'"
+  shift
 fi
 
 cd "${1:-$(dirname "$0")/../..}"
@@ -48,4 +42,6 @@ find test -name '*_test.dart' | LC_ALL=C sort | while read -r f; do
       if grep -qE "$marks" "$f"; then echo "$f"; fi
       ;;
   esac
-done | awk -v i="$shard" -v n="$shards" '(NR - 1) % n == i'
+done | while read -r f; do
+  if [[ -z "$only" ]] || grep -qF "$only" "$f"; then echo "$f"; fi
+done
