@@ -21,7 +21,7 @@ A
 menu 'return name of every menu item of menu 1 of menu bar item "I/O" of menu bar 1'
 menu 'click menu item "CarPlay" of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
 sleep 12
-xcrun simctl install "$udid" test_app/build/ios/iphonesimulator/Runner.app
+xcrun simctl install "$udid" "$APP"
 xcrun simctl launch "$udid" "$bundle"
 # macOS has no timeout(1).
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
@@ -44,7 +44,8 @@ touch_car() {
   end tell')
   local args=() px py
   while (($#)); do
-    px=$(perl -e "print $x + $1 * $w / 800"); py=$(perl -e "print $y + $h - (480 - $2) * $w / 800"); args+=("$px" "$py"); shift 2
+# The screen in its frame: 400x240 at 27, 60 of a window of 454x318.
+    px=$(perl -e "print $x + 27 + $1 / 2"); py=$(perl -e "print $y + 60 + $2 / 2"); args+=("$px" "$py"); shift 2
   done
   echo "window $x $y $w $h, touch ${args[*]}"
   "$CAR_DIR/touch" "${args[@]}"
@@ -54,10 +55,10 @@ xcrun simctl io "$udid" enumerate | grep -A8 "Screen ID" | grep -E "ID|Name|Type
 shot 1-start 15
 xcrun simctl launch "$udid" com.apple.Preferences > /dev/null
 shot 2-background 5
-# The button at the bottom left goes from the dashboard to the icons and back.
-touch_car 40 440; shot 3-home-button
-touch_car 40 440; shot 4-home-button-again
-touch_car 650 240 200 240; shot 5-next-page
-touch_car 650 240 200 240; shot 6-page-after
+touch_car 366 100; shot 3-now-playing 5
+
+touch_car 53 427; shot 4-home
+touch_car 53 427; shot 5-dashboard
+touch_car 53 427; touch_car 366 100; shot 6-now-playing-again 4
 osascript -e 'tell application "System Events" to tell process "Simulator" to return entire contents of (first window whose name contains "CarPlay")' 2>&1 | head -c 4000
 cp "$CAR_DIR/log.txt" "$out/log.txt"
