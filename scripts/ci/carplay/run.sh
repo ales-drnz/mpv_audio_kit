@@ -35,6 +35,7 @@ shot() {
 # A point of the 800x480 of the car, in the window under its title bar.
 touch_car() {
   local x y w h
+  osascript -e 'tell application "Simulator" to activate'
   read -r x y w h < <(osascript -e 'tell application "System Events" to tell process "Simulator"
     set w to first window whose name contains "CarPlay"
     perform action "AXRaise" of w
@@ -55,10 +56,29 @@ xcrun simctl io "$udid" enumerate | grep -A8 "Screen ID" | grep -E "ID|Name|Type
 shot 1-start 15
 xcrun simctl launch "$udid" com.apple.Preferences > /dev/null
 shot 2-background 5
-touch_car 366 100; shot 3-now-playing 6
-touch_car 665 266; shot 4-next 8
-touch_car 449 266; shot 5-pause 6
-touch_car 449 266; shot 6-play 6
-touch_car 231 266; shot 7-previous 8
+# A slow runner loses touches: each waits for what the app says, and the first
+# is repeated. On the icons the button of the next track is an empty place.
+said() { wc -l < "$CAR_DIR/log.txt"; }
+answered() { # before, seconds
+  for ((s = 0; s < $2; s++)); do (($(said) > $1)) && return 0; sleep 1; done
+  return 1
+}
+press() { # name, x, y
+  local before; before=$(said)
+  touch_car "$2" "$3"
+  answered "$before" 30 && echo "$1: $(tail -n +$((before + 1)) "$CAR_DIR/log.txt" | tr '\n' ';')" || echo "$1: NO ANSWER"
+  shot "$1" 6
+}
+for try in $(seq 12); do
+  before=$(said)
+  touch_car 366 100; sleep 8
+  ((try == 1)) && shot 3-now-playing 2
+  touch_car 665 266
+  answered "$before" 10 && { echo "next: answered at try $try"; break; }
+done
+shot 4-next 8
+press 5-pause 449 266
+press 6-play 449 266
+press 7-previous 231 266
 echo "--- all the app said"; cat "$CAR_DIR/log.txt"
 cp "$CAR_DIR/log.txt" "$out/log.txt"

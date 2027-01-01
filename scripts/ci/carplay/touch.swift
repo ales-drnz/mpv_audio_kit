@@ -13,7 +13,7 @@ if a.count == 4 {
   for i in 1...12 { let f = Double(i) / 12; post(.leftMouseDragged, a[0] + (a[2] - a[0]) * f, a[1] + (a[3] - a[1]) * f) }
   post(.leftMouseUp, a[2], a[3])
 } else {
-  usleep(60_000)
+  usleep(150_000)
   post(.leftMouseUp, a[0], a[1])
 }
 print("pointer at \(CGEvent(source: nil)?.location ?? .zero)")
