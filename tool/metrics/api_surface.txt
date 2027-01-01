@@ -95,8 +95,8 @@ AcrusherEffect.final double lforange
 AcrusherEffect.final double lforate
 AcrusherEffect.final double mix
 AcrusherEffect.final double samples
-AcrusherEffect.new const ({this.enabled = true, this.aa = .5, this.bits = 8.0, this.dc = 1.0, this.levelIn = 1.0, this.levelOut = 1.0, this.lfo = false, this.lforange = 20.0, this.lforate = .3, this.mix = .5, this.mode = AcrusherMode.lin, this.samples = 1.0})
-AcrusherEffect.static const double aaDefault = .5
+AcrusherEffect.new const ({this.enabled = true, this.aa = 0.5, this.bits = 8.0, this.dc = 1.0, this.levelIn = 1.0, this.levelOut = 1.0, this.lfo = false, this.lforange = 20.0, this.lforate = 0.3, this.mix = 0.5, this.mode = AcrusherMode.lin, this.samples = 1.0})
+AcrusherEffect.static const double aaDefault = 0.5
 AcrusherEffect.static const double aaMax = 1.0
 AcrusherEffect.static const double aaMin = 0.0
 AcrusherEffect.static const double bitsDefault = 8.0
@@ -104,7 +104,7 @@ AcrusherEffect.static const double bitsMax = 64.0
 AcrusherEffect.static const double bitsMin = 1.0
 AcrusherEffect.static const double dcDefault = 1.0
 AcrusherEffect.static const double dcMax = 4.0
-AcrusherEffect.static const double dcMin = .25
+AcrusherEffect.static const double dcMin = 0.25
 AcrusherEffect.static const double levelInDefault = 1.0
 AcrusherEffect.static const double levelInMax = 64.0
 AcrusherEffect.static const double levelInMin = 0.015625
@@ -114,10 +114,10 @@ AcrusherEffect.static const double levelOutMin = 0.015625
 AcrusherEffect.static const double lforangeDefault = 20.0
 AcrusherEffect.static const double lforangeMax = 250.0
 AcrusherEffect.static const double lforangeMin = 1.0
-AcrusherEffect.static const double lforateDefault = .3
+AcrusherEffect.static const double lforateDefault = 0.3
 AcrusherEffect.static const double lforateMax = 200.0
-AcrusherEffect.static const double lforateMin = .01
-AcrusherEffect.static const double mixDefault = .5
+AcrusherEffect.static const double lforateMin = 0.01
+AcrusherEffect.static const double mixDefault = 0.5
 AcrusherEffect.static const double mixMax = 1.0
 AcrusherEffect.static const double mixMin = 0.0
 AcrusherEffect.static const double samplesDefault = 1.0
@@ -327,7 +327,7 @@ AdynamicequalizerEffect.final double release
 AdynamicequalizerEffect.final double tfrequency
 AdynamicequalizerEffect.final double threshold
 AdynamicequalizerEffect.final double tqfactor
-AdynamicequalizerEffect.new const ({this.enabled = true, this.attack = 20.0, this.auto = AdynamicequalizerAuto.off, this.dfrequency = 1000.0, this.dftype = AdynamicequalizerDftype.bandpass, this.dqfactor = 1.0, this.makeup = 0.0, this.mode = AdynamicequalizerMode.listen, this.precision = AdynamicequalizerPrecision.auto, this.range = 50.0, this.ratio = 1.0, this.release = 200.0, this.tfrequency = 1000.0, this.tftype = AdynamicequalizerTftype.bell, this.threshold = 0.0, this.tqfactor = 1.0})
+AdynamicequalizerEffect.new const ({this.enabled = true, this.attack = 20.0, this.auto = AdynamicequalizerAuto.off, this.dfrequency = 1000.0, this.dftype = AdynamicequalizerDftype.bandpass, this.dqfactor = 1.0, this.makeup = 0.0, this.mode = AdynamicequalizerMode.cutbelow, this.precision = AdynamicequalizerPrecision.auto, this.range = 50.0, this.ratio = 1.0, this.release = 200.0, this.tfrequency = 1000.0, this.tftype = AdynamicequalizerTftype.bell, this.threshold = 0.0, this.tqfactor = 1.0})
 AdynamicequalizerEffect.static const double attackDefault = 20.0
 AdynamicequalizerEffect.static const double attackMax = 2000.0
 AdynamicequalizerEffect.static const double attackMin = 0.01
@@ -618,7 +618,7 @@ AfftdnEffect.static const double noiseFloorMax = -20.0
 AfftdnEffect.static const double noiseFloorMin = -80.0
 AfftdnEffect.static const double noiseReductionDefault = 12.0
 AfftdnEffect.static const double noiseReductionMax = 97.0
-AfftdnEffect.static const double noiseReductionMin = .01
+AfftdnEffect.static const double noiseReductionMin = 0.01
 AfftdnEffect.static const double residualFloorDefault = -38.0
 AfftdnEffect.static const double residualFloorMax = -20.0
 AfftdnEffect.static const double residualFloorMin = -80.0
@@ -955,10 +955,10 @@ AlimiterEffect.static const double attackMax = 80.0
 AlimiterEffect.static const double attackMin = 0.1
 AlimiterEffect.static const double levelInDefault = 1.0
 AlimiterEffect.static const double levelInMax = 64.0
-AlimiterEffect.static const double levelInMin = .015625
+AlimiterEffect.static const double levelInMin = 0.015625
 AlimiterEffect.static const double levelOutDefault = 1.0
 AlimiterEffect.static const double levelOutMax = 64.0
-AlimiterEffect.static const double levelOutMin = .015625
+AlimiterEffect.static const double levelOutMin = 0.015625
 AlimiterEffect.static const double limitDefault = 1.0
 AlimiterEffect.static const double limitMax = 1.0
 AlimiterEffect.static const double limitMin = 0.0625
@@ -1141,22 +1141,22 @@ AphaserEffect.final double delay
 AphaserEffect.final double inGain
 AphaserEffect.final double outGain
 AphaserEffect.final double speed
-AphaserEffect.new const ({this.enabled = true, this.decay = .4, this.delay = 3.0, this.inGain = .4, this.outGain = .74, this.speed = .5, this.type = AphaserType.triangular})
-AphaserEffect.static const double decayDefault = .4
-AphaserEffect.static const double decayMax = .99
+AphaserEffect.new const ({this.enabled = true, this.decay = 0.4, this.delay = 3.0, this.inGain = 0.4, this.outGain = 0.74, this.speed = 0.5, this.type = AphaserType.triangular})
+AphaserEffect.static const double decayDefault = 0.4
+AphaserEffect.static const double decayMax = 0.99
 AphaserEffect.static const double decayMin = 0.0
 AphaserEffect.static const double delayDefault = 3.0
 AphaserEffect.static const double delayMax = 5.0
 AphaserEffect.static const double delayMin = 0.1
-AphaserEffect.static const double inGainDefault = .4
+AphaserEffect.static const double inGainDefault = 0.4
 AphaserEffect.static const double inGainMax = 1.0
 AphaserEffect.static const double inGainMin = 0.0
-AphaserEffect.static const double outGainDefault = .74
-AphaserEffect.static const double outGainMax = 1e9
+AphaserEffect.static const double outGainDefault = 0.74
+AphaserEffect.static const double outGainMax = 1000000000.0
 AphaserEffect.static const double outGainMin = 0.0
-AphaserEffect.static const double speedDefault = .5
+AphaserEffect.static const double speedDefault = 0.5
 AphaserEffect.static const double speedMax = 2.0
-AphaserEffect.static const double speedMin = .1
+AphaserEffect.static const double speedMin = 0.1
 AphaserEffect: final class AphaserEffect extends AudioEffect
 AphaserType.String get mpvValue
 AphaserType.s
@@ -1208,13 +1208,13 @@ ApsyclipEffect.static const double adaptiveMax = 1.0
 ApsyclipEffect.static const double adaptiveMin = 0.0
 ApsyclipEffect.static const double clipDefault = 1.0
 ApsyclipEffect.static const double clipMax = 1.0
-ApsyclipEffect.static const double clipMin = .015625
+ApsyclipEffect.static const double clipMin = 0.015625
 ApsyclipEffect.static const double levelInDefault = 1.0
 ApsyclipEffect.static const double levelInMax = 64.0
-ApsyclipEffect.static const double levelInMin = .015625
+ApsyclipEffect.static const double levelInMin = 0.015625
 ApsyclipEffect.static const double levelOutDefault = 1.0
 ApsyclipEffect.static const double levelOutMax = 64.0
-ApsyclipEffect.static const double levelOutMin = .015625
+ApsyclipEffect.static const double levelOutMin = 0.015625
 ApsyclipEffect.static const int iterationsDefault = 10
 ApsyclipEffect.static const int iterationsMax = 20
 ApsyclipEffect.static const int iterationsMin = 1
@@ -1238,7 +1238,7 @@ ApulsatorEffect.final double offsetL
 ApulsatorEffect.final double offsetR
 ApulsatorEffect.final double width
 ApulsatorEffect.final int ms
-ApulsatorEffect.new const ({this.enabled = true, this.amount = 1.0, this.bpm = 120.0, this.hz = 2.0, this.levelIn = 1.0, this.levelOut = 1.0, this.mode = ApulsatorMode.sine, this.ms = 500, this.offsetL = 0.0, this.offsetR = .5, this.timing = ApulsatorTiming.hz, this.width = 1.0})
+ApulsatorEffect.new const ({this.enabled = true, this.amount = 1.0, this.bpm = 120.0, this.hz = 2.0, this.levelIn = 1.0, this.levelOut = 1.0, this.mode = ApulsatorMode.sine, this.ms = 500, this.offsetL = 0.0, this.offsetR = 0.5, this.timing = ApulsatorTiming.hz, this.width = 1.0})
 ApulsatorEffect.static const double amountDefault = 1.0
 ApulsatorEffect.static const double amountMax = 1.0
 ApulsatorEffect.static const double amountMin = 0.0
@@ -1257,7 +1257,7 @@ ApulsatorEffect.static const double levelOutMin = 0.015625
 ApulsatorEffect.static const double offsetLDefault = 0.0
 ApulsatorEffect.static const double offsetLMax = 1.0
 ApulsatorEffect.static const double offsetLMin = 0.0
-ApulsatorEffect.static const double offsetRDefault = .5
+ApulsatorEffect.static const double offsetRDefault = 0.5
 ApulsatorEffect.static const double offsetRMax = 1.0
 ApulsatorEffect.static const double offsetRMin = 0.0
 ApulsatorEffect.static const double widthDefault = 1.0
@@ -1337,7 +1337,7 @@ AsoftclipEffect.final double output
 AsoftclipEffect.final double param
 AsoftclipEffect.final double threshold
 AsoftclipEffect.final int oversample
-AsoftclipEffect.new const ({this.enabled = true, this.output = 1.0, this.oversample = 1, this.param = 1.0, this.threshold = 1.0, this.type = AsoftclipTypes.hard})
+AsoftclipEffect.new const ({this.enabled = true, this.output = 1.0, this.oversample = 1, this.param = 1.0, this.threshold = 1.0, this.type = AsoftclipTypes.tanh})
 AsoftclipEffect.static const double outputDefault = 1.0
 AsoftclipEffect.static const double outputMax = 16.0
 AsoftclipEffect.static const double outputMin = 0.000001
@@ -2022,11 +2022,11 @@ ChorusEffect.final String speeds
 ChorusEffect.final bool enabled
 ChorusEffect.final double inGain
 ChorusEffect.final double outGain
-ChorusEffect.new const ({this.enabled = true, required this.decays, required this.delays, required this.depths, this.inGain = .4, this.outGain = .4, required this.speeds})
-ChorusEffect.static const double inGainDefault = .4
+ChorusEffect.new const ({this.enabled = true, required this.decays, required this.delays, required this.depths, this.inGain = 0.4, this.outGain = 0.4, required this.speeds})
+ChorusEffect.static const double inGainDefault = 0.4
 ChorusEffect.static const double inGainMax = 1.0
 ChorusEffect.static const double inGainMin = 0.0
-ChorusEffect.static const double outGainDefault = .4
+ChorusEffect.static const double outGainDefault = 0.4
 ChorusEffect.static const double outGainMax = 1.0
 ChorusEffect.static const double outGainMin = 0.0
 ChorusEffect: final class ChorusEffect extends AudioEffect
@@ -2179,20 +2179,20 @@ CrossfeedEffect.final double range
 CrossfeedEffect.final double slope
 CrossfeedEffect.final double strength
 CrossfeedEffect.final int blockSize
-CrossfeedEffect.new const ({this.enabled = true, this.blockSize = 0, this.levelIn = .9, this.levelOut = 1.0, this.range = .5, this.slope = .5, this.strength = .2})
-CrossfeedEffect.static const double levelInDefault = .9
+CrossfeedEffect.new const ({this.enabled = true, this.blockSize = 0, this.levelIn = 0.9, this.levelOut = 1.0, this.range = 0.5, this.slope = 0.5, this.strength = 0.2})
+CrossfeedEffect.static const double levelInDefault = 0.9
 CrossfeedEffect.static const double levelInMax = 1.0
 CrossfeedEffect.static const double levelInMin = 0.0
 CrossfeedEffect.static const double levelOutDefault = 1.0
 CrossfeedEffect.static const double levelOutMax = 1.0
 CrossfeedEffect.static const double levelOutMin = 0.0
-CrossfeedEffect.static const double rangeDefault = .5
+CrossfeedEffect.static const double rangeDefault = 0.5
 CrossfeedEffect.static const double rangeMax = 1.0
 CrossfeedEffect.static const double rangeMin = 0.0
-CrossfeedEffect.static const double slopeDefault = .5
+CrossfeedEffect.static const double slopeDefault = 0.5
 CrossfeedEffect.static const double slopeMax = 1.0
-CrossfeedEffect.static const double slopeMin = .01
-CrossfeedEffect.static const double strengthDefault = .2
+CrossfeedEffect.static const double slopeMin = 0.01
+CrossfeedEffect.static const double strengthDefault = 0.2
 CrossfeedEffect.static const double strengthMax = 1.0
 CrossfeedEffect.static const double strengthMin = 0.0
 CrossfeedEffect.static const int blockSizeDefault = 0
@@ -2323,7 +2323,7 @@ DrmeterEffect.final double length
 DrmeterEffect.new const ({this.enabled = true, this.length = 3.0})
 DrmeterEffect.static const double lengthDefault = 3.0
 DrmeterEffect.static const double lengthMax = 10.0
-DrmeterEffect.static const double lengthMin = .01
+DrmeterEffect.static const double lengthMin = 0.01
 DrmeterEffect: final class DrmeterEffect extends AudioEffect
 DynaudnormEffect.@override AudioFilter get filter
 DynaudnormEffect.@override String get filterName
@@ -2346,14 +2346,14 @@ DynaudnormEffect.final double targetrms
 DynaudnormEffect.final double threshold
 DynaudnormEffect.final int framelen
 DynaudnormEffect.final int gausssize
-DynaudnormEffect.new const ({this.enabled = true, this.altboundary = false, this.channels = 'all', this.compress = 0.0, this.correctdc = false, this.coupling = true, this.curve = '', this.framelen = 500, this.gausssize = 31, this.maxgain = 10.0, this.overlap = .0, this.peak = 0.95, this.targetrms = 0.0, this.threshold = 0.0})
+DynaudnormEffect.new const ({this.enabled = true, this.altboundary = false, this.channels = 'all', this.compress = 0.0, this.correctdc = false, this.coupling = true, this.curve = '', this.framelen = 500, this.gausssize = 31, this.maxgain = 10.0, this.overlap = 0.0, this.peak = 0.95, this.targetrms = 0.0, this.threshold = 0.0})
 DynaudnormEffect.static const double compressDefault = 0.0
 DynaudnormEffect.static const double compressMax = 30.0
 DynaudnormEffect.static const double compressMin = 0.0
 DynaudnormEffect.static const double maxgainDefault = 10.0
 DynaudnormEffect.static const double maxgainMax = 100.0
 DynaudnormEffect.static const double maxgainMin = 1.0
-DynaudnormEffect.static const double overlapDefault = .0
+DynaudnormEffect.static const double overlapDefault = 0.0
 DynaudnormEffect.static const double overlapMax = 0.99
 DynaudnormEffect.static const double overlapMin = 0.0
 DynaudnormEffect.static const double peakDefault = 0.95
@@ -2597,10 +2597,10 @@ FirequalizerEffect.final double accuracy
 FirequalizerEffect.final double delay
 FirequalizerEffect.new const ({this.enabled = true, this.accuracy = 5.0, this.delay = 0.01, this.dumpfile = '', this.dumpscale = FirequalizerScale.linlog, this.fft2 = false, this.fixed = false, this.gain = 'gain_interpolate(f)', this.gainEntry = '', this.minPhase = false, this.multi = false, this.scale = FirequalizerScale.linlog, this.wfunc = FirequalizerWfunc.hann, this.zeroPhase = false})
 FirequalizerEffect.static const double accuracyDefault = 5.0
-FirequalizerEffect.static const double accuracyMax = 1e10
+FirequalizerEffect.static const double accuracyMax = 10000000000.0
 FirequalizerEffect.static const double accuracyMin = 3.0
 FirequalizerEffect.static const double delayDefault = 0.01
-FirequalizerEffect.static const double delayMax = 1e10
+FirequalizerEffect.static const double delayMax = 10000000000.0
 FirequalizerEffect.static const double delayMin = 0.0
 FirequalizerEffect: final class FirequalizerEffect extends AudioEffect
 FirequalizerEntriesX.FirequalizerEffect withGainEntries(List<FirequalizerEntry> entries)
@@ -2791,7 +2791,7 @@ HdcdEffect.final bool enabled
 HdcdEffect.final bool forcePe
 HdcdEffect.final bool processStereo
 HdcdEffect.final int cdtMs
-HdcdEffect.new const ({this.enabled = true, this.analyzeMode = HdcdAnalyzeMode.off, this.bitsPerSample = HdcdBitsPerSample.n16, this.cdtMs = 2000, this.disableAutoconvert = true, this.forcePe = false, this.processStereo = false})
+HdcdEffect.new const ({this.enabled = true, this.analyzeMode = HdcdAnalyzeMode.off, this.bitsPerSample = HdcdBitsPerSample.n16, this.cdtMs = 2000, this.disableAutoconvert = true, this.forcePe = false, this.processStereo = true})
 HdcdEffect.static const int cdtMsDefault = 2000
 HdcdEffect.static const int cdtMsMax = 60000
 HdcdEffect.static const int cdtMsMin = 100
@@ -4413,17 +4413,17 @@ StereowidenEffect.final double crossfeed
 StereowidenEffect.final double delay
 StereowidenEffect.final double drymix
 StereowidenEffect.final double feedback
-StereowidenEffect.new const ({this.enabled = true, this.crossfeed = .3, this.delay = 20.0, this.drymix = .8, this.feedback = .3})
-StereowidenEffect.static const double crossfeedDefault = .3
+StereowidenEffect.new const ({this.enabled = true, this.crossfeed = 0.3, this.delay = 20.0, this.drymix = 0.8, this.feedback = 0.3})
+StereowidenEffect.static const double crossfeedDefault = 0.3
 StereowidenEffect.static const double crossfeedMax = 0.8
 StereowidenEffect.static const double crossfeedMin = 0.0
 StereowidenEffect.static const double delayDefault = 20.0
 StereowidenEffect.static const double delayMax = 100.0
 StereowidenEffect.static const double delayMin = 1.0
-StereowidenEffect.static const double drymixDefault = .8
+StereowidenEffect.static const double drymixDefault = 0.8
 StereowidenEffect.static const double drymixMax = 1.0
 StereowidenEffect.static const double drymixMin = 0.0
-StereowidenEffect.static const double feedbackDefault = .3
+StereowidenEffect.static const double feedbackDefault = 0.3
 StereowidenEffect.static const double feedbackMax = 0.9
 StereowidenEffect.static const double feedbackMin = 0.0
 StereowidenEffect: final class StereowidenEffect extends AudioEffect
@@ -4517,10 +4517,10 @@ SurroundEffect.static const double bcOutMax = 10.0
 SurroundEffect.static const double bcOutMin = 0.0
 SurroundEffect.static const double bcxDefault = 0.5
 SurroundEffect.static const double bcxMax = 15.0
-SurroundEffect.static const double bcxMin = .06
+SurroundEffect.static const double bcxMin = 0.06
 SurroundEffect.static const double bcyDefault = 0.5
 SurroundEffect.static const double bcyMax = 15.0
-SurroundEffect.static const double bcyMin = .06
+SurroundEffect.static const double bcyMin = 0.06
 SurroundEffect.static const double blInDefault = 1.0
 SurroundEffect.static const double blInMax = 10.0
 SurroundEffect.static const double blInMin = 0.0
@@ -4529,10 +4529,10 @@ SurroundEffect.static const double blOutMax = 10.0
 SurroundEffect.static const double blOutMin = 0.0
 SurroundEffect.static const double blxDefault = 0.5
 SurroundEffect.static const double blxMax = 15.0
-SurroundEffect.static const double blxMin = .06
+SurroundEffect.static const double blxMin = 0.06
 SurroundEffect.static const double blyDefault = 0.5
 SurroundEffect.static const double blyMax = 15.0
-SurroundEffect.static const double blyMin = .06
+SurroundEffect.static const double blyMin = 0.06
 SurroundEffect.static const double brInDefault = 1.0
 SurroundEffect.static const double brInMax = 10.0
 SurroundEffect.static const double brInMin = 0.0
@@ -4541,10 +4541,10 @@ SurroundEffect.static const double brOutMax = 10.0
 SurroundEffect.static const double brOutMin = 0.0
 SurroundEffect.static const double brxDefault = 0.5
 SurroundEffect.static const double brxMax = 15.0
-SurroundEffect.static const double brxMin = .06
+SurroundEffect.static const double brxMin = 0.06
 SurroundEffect.static const double bryDefault = 0.5
 SurroundEffect.static const double bryMax = 15.0
-SurroundEffect.static const double bryMin = .06
+SurroundEffect.static const double bryMin = 0.06
 SurroundEffect.static const double fcInDefault = 1.0
 SurroundEffect.static const double fcInMax = 10.0
 SurroundEffect.static const double fcInMin = 0.0
@@ -4553,10 +4553,10 @@ SurroundEffect.static const double fcOutMax = 10.0
 SurroundEffect.static const double fcOutMin = 0.0
 SurroundEffect.static const double fcxDefault = 0.5
 SurroundEffect.static const double fcxMax = 15.0
-SurroundEffect.static const double fcxMin = .06
+SurroundEffect.static const double fcxMin = 0.06
 SurroundEffect.static const double fcyDefault = 0.5
 SurroundEffect.static const double fcyMax = 15.0
-SurroundEffect.static const double fcyMin = .06
+SurroundEffect.static const double fcyMin = 0.06
 SurroundEffect.static const double flInDefault = 1.0
 SurroundEffect.static const double flInMax = 10.0
 SurroundEffect.static const double flInMin = 0.0
@@ -4565,10 +4565,10 @@ SurroundEffect.static const double flOutMax = 10.0
 SurroundEffect.static const double flOutMin = 0.0
 SurroundEffect.static const double flxDefault = 0.5
 SurroundEffect.static const double flxMax = 15.0
-SurroundEffect.static const double flxMin = .06
+SurroundEffect.static const double flxMin = 0.06
 SurroundEffect.static const double flyDefault = 0.5
 SurroundEffect.static const double flyMax = 15.0
-SurroundEffect.static const double flyMin = .06
+SurroundEffect.static const double flyMin = 0.06
 SurroundEffect.static const double focusDefault = 0.0
 SurroundEffect.static const double focusMax = 1.0
 SurroundEffect.static const double focusMin = -1.0
@@ -4580,10 +4580,10 @@ SurroundEffect.static const double frOutMax = 10.0
 SurroundEffect.static const double frOutMin = 0.0
 SurroundEffect.static const double frxDefault = 0.5
 SurroundEffect.static const double frxMax = 15.0
-SurroundEffect.static const double frxMin = .06
+SurroundEffect.static const double frxMin = 0.06
 SurroundEffect.static const double fryDefault = 0.5
 SurroundEffect.static const double fryMax = 15.0
-SurroundEffect.static const double fryMin = .06
+SurroundEffect.static const double fryMin = 0.06
 SurroundEffect.static const double levelInDefault = 1.0
 SurroundEffect.static const double levelInMax = 10.0
 SurroundEffect.static const double levelInMin = 0.0
@@ -4607,10 +4607,10 @@ SurroundEffect.static const double slOutMax = 10.0
 SurroundEffect.static const double slOutMin = 0.0
 SurroundEffect.static const double slxDefault = 0.5
 SurroundEffect.static const double slxMax = 15.0
-SurroundEffect.static const double slxMin = .06
+SurroundEffect.static const double slxMin = 0.06
 SurroundEffect.static const double slyDefault = 0.5
 SurroundEffect.static const double slyMax = 15.0
-SurroundEffect.static const double slyMin = .06
+SurroundEffect.static const double slyMin = 0.06
 SurroundEffect.static const double smoothDefault = 0.0
 SurroundEffect.static const double smoothMax = 1.0
 SurroundEffect.static const double smoothMin = 0.0
@@ -4622,10 +4622,10 @@ SurroundEffect.static const double srOutMax = 10.0
 SurroundEffect.static const double srOutMin = 0.0
 SurroundEffect.static const double srxDefault = 0.5
 SurroundEffect.static const double srxMax = 15.0
-SurroundEffect.static const double srxMin = .06
+SurroundEffect.static const double srxMin = 0.06
 SurroundEffect.static const double sryDefault = 0.5
 SurroundEffect.static const double sryMax = 15.0
-SurroundEffect.static const double sryMin = .06
+SurroundEffect.static const double sryMin = 0.06
 SurroundEffect.static const int lfeHighDefault = 256
 SurroundEffect.static const int lfeHighMax = 512
 SurroundEffect.static const int lfeHighMin = 0
@@ -4875,7 +4875,7 @@ VibratoEffect.final double f
 VibratoEffect.new const ({this.enabled = true, this.d = 0.5, this.f = 5.0})
 VibratoEffect.static const double dDefault = 0.5
 VibratoEffect.static const double dMax = 1.0
-VibratoEffect.static const double dMin = 0.00
+VibratoEffect.static const double dMin = 0.0
 VibratoEffect.static const double fDefault = 5.0
 VibratoEffect.static const double fMax = 20000.0
 VibratoEffect.static const double fMin = 0.1

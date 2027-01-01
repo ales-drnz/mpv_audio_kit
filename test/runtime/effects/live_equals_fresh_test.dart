@@ -87,7 +87,7 @@ void main() {
     same(
       'adynamicequalizer: threshold',
       const AdynamicequalizerEffect(threshold: 1, ratio: 5, range: 20),
-      const AdynamicequalizerEffect(threshold: 0, ratio: 5, range: 20),
+      const AdynamicequalizerEffect(ratio: 5, range: 20),
     );
     same(
       'asoftclip: type',
