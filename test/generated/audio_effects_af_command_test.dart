@@ -62,11 +62,14 @@ void main() {
   final arnndnModelPath =
       '${Directory.current.path}/test/fixtures/arnndn_model.rnnn';
 
-  late Player player;
+  // Most of the time goes waiting for playback to move on: each player
+  // takes a share of the filters.
+  const count = 4;
+  late List<Player> players;
 
   runtimeSuite(fixturePath: fixturePath, extraFixtures: [arnndnModelPath], () {
-    setUpAll(() async {
-      player = Player(
+    Future<Player> playing() async {
+      final player = Player(
         configuration: const PlayerConfiguration(logLevel: LogLevel.error),
       );
       await player.setRawProperty('ao', 'null');
@@ -77,10 +80,17 @@ void main() {
       await player.stream.seekCompleted.first.timeout(
         const Duration(seconds: 10),
       );
+      return player;
+    }
+
+    setUpAll(() async {
+      players = [for (var i = 0; i < count; i++) await playing()];
     });
 
     tearDownAll(() async {
-      await player.dispose();
+      for (final player in players) {
+        await player.dispose();
+      }
     });
 
     test(
@@ -2048,86 +2058,96 @@ void main() {
           ),
         ];
 
-        // mpv refuses an af-command until a rebuilt filter graph has
-        // seen its first frame, which comes after the audio already
-        // buffered past it: wait until playback has moved 0.6 s on
-        // without a jump back, which a loop wrap or the refresh seek of
-        // a rebuild makes, and which resets the graph again.
-        Future<double> timePos() async =>
-            double.tryParse(await player.getRawProperty('time-pos') ?? '') ?? 0;
-        Future<void> flowing() async {
-          var start = await timePos();
-          var last = start;
-          final deadline = DateTime.now().add(const Duration(seconds: 8));
-          while (DateTime.now().isBefore(deadline)) {
-            await Future<void>.delayed(const Duration(milliseconds: 50));
-            final now = await timePos();
-            if (now < last) start = now;
-            last = now;
-            if (now >= start + 0.6) return;
-          }
-          fail('playback did not move on for 8 s');
-        }
-
-        // The player logs each live update mpv refuses before rebuilding
-        // the chain from the state.
-        var refusals = 0;
-        final logSub = player.stream.internalLog.listen((e) {
-          if (e.text == afCommandRefusedLog) refusals++;
-        });
-        addTearDown(logSub.cancel);
-        Future<bool> refusedLive(
-          List<AudioEffect> Function(List<AudioEffect>) apply,
-        ) async {
-          final before = refusals;
-          await player.updateAudioEffects(apply);
-          await pumpEventQueue();
-          return refusals != before;
-        }
-
-        for (final c in cases) {
-          // Without libmpv-scripts' chain_eof patch, mpv stalls at the end
-          // of a file when a chain change there drops lavfi-dynaudnorm with
-          // the EOF it holds: change the chain at the start.
-          await player.seek(Duration.zero);
-          await player.setAudioEffects(c.bundle);
-          await flowing();
-          final baseline = await player.getRawProperty('af');
-          expect(
-            baseline,
-            contains('@aek_${c.field}:'),
-            reason: '${c.filter}: enabled stage must carry its chain label',
-          );
-          for (final u in c.updates) {
-            final next = u.apply(player.state.settings.audioEffects);
-            expect(
-              audioEffectsDiff(player.state.settings.audioEffects, next),
-              allOf(isNotNull, isNotEmpty),
-              reason: '${c.filter} ${u.label}: not sent as a live update',
-            );
-            var refused = await refusedLive(u.apply);
-            for (var attempt = 1; refused && attempt < 5; attempt++) {
-              // A loop wrap resets the graph as well, and the refusal rebuilt
-              // the stage. Re-arm the baseline, let the audio reach the new
-              // graph and retry: an unsupported command is refused every time,
-              // a race is not.
-              await player.setAudioEffects(c.bundle);
-              await flowing();
-              refused = await refusedLive(u.apply);
+        Future<void> check(Player player, Iterable<AfCommandCase> cases) async {
+          // mpv refuses an af-command until a rebuilt filter graph has
+          // seen its first frame, which comes after the audio already
+          // buffered past it: wait until playback has moved 0.6 s on
+          // without a jump back, which a loop wrap or the refresh seek of
+          // a rebuild makes, and which resets the graph again.
+          Future<double> timePos() async =>
+              double.tryParse(await player.getRawProperty('time-pos') ?? '') ??
+              0;
+          Future<void> flowing() async {
+            var start = await timePos();
+            var last = start;
+            final deadline = DateTime.now().add(const Duration(seconds: 8));
+            while (DateTime.now().isBefore(deadline)) {
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+              final now = await timePos();
+              if (now < last) start = now;
+              last = now;
+              if (now >= start + 0.6) return;
             }
-            expect(
-              refused,
-              isFalse,
-              reason:
-                  '${c.filter} ${u.label}: mpv refused the af-command, '
-                  'so supports_commands (or the option runtime flag) is wrong '
-                  'for the shipped binary',
-            );
+            fail('playback did not move on for 8 s');
           }
+
+          // The player logs each live update mpv refuses before rebuilding
+          // the chain from the state.
+          var refusals = 0;
+          final logSub = player.stream.internalLog.listen((e) {
+            if (e.text == afCommandRefusedLog) refusals++;
+          });
+          addTearDown(logSub.cancel);
+          Future<bool> refusedLive(
+            List<AudioEffect> Function(List<AudioEffect>) apply,
+          ) async {
+            final before = refusals;
+            await player.updateAudioEffects(apply);
+            await pumpEventQueue();
+            return refusals != before;
+          }
+
+          for (final c in cases) {
+            // Without libmpv-scripts' chain_eof patch, mpv stalls at the end
+            // of a file when a chain change there drops lavfi-dynaudnorm with
+            // the EOF it holds: change the chain at the start.
+            await player.seek(Duration.zero);
+            await player.setAudioEffects(c.bundle);
+            await flowing();
+            final baseline = await player.getRawProperty('af');
+            expect(
+              baseline,
+              contains('@aek_${c.field}:'),
+              reason: '${c.filter}: enabled stage must carry its chain label',
+            );
+            for (final u in c.updates) {
+              final next = u.apply(player.state.settings.audioEffects);
+              expect(
+                audioEffectsDiff(player.state.settings.audioEffects, next),
+                allOf(isNotNull, isNotEmpty),
+                reason: '${c.filter} ${u.label}: not sent as a live update',
+              );
+              var refused = await refusedLive(u.apply);
+              for (var attempt = 1; refused && attempt < 5; attempt++) {
+                // A loop wrap resets the graph as well, and the refusal rebuilt
+                // the stage. Re-arm the baseline, let the audio reach the new
+                // graph and retry: an unsupported command is refused every time,
+                // a race is not.
+                await player.setAudioEffects(c.bundle);
+                await flowing();
+                refused = await refusedLive(u.apply);
+              }
+              expect(
+                refused,
+                isFalse,
+                reason:
+                    '${c.filter} ${u.label}: mpv refused the af-command, '
+                    'so supports_commands (or the option runtime flag) is wrong '
+                    'for the shipped binary',
+              );
+            }
+          }
+
+          // Leave a clean chain behind for whatever runs next.
+          await player.setAudioEffects(const []);
         }
 
-        // Leave a clean chain behind for whatever runs next.
-        await player.setAudioEffects(const []);
+        await Future.wait([
+          for (var i = 0; i < count; i++)
+            check(players[i], [
+              for (var k = i; k < cases.length; k += count) cases[k],
+            ]),
+        ]);
       },
       timeout: const Timeout(Duration(minutes: 4)),
     );
