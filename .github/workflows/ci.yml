@@ -804,7 +804,7 @@ jobs:
       # no core: the package has to compile through it, and a player there
       # fails at once with the reason.
       - name: flutter test --platform chrome (DDC)
-        if: steps.module.outputs.ready == 'true'
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
         timeout-minutes: 10
         run: |
           test/web/flutter_test.sh --platform chrome test/web/web_compile_test.dart \
@@ -815,7 +815,7 @@ jobs:
       # from the package's web assets, served with COOP and COEP on every
       # file, played to its end in Chrome (test/web/dart2js_smoke.sh).
       - name: flutter build web (dart2js), played to its end
-        if: steps.module.outputs.ready == 'true'
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
         timeout-minutes: 15
         run: |
           test/web/dart2js_smoke.sh test/web/module 2>&1 |
