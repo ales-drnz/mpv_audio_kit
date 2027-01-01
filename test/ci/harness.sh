@@ -16,7 +16,7 @@ failures=0
 new_gh() {
   FAKE_GH="$(mktemp -d -p "$scratch")"
   export FAKE_GH
-  mkdir -p "$FAKE_GH/runs" "$FAKE_GH/run" "$FAKE_GH/release"
+  mkdir -p "$FAKE_GH/runs" "$FAKE_GH/run" "$FAKE_GH/jobs" "$FAKE_GH/release"
   : > "$FAKE_GH/calls"
 }
 

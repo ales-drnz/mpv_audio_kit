@@ -5,7 +5,8 @@ description: >-
   MAK_LIBMPV_RELEASE to the run's release, the one the release-gated tests
   then expect, and MAK_BUILD to the run. Its dir output is where the run's
   release is, for the web module of the browser tests. For testing a libmpv
-  build before its release exists. Does nothing without a run id.
+  build before its release exists: a green one, or one past its job
+  Collect release whose checks still go. Does nothing without a run id.
 inputs:
   run-id:
     description: The libmpv-scripts workflow run whose libmpv-release artifact to use.
@@ -52,15 +53,9 @@ runs:
           echo "::error::LIBMPV_SCRIPTS_RUN is set but LIBMPV_SCRIPTS_TOKEN is not: add a token with Actions read access on ales-drnz/libmpv-scripts."
           exit 1
         fi
-        # Say which build is under test, and refuse one that did not pass.
-        read -r sha branch conclusion < <(gh api \
-          "repos/ales-drnz/libmpv-scripts/actions/runs/$RUN_ID" \
-          --jq '"\(.head_sha) \(.head_branch) \(.conclusion)"')
-        echo "libmpv-scripts run $RUN_ID: $branch at $sha, $conclusion"
-        if [[ "$conclusion" != success ]]; then
-          echo "::error::libmpv-scripts run $RUN_ID did not succeed ($conclusion)."
-          exit 1
-        fi
+        # Say which build is under test, and refuse one that did not pass or
+        # has not reached the end of its job Collect release.
+        bash scripts/ci/build_ready.sh "$RUN_ID"
         echo "use=true" >> "$GITHUB_OUTPUT"
     - if: steps.check.outputs.use == 'true'
       shell: bash
