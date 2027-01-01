@@ -108,10 +108,14 @@ touch "$FAKE_GH/down"
 expect_eq "a release lookup GitHub cannot answer only warns" 0 "$(preflight "" "" "")"
 expect_log "with a warning" "::warning::"
 
-# The libmpv-scripts run 4242, finished with $1.
+# The libmpv-scripts run 4242, finished with $1, null while it goes on. $2 is
+# the result of its Collect release, null before its end.
 scripts_run() {
-  echo "{\"id\":4242,\"head_sha\":\"abc123\",\"head_branch\":\"release/r99\",\"conclusion\":\"$1\"}" \
-    > "$FAKE_GH/run/4242.json"
+  jq -n --arg end "$1" '{id: 4242, head_sha: "abc123", head_branch: "release/r99",
+    conclusion: (if $end == "null" then null else $end end)}' > "$FAKE_GH/run/4242.json"
+  [[ -z "${2:-}" ]] || jq -n --arg end "$2" '{jobs: [{name: "Build macOS", conclusion: "success"},
+    {name: "Collect release", conclusion: (if $end == "null" then null else $end end)},
+    {name: "Verify macOS", conclusion: null}]}' > "$FAKE_GH/jobs/4242.json"
 }
 
 new_gh
@@ -141,6 +145,45 @@ new_gh
 scripts_run failure
 expect_eq "a run that failed stops the run" 1 "$(preflight 4242 scripts-token "")"
 expect_log "and says so" "::error::libmpv-scripts run 4242 did not succeed (failure)"
+
+# The libraries are whole once Collect release is done: the checks of the
+# Build go on beside the jobs here.
+new_gh
+scripts_run null success
+expect_eq "a run that goes on past Collect release passes" 0 "$(preflight 4242 scripts-token "")"
+expect_log "and says it goes on" "run 4242: release/r99 at abc123, still going"
+new_gh
+scripts_run null null
+expect_eq "a run that goes on before its end stops the run" 1 "$(preflight 4242 scripts-token "")"
+expect_log "and says so" "::error::libmpv-scripts run 4242 has no finished Collect release"
+new_gh
+scripts_run null skipped
+expect_eq "a run that skipped it too" 1 "$(preflight 4242 scripts-token "")"
+new_gh
+scripts_run failure success
+expect_eq "a run that failed after it too" 1 "$(preflight 4242 scripts-token "")"
+expect_log "and says so" "::error::libmpv-scripts run 4242 did not succeed (failure)"
+new_gh
+scripts_run null
+expect_eq "jobs that cannot be read stop the run" 1 "$(preflight 4242 scripts-token "")"
+expect_log "and says so" "::error::.*run 4242.*HTTP 404"
+
+# The jobs ask with the same script (.github/actions/libmpv-from-run), which
+# has nothing to warn of: no answer is no library.
+ready() {
+  GH_TOKEN=scripts-token bash "$repo_root/scripts/ci/build_ready.sh" 4242 > "$FAKE_GH/log" 2>&1 && echo 0 || echo $?
+}
+new_gh
+scripts_run null success
+expect_eq "the script alone passes the same run" 0 "$(ready)"
+new_gh
+scripts_run cancelled success
+expect_eq "refuses one that was cancelled" 1 "$(ready)"
+new_gh
+touch "$FAKE_GH/down"
+expect_eq "and tells no answer apart" 2 "$(ready)"
+expect_eq "libmpv-from-run asks it" 1 \
+  "$(grep -c 'scripts/ci/build_ready.sh' "$repo_root/.github/actions/libmpv-from-run/action.yml")"
 
 new_gh
 touch "$FAKE_GH/down"

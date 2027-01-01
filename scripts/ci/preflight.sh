@@ -11,11 +11,12 @@
 # With LIBMPV_SCRIPTS_RUN set, the jobs take that libmpv-scripts run's
 # libraries (.github/actions/libmpv-from-run): LIBMPV_SCRIPTS_TOKEN must be
 # set, still valid (a fine-grained token expires, and GitHub then answers
-# 401) and able to read the run, and the run must be green. A pull request
-# from a fork gets no secrets and falls back to the pinned release, like
-# the action does. Otherwise the release pinned in libmpv_release.dart must
-# be published with every asset the hook's checksum table names, and the
-# two pinned outside it: the webOS libmpv of webos/CMakeLists.txt and the
+# 401) and able to read the run, and the run must be green, or past its
+# Collect release (scripts/ci/build_ready.sh). A pull request from a fork
+# gets no secrets and falls back to the pinned release, like the action
+# does. Otherwise the release pinned in libmpv_release.dart must be
+# published with every asset the hook's checksum table names, and the two
+# pinned outside it: the webOS libmpv of webos/CMakeLists.txt and the
 # tvOS one of tvos/Package.swift. A lookup that fails for want of GitHub
 # only warns: the jobs will try again.
 #
@@ -96,13 +97,12 @@ check_release() {
 }
 
 check_run() {
-  local run="$LIBMPV_SCRIPTS_RUN" line sha branch conclusion
-  if ! line="$(GH_TOKEN="$LIBMPV_SCRIPTS_TOKEN" gh api "repos/$scripts_repo/actions/runs/$run" \
-    --jq '"\(.head_sha) \(.head_branch) \(.conclusion)"' 2>"$err")"; then
+  local run="$LIBMPV_SCRIPTS_RUN" status=0
+  GH_TOKEN="$LIBMPV_SCRIPTS_TOKEN" bash "$(dirname "$0")/build_ready.sh" "$run" 2>"$err" || status=$?
+  if [[ "$status" == 2 ]]; then
     case "$(http_status)" in
       401)
         echo "::error::LIBMPV_SCRIPTS_TOKEN was refused (HTTP 401): it has most likely expired. Renew it, Actions read access on $scripts_repo only, and note its new expiry date."
-        exit 1
         ;;
       '')
         echo "::warning::Could not look up libmpv-scripts run $run: $(cat "$err")"
@@ -110,16 +110,12 @@ check_run() {
         ;;
       *)
         echo "::error::libmpv-scripts run $run cannot be read with LIBMPV_SCRIPTS_TOKEN: $(cat "$err")"
-        exit 1
         ;;
     esac
+  elif [[ "$status" != 0 ]]; then
+    cat "$err" >&2
   fi
-  read -r sha branch conclusion <<<"$line"
-  echo "libmpv-scripts run $run: $branch at $sha, $conclusion"
-  if [[ "$conclusion" != success ]]; then
-    echo "::error::libmpv-scripts run $run did not succeed ($conclusion)."
-    exit 1
-  fi
+  (( status == 0 )) || exit 1
 }
 
 if [[ -n "${LIBMPV_SCRIPTS_RUN:-}" ]]; then

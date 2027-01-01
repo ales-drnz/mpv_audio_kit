@@ -9,6 +9,7 @@
 #                       event= in the query keeps only that event, as
 #                       GitHub does
 #   run/<id>.json       a workflow run (404 by default)
+#   jobs/<id>.json      the jobs of its latest attempt (404 by default)
 #   artifacts/<name>    the runs that left an artifact of that name, one id
 #                       a line (none by default)
 #   release/<tag>.json  a release (404 by default)
@@ -57,7 +58,7 @@ fi
 
 query="${path#*\?}"
 [[ "$query" == "$path" ]] && query=""
-param() { sed -n "s/.*\(^\|&\)$1=\([^&]*\).*/\2/p" <<<"$query"; }
+param() { tr '&' '\n' <<<"$query" | sed -n "s/^$1=//p"; }
 
 case "${path%%\?*}" in
   repos/*/actions/workflows/ci.yml/runs)
@@ -84,6 +85,13 @@ case "${path%%\?*}" in
   repos/*/actions/artifacts)
     file="$root/artifacts/$(param name)"
     body="$(cat "$file" 2> /dev/null | jq -s '{artifacts: map({expired: false, workflow_run: {id: .}})}')"
+    ;;
+  repos/*/actions/runs/*/jobs)
+    [[ "$(param filter)" == latest ]] || { echo "fake gh: jobs of every attempt" >&2; exit 99; }
+    file="${path%/jobs*}"
+    file="$root/jobs/${file##*/}.json"
+    [[ -f "$file" ]] || fail 404 "Not Found"
+    body="$(cat "$file")"
     ;;
   repos/*/actions/runs/*)
     file="$root/run/${path##*/}.json"
