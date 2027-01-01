@@ -40,6 +40,16 @@ jobs:
             build: apk --debug --target-platform android-x64
             host: 10.0.2.2
             api: 34
+          # App Nap would slow the app: see suite_app.py.
+          - platform: macos-arm64
+            os: macos-26
+            build: macos --debug
+            app: build/macos/Build/Products/Debug/mpv_audio_kit_test_app.app/Contents/MacOS/mpv_audio_kit_test_app
+            args: -NSAppSleepDisabled YES
+          - platform: ios-sim
+            os: macos-26
+            build: ios --simulator --debug
+            bundle: build/ios/iphonesimulator/Runner.app
     defaults:
       run:
         shell: bash
@@ -75,6 +85,16 @@ jobs:
           scripts/ci/apt_install.sh ninja-build libgtk-3-dev
           xvfb dbus dbus-session-bus-common libglib2.0-bin libasound2t64
           pulseaudio pulseaudio-utils
+      # It goes on booting while the app is built.
+      - name: Boot a simulator
+        if: matrix.bundle
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+      - name: Disable Swift Package Manager
+        if: matrix.bundle
+        run: flutter config --no-enable-swift-package-manager
       - name: The app
         run: |
           python3 scripts/ci/suite_app.py "$APP" ${{ matrix.platform }} ${{ matrix.only }}
@@ -103,7 +123,7 @@ jobs:
         timeout-minutes: 50
         run: |
           ulimit -c unlimited || true
-          run=("$APP/${{ matrix.app }}")
+          run=("$APP/${{ matrix.app }}" ${{ matrix.args }})
           [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a dbus-run-session -- "${run[@]}")
           result=0
           for ((i = 0; i < ${{ matrix.times || 1 }}; i++)); do
@@ -122,6 +142,10 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
           disable-animations: true
           script: bash -o pipefail -c 'scripts/ci/suite_android.sh suite_app/build/app/outputs/flutter-apk/app-debug.apk 2>&1 | tee suite.log'
+      - name: The suite on the simulator
+        if: matrix.bundle
+        timeout-minutes: 55
+        run: scripts/ci/suite_ios.sh "$APP/${{ matrix.bundle }}" 2>&1 | tee suite.log
       - name: The tests that skipped
         if: ${{ !cancelled() && !matrix.part }}
         run: python3 scripts/ci/skips_report.py ${{ matrix.platform }} app suite.json
