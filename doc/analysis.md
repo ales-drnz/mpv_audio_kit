@@ -261,7 +261,7 @@ A stream is exact from its start up to the first gap. A seek far ahead leaves on
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/growth.svg" width="100%" alt="A stream of 4 minutes in three moments. While it downloads, what has arrived is exact, a read further on waits, and growth.growing is true. After a seek far ahead the start is still exact, and a read past it throws notKept. Once downloaded, all of it is exact and growing is false."></picture>
 
-From the gap on, a read throws a `SamplesUnavailableException` with the reason `notKept`, and `analyze` and `watch` cannot finish. A lost segment leaves a gap too, and so do times that jump ahead by more than a second. In a very long track the start can drop out of the cache, with the same result. A file over HTTP has no such limit, because the player opens it again for the missing part.
+From the gap on, a read throws a `SamplesUnavailableException` with the reason `notKept`, and `analyze` and `watch` cannot finish. A lost segment leaves a gap too, and so do times that jump ahead by more than a second. When the server refuses a segment, the player opens the track again near it, and the part before is not kept either. In a very long track the start can drop out of the cache, with the same result. A file over HTTP has no such limit, because the player opens it again for the missing part.
 
 ### Live streams
 
