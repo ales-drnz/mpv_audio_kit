@@ -155,6 +155,9 @@ internal object MediaSessionManager {
     /** What the app lets others browse, when it does ([MpvMediaLibrary]). */
     val library = MediaLibraryBridge().apply { onError = { player?.republish() } }
 
+    /** The lists the browsers show: they read them again from a new source. */
+    private val shownLists = mutableSetOf<String>()
+
     private val start = LibraryStart<MediaItem>()
 
     /** What was chosen in the library and does not play yet: the session
@@ -273,8 +276,12 @@ internal object MediaSessionManager {
             browser: MediaSession.ControllerInfo,
             parentId: String,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<Void>> =
-            Futures.immediateFuture(LibraryResult.ofVoid())
+        ): ListenableFuture<LibraryResult<Void>> {
+            // Media3 knows who shows a list, not which lists are shown.
+            shownLists.removeAll { session.getSubscribedControllers(it).isEmpty() }
+            shownLists.add(parentId)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
 
         // Only an id or some words come: what they are is the app's to say,
         // when the player is told to play them ([startChosen]).
@@ -457,8 +464,10 @@ internal object MediaSessionManager {
     // ── The library ─────────────────────────────────────────────────────
 
     /** The lists of the app come, change or go. The clients of a session that
-     *  is on already connected with what there was then. */
+     *  is on already connected with what there was then, and the browsers
+     *  still show it. */
     fun setSource(source: MpvMediaLibrary.Source?) {
+        if (source === library.source) return
         library.source = source
         if (source == null) start.clear()
         session?.let { on ->
@@ -468,6 +477,7 @@ internal object MediaSessionManager {
             }
         }
         player?.republish()
+        shownLists.toList().forEach(::notifyChildrenChanged)
     }
 
     /** A controller set [item] on the player. */

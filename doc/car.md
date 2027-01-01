@@ -42,7 +42,7 @@ class MyLibrary(private val context: Context) : MpvMediaLibrary.Source {
 }
 ```
 
-Each `Item` can be opened, played or both, and `grid` shows it as a cover instead of a row. When a list changes, call `MpvMediaLibrary.notifyChildrenChanged` with its id.
+Each `Item` can be opened, played or both, and `grid` shows it as a cover instead of a row. When a list changes, call `MpvMediaLibrary.notifyChildrenChanged` with its id. When someone signs out, `MpvMediaLibrary.setSource(null)` takes the lists away from a car that is connected too, and a new source brings others. The car then asks again for the lists on its screen, so answer an id you do not know with `Children.Failed`.
 
 ### Starting without the app
 

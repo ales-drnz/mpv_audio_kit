@@ -25,6 +25,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaBrowser
 import androidx.media3.session.SessionToken
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -61,6 +62,7 @@ class Car : Instrumentation() {
                 "choose" -> choose()
                 "resume" -> resume()
                 "early" -> early(trusted = true)
+                "follow" -> follow()
                 else -> error("no case $case")
             }
         }.exceptionOrNull()
@@ -150,6 +152,31 @@ class Car : Instrumentation() {
         switch("off")
         until("no lists", 5) { may() == (false to false) }
         check(!chooses("late")) { "it chooses after the lists" }
+    }
+
+    /** A car that stays connected, with two lists open, as they go and come
+     *  back: it asks for nothing on its own. */
+    private fun follow() {
+        val browser = connect()!!
+        val shown = ConcurrentHashMap<String, List<String?>>()
+        val lists = mapOf(browser.root to listOf("albums/"), "albums/" to listOf("tone", "gone"))
+        onMain {
+            for (id in lists.keys) {
+                browser.subscribe(id, object : MediaBrowserCompat.SubscriptionCallback() {
+                    override fun onChildrenLoaded(
+                        parentId: String,
+                        children: MutableList<MediaBrowserCompat.MediaItem>,
+                    ) { shown[parentId] = children.map { it.mediaId } }
+
+                    override fun onError(parentId: String) { shown[parentId] = emptyList() }
+                })
+            }
+        }
+        until("the lists") { shown == lists }
+        switch("off")
+        until("no lists on the screen", 5) { shown.size == 2 && shown.values.all { it.isEmpty() } }
+        switch("on")
+        until("the lists again", 5) { shown == lists }
     }
 
     /** See CarSwitch of the test app. */
