@@ -873,6 +873,63 @@ void main() {
     },
   );
 
+  for (final (stop, format, value) in [
+    ('network-held', MpvFormat.mpvFormatFlag, 1),
+    ('demuxer-read-error', MpvFormat.mpvFormatFlag, 1),
+    ('demuxer-read-cause', MpvFormat.mpvFormatString, 'gone'),
+  ]) {
+    test('$stop comes after where the cache ends now, not as of the last '
+        'window', () async {
+      final core = <String, Object?>{};
+      final out = <String>[];
+      final logic = EventLogic(_Reader(core), (e) => out.add(_describe(e)))
+        ..observe('demuxer-cache-time', MpvFormat.mpvFormatDouble)
+        ..observe(stop, format);
+      Future<void> told(double at) async => logic.property(
+        'demuxer-cache-time',
+        MpvFormat.mpvFormatDouble,
+        core['demuxer-cache-time'] = at,
+      );
+      await told(5);
+      await told(6);
+      core['demuxer-cache-time'] = 7.0;
+      out.clear();
+      await logic.property(stop, format, value);
+      expect(out, [contains('7.0'), contains(stop)]);
+    });
+  }
+
+  test('what the pump read back of the last file is told gone once the core is '
+      'idle', () async {
+    final params = {'samplerate': 48000};
+    final core = <String, Object?>{'audio-params': params};
+    final out = <String>[];
+    final logic = EventLogic(_Reader(core), (e) => out.add(_describe(e)))
+      ..observe('audio-params', MpvFormat.mpvFormatNode)
+      ..observe('idle-active', MpvFormat.mpvFormatFlag);
+    Future<void> told(Object? value) async => logic.property(
+      'audio-params',
+      value == null ? MpvFormat.mpvFormatNone : MpvFormat.mpvFormatNode,
+      value ?? kPropertyUnavailable,
+    );
+    await told(params);
+    await logic.dispatch(MpvEventStartFile(2));
+    // Between two files of the same format: mpv tells the loss, and the value
+    // of the second one is read.
+    await told(null);
+    await logic.dispatch(MpvEventFileLoaded());
+    await _closeGroupWindow(logic);
+    out.clear();
+    // A stop: for mpv nothing changed, it told the loss already.
+    core.clear();
+    await logic.property('idle-active', MpvFormat.mpvFormatFlag, 1);
+    await _closeGroupWindow(logic);
+    expect(out.where((e) => e.contains('audio-params')), hasLength(1));
+    out.clear();
+    await logic.property('idle-active', MpvFormat.mpvFormatFlag, 1);
+    expect(out.where((e) => e.contains('audio-params')), isEmpty);
+  });
+
   group('the unload of a file mpv tells before its END_FILE', () {
     late Map<String, Object?> core;
     late List<String> out;

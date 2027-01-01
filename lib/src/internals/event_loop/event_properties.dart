@@ -156,6 +156,11 @@ class _PropertyCache {
   /// some of them never have a value.
   final neverHad = <String>{};
 
+  /// The properties whose value the pump read while mpv had last reported them
+  /// unavailable. Once the file is gone they are unavailable again, which is
+  /// no change for mpv: it does not tell.
+  final readBack = <String>{};
+
   /// The [_kUnloadedProps] mpv lost of the entry that plays, told after its
   /// END_FILE.
   final lost = <String>{};
@@ -283,6 +288,7 @@ final class _PropertyForwarder {
   /// decoded ([kPropertyUnavailable] when mpv sent no data,
   /// [kPropertyUnobserved] for a format the player does not observe).
   void dispatch(String name, int format, Object? value) {
+    cache.readBack.remove(name);
     if (identical(value, kPropertyUnavailable)) {
       _forwardUnavailable(name);
       return;
@@ -439,6 +445,29 @@ final class _PropertyForwarder {
     }
   }
 
+  /// Forwards where the cache ends now, ahead of the stop of the reading it is
+  /// the place of. The last value told can be as old as the throttle window:
+  /// two places where the reading stopped would pass for one.
+  Future<void> forwardCacheEnd() async {
+    const name = 'demuxer-cache-time';
+    if (!cache.formats.containsKey(name)) return;
+    final end = await _reader.float(name);
+    if (end == null) return;
+    cache.trailing.remove(name);
+    cache.lastTimestamps.remove(name);
+    _forwardValue(name, mpv.MpvFormat.mpvFormatDouble, end);
+  }
+
+  /// The core is idle: what the pump read back of the last file is gone.
+  Future<void> forgetReadBack() async {
+    for (final name in cache.readBack.toList(growable: false)) {
+      cache.readBack.remove(name);
+      if (await _readAs(name, cache.formats[name]!) == null) {
+        _forwardUnavailable(name);
+      }
+    }
+  }
+
   /// Reads the tracks of the file that loaded. mpv reports them as an empty
   /// list between two files, not as unavailable, and the new ones only after
   /// the events of the load.
@@ -466,7 +495,10 @@ final class _PropertyForwarder {
       // expression (see the WebAssembly note in _EndOfContent.send).
       final value = await _readAs(name, format);
       cache.readByPump.add(name);
-      if (value != null) _forwardValue(name, format, value);
+      if (value != null) {
+        cache.readBack.add(name);
+        _forwardValue(name, format, value);
+      }
     } catch (e) {
       _send(MpvEventInternalLog('warn', 're-reading $name failed: $e'));
     }

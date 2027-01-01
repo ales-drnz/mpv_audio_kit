@@ -73,6 +73,24 @@ void main() {
         return clock.elapsed;
       }
 
+      test('after a second file of the same format', () async {
+        await player.openAll([
+          Media(fixturePath),
+          Media(fixturePath),
+        ], play: false);
+        await waitUntil(() => player.state.playback.duration > Duration.zero);
+        await player.next();
+        await waitUntil(
+          () =>
+              player.state.playback.playlist.index == 1 &&
+              player.state.playback.duration > Duration.zero,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        // The whole wait is 500 ms.
+        expect((await stopTime()).inMilliseconds, lessThan(400));
+        expect(player.state.file, const FileState());
+      });
+
       test('while the source resolver runs', () async {
         final asked = Completer<void>(), answer = Completer<String?>();
         addTearDown(answer.complete);

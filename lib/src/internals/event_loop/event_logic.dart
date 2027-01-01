@@ -81,6 +81,13 @@ abstract interface class CoreReader {
   Future<Object?> node(String name);
 }
 
+/// What tells that the reading of the file stopped.
+const _kReadingStops = {
+  'network-held',
+  'demuxer-read-error',
+  'demuxer-read-cause',
+};
+
 /// The event logic of one core: turns the events a transport decodes into
 /// the events the player consumes, through [send].
 @internal
@@ -143,6 +150,13 @@ final class EventLogic {
       return _properties.forwardFresh(name);
     }
     _noteSent(name, value);
+    if (_kReadingStops.contains(name) &&
+        value != 0 &&
+        !identical(value, kPropertyUnavailable)) {
+      return _properties.forwardCacheEnd().then(
+        (_) => _properties.dispatch(name, format, value),
+      );
+    }
     if (name != 'pause' && name != 'keep-open-parked') {
       _properties.dispatch(name, format, value);
       if (identical(value, kPropertyUnavailable)) {
@@ -157,7 +171,9 @@ final class EventLogic {
     if (_kEndOfContentTriggers.contains(name)) {
       return _endOfContent.send();
     }
-    return null;
+    return name == 'idle-active' && value == 1
+        ? _properties.forgetReadBack()
+        : null;
   }
 
   /// Keeps what mpv last sent for `pause`, `eof-reached` and
