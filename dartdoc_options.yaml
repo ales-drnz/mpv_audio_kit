@@ -26,6 +26,8 @@ dartdoc:
       markdown: doc/web.md
     "Android TV":
       markdown: doc/android_tv.md
+    "Android Auto and CarPlay":
+      markdown: doc/car.md
     "Wear OS":
       markdown: doc/wear_os.md
     "Tizen":
@@ -48,6 +50,7 @@ dartdoc:
     - "Platforms"
     - "Web"
     - "Android TV"
+    - "Android Auto and CarPlay"
     - "Wear OS"
     - "Tizen"
     - "webOS"

@@ -24,7 +24,7 @@ summary="$(grep -E '^Found [0-9]+ warnings? and [0-9]+ errors?' <<<"$out" || tru
 echo "${summary:-dart doc printed no summary}"
 grep -E '^ *(warning|error):' <<<"$out" || true
 # The fields of the groups, the flat fields of 0.6 and 0.7.
-flat="$(sed -nE 's/^  final [^;]+ ([a-zA-Z]+);$/\1/p' lib/src/player/state/*.dart | sort -u | paste -sd'|')"
+flat="$(sed -nE 's/^  final [^;]+ ([a-zA-Z]+);$/\1/p' lib/src/player/state/*.dart | sort -u | paste -sd'|' -)"
 [[ -n "$flat" ]] || { echo "no field found in lib/src/player/state"; exit 1; }
 deprecated="$(grep -rnE "\[PlayerState\.($flat)\]" lib --include='*.dart' | grep -v '/generated/' || true)"
 [[ -z "$deprecated" ]] || { echo "references to the flat fields:"; echo "$deprecated"; }
