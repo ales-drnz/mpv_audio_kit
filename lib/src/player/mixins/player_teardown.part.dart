@@ -14,6 +14,7 @@ mixin _TeardownModule on _PlayerBase, _AnalysisModule, _MediaSessionModule {
     // New calls are refused from the first line, as the teardown order
     // in [_PlayerBase.dispose] says.
     _disposed = true;
+    _unload.check();
     // Before the first await: a hook timer firing during the session
     // release would drop its id without continuing it (it skips the FFI
     // call once disposed), and mpv would wait on that hook at shutdown.
