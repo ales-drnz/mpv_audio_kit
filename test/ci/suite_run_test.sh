@@ -49,8 +49,8 @@ PY
 port=42777
 run() { # test...
   got=0
-  GITHUB_STEP_SUMMARY="$scratch/summary" python3 "$repo_root/scripts/ci/suite_run.py" --port $port --silence 2 --attach 2 \
-    --stall "echo looked at it" --stop "echo stopped it" \
+  GITHUB_STEP_SUMMARY="$scratch/summary" python3 "$repo_root/scripts/ci/suite_run.py" --port $port --silence 2 --attach 2 --patience 1 \
+    --stall "echo looked at it" --stop "${stop:-echo stopped it}" \
     "$scratch/report.jsonl" -- python3 "$scratch/app.py" $port "$@" > "$scratch/out" 2>&1 || got=$?
 }
 # The exit, then the counts.
@@ -73,6 +73,8 @@ expect_eq "is red in the report too" 1 "$(report | grep -c 'started "crash", whi
 run one hang two
 expect_eq "one that hangs, and the next" "1 1 files, 2 tests: 2 passed, 0 skipped, 1 red, 2" "$(said)"
 expect_eq "was looked at, and both were stopped" "1 2" "$(grep -c '^looked at it' "$scratch/out") $(grep -c '^stopped it' "$scratch/out")"
+stop="echo stopped it; sleep 5" run one crash two
+expect_eq "one whose stop hangs" "1 1 files, 2 tests: 2 passed, 0 skipped, 1 red, 2" "$(said)"
 run again two
 expect_eq "one whose first engine goes" "0 1 files, 2 tests: 2 passed, 0 skipped, 0 red, 2" "$(said)"
 run absent

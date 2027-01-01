@@ -37,6 +37,7 @@ def parse():
     # The longest Timeout of a test is 8 minutes.
     p.add_argument('--silence', type=float, default=510)
     p.add_argument('--attach', type=float, default=120, help='seconds an app has to connect')
+    p.add_argument('--patience', type=float, default=120, help='the seconds --stop and --stall may take')
     p.add_argument('report')
     p.add_argument('start', nargs='+')
     return p.parse_args()
@@ -92,8 +93,7 @@ class Run:
                 return any(self.take(json.loads(line)) for line in lines)
             except TimeoutError:
                 print(f'silent for {self.args.silence:.0f} s', flush=True)
-                if self.args.stall:
-                    subprocess.run(self.args.stall, shell=True, timeout=120)
+                self.tell(self.args.stall)
             except (ConnectionError, ValueError) as e:
                 print(f'the app broke off: {e}', flush=True)
         return False
@@ -126,9 +126,17 @@ class Run:
         return True, over
 
     def stop(self, process):
-        if self.args.stop:
-            subprocess.run(self.args.stop, shell=True, timeout=60)
+        self.tell(self.args.stop)
         end(process)
+
+    def tell(self, command):
+        """Runs a command of the caller. One that hangs, as those of a busy
+        simulator do, does not end the run."""
+        try:
+            if command:
+                subprocess.run(command, shell=True, timeout=self.args.patience)
+        except subprocess.TimeoutExpired:
+            print(f'no end in {self.args.patience:.0f} s: {command}', flush=True)
 
     def all(self, server):
         absent = 0
