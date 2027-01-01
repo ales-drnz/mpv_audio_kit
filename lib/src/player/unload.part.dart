@@ -21,12 +21,14 @@ final class _Unload {
   Timer? _deadline;
   int _starts = 0;
 
-  /// Waits for the file of a stop mpv has answered. Two stops of the same
-  /// file wait together.
-  Future<void> wait() {
+  /// Waits for the file of a stop that mpv answered after [starts] files had
+  /// started. Two stops of the same file wait together.
+  Future<void> wait(int starts) {
+    // The next file started already: the one stopped is gone.
+    if (_player._entries.starts != starts) return Future.value();
     final waiting = _waiting;
     if (waiting != null) return waiting.future;
-    _starts = _player._entries.starts;
+    _starts = starts;
     if (_over) return Future.value();
     _deadline = Timer(_bound, () {
       _player._internalLog(

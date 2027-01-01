@@ -460,6 +460,19 @@ void main() {
       expect(told, ['stop']);
     });
 
+    test('when another file started before the stop was through', () async {
+      plays();
+      // The stop reads the playlist after the answer of mpv.
+      final read = Completer<void>();
+      session.beforeRead = (name) => name == 'playlist' ? read.future : null;
+      await stops();
+      session.endFile(1, reason: 2);
+      session.startFile(2);
+      read.complete();
+      await pumpEventQueue();
+      expect(told, ['endFile', 'stop']);
+    });
+
     test('when the player is disposed', () async {
       plays();
       await stops();
