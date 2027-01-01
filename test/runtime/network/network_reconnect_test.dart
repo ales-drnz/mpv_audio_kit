@@ -112,63 +112,79 @@ void main() {
         expect(player, playedToEnd(), reason: describe());
       }, timeout: const Timeout(Duration(seconds: 40)));
 
-      // With the recovery off FFmpeg tries the open again, as up to 0.8.
+      // With the recovery off FFmpeg tries the open again, as up to 0.8: the
+      // open and four more tries, after 0, 1, 3 and 7 s. Two entries fail at
+      // once, each on a player of its own, for they wait the same 11 s.
+      //
+      // The second asks a port nothing listens on, which refuses the
+      // connection: each try fails at once, well before the network timeout.
+      // On Windows FFmpeg's poll is a select, which reports a failed connect
+      // only to a socket asked for errors: each try waited the whole timeout,
+      // 60 s here, and the entry failed after five minutes (check
+      // 40328562509).
       test(
-        'a server that stays down fails the entry after the retries',
+        'a server that stays down, and a port that refuses the connection, '
+        'fail the entry after the retries, each try at once',
         () async {
-          server.goDown(const Duration(seconds: 30));
-          final clock = Stopwatch()..start();
-          final failed = player.stream.error
-              .firstWhere((e) => e is EndFileError)
-              .timeout(const Duration(seconds: 25));
-          await player.open(Media(server.url('a.flac')), play: true);
-          await failed;
-          // The open and four more tries, after 0, 1, 3 and 7 s.
-          expect(server.refused, 5, reason: describe());
-          expect(
-            clock.elapsed,
-            greaterThanOrEqualTo(const Duration(seconds: 11)),
-            reason: describe(),
+          final other = await buildPlayer(
+            configuration: const PlayerConfiguration(),
           );
-        },
-        timeout: const Timeout(Duration(seconds: 40)),
-      );
-
-      // A port nothing listens on refuses the connection: each try fails
-      // at once, well before the network timeout. On Windows FFmpeg's
-      // poll is a select, which reports a failed connect only to a socket
-      // asked for errors: each try waited the whole timeout, 60 s here, and
-      // the entry failed after five minutes (check 40328562509).
-      test(
-        'a port that refuses the connection fails the entry after the '
-        'retries, each try at once',
-        () async {
+          final otherLog = <String>[];
+          final sub = other.stream.log.listen(
+            (e) =>
+                otherLog.add('${e.level.name} [${e.prefix}] ${e.text.trim()}'),
+          );
+          addTearDown(() async {
+            await sub.cancel();
+            await other.dispose();
+          });
+          await other.setAudioNullUntimed(true);
+          await other.setNetworkRecovery(NetworkRecovery.off);
+          await other.setNetworkTimeout(const Duration(seconds: 60));
           final closed = await ServerSocket.bind(
             InternetAddress.loopbackIPv4,
             0,
           );
           final port = closed.port;
           await closed.close();
-          await player.setNetworkTimeout(const Duration(seconds: 60));
-          final clock = Stopwatch()..start();
-          final failed = player.stream.error
-              .firstWhere((e) => e is EndFileError)
-              .timeout(const Duration(seconds: 40));
-          await player.open(Media('http://127.0.0.1:$port/a.flac'), play: true);
-          try {
-            await failed;
-          } on TimeoutException {
-            fail(
-              'the refused open did not fail within 40 s\n'
-              'log:\n  ${log.join('\n  ')}',
-            );
+          server.goDown(const Duration(seconds: 50));
+
+          /// How long the open of [url] on [player] takes to fail.
+          Future<Duration> failure(
+            Player player,
+            String url,
+            String Function() log,
+          ) async {
+            final clock = Stopwatch()..start();
+            final failed = player.stream.error
+                .firstWhere((e) => e is EndFileError)
+                .timeout(const Duration(seconds: 40));
+            await player.open(Media(url), play: true);
+            try {
+              await failed;
+            } on TimeoutException {
+              fail('the open of $url did not fail within 40 s\n${log()}');
+            }
+            return clock.elapsed;
           }
-          // The open and four more tries, after 0, 1, 3 and 7 s; a refusal
-          // takes about 2 s on Windows.
+
+          String describeOther() => 'log:\n  ${otherLog.join('\n  ')}';
+          final [down, refused] = await Future.wait([
+            failure(player, server.url('a.flac'), describe),
+            failure(other, 'http://127.0.0.1:$port/a.flac', describeOther),
+          ]);
+          expect(server.refused, 5, reason: describe());
           expect(
-            clock.elapsed,
+            down,
+            greaterThanOrEqualTo(const Duration(seconds: 11)),
+            reason: describe(),
+          );
+          expect(down, lessThan(const Duration(seconds: 25)));
+          // A refusal takes about 2 s on Windows.
+          expect(
+            refused,
             lessThan(const Duration(seconds: 30)),
-            reason: 'log:\n  ${log.join('\n  ')}',
+            reason: describeOther(),
           );
         },
         timeout: const Timeout(Duration(seconds: 60)),
