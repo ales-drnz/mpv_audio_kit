@@ -309,9 +309,12 @@ void main() {
         }, reason: lab.describe());
         final stopped = lab.player.state.playback.position;
         final before = lab.a.gets('/a.flac').length;
+        // Those of this entry alone: the next one starts from 0, and its
+        // index can come after that.
         var lowest = stopped;
         final sub = lab.player.stream.position.listen((p) {
-          if (lab.wait.phase == NetworkWaitPhase.none && p < lowest) {
+          if (!lab.ended.any((e) => e.reason == MpvEndFileReason.eof) &&
+              p < lowest) {
             lowest = p;
           }
         });
@@ -322,6 +325,13 @@ void main() {
           after.first.start,
           0,
           reason: 'a new open of the URL\n${lab.describe()}',
+        );
+        // The rest plays at once, often with no position told: what it read
+        // says where it went on.
+        expect(
+          after.last.start,
+          greaterThan(flac.length * 0.3),
+          reason: 'read from where it stopped\n${lab.describe()}',
         );
         expect(
           lowest,
