@@ -18,6 +18,7 @@ import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
 import 'package:mpv_audio_kit/src/internals/transport/recovery_machine.dart';
 
 import '../../_helpers/fake_mpv.dart';
+import '../../_helpers/wait_until.dart';
 
 /// The timers the driver started, in order; [fire] runs the last one that
 /// is still live.
@@ -1755,6 +1756,10 @@ void main() {
     // A second dispose in tearDown is a no-op.
   });
 
+  /// An app that can give a fresh URL: a source that is gone opens again
+  /// first.
+  Future<void> resolves() => player.setSourceResolver((r) => null);
+
   // Entry 7 of a playlist with entry 8 after it, held at 42 s.
   Future<void> heldWith({String cause = 'network'}) async {
     session.reads['seekable'] = (0, 'yes');
@@ -2219,6 +2224,7 @@ void main() {
     for (final cause in ['gone', 'blocked']) {
       test('$cause found by an attempt, with the hold as it was, opens again '
           'at once', () async {
+        await resolves();
         await heldWith();
         timers.fire();
         await settle();
@@ -2233,6 +2239,7 @@ void main() {
 
     test('in the cache, then lost to the network: the attempts go '
         'on', () async {
+      await resolves();
       await playsWithCache();
       session.emit(MpvEventPropertyString('demuxer-read-cause', 'gone'));
       session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
@@ -2293,6 +2300,7 @@ void main() {
     ];
 
     test('opens again at once where it stopped, as a blocked one', () async {
+      await resolves();
       await gone();
       expect(opens(), [
         ['playlist-play-index', '0'],
@@ -2307,6 +2315,7 @@ void main() {
 
     test('while the cache plays nothing is asked, and a hold told by no '
         'change is found', () async {
+      await resolves();
       queue([7]);
       await playsWithCache();
       session.emit(MpvEventPropertyString('demuxer-read-cause', 'gone'));
@@ -2327,6 +2336,7 @@ void main() {
     for (final cause in ['network', 'server']) {
       test('learnt by an entry held for the $cause, the hold told by no '
           'change: it opens again at once', () async {
+        await resolves();
         await heldWith(cause: cause);
         timers.fire();
         await settle();
@@ -2344,6 +2354,7 @@ void main() {
 
     test('learnt while the cache plays, by a read tried again: nothing more '
         'is asked', () async {
+      await resolves();
       await playsWithCache();
       session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
       await settle();
@@ -2357,6 +2368,7 @@ void main() {
 
     test('stops there again: one segment is left out, and it plays on with '
         'no error', () async {
+      await resolves();
       await gone();
       await opensAndStops();
       expect(skips(), 1);
@@ -2371,6 +2383,7 @@ void main() {
     test(
       'the next one refused, told before its cause, is one refusal',
       () async {
+        await resolves();
         await gone();
         await opensAndStops();
         session.emit(MpvEventPropertyInt('network-held', 0));
@@ -2390,6 +2403,7 @@ void main() {
     );
 
     test('a skip that no hold answers is a refusal', () async {
+      await resolves();
       await gone();
       await opensAndStops();
       timers.fire();
@@ -2456,6 +2470,67 @@ void main() {
       ]);
     });
 
+    test('without a resolver a segment missing alone is left out with no '
+        'open, and counts', () async {
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      expect(skips(), 1);
+      session.emit(MpvEventPropertyInt('network-held', 0));
+      session.emit(MpvEventPropertyDouble('time-pos', 48));
+      await settle();
+      expect(player.state.network.wait, NetworkWait.none);
+      expect(opens(), isEmpty);
+      expect(errors, isEmpty);
+      session.endFile(7, reason: 0, skippedSegments: 1);
+      await settle();
+      expect(ends.single.skippedSegments, 1);
+    });
+
+    test('without a resolver the next one refused too opens it again at the '
+        'first, which counts no more', () async {
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      await refusesTheNext();
+      expect(skips(), 1);
+      expect(opens(), [
+        ['playlist-play-index', '0'],
+      ]);
+      session.endFile(7, reason: 2, skippedSegments: 1);
+      session.startFile(7);
+      await settle();
+      expect(session.commands.last, ['seek', '42.000000', 'absolute']);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyInt('network-held', 0));
+      session.emit(MpvEventPlaybackRestart(timePos: 42));
+      session.emit(MpvEventPropertyDouble('time-pos', 48));
+      await settle();
+      expect(player.state.network.wait, NetworkWait.none);
+      session.endFile(7, reason: 0);
+      await settle();
+      expect(ends.last.skippedSegments, 0);
+      expect(errors, isEmpty);
+    });
+
+    test('the next one refused with no change told is found, once the core '
+        'has its answer', () async {
+      session.reads['demuxer-read-retry'] = (0, 'yes');
+      // The cause before the question.
+      session.reads['demuxer-read-cause'] = (0, 'gone');
+      await gone(ids: [7, 8]);
+      expect(skips(), 1);
+      expect(opens(), isEmpty);
+      session.reads['demuxer-read-retry'] = (0, 'no');
+      await waitUntil(() => opens().isNotEmpty);
+      expect(opens(), [
+        ['playlist-play-index', '0'],
+      ]);
+      expect(errors, isEmpty);
+    });
+
     test('a stop() while the player leaves it is no error', () async {
       noSegments();
       await gone(ids: [7, 8]);
@@ -2479,6 +2554,7 @@ void main() {
     });
 
     test('paused, it stays paused and opens at play()', () async {
+      await resolves();
       await player.pause();
       await gone();
       expect(opens(), isEmpty);
@@ -2539,6 +2615,7 @@ void main() {
 
     // Held at 42 s of 300, refused; the driver opens it again.
     Future<void> reopens() async {
+      await resolves();
       await heldWith(cause: 'gone');
       session.emit(MpvEventPropertyNode('playlist', _playlist([7, 8])));
       positions = [];

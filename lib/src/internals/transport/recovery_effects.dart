@@ -100,9 +100,10 @@ final class AskAddress extends AttemptEffect {
   String toString() => 'AskAddress';
 }
 
-/// Leave out the segment the held entry cannot get, and read on from the
-/// next one (`demuxer-read-skip`). The player answers
-/// [RecoveryMachine.unskippable] when the core refuses.
+/// Leave out the segment the entry cannot get, and read on from the next one
+/// (`demuxer-read-skip`). The player answers [RecoveryMachine.unskippable] when
+/// the core refuses, and [RecoveryMachine.skipRefused] when the next one is
+/// refused before the core tells that it reads on.
 @internal
 final class SkipSegment extends AttemptEffect {
   const SkipSegment._();

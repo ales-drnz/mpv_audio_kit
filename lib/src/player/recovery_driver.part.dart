@@ -385,6 +385,7 @@ final class _RecoveryDriver {
     final waits = _onEndFile(entryId, reason, openCause, openError, retryAfter);
     if (waits || _opening == entryId) {
       _skippedBefore += skipped ?? 0;
+      if (_machine.takeRetakes() && (skipped ?? 0) > 0) _skippedBefore--;
     } else if (_current == entryId) {
       _shows();
     }
@@ -927,15 +928,29 @@ final class _RecoveryDriver {
     }
   }
 
-  /// Leaves out the segment the held entry cannot get. The core refuses it
-  /// for a source without segments.
+  /// Leaves out the segment the entry cannot get. The core refuses it for a
+  /// source without segments. The next one can be refused before the core
+  /// tells that it reads on: the flags are then as they were, so they are read
+  /// until one of the two is known.
   Future<void> _skipSegment(int epoch) async {
+    bool stale() => epoch != _epoch || _player._disposed || !_machine.skips;
     try {
       await _player._calls.prop('demuxer-read-skip', 'yes');
     } on MpvCommandException {
-      final id = _machine.entryId;
-      if (id == null || epoch != _epoch || _player._disposed) return;
-      _run(_machine.unskippable(canSkip: _canSkip(id)));
+      if (stale()) return;
+      _run(_machine.unskippable(canSkip: _canSkip(_machine.entryId!)));
+      return;
+    }
+    while (!stale()) {
+      // In this order: while the core asks, the cause is the one before.
+      final asks = await _player._readString('demuxer-read-retry') == 'yes';
+      final cause = await _player._readString('demuxer-read-cause');
+      if (stale()) return;
+      if (!asks && cause == 'gone') {
+        _run(_machine.skipRefused(canSkip: _canSkip(_machine.entryId!)));
+        return;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     }
   }
 

@@ -20,7 +20,8 @@
 - A track that opens again where it stopped no longer shows its start in between.
 - A track opened for the first time gets all its attempts from a busy server after an outage.
 - `skippedSegments` counts the segments missing since the track started, also when the player opened it again.
-- An HLS or DASH track no longer loses a segment, or all the rest, without asking for a fresh source first.
+- An HLS or DASH track whose server refuses more than one segment in a row opens again where it stopped, instead of losing all the rest.
+- With a source resolver, an HLS or DASH track no longer loses a segment without asking for a fresh URL first.
 - The player pauses when the wait for the network is given up while an `open()` that then fails is running.
 - A track that opens again goes on from where it stopped, with no instant played twice.
 - A track that opened again no longer shows as waiting while it plays, nor jumps back a little every few seconds.

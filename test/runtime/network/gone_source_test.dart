@@ -7,8 +7,9 @@
 // of a transcode after a pause and answers 404 to each segment that is left:
 // up to 0.11.0 the demuxer skipped them all, and the next entry played with
 // no error. The core now stops at the first one it cannot have, and the
-// player opens the entry again from a fresh URL, where it stopped. Only a
-// segment two sources do not have is left out.
+// player opens the entry again from a fresh URL, where it stopped, and leaves
+// out a segment that two sources do not have. Without a resolver it leaves one
+// out first, and opens the entry again when the next does not come either.
 
 @TestOn('mac-os || linux || windows')
 library;
@@ -195,6 +196,131 @@ void main() {
               expect(asked, resolver ? [false, true] : isEmpty);
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
+
+          test('without a resolver a segment missing alone is passed over in '
+              'place, and the rest is kept', () async {
+            const hole = 5;
+            const rate = 48000;
+            put(0, missing: {hole});
+            put(1);
+            // At its own pace: the reading goes on while the cache plays.
+            await player.setAudioNullUntimed(false);
+            final positions = <Duration>[];
+            final sub = player.stream.position.listen((p) {
+              if (ended.isEmpty) positions.add(p);
+            });
+            addTearDown(sub.cancel);
+            await player.openAll([
+              Media(server.url('s0/$name')),
+              Media(shortPath),
+            ], play: true);
+            await waitUntil(
+              () => server.gets('/s0/${goneSegments - 1}.m4s').isNotEmpty,
+              timeout: const Duration(seconds: 20),
+              reason: () => describe(),
+            );
+
+            final whole = await buildPlayer(
+              configuration: const PlayerConfiguration(),
+            );
+            addTearDown(whole.dispose);
+            await whole.openAll([Media(server.url('s1/$name'))]);
+            await waitUntil(
+              () => server.gets('/s1/${goneSegments - 1}.m4s').isNotEmpty,
+              timeout: const Duration(seconds: 20),
+              reason: () => describe(),
+            );
+            final kept = await player.analysis.openTrack();
+            final all = await whole.analysis.openTrack();
+            addTearDown(kept.close);
+            addTearDown(all.close);
+            // All that came before the hole, and nothing from it on.
+            const first = rate ~/ 5;
+            const count = hole * rate - rate ~/ 10 - first;
+            final one = await kept.read(first: first, count: count);
+            final other = await all.read(first: first, count: count);
+            expect(one.count, count, reason: describe());
+            expect(one.silent, 0, reason: describe());
+            expect(one.samples, other.samples, reason: describe());
+            await expectLater(
+              kept.read(first: (hole + 2) * rate, count: rate),
+              throwsA(
+                isA<SamplesUnavailableException>().having(
+                  (e) => e.reason,
+                  'reason',
+                  SamplesUnavailableReason.notKept,
+                ),
+              ),
+            );
+
+            final end = await firstEnd();
+            expect(end.reason, MpvEndFileReason.eof, reason: describe());
+            expect(end.skippedSegments, 1, reason: describe());
+            expect(server.gets('/s0/$name'), hasLength(1), reason: describe());
+            expect(
+              server.gets('/s0/$hole.m4s'),
+              hasLength(4),
+              reason: describe(),
+            );
+            expect(errors, isEmpty, reason: describe());
+            final jumps = [
+              for (var n = 1; n < positions.length; n++)
+                positions[n] - positions[n - 1],
+            ];
+            expect(jumps, everyElement(greaterThanOrEqualTo(Duration.zero)));
+            expect(
+              jumps.where((j) => j > const Duration(milliseconds: 700)),
+              hasLength(1),
+              reason: 'the hole and nothing else: $positions',
+            );
+          }, timeout: const Timeout(Duration(seconds: 60)));
+
+          test('without a resolver a list that has another session when it '
+              'is opened again plays whole', () async {
+            put(0, missing: from(3));
+            put(1);
+            await player.openAll([
+              Media(server.url('s0/$name')),
+              Media(shortPath),
+            ], play: true);
+            await waitUntil(
+              () => server.gets('/s0/3.m4s').isNotEmpty,
+              timeout: const Duration(seconds: 20),
+              reason: () => describe(),
+            );
+            files['s0/$name'] = Uint8List.fromList(
+              String.fromCharCodes(files['s0/$name']!)
+                  .replaceAll('init.mp4', '../s1/init.mp4')
+                  .replaceAll(r'media="', r'media="../s1/')
+                  .replaceAllMapped(
+                    RegExp(r'^\d\.m4s', multiLine: true),
+                    (m) => '../s1/${m[0]}',
+                  )
+                  .codeUnits,
+            );
+            final end = await firstEnd();
+            expect(end.reason, MpvEndFileReason.eof, reason: describe());
+            expect(end.skippedSegments, 0, reason: describe());
+            expect(server.gets('/s0/$name'), hasLength(2), reason: describe());
+            expect(server.gets('/s0/4.m4s'), hasLength(1), reason: describe());
+            expect(server.gets('/s0/5.m4s'), isEmpty, reason: describe());
+            expect(server.gets('/s1/3.m4s'), isNotEmpty, reason: describe());
+            expect(errors, isEmpty, reason: describe());
+          }, timeout: const Timeout(Duration(seconds: 60)));
+
+          test('without a resolver two segments in a row end the entry with '
+              'an error, after one more source', () async {
+            put(0, missing: {3, 4});
+            await player.openAll([
+              Media(server.url('s0/$name')),
+              Media(shortPath),
+            ], play: true);
+            final end = await firstEnd();
+            expect(end.reason, MpvEndFileReason.error, reason: describe());
+            expect(server.gets('/s0/$name'), hasLength(2), reason: describe());
+            expect(errors.whereType<NetworkError>(), hasLength(1));
+            expect(errors.whereType<EndFileError>(), hasLength(1));
+          }, timeout: const Timeout(Duration(seconds: 60)));
 
           test('a server that comes back without the session', () async {
             put(0);
