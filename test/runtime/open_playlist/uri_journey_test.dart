@@ -97,8 +97,13 @@ void main() {
         final medias = [
           for (final (n, uri) in uris.indexed) Media(uri, extras: {'n': n}),
         ];
+        final loaded = player.stream.seekCompleted.first.timeout(
+          const Duration(seconds: 10),
+        );
         await player.openAll(medias, play: false);
         await expectPlaylist(medias);
+        // Or the next test takes this load for the one of its own open.
+        await loaded;
       },
       timeout: const Timeout(Duration(seconds: 60)),
     );
