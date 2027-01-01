@@ -1068,7 +1068,7 @@ void main() {
         r.run(r.m.released(7));
         r.run(r.m.progress(7, hole + _s * 2));
         expect(r.m.wait, NetworkWait.none);
-        expect(r.m.takeRetakes(), isFalse);
+        expect(r.m.takeRetakes(), 0);
       }
       expect(r.all.whereType<TryOpen>(), isEmpty);
       expect(r.all.whereType<ReportFailure>(), isEmpty);
@@ -1098,8 +1098,8 @@ void main() {
         const TryOpen(7, at: at20),
       ]);
       expect(r.m.wait.attempt, 1);
-      expect(r.m.takeRetakes(), isTrue);
-      expect(r.m.takeRetakes(), isFalse, reason: 'once');
+      expect(r.m.takeRetakes(), 1);
+      expect(r.m.takeRetakes(), 0, reason: 'once');
       expect(r.all.whereType<ReportFailure>(), isEmpty);
       r.run(r.m.opened(7));
       r.run(r.m.progress(7, _s * 21));
@@ -1122,7 +1122,7 @@ void main() {
         expect(r.run(r.m.gone(7, at: _s * 30, cachedTo: _s * 30)), [
           const TryOpen(7, at: Duration(seconds: 30)),
         ]);
-        expect(r.m.takeRetakes(), isTrue);
+        expect(r.m.takeRetakes(), 1);
       }
     });
 
@@ -1176,7 +1176,7 @@ void main() {
       expect(r.run(r.m.unskippable(canSkip: true)), [
         const TryOpen(7, at: at20),
       ]);
-      expect(r.m.takeRetakes(), isFalse);
+      expect(r.m.takeRetakes(), 0);
       r.run(r.m.opened(7));
       r.run(r.m.gone(7, at: at20, canSkip: true));
       expect(r.run(r.m.unskippable(canSkip: true)), [
