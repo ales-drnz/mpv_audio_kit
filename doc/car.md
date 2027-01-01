@@ -14,7 +14,7 @@ CarPlay needs nothing else. Android Auto opens only the apps that say they are f
 
 A car asks for your lists before your app is open. Give them to the package in Kotlin, and it shows them through the same session that plays.
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/car.svg" width="100%" alt="Three screens of a car. The driver opens your app and sees your albums, which your app gives with children(). They pick one or ask by voice, and your app starts it with play(). Then the car shows the cover, the title and the buttons, and the package does that."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/car.svg" width="100%" alt="Three screens of Android Auto. The driver opens your app and sees your albums: you give the lists with children(). They pick one or ask by voice: you start the music with play(). Then the car shows the cover, the title and the buttons, and there is nothing to write."></picture>
 
 ```kotlin
 class MyApp : Application() {
