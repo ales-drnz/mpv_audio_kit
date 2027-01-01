@@ -8,33 +8,6 @@ on:
 permissions:
   contents: read
 jobs:
-  moment:
-    name: Moment ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26, windows-11-arm]
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: bash scripts/ci/without_docs.sh
-      - uses: ./.github/actions/flutter
-        with:
-          cache: false
-      - uses: ./.github/actions/libmpv-from-run
-        with:
-          run-id: ${{ inputs.libmpv_scripts_run }}
-          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
-          pubspecs: pubspec.yaml
-      - name: The segments asked for again, ten times
-        run: |
-          for i in 1 2 3 4 5 6 7 8 9 10; do flutter test -r failures-only test/runtime/analysis/stream_gaps_test.dart --name 'asked for again' || echo "RED $i"; done
-      - name: The tests with a slow server
-        run: flutter test -r expanded -j 1 test/unit/helpers $(grep -rl bytesPerSecond test/runtime | grep -v 'chaos\|soak\|netlab\|seek_cost')
   lab:
     name: Lab ${{ matrix.n }}
     runs-on: ubuntu-24.04
@@ -62,5 +35,4 @@ jobs:
           scripts/ci/apt_install.sh libasound2t64 ffmpeg flac
           bash tool/netlab/fixtures.sh "$MAK_NETLAB"
           bash tool/netlab/seek_cost_fixtures.sh "$MAK_SEEK_COST"
-          for i in 1 2 3 4 5 6 7 8; do flutter test -r failures-only test/runtime/network/netlab_matrix_test.dart --name 'HTTP 403 after the cut' || echo "RED $i"; done
-          flutter test -r expanded test/runtime/network/netlab_test.dart test/runtime/network/netlab_matrix_test.dart test/runtime/network/seek_cost_test.dart
+          for i in $(seq 1 20); do flutter test -r expanded test/brk/lab403_test.dart --name 'HTTP 403 after the cut' > one.log 2>&1 && echo "GREEN $i" || { echo "RED $i"; cat one.log; }; done
