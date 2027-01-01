@@ -33,7 +33,7 @@ again() { python3 "$repo_root/scripts/ci/red_alone.py" "$scratch/report.json" -x
 
 report a:failure b:error c:success
 expect_eq "the red files are told apart" \
-  "::notice title=green alone::test/x/a_test.dart ::notice title=red alone::test/x/b_test.dart" \
+  "::notice::green alone: test/x/a_test.dart ::notice::red alone: test/x/b_test.dart" \
   "$(again | paste -sd' ' -)"
 expect_eq "each by itself, with the arguments of the job" \
   "test -j 1 -x alone test/x/a_test.dart,test -j 1 -x alone test/x/b_test.dart" "$(paste -sd, - < "$CALLS")"
