@@ -2454,15 +2454,23 @@ void main() {
       await gone(ids: [7, 8, 9]);
       for (var n = 1; n <= 3; n++) {
         await opensAndStops();
-        // The first one shows how much is missing there.
-        await (n == 1 ? runsOut() : refusesTheNext());
+        // The first one shows how much is missing there, and the last one has
+        // to get past it.
+        final more = switch (n) {
+          1 => RecoveryMachine.holes,
+          3 => RecoveryMachine.gap,
+          _ => 1,
+        };
+        for (var i = 0; i < more; i++) {
+          await refusesTheNext();
+        }
         expect(errors.whereType<NetworkError>(), hasLength(n));
         if (n == 3) break;
         expect(opens(), everyElement(['playlist-play-index', '0']));
         timers.fire();
         await settle();
       }
-      expect(skips(), RecoveryMachine.holes + 2);
+      expect(skips(), RecoveryMachine.holes + 1 + RecoveryMachine.gap);
       expect(opens().last, ['playlist-play-index', '1']);
       expect(errors.whereType<EndFileError>(), isEmpty);
       ends.clear();
@@ -2487,6 +2495,31 @@ void main() {
       }
       expect(opens(), isNot(contains(['playlist-play-index', '2'])));
     });
+
+    for (final (loop, next) in [
+      (Loop.off, null),
+      (Loop.playlist, '0'),
+      (Loop.file, '1'),
+    ]) {
+      test('the last entry, with ${loop.name}, '
+          '${next == null ? 'ends with an error' : 'goes round'}', () async {
+        noSegments();
+        await player.setLoop(loop);
+        await gone(ids: [6, 7]);
+        await opensAndStops();
+        expect(
+          session.commands.last,
+          next == null
+              ? ['stop', 'keep-playlist']
+              : ['playlist-play-index', next],
+        );
+        session.endFile(7, reason: 2);
+        await settle();
+        expect(errors, [isA<NetworkError>(), isA<EndFileError>()]);
+        expect(player.state.network.wait, NetworkWait.none);
+        expect(timers.live, isEmpty);
+      });
+    }
 
     test('a plain file refused again ends with an error at once', () async {
       noSegments();
@@ -2581,14 +2614,15 @@ void main() {
       addTearDown(sub.cancel);
       await gone(ids: [7, 8]);
       session.reads['demuxer-skipped-segments'] = (0, '1');
-      for (final skipped in [1, 1, 2]) {
+      // Each open plays on past where the one before it stopped.
+      for (final (skipped, to) in [(1, 48.0), (1, 54.0), (2, 60.0)]) {
         session.emit(MpvEventPropertyInt('network-held', 0));
         session.endFile(7, reason: 2, skippedSegments: skipped);
         session.startFile(7);
         session.emit(MpvEventFileLoaded());
         await settle();
-        session.emit(MpvEventPlaybackRestart(timePos: 42));
-        session.emit(MpvEventPropertyDouble('time-pos', 48));
+        session.emit(MpvEventPlaybackRestart(timePos: to - 6));
+        session.emit(MpvEventPropertyDouble('time-pos', to));
         await settle();
         expect(player.state.network.wait, NetworkWait.none);
         if (skipped == 2) break;

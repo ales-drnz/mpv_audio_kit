@@ -21,7 +21,7 @@
 - A track opened for the first time gets all its attempts from a busy server after an outage.
 - A server that answers with a `Retry-After` while a track plays is never asked again sooner.
 - `skippedSegments` counts the segments missing since the track started, also when the player opened it again.
-- An HLS or DASH track whose server refuses more than five segments in a row opens again where it stopped, instead of losing all the rest.
+- An HLS or DASH track whose server refuses more than five segments in a row opens again where it stopped, and plays what comes after them if they are still missing.
 - With a source resolver, an HLS or DASH track no longer loses a segment without asking for a fresh URL first.
 - The player pauses when the wait for the network is given up while an `open()` that then fails is running.
 - A track that opens again goes on from where it stopped, with no instant played twice.
@@ -32,6 +32,7 @@
 - A `DynaudnormEffect.curve` that is not valid no longer crashes the app when it is changed.
 - Two DASH tracks open at the same time no longer crash the app.
 - A seek close to the end of a FLAC without a seek table no longer ends the track.
+- A seek back in a DASH track that was downloaded to its end no longer ends it.
 - A seek while paused to the last instants of a track no longer ends it before you resume.
 - A seek in an HLS track with AAC goes where you asked, not to the start of the segment.
 - A web page sent in place of a part of an HLS or DASH track no longer ends the track.

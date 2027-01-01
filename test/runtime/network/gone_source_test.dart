@@ -347,24 +347,87 @@ void main() {
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
 
-          for (final (what, missing) in [
-            ('six segments in a row', {1, 2, 3, 4, 5, 6}),
-            ('the rest of the track', from(5)),
-          ]) {
-            test('without a resolver $what end the entry with an error, after '
-                'one more source', () async {
-              put(0, missing: missing);
+          test('without a resolver six segments in a row are left out by one '
+              'more source, and the rest plays', () async {
+            put(0, missing: {1, 2, 3, 4, 5, 6});
+            await player.openAll([
+              Media(server.url('s0/$name')),
+              Media(shortPath),
+            ], play: true);
+            final end = await firstEnd();
+            expect(end.reason, MpvEndFileReason.eof, reason: describe());
+            expect(end.skippedSegments, 6, reason: describe());
+            expect(server.gets('/s0/$name'), hasLength(2));
+            expect(errors, isEmpty, reason: describe());
+          }, timeout: const Timeout(Duration(seconds: 60)));
+
+          test('without a resolver the rest of the track ends the entry with '
+              'an error, after one more source', () async {
+            put(0, missing: from(5));
+            await player.openAll([
+              Media(server.url('s0/$name')),
+              Media(shortPath),
+            ], play: true);
+            final end = await firstEnd();
+            expect(end.reason, MpvEndFileReason.error, reason: describe());
+            expect(server.gets('/s0/$name'), hasLength(2));
+            expect(errors.whereType<NetworkError>().map((e) => e.media), [
+              Media(server.url('s0/$name')),
+            ]);
+            expect(errors.whereType<EndFileError>(), hasLength(1));
+          }, timeout: const Timeout(Duration(seconds: 60)));
+
+          for (final loop in [Loop.off, Loop.playlist]) {
+            test('the last entry without its rest, with ${loop.name}, '
+                '${loop == Loop.off ? 'ends' : 'goes round'}', () async {
+              put(0, missing: from(5));
+              await player.setLoop(loop);
               await player.openAll([
-                Media(server.url('s0/$name')),
                 Media(shortPath),
+                Media(server.url('s0/$name')),
               ], play: true);
-              final end = await firstEnd();
-              expect(end.reason, MpvEndFileReason.error, reason: describe());
-              expect(server.gets('/s0/$name'), hasLength(2));
-              expect(errors.whereType<NetworkError>(), hasLength(1));
-              expect(errors.whereType<EndFileError>(), hasLength(1));
+              bool failed() =>
+                  ended.any((e) => e.reason == MpvEndFileReason.error);
+              await waitUntil(
+                () =>
+                    failed() &&
+                    (loop == Loop.off
+                        ? !player.state.playback.playWhenReady
+                        : ended
+                                  .where((e) => e.media?.uri == shortPath)
+                                  .length >=
+                              2),
+                timeout: const Duration(seconds: 20),
+                reason: () => describe(),
+              );
+              if (loop == Loop.off) {
+                expect(player.state.network.wait, NetworkWait.none);
+              }
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
+
+          test('a seek into a missing segment goes on at once', () async {
+            put(0, missing: {5});
+            await player.setAudioNullUntimed(false);
+            await player.openAll([Media(server.url('s0/$name'))], play: true);
+            await waitUntil(
+              () =>
+                  player.state.playback.position >
+                  const Duration(milliseconds: 200),
+              reason: () => describe(),
+            );
+            await player.seek(const Duration(milliseconds: 5300));
+            final clock = Stopwatch()..start();
+            await waitUntil(
+              () =>
+                  player.state.playback.position >
+                  const Duration(milliseconds: 6100),
+              reason: () => describe(),
+            );
+            // It took 2.5 s more to ask for the segment again.
+            expect(clock.elapsedMilliseconds, lessThan(2000));
+            expect(errors, isEmpty, reason: describe());
+          }, timeout: const Timeout(Duration(seconds: 60)));
 
           test('a server that comes back without the session', () async {
             put(0);

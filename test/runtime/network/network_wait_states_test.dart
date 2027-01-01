@@ -217,37 +217,43 @@ void main() {
       expect(asked, greaterThan(1));
     });
 
-    test('a live HLS cut in a segment asks for it again, and does not start '
-        'over', () async {
-      final live = StringBuffer(
-        '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n'
-        '#EXT-X-MEDIA-SEQUENCE:0\n',
+    for (final failed in [1, 2]) {
+      test(
+        'a live HLS cut in a segment asks for it again, and does not start '
+        'over, after $failed failed ${failed == 1 ? 'attempt' : 'attempts'}',
+        () async {
+          final live = StringBuffer(
+            '#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:2\n'
+            '#EXT-X-MEDIA-SEQUENCE:0\n',
+          );
+          for (var i = 0; i < 8; i++) {
+            live.write('#EXTINF:1.044900,\ns$i.aac\n');
+          }
+          final adts = File(aacPath).readAsBytesSync();
+          await server.close();
+          server = await RangeHttpServer.start({
+            'live.m3u8': Uint8List.fromList(live.toString().codeUnits),
+            for (var i = 0; i < 8; i++) 's$i.aac': adts,
+          });
+          // A live playlist starts three segments before its end.
+          server
+            ..cutOnce['s6.aac'] = adts.length ~/ 2
+            ..outageAfterDrop = true;
+          await player.open(media('live.m3u8'), play: true);
+          await until(waiting);
+          await until(() => player.state.network.wait.attempt >= failed);
+          final opened = server.gets('/s5.aac').length;
+          server.comeBack();
+          await until(
+            () =>
+                server.gets('/s7.aac').isNotEmpty &&
+                player.state.playback.position > const Duration(seconds: 2),
+          );
+          expect(server.gets('/s5.aac'), hasLength(opened), reason: describe());
+          expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());
+        },
       );
-      for (var i = 0; i < 8; i++) {
-        live.write('#EXTINF:1.044900,\ns$i.aac\n');
-      }
-      final adts = File(aacPath).readAsBytesSync();
-      await server.close();
-      server = await RangeHttpServer.start({
-        'live.m3u8': Uint8List.fromList(live.toString().codeUnits),
-        for (var i = 0; i < 8; i++) 's$i.aac': adts,
-      });
-      // A live playlist starts three segments before its end.
-      server
-        ..cutOnce['s6.aac'] = adts.length ~/ 2
-        ..outageAfterDrop = true;
-      await player.open(media('live.m3u8'), play: true);
-      await until(waiting);
-      final opened = server.gets('/s5.aac').length;
-      server.comeBack();
-      await until(
-        () =>
-            server.gets('/s7.aac').isNotEmpty &&
-            player.state.playback.position > const Duration(seconds: 2),
-      );
-      expect(server.gets('/s5.aac'), hasLength(opened), reason: describe());
-      expect(errors.whereType<EndFileError>(), isEmpty, reason: describe());
-    });
+    }
 
     test('a refused entry whose open again fails too goes on from where it '
         'stopped, once the server takes it', () async {

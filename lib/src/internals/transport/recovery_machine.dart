@@ -293,6 +293,12 @@ final class RecoveryMachine {
   /// broken track.
   static const holes = 5;
 
+  /// How many the last source an entry gets may lack: no other will have them,
+  /// and what comes after a longer hole is still better than nothing. It ends
+  /// at some point, as each costs a request: nothing is left of a session its
+  /// server dropped.
+  static const gap = 50;
+
   /// How long the core has to answer [SkipSegment].
   static const _skipDeadline = Duration(seconds: 5);
 
@@ -403,16 +409,16 @@ final class RecoveryMachine {
   ///
   /// Up to [holes] segments are left out ([SkipSegment]), and the entry plays
   /// on with all it has read. When the next one does not come either, or there
-  /// is none ([unskippable]), the source is lost: the entry opens again at the first
-  /// of them, which was not played. A source that stops there again, by the
-  /// end of its cache ([cachedTo]), has the hole for good: it gets past one
-  /// segment or fails. With a resolver a fresh URL may have them all, so the
-  /// entry opens again first. All of it at once: the server answered, there is
-  /// nothing to wait for.
+  /// is none ([unskippable]), the source is lost: the entry opens again at the
+  /// first of them, which was not played. A source that stops there again, by
+  /// the end of its cache ([cachedTo]), has the hole for good: it gets past one
+  /// segment or fails, and the last one past [gap]. With a resolver a fresh URL
+  /// may have them all, so the entry opens again first. All of it at once: the
+  /// server answered, there is nothing to wait for.
   ///
   /// A source that stops well past the place played what lies between: that is
   /// another loss, with its own attempts. After [refusals] that failed, or one
-  /// when no resolver gives another URL, the entry after this one plays, with
+  /// when no resolver gives another URL, the entry fails ([SkipEntry]), with
   /// [canSkip]; without it the entry waits.
   List<RecoveryEffect> gone(
     int entryId, {
@@ -421,6 +427,7 @@ final class RecoveryMachine {
     bool paused = false,
     bool canSkip = false,
   }) {
+    if ((_debt?.farthest ?? cachedTo) + _slack < cachedTo) _debt = null;
     final (e, effects) = _lose(
       entryId,
       RecoveryMode.held,
@@ -603,9 +610,9 @@ final class RecoveryMachine {
 
   // The segment after the ones left out is refused too: it is left out as well,
   // up to [holes] in a row. After a source that lacked more at this place, the
-  // next one gets past one.
+  // next one gets past one, and the last one past [gap].
   List<RecoveryEffect> _nextRefused(_Episode e, {bool canSkip = false}) {
-    if (e.run < (e.ranOut ? 1 : holes)) {
+    if (e.run < _leavesOut(e)) {
       e.gone = _Gone.skip;
       if (!e.paused && !e.givenUp) return _skipSegment(e);
     } else if (e.mode != RecoveryMode.read) {
@@ -616,6 +623,12 @@ final class RecoveryMachine {
     e.inFlight = e.confirming = false;
     return _publish(_cancel(e));
   }
+
+  int _leavesOut(_Episode e) => !e.ranOut
+      ? holes
+      : e.refused >= _sources(e)
+      ? gap
+      : 1;
 
   // To leave out segments does not get past what the source lacks: the entry
   // opens again where the first of them is, or the source opened again failed.
@@ -748,9 +761,9 @@ final class RecoveryMachine {
   // Refused at the last attempt it gets when another entry can play. A source
   // that is gone, and that no resolver replaces, gets one.
   bool _refusedForGood(_Episode e) =>
-      !e.paused &&
-      e.cause != NetworkCause.network &&
-      e.refused >= (e.gone == null || hasResolver ? refusals : 1);
+      !e.paused && e.cause != NetworkCause.network && e.refused >= _sources(e);
+
+  int _sources(_Episode e) => e.gone == null || hasResolver ? refusals : 1;
 
   /// Entry [entryId] opened (MPV_EVENT_FILE_LOADED).
   List<RecoveryEffect> opened(int entryId) =>
@@ -777,8 +790,9 @@ final class RecoveryMachine {
     final last = e.playedTo ?? position;
     e.playedTo = position;
     final point = _point(e);
+    final past = e.farthest + _slack;
     _moved(e, last, position, point);
-    if (position > point) return _plays(e);
+    if (position > point) return position > past ? reset() : _plays(e);
     return _looped(e, last, position) ? reset() : const [];
   }
 

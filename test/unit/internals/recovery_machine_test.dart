@@ -63,6 +63,13 @@ final class _Rig {
     return run(m.gone(7, at: at, canSkip: true));
   }
 
+  /// The last source of an entry, which stops at [at] as the one before it did,
+  /// has nothing there either: returns what comes once it left out all it may.
+  List<RecoveryEffect> lastSource(Duration at) {
+    expect(run(m.gone(7, at: at, canSkip: true)), [SkipSegment.effect]);
+    return runsOut(at, more: RecoveryMachine.gap - 1);
+  }
+
   Duration? get delay => timer?.delay;
 }
 
@@ -864,7 +871,8 @@ void main() {
     });
 
     test('a source that lacks more than five in a row failed, and the ones '
-        'after it get past one there; after three the next entry plays', () {
+        'after it get past one there, but for the last one; after three the '
+        'entry fails', () {
       final r = refusedAgain();
       for (var n = 1; n < 3; n++) {
         final last = n == 1
@@ -876,12 +884,13 @@ void main() {
         expect(r.delay, _s * (2 * n));
         expect(r.fire(), [const TryOpen(7, at: at20)]);
         r.run(r.m.opened(7));
-        expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
-          SkipSegment.effect,
-        ]);
+        if (n == 1) {
+          expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+            SkipSegment.effect,
+          ]);
+        }
       }
-      r.run(r.m.released(7));
-      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+      expect(r.lastSource(at20), [
         const ReportFailure(blocked, 3),
         const SkipEntry(7),
       ]);
@@ -976,8 +985,7 @@ void main() {
     test('without a resolver there is one other source: the same URL opened '
         'again', () {
       final r = refusedAgain(resolver: false);
-      r.run(r.m.released(7));
-      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+      expect(r.runsOut(at20, more: RecoveryMachine.gap - 1), [
         const ReportFailure(blocked, 1),
         const SkipEntry(7),
       ]);
@@ -1143,6 +1151,23 @@ void main() {
       expect(r.m.wait, NetworkWait.none);
     });
 
+    test('one refused where the playback got to in one report past the one '
+        'left out is another loss', () {
+      // The playback may be told later than the cache, which got there too.
+      for (final told in [22000, 20300]) {
+        final r = _Rig();
+        r.run(r.m.gone(7, at: at20));
+        r.run(r.m.released(7));
+        final at = Duration(milliseconds: told);
+        r.run(r.m.progress(7, at));
+        expect(r.run(r.m.gone(7, at: at, cachedTo: _s * 22)), [
+          SkipSegment.effect,
+        ]);
+        expect(r.runsOut(at), [TryOpen(7, at: at)], reason: '$told');
+        expect(r.m.takeRetakes(), RecoveryMachine.holes);
+      }
+    });
+
     test('one refused after others that came is another loss', () {
       for (final cache in [true, false]) {
         final r = _Rig();
@@ -1223,11 +1248,13 @@ void main() {
           'resolver the next entry plays', () {
         final (r, _) = rest(3);
         r.run(r.m.opened(7));
-        expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
-          SkipSegment.effect,
-        ]);
-        r.run(r.m.released(7));
-        expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+        for (var n = 1; n <= 3; n++) {
+          expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+            SkipSegment.effect,
+          ]);
+          if (n < 3) r.run(r.m.released(7));
+        }
+        expect(r.run(r.m.unskippable(canSkip: true)), [
           const ReportFailure(blocked, 1),
           const SkipEntry(7),
         ]);
@@ -1267,15 +1294,29 @@ void main() {
       expect(r.all.whereType<TryOpen>(), isEmpty);
     });
 
-    test('opened again, it leaves one out, and the one after it ends the '
+    test('opened again, it leaves out as many as it takes to play on', () {
+      final r = _Rig();
+      r.run(r.m.gone(7, at: at20));
+      r.runsOut(at20);
+      r.run(r.m.opened(7));
+      for (var n = 0; n < RecoveryMachine.holes + 3; n++) {
+        expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+          SkipSegment.effect,
+        ]);
+        r.run(r.m.released(7));
+      }
+      r.run(r.m.progress(7, _s * 70));
+      expect(r.m.wait, NetworkWait.none);
+      expect(r.all.whereType<ReportFailure>(), isEmpty);
+    });
+
+    test('opened again with nothing for a long while either, it ends the '
         'entry', () {
       final r = _Rig();
       r.run(r.m.gone(7, at: at20));
       r.runsOut(at20);
       r.run(r.m.opened(7));
-      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [SkipSegment.effect]);
-      r.run(r.m.released(7));
-      expect(r.run(r.m.gone(7, at: at20, canSkip: true)), [
+      expect(r.lastSource(at20), [
         const ReportFailure(blocked, 1),
         const SkipEntry(7),
       ]);
@@ -1349,8 +1390,10 @@ void main() {
       expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
       expect(r.runsOut(at20), [const TryOpen(7, at: at20)]);
       r.run(r.m.opened(7));
-      expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
-      r.run(r.m.released(7));
+      for (var n = 0; n < RecoveryMachine.gap; n++) {
+        expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
+        r.run(r.m.released(7));
+      }
       expect(r.run(r.m.gone(7, at: at20)).last, GiveUp.effect);
     });
 

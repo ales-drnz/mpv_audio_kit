@@ -39,12 +39,13 @@ Stop at the first one.
 
 * **Ask again: libmpv.** A segment refused when it opens is asked for up to
   three more times over 2.5 s, in HLS and DASH alike, and only while the sound
-  already read lasts: with half a second of it left the questions end. Then the reading stops, with the cause `gone`, and the entry is held as for
-  the network once it has nothing to play. The refused segment stays the next
-  one to read.
+  already read lasts: with half a second of it left the questions end, and a
+  seek into it has none to begin with. Then the reading stops, with the cause
+  `gone`, and the entry is held as for the network once it has nothing to play.
+  The refused segment stays the next one to read.
 * **Start further on: libmpv.** When the first segment is refused nothing was
   read yet. The open fails at once, a source resolver may give a fresh URL, and
-  the next open starts at the first segment that is there, up to five further
+  the next open starts at the first segment that is there, up to fifty further
   on. With none of them there the server may still be making the track, so the
   first one is asked for as above.
 * **Open again: the player.** `RecoveryMachine` takes `gone` as it takes a
@@ -66,14 +67,19 @@ Stop at the first one.
   nothing after them, what is missing is the rest of the track, as with a lost
   session. The entry then opens again at the first of them, once what it has
   played out, and none of them counts as left out. The sources after it get
-  past one there, so a lost session is not asked for five segments each time.
+  past one there, so a lost session is not asked for five segments each time,
+  but the last one leaves out up to fifty: no other will have them, and what
+  comes after a long hole is better than nothing. The end is there because
+  each one is a request, and a session that is lost has none of them.
 * **Fail: the player.** A source opened again that cannot go on either has
   failed. Three of them, or one when no resolver can give
-  another URL, end the entry with an `EndFileError`, and the next one plays,
-  with the guard that keeps a dead server from running through the queue.
-  With none after it, the entry waits within the budget of any other wait,
-  and opens again after 15, 30 and then every 60 s: each open can start a new
-  conversion on the server.
+  another URL, end the entry with an `EndFileError`, the last one too: what
+  it lacks will not come. What follows is what follows any entry that ended, the
+  repeat included. A guard keeps a server that lost everything from running
+  through the queue: after an entry that failed, the next one to fail with
+  nothing heard waits within the budget of any other wait, and opens again after
+  15, 30 and then every 60 s, as each open can start a new conversion on the
+  server.
 * **One retry for each open.** The first question to the source resolver
   about an entry its server refused has `isRetry` true, and no second one
   follows if that URL fails. A resolver that remembers its URL would
@@ -89,7 +95,7 @@ Stop at the first one.
   be reached and an attempt made at the old one after that fails, so an app
   with several of them keeps its cache through a cut that took them all away.
   The player opens a connection to it and closes it, with no request, and again
-  every 5 s. A browser opens no bare connection: there it only has to be
+  every 5 s while the entry waits, not while it is paused or given up. A browser opens no bare connection: there it only has to be
   online. The entry then opens on the road above, with the answer it
   already has, and only once the cache has played out. While it still plays
   the question comes after two failed reads, so the answer is there in time.

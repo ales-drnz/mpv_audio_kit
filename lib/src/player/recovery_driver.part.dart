@@ -461,10 +461,27 @@ final class _RecoveryDriver {
     return false;
   }
 
-  /// Whether entry [entryId] may be left for the one after it ([_skip]).
+  /// Whether entry [entryId], which failed to open, may be left for the one
+  /// after it ([_skip]).
   bool _canSkip(int entryId) {
     final at = _playlist.indexOf(entryId);
-    return !_skipped && at >= 0 && at + 1 < _playlist.length;
+    return !_skipped && at >= 0 && _after(at, _playlist.length) != null;
+  }
+
+  /// Whether an entry whose source is gone may fail: what it lacks will not
+  /// come, so the last one ends too. Not right after another one that failed
+  /// with nothing heard in between, as of a server that lost them all.
+  bool get _mayFail => !_skipped;
+
+  // The index after [at] of [length] entries, which played with a repeat on.
+  int _repeats(int at, int length) =>
+      _player._state.playback.loop == Loop.file ? at : (at + 1) % length;
+
+  // The index after [at] of [length] entries, as the repeat has it.
+  int? _after(int at, int length) {
+    if (at + 1 < length) return at + 1;
+    final rounds = _player._state.playback.loop == Loop.playlist;
+    return rounds && length > 1 ? 0 : null;
   }
 
   /// Whether entry [entryId], which just ended, is the one [_skip] left
@@ -527,7 +544,7 @@ final class _RecoveryDriver {
               at: at,
               cachedTo: _player._state.network.buffer,
               paused: _paused,
-              canSkip: _canSkip(id),
+              canSkip: _mayFail,
             )
           : _machine.held(
               id,
@@ -767,6 +784,8 @@ final class _RecoveryDriver {
   // ── The effects ───────────────────────────────────────────────────────
 
   void _run(List<RecoveryEffect> effects) {
+    // An entry that fails is no longer the machine's.
+    final failed = effects.whereType<SkipEntry>().firstOrNull?.entryId;
     for (final effect in effects) {
       switch (effect) {
         case ScheduleAttempt(:final delay, :final token):
@@ -786,7 +805,7 @@ final class _RecoveryDriver {
               cause: cause,
               attempt: attempt,
               givenUp: givenUp,
-              media: _player._entries.mediaOf(_machine.entryId),
+              media: _player._entries.mediaOf(failed ?? _machine.entryId),
             ),
           );
         case SkipEntry(:final entryId):
@@ -965,11 +984,18 @@ final class _RecoveryDriver {
     } finally {
       _asking = false;
     }
+    final proxy = _player._state.settings.httpProxy;
+    bool gaveUp() => _machine.wait.phase == NetworkWaitPhase.givenUp;
+    var tries = 0;
     while (url != null && !stale()) {
-      final proxy = _player._state.settings.httpProxy;
-      if (await serverProbe(url, proxy: proxy)) {
-        if (!stale() && _machine.moved(id)) _address = url;
-        return;
+      // Once at least: past that, paused or given up, nothing would use the
+      // answer.
+      if (tries == 0 || !_paused && !gaveUp()) {
+        tries++;
+        if (await serverProbe(url, proxy: proxy)) {
+          if (!stale() && _machine.moved(id)) _address = url;
+          return;
+        }
       }
       await Future<void>.delayed(RecoveryMachine.backoff.last);
     }
@@ -990,7 +1016,7 @@ final class _RecoveryDriver {
       final asks = await _asks();
       if (stale()) return;
       if (!asks) {
-        _run(_machine.unskippable(canSkip: _canSkip(id)));
+        _run(_machine.unskippable(canSkip: _mayFail));
         return;
       }
       _machine.skipsAlready();
@@ -1011,12 +1037,12 @@ final class _RecoveryDriver {
           _machine.skipRefused(
             at: _player._state.playback.position,
             cachedTo: secondsToDuration(double.tryParse(end ?? '') ?? 0),
-            canSkip: _canSkip(id),
+            canSkip: _mayFail,
           ),
         );
         return;
       }
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await Future<void>.delayed(const Duration(milliseconds: 10));
     }
   }
 
@@ -1084,16 +1110,24 @@ final class _RecoveryDriver {
     onHeld(true);
   }
 
-  /// Plays the entry after [entryId]. Returns whether the core does.
+  /// Plays what comes after entry [entryId] as it does after one that ended:
+  /// itself again with [Loop.file], and nothing after the last one, which
+  /// ends. Returns whether the core does.
   Future<bool> _playAfter(int entryId, bool Function() stale) async {
     final node = await _player._readPlaylist();
     final index = node?.indexWhere((e) => e is Map && e['id'] == entryId) ?? -1;
-    if (stale() || index < 0 || index + 1 >= node!.length) return false;
+    if (stale() || index < 0) return false;
+    final held = _failed == entryId;
+    final next = held && _player._state.playback.loop != Loop.off
+        ? _repeats(index, node!.length)
+        : _after(index, node!.length);
+    if (next == null && !held) return false;
     _leaving = entryId;
-    final rc = await _player._calls.command([
-      'playlist-play-index',
-      '${index + 1}',
-    ]);
+    final rc = await _player._calls.command(
+      next == null
+          ? const ['stop', 'keep-playlist']
+          : ['playlist-play-index', '$next'],
+    );
     if (rc < 0 && _leaving == entryId) _leaving = null;
     return rc >= 0;
   }
