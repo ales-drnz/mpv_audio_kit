@@ -114,13 +114,16 @@ Future<void> _sound(CaseRun run) async {
 Future<void> _room(CaseRun run) async {
   const source = 'asset:///assets/fixtures/ir_dirac_48k.wav';
   if (run.host.isWeb) {
-    Object? refused;
+    ImpulseResponseError? refused;
     try {
       await ImpulseResponse.load(source);
-    } on UnsupportedError catch (e) {
-      refused = e;
+    } on ImpulseResponseException catch (e) {
+      refused = e.reason;
     }
-    run.check(refused != null, 'no UnsupportedError in a browser');
+    run.check(
+      refused == ImpulseResponseError.unsupportedSource,
+      'a browser answers $refused',
+    );
     return;
   }
   final player = await run.player();

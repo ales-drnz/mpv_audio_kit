@@ -8,7 +8,6 @@
 
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
 import 'case.dart';
@@ -133,14 +132,7 @@ Future<void> _events(CaseRun run) async {
       toneWav([(hz: 440, seconds: 1, level: 0.5)], rate: 22050),
     ),
     // From the source resolver, which gives mpv an address as it is.
-    cover: run.host.isWeb
-        ? await run.host.fixture('sine_with_cover.flac')
-        : await run.host.file(
-            'parity_cover.flac',
-            Uint8List.sublistView(
-              await rootBundle.load('assets/fixtures/sine_with_cover.flac'),
-            ),
-          ),
+    cover: await run.host.resolved('sine_with_cover.flac'),
   );
   final trace = await runParityScenario(fixtures);
   final wanted = const LineSplitter().convert(parityTrace.trim());

@@ -53,6 +53,12 @@ final class IoCaseHost implements CaseHost {
   Future<String> fixture(String name) async => 'asset:///assets/fixtures/$name';
 
   @override
+  Future<String> resolved(String name) async => file(
+    name,
+    Uint8List.sublistView(await rootBundle.load('assets/fixtures/$name')),
+  );
+
+  @override
   Future<String> file(String name, Uint8List bytes) async {
     final file = File('${_dir.path}${Platform.pathSeparator}$name');
     await file.writeAsBytes(bytes, flush: true);

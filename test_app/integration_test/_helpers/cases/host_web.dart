@@ -58,11 +58,15 @@ final class WebCaseHost implements CaseHost {
   // needs one: the bytes become a blob, as a file the user picks.
   @override
   Future<String> fixture(String name) async {
-    final url = '$fixtures/${moved[name] ?? name}';
+    final url = await resolved(name);
     final response = await _fetch(url.toJS).toDart;
     if (!response.ok) throw StateError('no $url');
     return Media.fromBlob(await response.blob().toDart).uri;
   }
+
+  @override
+  Future<String> resolved(String name) async =>
+      '$fixtures/${moved[name] ?? name}';
 
   @override
   Future<String> file(String name, Uint8List bytes) async =>

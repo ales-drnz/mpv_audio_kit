@@ -52,6 +52,10 @@ abstract interface class CaseHost {
   /// The address of a file of test_app/assets/fixtures.
   Future<String> fixture(String name);
 
+  /// The same file at an address mpv opens as it is, as a source resolver
+  /// must give: no asset and no `blob:` URL.
+  Future<String> resolved(String name);
+
   /// Puts [bytes] in a file called [name] and gives its address: a path, or
   /// a `blob:` URL in a browser.
   Future<String> file(String name, Uint8List bytes);
