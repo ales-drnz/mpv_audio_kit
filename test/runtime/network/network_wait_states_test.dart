@@ -260,8 +260,15 @@ void main() {
         if (p > furthest) furthest = p;
       });
       addTearDown(before.cancel);
+      // The attempts to read on can fail twice while the cache still plays:
+      // only an open that fails ends the file with an error.
+      var refusedOpens = 0;
+      final ends = player.stream.endFile.listen((e) {
+        if (e.reason == MpvEndFileReason.error) refusedOpens++;
+      });
+      addTearDown(ends.cancel);
       await player.open(media('a.wav'), play: true);
-      await until(() => errors.length >= 2);
+      await until(() => refusedOpens > 0 && errors.length >= 2);
       expect(waiting(), isTrue, reason: describe());
       final stopped = furthest;
       final played = <Duration>[];
