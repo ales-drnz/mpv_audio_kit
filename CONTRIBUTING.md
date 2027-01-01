@@ -99,7 +99,10 @@ pull requests, and by hand on any branch
 - **Test (Linux)**: the whole suite but the tag `network`, with the line
   coverage of lib against its floor (`scripts/ci/coverage.sh`).
 - **Test (macOS)** and **Test (Windows)**: the test files whose result can
-  depend on the host (`scripts/ci/platform_tests.sh`).
+  depend on the host (`scripts/ci/platform_tests.sh`). On macOS three files
+  run side by side, and the tests tagged `alone`, which measure time, come
+  after them by themselves. `scripts/ci/timed_tests.py` says which tests
+  need the tag.
 - **Test (Linux arm64)** and **Test (Windows arm64)**: the same files and
   the cases of every platform, the second as a trial.
 - **Test (Flutter floor)**: the whole suite on the oldest Flutter the
@@ -107,7 +110,7 @@ pull requests, and by hand on any branch
   dependency (`flutter pub downgrade`).
 - **Test (Web)**: the browser tests of `test/web/`, in Chrome, on the web
   module of the pinned libmpv, and the cases of every platform in Chrome and
-  Firefox. **Test (Safari)** has them in Safari, as a trial.
+  Firefox. Test (macOS) has them in Safari, as a trial.
 - **Build**: `test_app/` built for Android, Linux, Windows, macOS and iOS
   (the last two with Swift Package Manager and with CocoaPods), with the
   integration tests that run on a runner: the media session, the smoke and

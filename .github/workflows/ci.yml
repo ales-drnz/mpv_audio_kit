@@ -445,15 +445,9 @@ jobs:
         run: scripts/ci/native_crash.sh collect "$FLUTTER_ROOT/bin/cache/artifacts/engine/linux-x64/flutter_tester"
 
   test-macos:
-    name: Test (macOS ${{ matrix.shard }}/2)
+    name: Test (macOS)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    # The runner has 3 cores, where package:test runs one file at a time:
-    # the files go to two jobs, every other one to each.
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [0, 1]
     # The macOS and Windows images are pinned, so a new Xcode or Visual
     # Studio arrives with a commit that moves the label, not on its own.
     # The toolchain each job got is printed, since an image can still
@@ -475,26 +469,78 @@ jobs:
           flutter --version
           xcodebuild -version
           swiftc --version
-      - uses: ./.github/actions/libmpv-from-run
+      - id: run
+        uses: ./.github/actions/libmpv-from-run
         with:
           run-id: ${{ needs.changes.outputs.libmpv_run }}
           token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           pubspecs: pubspec.yaml
       # The files whose result can depend on the host: the Dart-only ones
-      # give here what they give on Linux, which runs them all.
+      # give here what they give on Linux, which runs them all. A file waits
+      # for sound more than it computes, so each of the 3 cores has one; by
+      # itself package:test would run one at a time here. The tests that
+      # measure time (dart_test.yaml) come after them, with nothing beside.
       - name: flutter test -x network (files that touch the host)
         run: >-
-          flutter test -x network --file-reporter json:suite.json
-          $(scripts/ci/platform_tests.sh --shard ${{ matrix.shard }}/2)
+          flutter test -x 'network || alone' -j 3 --file-reporter json:lanes.json
+          $(scripts/ci/platform_tests.sh)
+      - name: flutter test -t alone (the tests that measure time)
+        if: ${{ !cancelled() }}
+        run: >-
+          flutter test -t alone -x network -j 1 --file-reporter json:alone.json
+          $(scripts/ci/platform_tests.sh --alone)
       - name: The tests that skipped
         if: ${{ !cancelled() }}
-        run: python3 scripts/ci/skips_report.py macos-arm64 macos-${{ matrix.shard }} suite.json
+        run: python3 scripts/ci/skips_report.py macos-arm64 macos lanes.json alone.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: skips-macos-${{ matrix.shard }}
-          path: skips-macos-${{ matrix.shard }}.json
+          name: skips-macos
+          path: skips-macos.json
           if-no-files-found: error
+      # Whether a red file is red by itself, or only beside others. The job
+      # stays red.
+      - name: The red files alone
+        if: failure()
+        run: python3 scripts/ci/red_alone.py lanes.json -x 'network || alone'
+      # The cases of every platform in Safari, in this job for its Flutter and
+      # its place among the five macOS ones. A trial, so a red here holds
+      # nothing: its file tells the release gate.
+      - name: Web module
+        id: module
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          RUN_DIR: ${{ steps.run.outputs.dir }}
+          LIBMPV_SCRIPTS_RUN: ${{ needs.changes.outputs.libmpv_run }}
+        run: scripts/ci/web_module.sh
+      # Safari refuses a driver until this.
+      - name: The cases in Safari
+        id: safari
+        if: ${{ !cancelled() && steps.module.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          sudo safaridriver --enable
+          scripts/ci/cases_browser.sh test/web/module safari
+      - name: The file of the cases in Safari
+        id: cases
+        if: ${{ !cancelled() && steps.safari.outcome != 'skipped' }}
+        continue-on-error: true
+        run: python3 scripts/ci/case_report.py web-safari build/cases/safari.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.safari.outcome != 'skipped' }}
+        continue-on-error: true
+        with:
+          name: cases-web-safari
+          path: cases-web-safari.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && (steps.safari.outcome == 'failure' || steps.cases.outcome == 'failure') }}
+        with:
+          name: safari-logs
+          path: build/cases/
+          if-no-files-found: ignore
 
   # The files of Test (macOS), on Windows: the ones that name it in their
   # @TestOn ran nowhere on it, and the Windows branch of the test resolver
@@ -814,54 +860,6 @@ jobs:
           path: |
             build/web-test-logs/
             build/cases/
-          if-no-files-found: ignore
-
-  # The cases in Safari, in the app that dart2js makes: a trial, which shows
-  # its results and holds nothing until GitHub has shown it green.
-  test-safari:
-    name: Test (Safari)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: macos-26
-    timeout-minutes: 30
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: bash scripts/ci/without_docs.sh
-      - id: run
-        uses: ./.github/actions/libmpv-from-run
-        with:
-          run-id: ${{ needs.changes.outputs.libmpv_run }}
-          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
-          pubspecs: pubspec.yaml
-      - name: Web module
-        env:
-          RUN_DIR: ${{ steps.run.outputs.dir }}
-          LIBMPV_SCRIPTS_RUN: ${{ needs.changes.outputs.libmpv_run }}
-        run: scripts/ci/web_module.sh
-      - uses: ./.github/actions/flutter
-        with:
-          cache: false
-      # Safari refuses a driver until this.
-      - name: The cases in Safari
-        timeout-minutes: 25
-        run: |
-          sudo safaridriver --enable
-          scripts/ci/cases_browser.sh test/web/module safari
-      - name: The file of the cases
-        if: ${{ !cancelled() }}
-        run: python3 scripts/ci/case_report.py web-safari build/cases/safari.log
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !cancelled() }}
-        with:
-          name: cases-web-safari
-          path: cases-web-safari.json
-          if-no-files-found: error
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
-        with:
-          name: safari-logs
-          path: build/cases/
           if-no-files-found: ignore
 
   # test_app's integration tests on the emulators and the simulator: devices.yml.
