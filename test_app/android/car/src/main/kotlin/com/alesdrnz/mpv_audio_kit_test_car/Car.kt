@@ -2,9 +2,14 @@ package com.alesdrnz.mpv_audio_kit_test_car
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -16,10 +21,16 @@ import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaControllerCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.util.Log
+import androidx.media3.common.Player
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaBrowser
+import androidx.media3.session.SessionToken
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 private const val APP = "com.alesdrnz.mpv_audio_kit_test_app"
+private const val SERVICE = "com.alesdrnz.mpv_audio_kit.media_session.MpvMediaSessionService"
+private const val COVER = "content://$APP.files/data/user/0/$APP/cache/cover.png"
 private const val REFUSED = "Not in your country"
 
 /** Who may read the notifications may browse, as a car may: the script
@@ -46,8 +57,10 @@ class Car : Instrumentation() {
             until("silence") { !audio.isMusicActive }
             when (case) {
                 "stranger" -> stranger()
+                "early-stranger" -> early(trusted = false)
                 "choose" -> choose()
                 "resume" -> resume()
+                "early" -> early(trusted = true)
                 else -> error("no case $case")
             }
         }.exceptionOrNull()
@@ -58,8 +71,7 @@ class Car : Instrumentation() {
 
     private fun stranger() {
         check(connect() == null) { "an app nobody trusts reads the lists" }
-        val cover = Uri.parse("content://$APP.files/data/user/0/$APP/cache/cover.png")
-        check(runCatching { open(cover) }.exceptionOrNull() is SecurityException) { "it reads a cover" }
+        check(!coverOpens()) { "it reads a cover" }
     }
 
     private fun choose() {
@@ -103,6 +115,71 @@ class Car : Instrumentation() {
         plays(controller, "anything")
     }
 
+    /** Connected while the app plays and has no lists, which then come and
+     *  go. Media3's own browser connects then, and says what it may do. */
+    private fun early(trusted: Boolean) {
+        switch("session")
+        val browser = onMain {
+            MediaBrowser.Builder(context, SessionToken(context, ComponentName(APP, SERVICE))).buildAsync()
+        }.get(30, TimeUnit.SECONDS)
+        // Whether it chooses, and whether it reads.
+        fun may() = onMain { browser.isCommandAvailable(Player.COMMAND_SET_MEDIA_ITEM) } to
+            (onMain { browser.getLibraryRoot(null) }.get(30, TimeUnit.SECONDS).resultCode ==
+                LibraryResult.RESULT_SUCCESS)
+        check(may() == (false to false)) { "before the lists: ${may()}" }
+        if (!trusted) {
+            switch("on")
+            Thread.sleep(1000)
+            check(may() == (false to false) && !coverOpens()) { "a stranger, with the lists: ${may()}" }
+            return
+        }
+        // A controller of the system beside it, which a car has.
+        val controller = context.getSystemService(MediaSessionManager::class.java)
+            .getActiveSessions(ComponentName(context, Listener::class.java))
+            .first { it.packageName == APP }
+        fun title() = controller.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)
+        fun chooses(id: String): Boolean {
+            controller.transportControls.playFromMediaId(id, null)
+            return runCatching { until(id, 2) { title() == id } }.isSuccess
+        }
+        check(!chooses("tone")) { "it chooses before the lists" }
+        switch("on")
+        until("the lists", 5) { may() == (true to true) }
+        check(coverOpens()) { "no grant for the cover" }
+        check(chooses("tone")) { "it does not choose, with the lists" }
+        switch("off")
+        until("no lists", 5) { may() == (false to false) }
+        check(!chooses("late")) { "it chooses after the lists" }
+    }
+
+    /** See CarSwitch of the test app. */
+    private fun switch(to: String) {
+        val done = CountDownLatch(1)
+        context.sendOrderedBroadcast(
+            Intent(to).setClassName(APP, "$APP.CarSwitch")
+                .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES),
+            null,
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = done.countDown()
+            },
+            Handler(Looper.getMainLooper()), 0, null, null,
+        )
+        check(done.await(40, TimeUnit.SECONDS)) { "$to: no answer" }
+    }
+
+    private fun coverOpens() = try {
+        open(Uri.parse(COVER))
+        true
+    } catch (_: SecurityException) {
+        false
+    }
+
+    private fun <T : Any> onMain(get: () -> T): T {
+        lateinit var got: T
+        runOnMainSync { got = get() }
+        return got
+    }
+
     /** The session says it plays what was asked, and the system hears it. */
     private fun plays(controller: MediaControllerCompat, asked: String) {
         until("$asked plays") {
@@ -118,7 +195,7 @@ class Car : Instrumentation() {
         runOnMainSync {
             browser = MediaBrowserCompat(
                 context,
-                ComponentName(APP, "com.alesdrnz.mpv_audio_kit.media_session.MpvMediaSessionService"),
+                ComponentName(APP, SERVICE),
                 object : MediaBrowserCompat.ConnectionCallback() {
                     override fun onConnected() = answered.countDown()
                     override fun onConnectionFailed() = answered.countDown()
@@ -151,11 +228,11 @@ class Car : Instrumentation() {
         checkNotNull(context.contentResolver.openInputStream(cover).use(BitmapFactory::decodeStream)) { "$cover" }
     }
 
-    private fun <T : Any> until(what: String, get: () -> T?): T {
-        repeat(300) {
+    private fun <T : Any> until(what: String, seconds: Int = 30, get: () -> T?): T {
+        repeat(seconds * 10) {
             get()?.takeIf { it != false }?.let { return it }
             Thread.sleep(100)
         }
-        error("$what: not in 30 s")
+        error("$what: not in $seconds s")
     }
 }

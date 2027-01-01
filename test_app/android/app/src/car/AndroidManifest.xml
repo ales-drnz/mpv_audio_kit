@@ -14,6 +14,7 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+        <receiver android:name=".CarSwitch" android:exported="true" />
         <!-- Still not exported: a cover is read with a grant alone. -->
         <provider
             android:name=".TestFiles"

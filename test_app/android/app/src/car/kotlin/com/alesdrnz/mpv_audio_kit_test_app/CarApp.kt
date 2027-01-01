@@ -1,6 +1,8 @@
 package com.alesdrnz.mpv_audio_kit_test_app
 
 import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.alesdrnz.mpv_audio_kit.MpvMediaLibrary
@@ -8,6 +10,18 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+
+/** The app as a client can find it before its lists: playing without them
+ *  ("session"), then with them ("on") and without again ("off"). */
+class CarSwitch : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val app = context.applicationContext as CarApp
+        MpvMediaLibrary.setSource(app.takeIf { intent.action == "on" })
+        if (intent.action != "session") return
+        val later = goAsync()
+        app.ask("play", "before") { later.finish() }
+    }
+}
 
 /** The test app with lists for a car, as doc/car.md says: the source starts
  *  the engine when there is none, and asks Dart (lib/car_entry.dart). */
@@ -74,7 +88,7 @@ class CarApp : Application(), MpvMediaLibrary.Source {
         }
     }
 
-    private fun ask(method: String, argument: String, answer: (Any?) -> Unit) {
+    fun ask(method: String, argument: String, answer: (Any?) -> Unit) {
         val channel = dart
         val send = {
             channel.invokeMethod(method, argument, object : MethodChannel.Result {

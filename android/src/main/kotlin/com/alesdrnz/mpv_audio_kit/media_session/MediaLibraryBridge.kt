@@ -12,11 +12,14 @@ import android.os.Looper
 import android.provider.MediaStore
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaConstants
 import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
 import com.alesdrnz.mpv_audio_kit.MpvMediaLibrary
 import com.google.common.collect.ImmutableList
@@ -31,7 +34,13 @@ import com.google.common.util.concurrent.SettableFuture
 @UnstableApi
 internal class MediaLibraryBridge {
 
+    /** What the one before said and showed goes with it. */
     var source: MpvMediaLibrary.Source? = null
+        set(value) {
+            field = value
+            error = null
+            items.clear()
+        }
 
     /** Why the last list or choice failed, for the user. The session shows
      *  it while it has nothing else to show. */
@@ -154,6 +163,29 @@ internal class MediaLibraryBridge {
 
         private const val MOST_ITEMS = 1000
         private const val ANSWER_MS = 30_000L
+
+        /** What a client may ask of the session. Only a [trusted] one may
+         *  read the lists, while there are any, and choose. Another may not
+         *  choose even before there are: they can come while it is connected. */
+        fun commandsOf(trusted: Boolean, lists: Boolean): Pair<SessionCommands, Player.Commands> {
+            val session = if (trusted && lists) {
+                // Voice comes as a play. There is no list of results.
+                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
+                    .remove(SessionCommand.COMMAND_CODE_LIBRARY_SEARCH)
+                    .remove(SessionCommand.COMMAND_CODE_LIBRARY_GET_SEARCH_RESULT)
+                    .build()
+            } else {
+                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+            }
+            val player = if (trusted) {
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
+            } else {
+                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                    .remove(Player.COMMAND_SET_MEDIA_ITEM)
+                    .build()
+            }
+            return session to player
+        }
 
         /** Play with nothing loaded. */
         val RESUME: MediaItem = MediaItem.Builder().setMediaId("mpv-resume").build()

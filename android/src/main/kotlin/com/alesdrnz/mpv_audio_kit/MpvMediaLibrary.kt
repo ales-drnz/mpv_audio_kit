@@ -100,7 +100,7 @@ object MpvMediaLibrary {
     @OptIn(UnstableApi::class)
     fun setSource(source: Source?) {
         checkMain()
-        MediaSessionManager.library.source = source
+        MediaSessionManager.setSource(source)
     }
 
     /** The items of [parentId] are others: who shows them reads them again. */
