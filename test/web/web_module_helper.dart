@@ -17,9 +17,12 @@
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
+import 'dart:ui_web' as ui_web;
 
+import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
 import 'package:mpv_audio_kit/src/backend/web_backend.dart';
+import 'package:mpv_audio_kit/src/web/mpv_audio_kit_web.dart';
 
 @JS('fetch')
 external JSPromise<_Response> _fetch(JSString url);
@@ -72,6 +75,23 @@ Future<String> blobFixture(String path) async {
   final bytes = await fetchBytes(path);
   final url = _blobUrl(bytes.toJS, 'application/octet-stream');
   return 'makblob://${url.substring('blob:'.length)}';
+}
+
+/// Gives the test page the plugin, as an app has it.
+void usePlugin() {
+  // A test page drops every platform message: as flutterTester, but
+  // with the messages delivered, so the plugin's channels work.
+  ui_web.TestEnvironment.setUp(
+    const ui_web.TestEnvironment(
+      forceTestFonts: true,
+      disableFontFallbacks: true,
+      keepSemanticsDisabledOnUpdate: true,
+      defaultToTestUrlStrategy: true,
+    ),
+  );
+  MpvAudioKitWeb.registerWith(webPluginRegistrar);
+  // What the generated plugin registrant of an app does.
+  webPluginRegistrar.registerMessageHandler();
 }
 
 /// Loads the module once and makes it the one every session uses.

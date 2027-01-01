@@ -18,15 +18,12 @@ library;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
-import 'dart:ui_web' as ui_web;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/backend/web_backend.dart';
 import 'package:mpv_audio_kit/src/media_session/artwork_download_web.dart';
 import 'package:mpv_audio_kit/src/media_session/media_session_channel.dart';
-import 'package:mpv_audio_kit/src/web/mpv_audio_kit_web.dart';
 
 import '../_helpers/cases/parity_scenario.dart';
 import 'web_module_helper.dart';
@@ -79,19 +76,7 @@ void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     _captureHandlers();
-    // A test page drops every platform message: as flutterTester, but
-    // with the messages delivered, so the plugin's channels work.
-    ui_web.TestEnvironment.setUp(
-      const ui_web.TestEnvironment(
-        forceTestFonts: true,
-        disableFontFallbacks: true,
-        keepSemanticsDisabledOnUpdate: true,
-        defaultToTestUrlStrategy: true,
-      ),
-    );
-    MpvAudioKitWeb.registerWith(webPluginRegistrar);
-    // What the generated plugin registrant of an app does.
-    webPluginRegistrar.registerMessageHandler();
+    usePlugin();
     await loadTestModule();
     MpvAudioKit.ensureInitialized(hotRestartCleanup: false);
   });

@@ -25,6 +25,7 @@ const bool _autoplay = bool.fromEnvironment('MAK_WEB_AUTOPLAY');
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
+    usePlugin();
     await loadTestModule();
     MpvAudioKit.ensureInitialized(hotRestartCleanup: false);
   });
