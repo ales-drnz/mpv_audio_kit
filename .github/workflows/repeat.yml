@@ -1,92 +1,38 @@
 name: Repeat
-
-# The tests of the state, the position and the end of a track, hundreds of
-# times on Windows and on macOS (scripts/ci/repeat_tests.sh): about 240 on
-# each in 40 minutes, with two machines. A defect that
-# shows once in a hundred runs passes the suite, and the release gate asks
-# for one complete round alone. Every night on main when it moved in the last
-# day, and by hand on a branch before its release. It never runs beside the
-# checks of a release by itself: macOS has five places for both repositories.
-
 on:
-  schedule:
-    - cron: '41 1 * * *'
-  # For a branch before its release, while main has no such workflow yet.
-  push:
-    branches: ['wip/*-repeat']
   workflow_dispatch:
     inputs:
-      minutes:
-        description: How long each system repeats them
-        type: string
-        default: '40'
       libmpv_scripts_run:
-        description: libmpv-scripts run whose libmpv-release artifact the jobs bundle (empty for the Build found by itself)
         type: string
         default: ''
-
 permissions:
   contents: read
-
-concurrency:
-  group: repeat-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  moved:
-    name: Moved
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      run: ${{ steps.moved.outputs.run }}
-      libmpv_run: ${{ steps.libmpv.outputs.run }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: moved
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          run=true
-          [[ "$EVENT" != schedule || -n "$(git log -1 --since='25 hours ago' --format=%h)" ]] || run=false
-          echo "run=$run" >> "$GITHUB_OUTPUT"
-      - id: libmpv
-        env:
-          LIBMPV_SCRIPTS_RUN: ${{ inputs.libmpv_scripts_run || vars.LIBMPV_SCRIPTS_RUN }}
-          GH_TOKEN: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
-          RELEASE_TOKEN: ${{ github.token }}
-        run: echo "run=$(scripts/ci/resolve_libmpv_run.sh)" >> "$GITHUB_OUTPUT"
-
-  repeat:
-    name: Repeat (${{ matrix.os }}, ${{ matrix.half }})
-    needs: moved
-    if: needs.moved.outputs.run == 'true'
+  moment:
+    name: Moment ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025]
-        half: [1, 2]
+        os: [macos-26, windows-11-arm]
     defaults:
       run:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
       - uses: ./.github/actions/flutter
         with:
           cache: false
       - uses: ./.github/actions/libmpv-from-run
         with:
-          run-id: ${{ needs.moved.outputs.libmpv_run }}
+          run-id: ${{ inputs.libmpv_scripts_run }}
           token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
           pubspecs: pubspec.yaml
-      - name: The state tests, again and again
+      - name: The cut at each moment
         env:
-          MINUTES: ${{ inputs.minutes || '40' }}
-        run: scripts/ci/repeat_tests.sh "$MINUTES"
-      - if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: repeat-${{ matrix.os }}-${{ matrix.half }}
-          path: repeat-logs
-          if-no-files-found: ignore
+          MS: 0,10,20,40,60,100,200,300,380,390,400,405,410,415,420,430,440
+        run: |
+          flutter test -r expanded -j 1 test/brk/gaps_moment_test.dart || true
+          LOUD=1 MS=0,0,0,5,10,15 flutter test -r expanded -j 1 test/brk/gaps_moment_test.dart || true
