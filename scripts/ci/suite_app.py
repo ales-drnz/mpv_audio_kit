@@ -23,6 +23,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 from case_report import ROOT, rows
@@ -108,6 +109,11 @@ def main(app, platform, only):
     for file in *(ROOT / 'test/fixtures').rglob('*'), ROOT / 'test/web/parity_trace.txt':
         if file.is_file():
             copy(file, assets / file.relative_to(ROOT))
+    # Out of the kit, whose build hook dart would run first.
+    with tempfile.TemporaryDirectory() as temp:
+        maker = Path(temp) / 'certificates.dart'
+        copy(ROOT / 'test/_helpers/certificates.dart', maker)
+        subprocess.run([shutil.which('dart'), str(maker), str(assets / 'test/fixtures/tls/made')], check=True, cwd=temp)
     (lib / 'main.dart').write_text(entry(names, files, alone), encoding='utf-8')
 
     text = pubspec.read_text(encoding='utf-8')

@@ -11,6 +11,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/src/media_session/artwork_fetcher.dart';
 
+import '../_helpers/certificates.dart';
+
 void main() {
   late HttpServer server;
   late Uri base;
@@ -111,7 +113,7 @@ void main() {
 
     setUpAll(() async {
       dir = Directory.systemTemp.createTempSync('artwork_tls');
-      caPath = await _makeCertificates(dir);
+      caPath = await makeCertificates(dir);
       final context = SecurityContext()
         ..useCertificateChain('${dir.path}/chain.pem')
         ..usePrivateKey('${dir.path}/leaf.key');
@@ -192,66 +194,4 @@ void main() {
     );
     expect(served, isNot(contains(path)), reason: 'nothing is requested');
   });
-}
-
-/// Writes a CA (ca.pem) and a localhost certificate it signs (chain.pem,
-/// with leaf.key) into [dir] with openssl, and returns the CA's path.
-/// Subjects and extensions live in config files, which OpenSSL and the
-/// LibreSSL of macOS read alike.
-Future<String> _makeCertificates(Directory dir) async {
-  File('${dir.path}/ca.cnf').writeAsStringSync('''
-[req]
-prompt = no
-distinguished_name = dn
-x509_extensions = ext
-[dn]
-CN = mpv_audio_kit test CA
-[ext]
-basicConstraints = critical, CA:TRUE
-keyUsage = critical, keyCertSign, cRLSign
-subjectKeyIdentifier = hash
-''');
-  File('${dir.path}/leaf.cnf').writeAsStringSync('''
-[req]
-prompt = no
-distinguished_name = dn
-[dn]
-CN = localhost
-[ext]
-basicConstraints = critical, CA:FALSE
-keyUsage = critical, digitalSignature, keyEncipherment
-extendedKeyUsage = serverAuth
-subjectAltName = DNS:localhost, IP:127.0.0.1
-subjectKeyIdentifier = hash
-authorityKeyIdentifier = keyid
-''');
-  Future<void> openssl(List<String> args) async {
-    final result = await Process.run(
-      'openssl',
-      args,
-      workingDirectory: dir.path,
-    );
-    if (result.exitCode != 0) {
-      throw StateError('openssl ${args.join(' ')}: ${result.stderr}');
-    }
-  }
-
-  await openssl([
-    'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', //
-    '-days', '365', '-config', 'ca.cnf', //
-    '-keyout', 'ca.key', '-out', 'ca.pem',
-  ]);
-  await openssl([
-    'req', '-new', '-newkey', 'rsa:2048', '-nodes', '-sha256', //
-    '-config', 'leaf.cnf', '-keyout', 'leaf.key', '-out', 'leaf.csr',
-  ]);
-  await openssl([
-    'x509', '-req', '-in', 'leaf.csr', '-CA', 'ca.pem', '-CAkey', 'ca.key', //
-    '-set_serial', '2', '-sha256', '-days', '365', //
-    '-extfile', 'leaf.cnf', '-extensions', 'ext', '-out', 'leaf.pem',
-  ]);
-  final ca = File('${dir.path}/ca.pem').readAsStringSync();
-  final leaf = File('${dir.path}/leaf.pem').readAsStringSync();
-  File('${dir.path}/chain.pem').writeAsStringSync('$leaf$ca');
-  return '${dir.path}/ca.pem';
 }
