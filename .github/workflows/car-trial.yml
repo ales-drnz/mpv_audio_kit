@@ -1,0 +1,36 @@
+name: Car trial
+on:
+  push:
+    branches: [wip/0.11.1-car-trial]
+permissions:
+  contents: read
+jobs:
+  carplay:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      CAR_DIR: /tmp/car
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: ./.github/actions/flutter
+      - name: Three tracks with a cover each
+        run: |
+          command -v ffmpeg || brew install -q ffmpeg
+          mkdir -p "$CAR_DIR"
+          track() {
+            ffmpeg -v error -y -f lavfi -i "color=$3:s=600x600:d=1,drawbox=x=150:y=150:w=300:h=300:color=white:t=fill" -frames:v 1 "$CAR_DIR/$1.png"
+            ffmpeg -v error -y -f lavfi -i "sine=frequency=$2:duration=600" -i "$CAR_DIR/$1.png" -map 0 -map 1 -c:a libmp3lame -b:a 96k -c:v mjpeg -disposition:v attached_pic -id3v2_version 3 -metadata title="$4" -metadata artist="Artist $1" -metadata album="Car test" "$CAR_DIR/$1.mp3"
+          }
+          track 1 440 blue "Morning mix"; track 2 550 red "Road trip"; track 3 660 green "Evening jazz"
+      - name: App
+        working-directory: test_app
+        run: |
+          flutter pub get
+          flutter build ios --simulator --debug -t lib/carplay_entry.dart --dart-define=CAR_DIR="$CAR_DIR"
+      - name: CarPlay
+        run: scripts/ci/carplay/run.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: carplay
+          path: /tmp/car/out
