@@ -154,6 +154,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       :duration,
       :readError,
       :openCause,
+      :openError,
       :openRetryAfter,
     ) = ended;
     final at = position == null ? null : secondsToDuration(position);
@@ -176,6 +177,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       entryId,
       reason: typedReason,
       openCause: openCause,
+      openError: openError,
       skipped: ended.skippedSegments,
       position: at,
       retryAfter: Duration(seconds: openRetryAfter ?? 0),
@@ -193,16 +195,24 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       ),
     );
     if (outcome.error && !waits) {
-      _streams.errors.add(
-        EndFileError(
-          reason: typedReason,
-          code: error,
-          message: _calls.errorString(error),
-        ),
+      final failure = EndFileError(
+        reason: typedReason,
+        code: error,
+        message: _calls.errorString(error),
       );
-      // Only for the last entry: a failure mid playlist goes on to the
-      // next one, and the play-pause button stays.
-      if (outcome.intentOff) _transport.onLoadFailed();
+      // Only the last entry spends the intent: a failure mid playlist goes on
+      // to the next one, and the play-pause button stays. Who hears of it
+      // finds the intent as it is now, so the error comes after.
+      final settled = outcome.intentOff ? _transport.onLoadFailed() : null;
+      if (settled == null) {
+        _streams.errors.add(failure);
+      } else {
+        unawaited(
+          settled.whenComplete(() {
+            if (!_disposed) _streams.errors.add(failure);
+          }),
+        );
+      }
     }
     // mpv emits END_FILE(EOF) for EVERY finished entry, including a
     // gapless mid-playlist advance. Under the shipped `keep-open` the
