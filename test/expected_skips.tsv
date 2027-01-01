@@ -65,3 +65,6 @@ web-chrome	web/web_cases_test.dart	cases C10b a public server is trusted	the bro
 macos-arm64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet
 windows-x64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet
 windows-arm64	packaging/hook_tizen_test.dart	the published Tizen asset is the one the hook pins	sometimes: GitHub out of reach, or a pin not published yet
+android-api34	runtime/codec/registry_coverage_test.dart	Decoder registry — every core audio decoder is compiled in every Apple-only audio decoder is registered on macOS / iOS	AudioToolbox is there on Apple alone
+android-api34	runtime/errors/error_paths_audio_output_test.dart	a fallback to the null output lands on stream.error once	needs ALSA
+android-api34	runtime/setters/system_mixer_test.dart	system mixer (ao-volume / ao-mute) setSystemVolume round-trips on a backend that exposes it	the output of Android exposes no system volume
