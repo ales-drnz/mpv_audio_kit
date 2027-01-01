@@ -17,8 +17,9 @@ import 'package:test/test.dart';
 
 import '../../_helpers/setter_test_helpers.dart';
 
-/// Within a poll and a piece of the output's audio of the end of the file.
-final _nearEnd = greaterThan(const Duration(milliseconds: 4880));
+/// Within a poll and a piece of the output's audio of the end of the file,
+/// which lasts 1 s: the tail is the same whatever comes before it.
+final _nearEnd = greaterThan(const Duration(milliseconds: 880));
 
 /// The timestamps [stream] gives after the core went idle at the end of the
 /// file, until it is completed.
@@ -54,7 +55,8 @@ Future<List<Duration>> _tail(
 }
 
 void main() {
-  final fixturePath = '${Directory.current.path}/test/fixtures/sine_5s.flac';
+  final fixturePath =
+      '${Directory.current.path}/test/fixtures/sine_stereo_1s.flac';
 
   runtimeSuite(fixturePath: fixturePath, () {
     late Player player;
