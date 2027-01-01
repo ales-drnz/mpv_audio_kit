@@ -197,6 +197,23 @@ void main() {
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
 
+          for (final hole in [0, 1]) {
+            test('segment $hole missing counts once, however often the track '
+                'opens again', () async {
+              // Each source is gone further on, and none has the hole. The
+              // first two meet it: at the open, or where it is.
+              put(0, missing: {hole, ...from(3)});
+              put(1, missing: {hole, ...from(3)});
+              put(2, missing: {hole, ...from(5)});
+              put(3, missing: {hole});
+              await play(name);
+              final end = await firstEnd();
+              expect(end.reason, MpvEndFileReason.eof, reason: describe());
+              expect(asked, hasLength(4), reason: describe());
+              expect(end.skippedSegments, 1, reason: describe());
+            }, timeout: const Timeout(Duration(seconds: 60)));
+          }
+
           test('without a resolver a segment missing alone is passed over in '
               'place, and the rest is kept', () async {
             const hole = 5;

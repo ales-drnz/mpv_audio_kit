@@ -2515,6 +2515,57 @@ void main() {
       expect(errors, isEmpty);
     });
 
+    test('the start missing at each open counts once, and a hole left out '
+        'after it too', () async {
+      await resolves();
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      session.reads['demuxer-skipped-segments'] = (0, '1');
+      for (final skipped in [1, 1, 2]) {
+        session.emit(MpvEventPropertyInt('network-held', 0));
+        session.endFile(7, reason: 2, skippedSegments: skipped);
+        session.startFile(7);
+        session.emit(MpvEventFileLoaded());
+        await settle();
+        session.emit(MpvEventPlaybackRestart(timePos: 42));
+        session.emit(MpvEventPropertyDouble('time-pos', 48));
+        await settle();
+        expect(player.state.network.wait, NetworkWait.none);
+        if (skipped == 2) break;
+        session.emit(MpvEventPropertyInt('network-held', 1));
+        await settle();
+      }
+      session.endFile(7, reason: 0, skippedSegments: 1);
+      await settle();
+      expect(ends.last.skippedSegments, 2);
+    });
+
+    test('an open that fails leaves out no segment of the track', () async {
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      queue([7]);
+      session.startFile(7);
+      session.endFile(
+        7,
+        reason: _error,
+        error: -13,
+        openCause: _causeNetwork,
+        skippedSegments: 1,
+      );
+      session.emit(MpvEventPropertyInt('idle-active', 1));
+      await settle();
+      timers.fire();
+      await settle();
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.endFile(7, reason: 0, skippedSegments: 1);
+      await settle();
+      expect(ends.last.skippedSegments, 1);
+    });
+
     test('the next one refused with no change told is found, once the core '
         'has its answer', () async {
       session.reads['demuxer-read-retry'] = (0, 'yes');

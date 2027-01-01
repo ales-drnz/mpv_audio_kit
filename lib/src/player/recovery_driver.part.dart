@@ -83,6 +83,11 @@ final class _RecoveryDriver {
   /// again.
   int _skippedBefore = 0;
 
+  /// The segments missing at the start of the entry that the open in course
+  /// left out on its way to where it goes on: an open before it had them
+  /// behind it. Null until known ([_countOpen]).
+  int? _skippedOpening = 0;
+
   /// The last seek accepted while the entry that starts now opens, with no
   /// wait in course: an open that then fails goes on from there.
   Duration? _openingSeek;
@@ -195,6 +200,7 @@ final class _RecoveryDriver {
     // seek_while_loading), so no sample of its start plays first.
     final at = own ? _reopenAt : null;
     _reopenAt = null;
+    _skippedOpening = at == null ? 0 : null;
     if (own) {
       _putBack();
     } else {
@@ -318,14 +324,26 @@ final class _RecoveryDriver {
 
   /// The current entry plays from a position the core tells with it.
   void onRestart() {
+    unawaited(_countOpen());
     _hidden.remove('time-pos');
     _shows();
   }
 
+  // Reads what the open in course left out so far: once it plays or is held, or
+  // before the driver leaves out a segment itself. The core counts on.
+  Future<void> _countOpen() async {
+    if (_skippedOpening != null) return;
+    final skipped = await _player._readString('demuxer-skipped-segments');
+    _skippedOpening ??= int.tryParse(skipped ?? '');
+  }
+
+  // The segments the open in course lost of the [skipped] ones it left out.
+  int _lost(int skipped) => max(0, skipped - (_skippedOpening ?? 0));
+
   /// The segments left out of the current entry, with the [skipped] ones of
   /// its last open.
   int? skippedSegments(int? skipped) =>
-      skipped == null ? null : _skippedBefore + skipped;
+      skipped == null ? null : _skippedBefore + _lost(skipped);
 
   /// `demuxer-read-cause`: why the reading of the current entry stopped,
   /// null when the core has none. An attempt can fail for another reason than
@@ -382,10 +400,11 @@ final class _RecoveryDriver {
     Duration retryAfter = Duration.zero,
   }) {
     if (_opening == entryId && position != null) _takePlace(entryId, position);
+    // An open that failed played nothing, so it lost nothing.
+    final lost = _loading ? 0 : _lost(skipped ?? 0);
     final waits = _onEndFile(entryId, reason, openCause, openError, retryAfter);
     if (waits || _opening == entryId) {
-      _skippedBefore += skipped ?? 0;
-      if (_machine.takeRetakes() && (skipped ?? 0) > 0) _skippedBefore--;
+      _skippedBefore += max(0, lost - (_machine.takeRetakes() ? 1 : 0));
     } else if (_current == entryId) {
       _shows();
     }
@@ -477,6 +496,7 @@ final class _RecoveryDriver {
     _held = held;
     final id = _current;
     if (id == null || !_enabled) return;
+    if (held) unawaited(_countOpen());
     held ? _onHold(id) : _run(_machine.released(id));
   }
 
@@ -934,6 +954,8 @@ final class _RecoveryDriver {
   /// until one of the two is known.
   Future<void> _skipSegment(int epoch) async {
     bool stale() => epoch != _epoch || _player._disposed || !_machine.skips;
+    await _countOpen();
+    if (stale()) return;
     try {
       await _player._calls.prop('demuxer-read-skip', 'yes');
     } on MpvCommandException {
