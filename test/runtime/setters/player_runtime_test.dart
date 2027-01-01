@@ -292,10 +292,11 @@ void main() {
         // Open the cover fixture (re-uses the shared player). Both files
         // happen to be 1 second long so we can't await on
         // `stream.duration` (it dedups). Wait on `seekCompleted` as the
-        // authoritative "new file is loaded and ready" signal — fires
-        // exactly once per `loadfile` after mpv reinitialises.
+        // authoritative "new file is loaded and ready" signal, with the
+        // path of this one: the load of the test above may end here.
         final restartCompleter = Completer<void>();
         final restartSub = player.stream.seekCompleted.listen((_) {
+          if (player.state.file.path != coverFixturePath) return;
           if (!restartCompleter.isCompleted) restartCompleter.complete();
         });
         try {

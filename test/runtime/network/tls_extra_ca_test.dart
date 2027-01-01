@@ -77,6 +77,9 @@ void main() {
           await s.cancel();
         }
         await player.stop();
+        // The stop returns before its events: the next call would take the
+        // duration of this load for its own.
+        await waitUntil(() => player.state.playback.duration == Duration.zero);
       }
     }
 
