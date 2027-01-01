@@ -118,6 +118,9 @@ pull requests, and by hand on any branch
 - **Release app**: `test_app/lib/release_entry.dart` built in release mode
   for the same five, and played on Linux, Windows, macOS and the Android
   emulator (`scripts/ci/release_app.sh`).
+- **CarPlay**: the Now Playing screen in the iOS simulator, read and pressed
+  from the car's side (`scripts/ci/carplay.sh`). Only in a run started by
+  hand.
 
 ### The cases of every platform
 
