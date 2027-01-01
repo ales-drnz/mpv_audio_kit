@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+import 'package:mpv_audio_kit/src/internals/library/orphan_handle_tracker.dart';
 
 import 'runner.dart';
 
@@ -51,6 +52,9 @@ Future<void> _unpack() async {
       ..writeAsBytesSync(Uint8List.sublistView(bytes));
   }
   Directory.current = root;
+  // mpv completes a relative path with PWD when there is one (mp_getcwd): the
+  // folder of the shell that started the app.
+  ProcessEnvironment.native().set('PWD', Directory.current.path);
 }
 
 /// [file] on the platform `flutter test` gives on every host, and with the
