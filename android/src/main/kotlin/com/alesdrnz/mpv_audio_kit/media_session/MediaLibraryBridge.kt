@@ -34,13 +34,19 @@ import com.google.common.util.concurrent.SettableFuture
 @UnstableApi
 internal class MediaLibraryBridge {
 
-    /** What the one before said and showed goes with it. */
+    /** What the one before said and showed goes with it, and what it still
+     *  answers is not for the next one. The same one again changes nothing. */
     var source: MpvMediaLibrary.Source? = null
         set(value) {
+            if (value === field) return
             field = value
+            sources++
             error = null
             items.clear()
         }
+
+    /** The sources there were: an answer counts while its own is there. */
+    private var sources = 0
 
     /** Why the last list or choice failed, for the user. The session shows
      *  it while it has nothing else to show. */
@@ -89,10 +95,15 @@ internal class MediaLibraryBridge {
         // The engine of the app can go while it is asked.
         val late = Runnable { result.set(LibraryResult.ofError(SessionError.ERROR_IO)) }
         mainHandler.postDelayed(late, ANSWER_MS)
+        val asked = sources
         source.children(parentId, limit) { answer ->
             onMain {
                 mainHandler.removeCallbacks(late)
-                if (!result.isDone) result.set(read(answer, limit, page, pageSize))
+                if (asked != sources) {
+                    result.set(LibraryResult.ofError(SessionError.ERROR_NOT_SUPPORTED))
+                } else if (!result.isDone) {
+                    result.set(read(answer, limit, page, pageSize))
+                }
             }
         }
         return result
@@ -138,10 +149,13 @@ internal class MediaLibraryBridge {
     /** Plays [item]. [answer] comes on the main thread. */
     fun play(item: MediaItem, answer: (MpvMediaLibrary.Play) -> Unit) {
         val source = source ?: return answer(MpvMediaLibrary.Play.Failed(null))
+        val asked = sources
         source.play(requestOf(item)) { play ->
             onMain {
-                tell((play as? MpvMediaLibrary.Play.Failed)?.message)
-                answer(play)
+                val failed = play as? MpvMediaLibrary.Play.Failed
+                if (asked == sources) tell(failed?.message)
+                // The start ends, without the words of a source that went.
+                answer(if (asked == sources || failed == null) play else failed.copy(message = null))
             }
         }
     }
