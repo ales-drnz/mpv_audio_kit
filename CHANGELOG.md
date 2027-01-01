@@ -1,7 +1,7 @@
 ## [0.11.1] - 31-12-2026
 
 **Added**
-- `openTrack()` reads the exact samples of a live stream, from what the player still keeps of it.
+- `openTrack()` reads the exact samples of a live stream, from what the player still keeps of it, instead of throwing `notReopenable`.
 - `AsetrateEffect` has its `sampleRate`.
 - On Android, `MpvMediaLibrary` lets Android Auto browse the lists of your app and play from them, also by voice and with the app closed.
 
@@ -27,6 +27,12 @@
 - Opening a track while the one before it fails no longer shows the player as paused while it plays.
 - An `EqualizerEffect`, `BassEffect` or `TrebleEffect` with a frequency the track does not have no longer crashes the app when it is changed.
 - A `DynaudnormEffect.curve` that is not valid no longer crashes the app when it is changed.
+- Two DASH tracks open at the same time no longer crash the app.
+- A seek close to the end of a FLAC without a seek table no longer ends the track.
+- A seek while paused to the last instants of a track no longer ends it before you resume.
+- A seek in an HLS track with AAC goes where you asked, not to the start of the segment.
+- A web page sent in place of a part of an HLS or DASH track no longer ends the track.
+- An HLS or DASH track whose first segments are missing starts at the right position, not at 0.
 - An MP3 with a large tag at its end no longer shows a longer duration.
 - The position no longer jumps by up to half a second when the speed changes.
 - The position and the duration of a track that ends no longer show 0 just before its `endFile` event.
