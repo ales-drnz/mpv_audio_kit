@@ -122,13 +122,19 @@ final Stopwatch _throttleClock = Stopwatch()..start();
 
 /// The event pump's view of the observed properties: the observe
 /// format of each, the last value forwarded (for dedup), the last forward
-/// time of the throttled ones, and the properties mpv reported unavailable
-/// after they had a value.
+/// time of the throttled ones, and the properties mpv last reported
+/// unavailable.
 class _PropertyCache {
   final formats = <String, int>{};
   final lastValues = <String, dynamic>{};
   final lastTimestamps = <String, int>{};
   final unavailable = <String>{};
+
+  /// The properties mpv has reported only as unavailable so far. They are
+  /// read again too until the file has started, so the first file a player
+  /// loads comes with its values as the later ones do, and not at each seek:
+  /// some of them never have one.
+  final neverHad = <String>{};
 
   /// The [_kUnloadedProps] mpv lost of the entry that plays, told after its
   /// END_FILE.
@@ -278,6 +284,7 @@ final class _PropertyForwarder {
     bool always = false,
   }) {
     cache.unavailable.remove(name);
+    cache.neverHad.remove(name);
     cache.lost.remove(name);
     final lastValues = cache.lastValues;
 
@@ -353,8 +360,9 @@ final class _PropertyForwarder {
     if (cache.lastValues.containsKey(name)) {
       cache.lastValues.remove(name);
       cache.unavailable.add(name);
-    } else if (!kWrittenProps.contains(name)) {
-      return;
+    } else {
+      if (!cache.unavailable.contains(name)) cache.neverHad.add(name);
+      if (!kWrittenProps.contains(name)) return;
     }
     _sendProperty(name, MpvEventPropertyUnavailable(name));
   }
@@ -390,16 +398,24 @@ final class _PropertyForwarder {
     cache.group.clear();
   }
 
-  /// Reads again every property mpv reported unavailable after it had a
-  /// value, and forwards those that are back. Runs at the points where a
+  /// Reads again every property mpv last reported unavailable, and forwards
+  /// those that are back. Runs at the points where a
   /// new file's values settle (file loaded, audio reconfigured, playback
   /// restarted), since mpv may not send them itself.
   Future<void> rereadUnavailable() async {
-    if (cache.unavailable.isEmpty) return;
-    for (final name in cache.unavailable.toList(growable: false)) {
+    final names = [
+      ...cache.unavailable,
+      if (!cache.restarted) ...cache.neverHad,
+    ];
+    for (final name in names) {
       await _reread(name);
     }
   }
+
+  /// Reads the tracks of the file that loaded. mpv reports them as an empty
+  /// list between two files, not as unavailable, and the new ones only after
+  /// the events of the load.
+  Future<void> readTracks() => _reread('track-list');
 
   /// Reads [name] again when mpv reported it unavailable after the restart
   /// of the file it plays: mpv hands its queued events out before the

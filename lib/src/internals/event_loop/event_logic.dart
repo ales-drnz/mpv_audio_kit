@@ -225,6 +225,7 @@ final class EventLogic {
     // The values mpv has not notified again go first, so the player has
     // them when FILE_LOADED ends the loading state.
     await _properties.rereadUnavailable();
+    await _properties.readTracks();
     _send(loaded);
     // A short entry can reach EOF before this event is handled: its
     // `eof-reached` change may already be spent (re-read above, or skipped
