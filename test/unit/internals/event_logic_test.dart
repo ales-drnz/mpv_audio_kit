@@ -706,6 +706,24 @@ void main() {
     });
   }
 
+  // The restart gives the state the position after a seek, and the change
+  // that follows may hold the last one sent before it: a pause at the same
+  // point of the track as the pause before.
+  test('the position reached again after a seek goes out', () async {
+    final out = <String>[];
+    final values = <String, Object?>{'time-pos': 0.0};
+    final logic = EventLogic(_Reader(values), (e) => out.add(_describe(e)))
+      ..observe('time-pos', MpvFormat.mpvFormatDouble);
+    await logic.property('time-pos', MpvFormat.mpvFormatDouble, 0.2);
+    // Held, and dropped by the restart.
+    await logic.property('time-pos', MpvFormat.mpvFormatDouble, 0.0);
+    await logic.dispatch(MpvEventPlaybackRestart());
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    values['time-pos'] = 0.2;
+    await logic.property('time-pos', MpvFormat.mpvFormatDouble, 0.2);
+    expect(out, ['time-pos=0.2', 'restart 0.0', 'time-pos=0.2']);
+  });
+
   test('the audio params group crosses once', () async {
     final out = <String>[];
     final logic = EventLogic(_Reader({}), (e) => out.add(_describe(e)));

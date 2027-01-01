@@ -420,9 +420,15 @@ final class _PropertyForwarder {
 
   /// Reads `time-pos` for the pump's own use: the payloads of FILE_LOADED
   /// and PLAYBACK_RESTART, and the park. The next change mpv sends for it is
-  /// read again ([forwardFresh]).
+  /// read again ([forwardFresh]), and goes out whatever it is: the state has
+  /// the position of the payload by then, not the last one forwarded, and a
+  /// pause where the one before the seek was would leave it there.
   Future<double?> readTimePos() {
     cache.readByPump.add('time-pos');
+    // Equal to no value.
+    if (cache.lastValues.containsKey('time-pos')) {
+      cache.lastValues['time-pos'] = double.nan;
+    }
     return _reader.float('time-pos');
   }
 

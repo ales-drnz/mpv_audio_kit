@@ -28,6 +28,7 @@
 - A `DynaudnormEffect.curve` that is not valid no longer crashes the app when it is changed.
 - An MP3 with a large tag at its end no longer shows a longer duration.
 - The position no longer jumps by up to half a second when the speed changes.
+- A pause at the same point as the pause before, with a seek in between, no longer leaves the position where the seek went.
 - `AsoftclipTypes.hard`, the `listen` mode of `AdynamicequalizerEffect` and `HdcdEffect(processStereo: false)` are applied.
 - `BiquadEffect` is exact at low frequencies too.
 
