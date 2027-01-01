@@ -47,4 +47,4 @@ if __name__ == '__main__':
                                    stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT, timeout=180).returncode == 0
         except subprocess.TimeoutExpired:
             green = False
-        print(f"::notice title={'green' if green else 'red'} alone::{file}", flush=True)
+        print(f"::notice::{'green' if green else 'red'} alone: {file}", flush=True)
