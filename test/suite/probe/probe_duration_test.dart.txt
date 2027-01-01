@@ -1,0 +1,87 @@
+@Timeout(Duration(minutes: 5))
+library;
+
+import 'dart:io';
+
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+import 'package:test/test.dart';
+
+import '../../_helpers/setter_test_helpers.dart';
+
+Map<String, bool> has(PlayerState s) => {
+  'duration': s.playback.duration > Duration.zero,
+  'seekable': s.playback.seekable,
+  'tracks': s.file.tracks.isNotEmpty,
+  'currentAudioTrack': s.file.currentAudioTrack != null,
+  'audioParams': s.file.audioParams != const AudioParams(),
+  'metadata': s.file.metadata.isNotEmpty,
+  'mediaTitle': s.file.mediaTitle.isNotEmpty,
+  'fileFormat': s.file.fileFormat.isNotEmpty,
+  'fileSize': s.file.fileSize > 0,
+  'path': s.file.path.isNotEmpty,
+  'filename': s.file.filename.isNotEmpty,
+  'streamPath': s.file.streamPath.isNotEmpty,
+  'demuxer': s.file.currentDemuxer.isNotEmpty,
+};
+
+void main() {
+  final path = '${Directory.current.path}/test/fixtures/sine_stereo_1s.flac';
+  final other = '${Directory.current.path}/test/fixtures/sine_5s.flac';
+  runtimeSuite(fixturePath: path, () {
+    test('the numbers', () async {
+      final lines = <String>[];
+      for (final second in [false, true]) {
+        final missing = {'FILE_LOADED': <String, int>{}, 'RESTART': <String, int>{}};
+        final late = <int>[];
+        final took = <double>[];
+        const times = 60;
+        for (var i = 0; i < times; i++) {
+          final player = await buildPlayer();
+          if (second) {
+            await openAndWaitForLoad(player, other);
+            await waitUntil(() => player.state.playback.duration > Duration.zero);
+          }
+          final w = Stopwatch()..start();
+          var at = -1;
+          var opening = false;
+          Map<String, bool>? loaded, restarted;
+          final subs = [
+            player.stream.coverArt.listen((_) { if (opening) loaded ??= has(player.state); }),
+            player.stream.seekCompleted.listen((_) {
+              if (restarted != null) return;
+              restarted = has(player.state);
+              at = w.elapsedMilliseconds;
+              took.add(w.elapsedMicroseconds / 1000);
+            }),
+          ];
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+          opening = true;
+          w.reset();
+          await player.open(Media(path), play: false);
+          await waitUntil(() => restarted != null, interval: const Duration(milliseconds: 1));
+          if (!restarted!['duration']!) {
+            await waitUntil(() => player.state.playback.duration > Duration.zero, interval: const Duration(milliseconds: 1));
+            late.add(w.elapsedMilliseconds - at);
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          final end = has(player.state);
+          for (final (name, seen) in [('FILE_LOADED', loaded), ('RESTART', restarted)]) {
+            for (final key in end.keys) {
+              if (end[key]! && !(seen?[key] ?? false)) {
+                missing[name]!.update(key, (n) => n + 1, ifAbsent: () => 1);
+              }
+            }
+          }
+          for (final s in subs) {
+            await s.cancel();
+          }
+          await player.dispose();
+        }
+        took.sort();
+        lines.add('LOAD open to restart median ${took[30]} p90 ${took[54]} max ${took.last}');
+        lines.add('LOAD ${second ? 'second' : 'first'} of $times: missing $missing, duration late by ms $late');
+      }
+      fail(lines.join('\n'));
+    });
+  });
+}

@@ -1,0 +1,78 @@
+@Timeout(Duration(minutes: 9))
+library;
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+import 'package:test/test.dart';
+
+import '../../_helpers/long_wav.dart';
+import '../../_helpers/range_http_server.dart';
+import '../../_helpers/setter_test_helpers.dart';
+
+/// SO_RCVBUF of a socket that reads the same file at the same pace.
+Future<String> window(RangeHttpServer server) async {
+  final uri = Uri.parse(server.url('a.wav'));
+  final s = await Socket.connect(uri.host, uri.port);
+  final option = Platform.isLinux || Platform.isAndroid ? 8 : 0x1002;
+  int read() => ByteData.sublistView(
+    s.getRawOption(RawSocketOption(RawSocketOption.levelSocket, option, Uint8List(4))),
+  ).getInt32(0, Endian.host);
+  final at = <String>['0:${read()}'];
+  var got = 0;
+  final done = Completer<void>();
+  final sub = s.listen((d) {
+    got += d.length;
+    if (at.length < 2 + got ~/ 400000) at.add('$got:${read()}');
+    if (got > 1600000 && !done.isCompleted) done.complete();
+  }, onDone: () => done.isCompleted ? null : done.complete(), onError: (_) {});
+  s.write('GET /a.wav HTTP/1.1\r\nHost: x\r\n\r\n');
+  await done.future;
+  await sub.cancel();
+  s.destroy();
+  return at.join(' ');
+}
+
+void main() {
+  runtimeSuite(() {
+    test('the numbers', () async {
+      final lines = <String>[];
+      // 40 s of 96 kB/s: the seek goes to 30 s, 2.88 MB, as in the red.
+      final wav = longWav(40);
+      var server = await RangeHttpServer.start({'a.wav': wav}, bytesPerSecond: 600 * 1024);
+      lines.add('WINDOW ${await window(server)}');
+      await server.close();
+      for (final (rate, wait, target) in [(600, 2600, 30), (600, 3200, 30), (200, 1500, 10), (200, 600, 12)]) {
+        for (final option in <String?>['0', '131072']) {
+          final took = <int>[], sent = <int>[];
+          var none = 0;
+          var shown = '';
+          for (var i = 0; i < 6; i++) {
+            server = await RangeHttpServer.start({'a.wav': wav}, bytesPerSecond: rate * 1024);
+            final player = await buildPlayer();
+            final sub = player.stream.waveform.listen((_) {});
+            final loaded = player.stream.seekCompleted.first;
+            await player.open(Media(server.url('a.wav'), streamLavfOptions: {'short_seek_size': ?option}), play: true);
+            await loaded;
+            await Future<void>.delayed(Duration(milliseconds: wait));
+            sent.add(server.bytesSent('/a.wav'));
+            final landed = player.stream.seekCompleted.first;
+            final w = Stopwatch()..start();
+            await player.seek(Duration(seconds: target));
+            await landed.timeout(const Duration(seconds: 15), onTimeout: () {});
+            took.add(w.elapsedMilliseconds);
+            if (!server.gets('/a.wav').any((r) => r.start > target * 90000)) none++;
+            if (i == 0) shown = server.describe();
+            await sub.cancel();
+            await player.dispose();
+            await server.close();
+          }
+          lines.add('SEEK $rate KiB/s after $wait ms to byte ${target * 96000} short_seek_size=$option: no new range $none of 6, ms $took, sent before $sent\n$shown');
+        }
+      }
+      fail(lines.join('\n'));
+    });
+  });
+}

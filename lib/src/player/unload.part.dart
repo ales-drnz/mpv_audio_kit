@@ -3,6 +3,8 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 part of 'player.dart';
 
+bool debugUnloadWait = true;
+
 /// The end of a [Player.stop]: mpv answers the command as it starts to
 /// unload the file, and tells END_FILE and the loss of the path and of the
 /// duration some ms later. The calls wait here until the state has all
@@ -24,6 +26,7 @@ final class _Unload {
   /// Waits for the file of a stop mpv has answered. Two stops of the same
   /// file wait together.
   Future<void> wait() {
+    if (!debugUnloadWait) return Future.value();
     final waiting = _waiting;
     if (waiting != null) return waiting.future;
     _starts = _player._entries.starts;

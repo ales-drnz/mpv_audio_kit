@@ -50,6 +50,27 @@ jobs:
             os: macos-26
             build: ios --simulator --debug
             bundle: build/ios/iphonesimulator/Runner.app
+          - platform: android-api34
+            os: ubuntu-24.04
+            build: apk --debug --target-platform android-x64
+            host: 10.0.2.2
+            api: 34
+            part: -base
+            only: runtime/network/stream_lavf_defaults_test.dart runtime/open_playlist/stop_state_test.dart runtime/metadata/track_fields_test.dart runtime/network/probe_seek_test.dart
+          - platform: android-api34
+            os: ubuntu-24.04
+            build: apk --debug --target-platform android-x64
+            host: 10.0.2.2
+            api: 34
+            part: -fix
+            only: runtime/network/probe_seek_test.dart runtime/network/probe_stop_test.dart runtime/network/probe_duration_test.dart
+          - platform: macos-arm64
+            os: macos-26
+            build: macos --debug
+            app: build/macos/Build/Products/Debug/mpv_audio_kit_test_app.app/Contents/MacOS/mpv_audio_kit_test_app
+            args: -NSAppSleepDisabled YES
+            part: -base
+            only: runtime/network/stream_lavf_defaults_test.dart runtime/open_playlist/stop_state_test.dart runtime/metadata/track_fields_test.dart runtime/network/probe_seek_test.dart
     defaults:
       run:
         shell: bash
@@ -97,6 +118,8 @@ jobs:
         run: flutter config --no-enable-swift-package-manager
       - name: The app
         run: |
+          [[ -z "${{ matrix.part }}" ]] || for f in test/suite/probe/*.txt; do cp "$f" "test/runtime/network/$(basename "$f" .txt)"; done
+          if [[ "${{ matrix.part }}" == -base ]]; then sed -i.bak '/debugUnloadWait/d' test/runtime/network/probe_*.dart; git fetch -q --depth 1 origin wip/0.11.1-suite; rm -rf lib; git checkout FETCH_HEAD -- lib; git checkout HEAD -- lib/src/internals/library; fi
           python3 scripts/ci/suite_app.py "$APP" ${{ matrix.platform }} ${{ matrix.only }}
       - uses: ./.github/actions/libmpv-from-run
         with:
