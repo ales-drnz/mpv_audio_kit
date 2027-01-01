@@ -32,6 +32,7 @@
 - A pause at the same point as the pause before, with a seek in between, no longer leaves the position where the seek went.
 - `AsoftclipTypes.hard`, the `listen` mode of `AdynamicequalizerEffect` and `HdcdEffect(processStereo: false)` are applied.
 - `BiquadEffect` is exact at low frequencies too.
+- On Android, a car shows the cover of the playing track.
 
 ## [0.11.0] - 31-12-2026
 

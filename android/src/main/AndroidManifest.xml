@@ -22,6 +22,13 @@
       </intent-filter>
     </service>
 
+    <!-- The cover of the playing item, for who draws the session: a car reads
+         it by address. Read only, and the addresses cannot be guessed. -->
+    <provider
+      android:name=".media_session.SessionCovers"
+      android:authorities="${applicationId}.mpv_audio_kit.covers"
+      android:exported="true" />
+
     <!-- No MediaButtonReceiver: with the process gone it would cold-start the
          service for a Bluetooth or headset key, but the session only exists
          once Dart enables it, so the service could never enter the

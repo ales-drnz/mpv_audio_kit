@@ -146,7 +146,8 @@ internal object MediaSessionManager {
 
     // ── Wiring (set by the plugin) ──────────────────────────────────────
 
-    private var appContext: Context? = null
+    internal var appContext: Context? = null
+        private set
     private var player: MpvControllerPlayer? = null
     private var session: MediaLibrarySession? = null
 

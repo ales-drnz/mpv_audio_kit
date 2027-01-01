@@ -79,7 +79,9 @@ internal class MpvControllerPlayer(looper: Looper) : SimpleBasePlayer(looper) {
         val mediaMetadata = if (meta === cachedMetaKey && cachedMediaMetadata != null) {
             cachedMediaMetadata!!
         } else {
-            MediaSessionMappers.toMediaMetadata(meta).also {
+            MediaSessionMappers.toMediaMetadata(meta) { cover ->
+                mgr.appContext?.let { SessionCovers.uri(it, cover) }
+            }.also {
                 cachedMetaKey = meta
                 cachedMediaMetadata = it
             }

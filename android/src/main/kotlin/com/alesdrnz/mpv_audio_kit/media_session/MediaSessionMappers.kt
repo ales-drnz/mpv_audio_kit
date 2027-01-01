@@ -5,6 +5,7 @@
  */
 package com.alesdrnz.mpv_audio_kit.media_session
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -165,7 +166,10 @@ internal object MediaSessionMappers {
     }
 
     /** Resolved metadata snapshot → Media3 [MediaMetadata]. */
-    fun toMediaMetadata(meta: MediaSessionManager.MetadataSnapshot): MediaMetadata {
+    fun toMediaMetadata(
+        meta: MediaSessionManager.MetadataSnapshot,
+        coverUri: (ByteArray) -> Uri?,
+    ): MediaMetadata {
         val b = MediaMetadata.Builder()
         meta.title?.let { b.setTitle(it) }
         meta.artist?.let { b.setArtist(it) }
@@ -180,6 +184,7 @@ internal object MediaSessionMappers {
         // a file://, an asset:// and a content:// (ArtworkChannel) itself.
         meta.artworkBytes?.let {
             b.setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            b.setArtworkUri(coverUri(it))
         }
         return b.build()
     }
