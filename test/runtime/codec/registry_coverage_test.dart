@@ -256,7 +256,7 @@ void main() {
           );
         },
         // Apple-only — not meaningful on Linux / Windows.
-        skip: Platform.isMacOS
+        skip: Platform.isMacOS || Platform.isIOS
             ? false
             : 'AudioToolbox decoders are Apple-only — '
                   'host platform is ${Platform.operatingSystem}',

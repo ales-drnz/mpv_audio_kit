@@ -170,6 +170,10 @@ void main() {
     test(
       'a Latin-1 name, which no Dart string holds, opens by its URL',
       () async {
+        if (Platform.isIOS) {
+          markTestSkipped('iOS starts no process, and APFS takes no such name');
+          return;
+        }
         // The name is written by printf: byte 0xE9, no UTF-8.
         final made = Process.runSync(
           'sh',

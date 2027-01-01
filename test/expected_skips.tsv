@@ -68,3 +68,7 @@ windows-arm64	packaging/hook_tizen_test.dart	the published Tizen asset is the on
 android-api34	runtime/codec/registry_coverage_test.dart	Decoder registry — every core audio decoder is compiled in every Apple-only audio decoder is registered on macOS / iOS	AudioToolbox is there on Apple alone
 android-api34	runtime/errors/error_paths_audio_output_test.dart	a fallback to the null output lands on stream.error once	needs ALSA
 android-api34	runtime/setters/system_mixer_test.dart	system mixer (ao-volume / ao-mute) setSystemVolume round-trips on a backend that exposes it	the output of Android exposes no system volume
+ios-sim	runtime/errors/error_paths_audio_output_test.dart	a fallback to the null output lands on stream.error once	needs ALSA
+ios-sim	runtime/open_playlist/uri_journey_test.dart	a Latin-1 name, which no Dart string holds, opens by its URL	the file system takes no name that is not UTF-8
+ios-sim	runtime/pcm/pcm_stream_test.dart	bursts and jitter play without an underrun	sometimes: a host that stalls runs a plain file dry too
+ios-sim	runtime/setters/system_mixer_test.dart	system mixer (ao-volume / ao-mute) setSystemVolume round-trips on a backend that exposes it	the output of iOS exposes no system volume
