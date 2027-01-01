@@ -693,7 +693,7 @@ final class RangeHttpServer {
     var pos = from;
     final clock = Stopwatch()..start();
     var sentSinceClock = 0;
-    int? clockRate;
+    var clockRate = bytesPerSecond;
     while (pos < to) {
       if (gone()) {
         req.aborted = true;
