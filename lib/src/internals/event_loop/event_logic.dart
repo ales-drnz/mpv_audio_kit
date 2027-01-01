@@ -225,6 +225,7 @@ final class EventLogic {
     // The values mpv has not notified again go first, so the player has
     // them when FILE_LOADED ends the loading state.
     await _properties.rereadUnavailable();
+    await _properties.readFirst();
     await _properties.readTracks();
     _send(loaded);
     // A short entry can reach EOF before this event is handled: its
@@ -282,6 +283,7 @@ final class EventLogic {
     await _properties.forwardCoreIdle();
     _send(MpvEventPlaybackRestart(timePos: await _properties.readTimePos()));
     await _properties.rereadUnavailable();
+    await _properties.readFirst();
     _cache.restarted = true;
     await _endOfContent.send();
   }

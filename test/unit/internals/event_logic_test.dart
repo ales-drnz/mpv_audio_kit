@@ -848,6 +848,31 @@ void main() {
     }
   });
 
+  test(
+    'the first file reads what it is, and nothing mpv tells by itself',
+    () async {
+      final reader = _Reader(<String, Object?>{'duration': 5.0});
+      final logic = EventLogic(reader, (_) {});
+      for (final name in ['duration', 'demuxer-cache-time', 'ao-volume']) {
+        logic.observe(name, MpvFormat.mpvFormatDouble);
+        await logic.property(
+          name,
+          MpvFormat.mpvFormatNone,
+          kPropertyUnavailable,
+        );
+      }
+      // The output can be set up with no file there yet.
+      await logic.audioReconfig();
+      expect(reader.reads, isEmpty);
+      await logic.dispatch(MpvEventStartFile(1));
+      await logic.dispatch(MpvEventFileLoaded());
+      await logic.dispatch(MpvEventPlaybackRestart());
+      expect(reader.reads, contains('duration'));
+      expect(reader.reads, isNot(contains('demuxer-cache-time')));
+      expect(reader.reads, isNot(contains('ao-volume')));
+    },
+  );
+
   group('the unload of a file mpv tells before its END_FILE', () {
     late Map<String, Object?> core;
     late List<String> out;

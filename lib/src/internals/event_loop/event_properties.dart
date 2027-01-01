@@ -114,6 +114,27 @@ const Set<String> kWrittenProps = {
 /// the loss of them waits for the END_FILE.
 const Set<String> _kUnloadedProps = {'time-pos', 'duration'};
 
+/// What tells which file is loaded and what it is. The first file a player
+/// loads comes with them, as the later ones do. Nothing else is read for it:
+/// the cache, the clocks and the output tell their changes themselves, and
+/// each read waits for the core, which can be busy with the output.
+const Set<String> _kFileProps = {
+  'duration',
+  'duration-estimated',
+  'metadata',
+  'current-tracks/audio',
+  'audio-params',
+  'audio-codec',
+  'audio-codec-name',
+  'file-format',
+  'file-size',
+  'current-demuxer',
+  'seekable',
+  'partially-seekable',
+  'source-live',
+  'demuxer-via-network',
+};
+
 /// How long a held [_kGroupedProps] change waits for the rest of its group.
 const int _kGroupWindowMs = 33;
 
@@ -130,10 +151,9 @@ class _PropertyCache {
   final lastTimestamps = <String, int>{};
   final unavailable = <String>{};
 
-  /// The properties mpv has reported only as unavailable so far. They are
-  /// read again too until the file has started, so the first file a player
-  /// loads comes with its values as the later ones do, and not at each seek:
-  /// some of them never have one.
+  /// The [_kFileProps] mpv has reported only as unavailable so far. They are
+  /// read when a file is loaded and when it starts, and not at each seek:
+  /// some of them never have a value.
   final neverHad = <String>{};
 
   /// The [_kUnloadedProps] mpv lost of the entry that plays, told after its
@@ -361,7 +381,9 @@ final class _PropertyForwarder {
       cache.lastValues.remove(name);
       cache.unavailable.add(name);
     } else {
-      if (!cache.unavailable.contains(name)) cache.neverHad.add(name);
+      if (_kFileProps.contains(name) && !cache.unavailable.contains(name)) {
+        cache.neverHad.add(name);
+      }
       if (!kWrittenProps.contains(name)) return;
     }
     _sendProperty(name, MpvEventPropertyUnavailable(name));
@@ -403,11 +425,16 @@ final class _PropertyForwarder {
   /// new file's values settle (file loaded, audio reconfigured, playback
   /// restarted), since mpv may not send them itself.
   Future<void> rereadUnavailable() async {
-    final names = [
-      ...cache.unavailable,
-      if (!cache.restarted) ...cache.neverHad,
-    ];
-    for (final name in names) {
+    if (cache.unavailable.isEmpty) return;
+    for (final name in cache.unavailable.toList(growable: false)) {
+      await _reread(name);
+    }
+  }
+
+  /// Reads the [_PropertyCache.neverHad] of a file that loads or starts.
+  Future<void> readFirst() async {
+    if (cache.restarted) return;
+    for (final name in cache.neverHad.toList(growable: false)) {
       await _reread(name);
     }
   }
