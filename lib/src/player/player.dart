@@ -131,6 +131,7 @@ part 'recovery_driver.part.dart';
 part 'source_resolver_driver.part.dart';
 part 'stream_hub.part.dart';
 part 'transport.part.dart';
+part 'unload.part.dart';
 
 /// An audio player on libmpv: a queue, effects, analysis and the OS media
 /// session.

@@ -74,6 +74,7 @@ final class _Transport {
   /// Runs a content-replacing load, counted in [loadsInFlight].
   Future<void> trackLoad(Future<void> Function() load) async {
     _machine.beginLoad();
+    _player._unload.check();
     try {
       await load();
     } finally {

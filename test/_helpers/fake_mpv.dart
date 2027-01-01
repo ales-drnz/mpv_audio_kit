@@ -182,7 +182,31 @@ final class FakeMpvSession extends FakeMpv implements MpvSession {
     if (event case MpvEventPropertyInt(name: 'idle-active', :final value)) {
       reads['idle-active'] = (0, value == 0 ? 'no' : 'yes');
     }
+    if (event case MpvEventStartFile(:final entryId)) _playing = entryId;
+    if (event is MpvEventEndFile) _playing = null;
     onEvent(event);
+  }
+
+  /// Whether a stop ends the file that plays, as mpv does some time after
+  /// its answer: END_FILE, then the loss of the path and of the duration.
+  /// Off, the test emits them.
+  bool unloads = true;
+
+  int? _playing;
+
+  @override
+  Future<(int, Object?)> command(List<String> args) async {
+    final reply = await super.command(args);
+    final id = _playing;
+    if (unloads && args.first == 'stop' && reply.$1 >= 0 && id != null) {
+      Timer.run(() {
+        if (_playing != id) return;
+        endFile(id, reason: 2);
+        emit(MpvEventPropertyUnavailable('path'));
+        emit(MpvEventPropertyUnavailable('duration'));
+      });
+    }
+    return reply;
   }
 
   /// Emits the START_FILE of entry [entryId].

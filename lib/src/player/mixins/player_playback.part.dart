@@ -186,6 +186,10 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// [play], the entry leaves nothing to start. A live PCM entry stays
   /// without its source, as after a skip (see [PcmSource]).
   ///
+  /// Completes once the state shows it: after [PlayerStream.endFile],
+  /// `state.file.path` is empty and `state.playback.duration` is zero. Not
+  /// when an [open] called meanwhile has the state already.
+  ///
   /// The media session shows the stop where the platform has a stopped
   /// state: MPRIS reports `Stopped` on Linux.
   Future<void> stop({bool keepPlaylist = false}) {
@@ -266,16 +270,17 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     return null;
   }
 
-  /// A `stop(keepPlaylist: true)` still on its way: [next] and [previous]
-  /// wait for it, so they move the entry it keeps instead of sending a
+  /// A `stop(keepPlaylist: true)` mpv has not answered yet: [next] and
+  /// [previous] wait for that, not for the file to go, so they move the entry it keeps instead of sending a
   /// playlist command over the stop (a next of the app or of the media
   /// session that does not wait for the stop).
   Future<void>? _keptStopping;
 
   /// [stop] for a command of the media session (see [_pause]).
   Future<void> _stop({bool keepPlaylist = false}) {
-    if (!keepPlaylist) return _stopNow(keepPlaylist: false);
-    final done = _stopNow(keepPlaylist: true);
+    final done = _stopNow(keepPlaylist: keepPlaylist);
+    final unloaded = done.then((_) => _unload.wait());
+    if (!keepPlaylist) return unloaded;
     final settled = done.then<void>((_) {}, onError: (Object _) {});
     _keptStopping = settled;
     unawaited(
@@ -283,7 +288,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
         if (identical(_keptStopping, settled)) _keptStopping = null;
       }),
     );
-    return done;
+    return unloaded;
   }
 
   Future<void> _stopNow({required bool keepPlaylist}) async {
