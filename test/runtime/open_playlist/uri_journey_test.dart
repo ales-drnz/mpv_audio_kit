@@ -153,6 +153,11 @@ void main() {
             path,
             reason: 'opened as $uri',
           );
+          expect(
+            await player.getRawProperty('file-size'),
+            '${File(source).lengthSync()}',
+            reason: 'loaded as $uri',
+          );
         }
       }, timeout: const Timeout(Duration(seconds: 60)));
     }

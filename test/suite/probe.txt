@@ -1,0 +1,65 @@
+// Only for the trial: what a size that is null after the load comes from.
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpv_audio_kit/mpv_audio_kit.dart';
+
+import '../../_helpers/setter_test_helpers.dart';
+
+void main() {
+  final source = defaultFixturePath();
+  runtimeSuite(fixturePath: source, () {
+    for (final latin in [false, true]) {
+      test('probe latin $latin', () async {
+        final dir = Directory.systemTemp.createTempSync('probe ');
+        final player = await buildPlayer();
+        final log = <String>[];
+        final w = Stopwatch()..start();
+        void l(String s) => log.add('${w.elapsedMicroseconds} $s');
+        player.stream.seekCompleted.listen((_) => l('restart'));
+        player.stream.endFile.listen((e) => l('end ${e.reason} ${e.error}'));
+        player.stream.playlist.listen((p) => l('list ${p.items.length}'));
+        player.stream.fileSize.listen((s) => l('fileSize $s'));
+        var bad = 0;
+        for (var i = 0; i < 600; i++) {
+          final String uri;
+          if (latin && i.isOdd) {
+            Process.runSync('sh', [
+              '-c',
+              r'cp "$1" "$2/$(printf "caf\\351 %%1.wav")"',
+              'sh',
+              source,
+              dir.path,
+            ]);
+            uri = '${Uri.directory(dir.path)}caf%E9%20%251.wav';
+          } else {
+            uri = File(source).copySync('${dir.path}/n$i.wav').path;
+          }
+          log.clear();
+          final loaded = player.stream.seekCompleted.first.timeout(
+            const Duration(seconds: 10),
+          );
+          await player.open(Media(uri, extras: {'n': 0}), play: false);
+          l('opened');
+          await loaded;
+          l('loaded');
+          final size = await player.getRawProperty('file-size');
+          l('size $size');
+          final restarts = log.where((e) => e.endsWith('restart')).length;
+          if (size == null || restarts != 1) {
+            bad++;
+            await Future<void>.delayed(const Duration(milliseconds: 200));
+            if (bad < 8) {
+              print(
+                'P $i $log later ${await player.getRawProperty('file-size')} ${await player.getRawProperty('path')}',
+              );
+            }
+          }
+        }
+        await player.dispose();
+        dir.deleteSync(recursive: true);
+        expect(bad, 0, reason: 'of 600 in ${w.elapsed}');
+      }, timeout: const Timeout(Duration(minutes: 6)));
+    }
+  });
+}
