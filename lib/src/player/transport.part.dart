@@ -12,6 +12,9 @@ final class _Transport {
   final _PlayerBase _player;
   final TransportMachine _machine = TransportMachine();
 
+  /// The stops that wait for mpv to unload the file.
+  late final _Unload unload = _Unload(_player);
+
   /// See [TransportMachine.hasLoadedFile].
   bool get hasLoadedFile => _machine.hasLoadedFile;
 
@@ -74,6 +77,7 @@ final class _Transport {
   /// Runs a content-replacing load, counted in [loadsInFlight].
   Future<void> trackLoad(Future<void> Function() load) async {
     _machine.beginLoad();
+    unload.check();
     try {
       await load();
     } finally {

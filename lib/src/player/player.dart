@@ -100,6 +100,8 @@ import 'player_configuration.dart';
 import 'player_state.dart';
 import 'player_stream.dart';
 import 'playlist_nav_gate.dart';
+import 'state/file_state.dart';
+import 'state/playback_state.dart';
 import 'state/player_settings.dart';
 
 part 'effects_chain.part.dart';
@@ -131,6 +133,7 @@ part 'recovery_driver.part.dart';
 part 'source_resolver_driver.part.dart';
 part 'stream_hub.part.dart';
 part 'transport.part.dart';
+part 'unload.part.dart';
 
 /// An audio player on libmpv: a queue, effects, analysis and the OS media
 /// session.

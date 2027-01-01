@@ -36,6 +36,7 @@ mixin _DispatchModule
     // and log it; one bad event is dropped, the stream keeps delivering.
     try {
       _dispatchEvent(event);
+      _transport.unload.check();
     } catch (e, st) {
       _internalLog(
         'Unhandled error while handling $event: $e\n$st',
@@ -96,6 +97,7 @@ mixin _DispatchModule
   void _onCoreShutdown() {
     _updateLifecycle(playing: false, buffering: false);
     _session.close();
+    _transport.unload.end();
     _internalLog(
       'The mpv core shut down without dispose: the player no longer '
       'reaches it, dispose it',

@@ -807,6 +807,47 @@ void main() {
     expect(reader.reads, ['audio-params']);
   });
 
+  test('the first file a player loads comes with its values and its tracks, '
+      'as the later ones do', () async {
+    final core = <String, Object?>{};
+    final out = <String>[];
+    final logic = EventLogic(_Reader(core), (e) => out.add(_describe(e)))
+      ..observe('duration', MpvFormat.mpvFormatDouble)
+      ..observe('track-list', MpvFormat.mpvFormatNode);
+    // What mpv tells of each property it starts to observe.
+    await logic.property(
+      'duration',
+      MpvFormat.mpvFormatNone,
+      kPropertyUnavailable,
+    );
+    await logic.property('track-list', MpvFormat.mpvFormatNode, <Object?>[]);
+    for (final (id, duration) in [(1, 5.0), (2, 7.0)]) {
+      out.clear();
+      await logic.dispatch(MpvEventStartFile(id));
+      core.addAll({
+        'path': '/$id.flac',
+        'duration': duration,
+        'track-list': [
+          {'id': id},
+        ],
+      });
+      // mpv reports the changes only after the events of the load.
+      await logic.dispatch(MpvEventFileLoaded());
+      expect(out.takeWhile((e) => !e.startsWith('loaded')), [
+        'start $id',
+        'duration=$duration',
+        'track-list=[{id: $id}]',
+      ]);
+      core.clear();
+      await logic.property(
+        'duration',
+        MpvFormat.mpvFormatNone,
+        kPropertyUnavailable,
+      );
+      await logic.property('track-list', MpvFormat.mpvFormatNode, <Object?>[]);
+    }
+  });
+
   group('the unload of a file mpv tells before its END_FILE', () {
     late Map<String, Object?> core;
     late List<String> out;

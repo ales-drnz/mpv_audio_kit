@@ -6,6 +6,8 @@
 // bring-up, a typed write, an event from the core and the teardown, with
 // no libmpv.
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
@@ -364,6 +366,205 @@ void main() {
       expect(ends.single.readError, isTrue);
       expect(ends.single.skippedSegments, 2);
       await player.dispose();
+    });
+  });
+
+  group('stop() completes', () {
+    late FakeMpvSession session;
+    late Player player;
+    late List<String> told;
+    late List<MpvLogEntry> log;
+
+    setUp(() async {
+      session = FakeMpvSession()..unloads = false;
+      player = Player.withSession(session);
+      await player.initialized;
+      told = [];
+      log = [];
+      player.stream.endFile.listen((_) => told.add('endFile'));
+      player.stream.internalLog.listen(log.add);
+    });
+    tearDown(() => player.dispose());
+
+    void plays() {
+      session.startFile(1);
+      session.emit(MpvEventPropertyString('path', '/a.flac'));
+      session.emit(MpvEventPropertyDouble('duration', 5));
+    }
+
+    Future<void> stops({bool keepPlaylist = false}) async {
+      unawaited(
+        player.stop(keepPlaylist: keepPlaylist).then((_) => told.add('stop')),
+      );
+      await pumpEventQueue();
+      expect(session.commands.last.first, 'stop');
+    }
+
+    for (final keep in [false, true]) {
+      for (final order in [
+        ['path', 'duration'],
+        ['duration', 'path'],
+      ]) {
+        test('after endFile and the loss of $order, '
+            'keepPlaylist: $keep', () async {
+          plays();
+          await stops(keepPlaylist: keep);
+          session.endFile(1, reason: 2);
+          await pumpEventQueue();
+          expect(told, ['endFile']);
+          session.emit(MpvEventPropertyUnavailable(order.first));
+          await pumpEventQueue();
+          expect(told, ['endFile']);
+          session.emit(MpvEventPropertyUnavailable(order.last));
+          await pumpEventQueue();
+          expect(told, ['endFile', 'stop']);
+          expect(player.state.file.path, isEmpty);
+          expect(player.state.playback.duration, Duration.zero);
+        });
+      }
+    }
+
+    test('at once on an idle core, which sends no END_FILE', () async {
+      await stops();
+      expect(told, ['stop']);
+    });
+
+    test('for two calls on the same file together', () async {
+      plays();
+      await stops();
+      await stops(keepPlaylist: true);
+      expect(told, isEmpty);
+      session.endFile(1, reason: 2);
+      session.emit(MpvEventPropertyUnavailable('path'));
+      session.emit(MpvEventPropertyUnavailable('duration'));
+      await pumpEventQueue();
+      expect(told, ['endFile', 'stop', 'stop']);
+    });
+
+    test('when an open() called meanwhile takes the state', () async {
+      plays();
+      await stops();
+      session.hold();
+      final opening = player.open(const Media('/b.flac'));
+      await pumpEventQueue();
+      expect(told, ['stop']);
+      session.release();
+      await opening;
+    });
+
+    test('when another file starts', () async {
+      plays();
+      await stops(keepPlaylist: true);
+      session.startFile(2);
+      await pumpEventQueue();
+      expect(told, ['stop']);
+    });
+
+    test('when another file started before the stop was through', () async {
+      plays();
+      // The stop reads the playlist after the answer of mpv.
+      final read = Completer<void>();
+      session.beforeRead = (name) => name == 'playlist' ? read.future : null;
+      await stops();
+      session.endFile(1, reason: 2);
+      session.startFile(2);
+      read.complete();
+      await pumpEventQueue();
+      expect(told, ['endFile', 'stop']);
+    });
+
+    for (final hook in [Hook.load, Hook.unload]) {
+      test('at once while $hook holds the core', () async {
+        await player.registerHook(hook);
+        plays();
+        session.emit(MpvEventHookFired(7, hook.mpvValue));
+        await stops();
+        expect(told, ['stop']);
+      });
+    }
+
+    test('when the unload comes to a hook', () async {
+      await player.registerHook(Hook.unload);
+      plays();
+      await stops();
+      expect(told, isEmpty);
+      session.emit(MpvEventHookFired(7, Hook.unload.mpvValue));
+      await pumpEventQueue();
+      expect(told, ['stop']);
+    });
+
+    test('after the unload, with the hook of a prefetch pending', () async {
+      await player.registerHook(Hook.prefetch);
+      plays();
+      session.emit(MpvEventHookFired(7, Hook.prefetch.mpvValue));
+      await stops();
+      expect(told, isEmpty);
+      session.endFile(1, reason: 2);
+      session.emit(MpvEventPropertyUnavailable('path'));
+      session.emit(MpvEventPropertyUnavailable('duration'));
+      await pumpEventQueue();
+      expect(told, ['endFile', 'stop']);
+    });
+
+    for (final (name, value) in [
+      ('filename', MpvEventPropertyString('filename', 'a.flac')),
+      ('file-size', MpvEventPropertyInt('file-size', 9)),
+      ('percent-pos', MpvEventPropertyDouble('percent-pos', 50)),
+    ]) {
+      test('after the loss of $name, the last to go', () async {
+        plays();
+        session.emit(value);
+        await stops();
+        session.endFile(1, reason: 2);
+        session.emit(MpvEventPropertyUnavailable('path'));
+        session.emit(MpvEventPropertyUnavailable('duration'));
+        await pumpEventQueue();
+        expect(told, ['endFile']);
+        session.emit(MpvEventPropertyUnavailable(name));
+        await pumpEventQueue();
+        expect(told, ['endFile', 'stop']);
+      });
+    }
+
+    test('when the player is disposed', () async {
+      plays();
+      await stops();
+      await player.dispose();
+      expect(told, ['stop']);
+    });
+
+    test('when the core shuts down', () async {
+      plays();
+      await stops();
+      session.emit(MpvEventShutdown());
+      await pumpEventQueue();
+      expect(told, ['stop']);
+    });
+
+    test('also when mpv never unloads the file', () async {
+      plays();
+      await player.stop();
+      expect(log, isEmpty);
+    });
+
+    test('and next() does not wait for it', () async {
+      List<Map<String, Object>> entries({required bool current}) => [
+        {'filename': '/a.flac', 'id': 1, if (current) 'current': true},
+        {'filename': '/b.flac', 'id': 2},
+      ];
+      session.reads['idle-active'] = (0, 'yes');
+      session.reads['playlist'] = (0, entries(current: true));
+      session.commandReply = (args) {
+        if (args.first == 'stop') {
+          session.reads['playlist'] = (0, entries(current: false));
+        }
+        return (0, null);
+      };
+      plays();
+      unawaited(player.stop(keepPlaylist: true).then((_) => told.add('stop')));
+      await player.next();
+      expect(told, isEmpty);
+      expect(player.state.playback.playlist.index, 1);
     });
   });
 
