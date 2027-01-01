@@ -3,7 +3,7 @@
 # All rights reserved.
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 """Makes cases-<platform>.json, which the release gate of libmpv-scripts
-reads, of what the cases said (test_app/integration_test/_helpers/cases), and
+reads, of what the cases said (test/_helpers/cases), and
 judges it: a case that failed, one that never ended, a skip that
 test/expected_skips.tsv does not list and a listed one that ran are red.
 

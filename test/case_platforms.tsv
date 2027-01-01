@@ -1,4 +1,4 @@
-# The platforms of the cases (test_app/integration_test/_helpers/cases), read by
+# The platforms of the cases (test/_helpers/cases), read by
 # scripts/ci/case_report.py and by the release gate of libmpv-scripts. Three
 # columns with one tab between them. trial: its results are shown and hold no
 # release.

@@ -3,7 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 //
-// The cases of every platform (test_app/integration_test/_helpers/cases) in
+// The cases of every platform (test/_helpers/cases) in
 // Chrome with dart2wasm, on the server that with_net_server.sh starts. The
 // file of the release gate comes from the app that dart2js builds
 // (scripts/ci/cases_browser.sh), which runs them in every browser. They play
@@ -15,8 +15,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
-import '../../test_app/integration_test/_helpers/cases/cases.dart';
-import '../../test_app/integration_test/_helpers/cases/host_web.dart';
+import '../_helpers/cases/cases.dart';
+import '../_helpers/cases/host_web.dart';
 import 'web_module_helper.dart';
 
 const String _server = String.fromEnvironment('MAK_WEB_CASES');

@@ -3,7 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 //
-// The parity scenario (test/_helpers/parity_scenario.dart) on the web
+// The parity scenario (test/_helpers/cases/parity_scenario.dart) on the web
 // backend, with the module of test/web/module: its trace must be the one
 // the native backend gives (test/web/parity_trace.txt, which
 // test/runtime/events/web_parity_native_test.dart checks on the VM).
@@ -18,7 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/backend/web/mpv_module.dart';
 
-import '../_helpers/parity_scenario.dart';
+import '../_helpers/cases/parity_scenario.dart';
 import 'web_module_helper.dart';
 
 void main() {

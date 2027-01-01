@@ -3,20 +3,20 @@
 // Use of this source code is governed by BSD 3-Clause license that can be
 // found in the LICENSE file.
 //
-// The parity scenario (test/_helpers/parity_scenario.dart) on the native
+// The parity scenario (test/_helpers/cases/parity_scenario.dart) on the native
 // backend: its trace is the one the web backend must give too
 // (test/web/web_parity_test.dart). MAK_PARITY_WRITE=1 rewrites
 // test/web/parity_trace.txt from this run.
 //
 // The apps of the cases cannot read that file and carry it as a constant
-// (test_app/integration_test/_helpers/cases/parity_trace.dart).
+// (test/_helpers/cases/parity_trace.dart).
 
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../test_app/integration_test/_helpers/cases/parity_trace.dart';
-import '../../_helpers/parity_scenario.dart';
+import '../../_helpers/cases/parity_scenario.dart';
+import '../../_helpers/cases/parity_trace.dart';
 import '../../_helpers/setter_test_helpers.dart';
 
 void main() {

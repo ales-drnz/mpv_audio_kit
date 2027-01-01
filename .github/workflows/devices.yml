@@ -36,6 +36,7 @@ on:
       - 'lib/**'
       - 'pubspec.yaml'
       - 'test_app/**'
+      - 'test/_helpers/cases/**'
       - 'scripts/ci/android_boot.sh'
       - 'scripts/ci/android_emulator.sh'
       - 'scripts/ci/flutter_version.sh'
@@ -163,6 +164,9 @@ jobs:
           flutter pub add "mpv_audio_kit:{\"path\":\"$GITHUB_WORKSPACE\"}" path_provider
           flutter pub add 'dev:integration_test:{"sdk":"flutter"}'
           cp -R "$GITHUB_WORKSPACE/test_app/integration_test" "$GITHUB_WORKSPACE/test_app/assets" .
+          # cases_test.dart takes the cases from ../../test/_helpers.
+          mkdir -p ../test/_helpers
+          cp -R "$GITHUB_WORKSPACE/test/_helpers/cases" ../test/_helpers/
           # The android_ files run on the emulators. One imports test_app's
           # own library, which this app does not have, so it cannot build.
           # The linux_ and windows_ ones run in ci.yml: here they would only

@@ -27,7 +27,7 @@ on:
       - 'test/fixtures/sine_5s.flac'
       - 'test/*.tsv'
       - 'test_app/assets/fixtures/**'
-      - 'test_app/integration_test/_helpers/cases/**'
+      - 'test/_helpers/cases/**'
       - '.github/tizen/**'
       - '.github/workflows/tizen-emulator.yml'
   workflow_dispatch:

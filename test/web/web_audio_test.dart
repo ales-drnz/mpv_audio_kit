@@ -30,7 +30,7 @@ import 'package:mpv_audio_kit/src/backend/web_backend.dart';
 import 'package:mpv_audio_kit/src/media_session/media_session_channel.dart';
 import 'package:mpv_audio_kit/src/web/mpv_audio_kit_web.dart';
 
-import '../_helpers/parity_scenario.dart';
+import '../_helpers/cases/parity_scenario.dart';
 import 'web_module_helper.dart';
 
 const bool _autoplay = bool.fromEnvironment('MAK_WEB_AUTOPLAY');
