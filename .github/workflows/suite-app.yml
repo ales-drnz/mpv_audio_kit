@@ -20,7 +20,7 @@ env:
 
 jobs:
   suite:
-    name: Suite ${{ matrix.platform }}
+    name: Suite ${{ matrix.platform }}${{ matrix.part }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     strategy:
@@ -31,6 +31,23 @@ jobs:
             os: ubuntu-24.04
             build: linux --debug
             app: build/linux/x64/debug/bundle/mpv_audio_kit_test_app
+          # The one red of the first run that flutter test does not have.
+          - platform: linux-x64
+            part: -probe
+            os: ubuntu-24.04
+            build: linux --debug
+            app: build/linux/x64/debug/bundle/mpv_audio_kit_test_app
+            only: runtime/open_playlist/uri_journey_test.dart runtime/open_playlist/probe_test.dart
+            times: 15
+          - platform: windows-x64
+            os: windows-2025
+            build: windows --debug
+            app: build/windows/x64/runner/Debug/mpv_audio_kit_test_app.exe
+          - platform: android-x64
+            os: ubuntu-24.04
+            build: apk --debug --target-platform android-x64
+            host: 10.0.2.2
+            api: 34
     defaults:
       run:
         shell: bash
@@ -39,6 +56,24 @@ jobs:
       GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: KVM for the emulator
+        if: matrix.api
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.api
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            test_app/android/*.gradle*
+            test_app/android/app/*.gradle*
+            test_app/android/gradle/wrapper/gradle-wrapper.properties
+            android/*.gradle*
+            .github/flutter-version
       - uses: ./.github/actions/flutter
         with:
           cache: ${{ runner.os == 'Linux' }}
@@ -49,7 +84,9 @@ jobs:
           xvfb dbus dbus-session-bus-common libglib2.0-bin libasound2t64
           pulseaudio pulseaudio-utils
       - name: The app
-        run: python3 scripts/ci/suite_app.py "$APP" ${{ matrix.platform }}
+        run: |
+          ${{ matrix.part == '-probe' && 'cp test/suite/probe.txt test/runtime/open_playlist/probe_test.dart' || '' }}
+          python3 scripts/ci/suite_app.py "$APP" ${{ matrix.platform }} ${{ matrix.only }}
       - uses: ./.github/actions/libmpv-from-run
         with:
           run-id: ${{ env.LIBMPV_RUN }}
@@ -77,9 +114,25 @@ jobs:
           ulimit -c unlimited || true
           run=("$APP/${{ matrix.app }}")
           [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a dbus-run-session -- "${run[@]}")
-          python3 scripts/ci/suite_run.py suite.json -- "${run[@]}" 2>&1 | tee suite.log
+          result=0
+          for ((i = 0; i < ${{ matrix.times || 1 }}; i++)); do
+            python3 scripts/ci/suite_run.py suite.json -- "${run[@]}" 2>&1 | tee -a suite.log || result=1
+          done
+          exit $result
+      - name: The suite on the emulator
+        if: matrix.api
+        timeout-minutes: 55
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash -o pipefail -c 'scripts/ci/suite_android.sh suite_app/build/app/outputs/flutter-apk/app-debug.apk 2>&1 | tee suite.log'
       - name: The tests that skipped
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !matrix.part }}
         run: python3 scripts/ci/skips_report.py ${{ matrix.platform }} app suite.json
       - name: Native backtraces
         if: failure() && matrix.app
@@ -87,9 +140,16 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: suite-${{ matrix.platform }}
+          name: suite-${{ matrix.platform }}${{ matrix.part }}
           path: |
             suite.json
             suite.log
             emu-logs
+          if-no-files-found: ignore
+      # A drive of its own: not with the files above.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure() && runner.os == 'Windows'
+        with:
+          name: suite-${{ matrix.platform }}-dumps
+          path: C:\cores
           if-no-files-found: ignore
