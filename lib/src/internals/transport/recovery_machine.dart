@@ -311,6 +311,16 @@ final class RecoveryMachine {
     return e != null && e.entryId == entryId && e.renews;
   }
 
+  /// Whether entry [entryId] opens again and has not opened yet. What the core
+  /// still tells is of the file that closes.
+  bool opens(int entryId) {
+    final e = _e;
+    return e != null &&
+        e.entryId == entryId &&
+        e.mode == RecoveryMode.open &&
+        e.inFlight;
+  }
+
   static Duration _delay(int attempt) =>
       backoff[attempt < backoff.length ? attempt : backoff.length - 1];
 

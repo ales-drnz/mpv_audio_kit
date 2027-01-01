@@ -2845,6 +2845,44 @@ void main() {
       });
     }
 
+    for (final (moment, settled) in [
+      ('as the open is asked for', false),
+      ('once the core has it', true),
+    ]) {
+      test('a hold of the file that closes, told $moment, is none of the one '
+          'that opens', () async {
+        await attempt();
+        session.emit(MpvEventPropertyInt('network-held', 0));
+        session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
+        if (settled) await settle();
+        session.emit(MpvEventPropertyInt('network-held', 1));
+        await settle();
+        expect(opens(), hasLength(1));
+        session.endFile(7, reason: 2, position: 42);
+        session.startFile(7);
+        session.emit(MpvEventFileLoaded());
+        session.emit(MpvEventPlaybackRestart(timePos: 42));
+        session.emit(MpvEventPropertyDouble('time-pos', 42.5));
+        await settle();
+        expect(player.state.network.wait, NetworkWait.none);
+        expect(timers.live, isEmpty, reason: 'it plays: nothing to try');
+      });
+    }
+
+    test('what the output plays after the hold is not taken back', () async {
+      await attempt();
+      session.emit(MpvEventPropertyDouble('time-pos', 42.2));
+      await settle();
+      final positions = <Duration>[];
+      player.stream.position.listen(positions.add);
+      await fails();
+      expect(opens(), hasLength(1));
+      session.endFile(7, reason: 2, position: 42.3);
+      session.startFile(7);
+      await settle();
+      expect([for (final p in positions) p.inMilliseconds], [42200, 42300]);
+    });
+
     test('a slow answer holds up no attempt', () async {
       final slow = Completer<String>();
       answer = () => slow.future;

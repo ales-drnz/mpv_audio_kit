@@ -380,7 +380,7 @@ final class _RecoveryDriver {
     Duration? position,
     Duration retryAfter = Duration.zero,
   }) {
-    if (_opening == entryId && position != null) _closedAt(entryId, position);
+    if (_opening == entryId && position != null) _takePlace(entryId, position);
     final waits = _onEndFile(entryId, reason, openCause, retryAfter);
     if (waits || _opening == entryId) {
       _skippedBefore += skipped ?? 0;
@@ -388,14 +388,6 @@ final class _RecoveryDriver {
       _shows();
     }
     return waits;
-  }
-
-  // The entry that opens again was closed at [position]. The user can have
-  // moved it since it was held.
-  void _closedAt(int entryId, Duration position) {
-    if (_reopenAt == null || _heldSeeks != _seeks) return;
-    _machine.closedAt(entryId, position);
-    _takePlace();
   }
 
   bool _onEndFile(
@@ -480,6 +472,7 @@ final class _RecoveryDriver {
   }
 
   void _onHold(int id) {
+    if (_machine.opens(id)) return;
     final cause = _readErrorCause;
     if (cause == null) return;
     final at = _player._state.playback.position;
@@ -514,6 +507,7 @@ final class _RecoveryDriver {
   }
 
   void _onReadStop(int id) {
+    if (_machine.opens(id)) return;
     // The core reads the two one after the other, so the cause can come just
     // after the error: an entry that waits already waits for it too.
     if (_readCause == null && _machine.entryId == id) return;
@@ -803,14 +797,17 @@ final class _RecoveryDriver {
     if (_resuming) _player._showPosition(_machine.resumeAt);
   }
 
-  // The entry that opens now goes on from where the machine says, and the
-  // state shows that; at the start there is nothing to go on from.
-  void _takePlace() {
-    final at = _machine.resumeAt;
-    if (at == Duration.zero) {
+  // The entry that opens again goes on from where the machine says, or from
+  // [playedTo] when the output played further, unless the user moved it since
+  // it was held. The state shows that; at the start there is nothing to go on
+  // from.
+  void _takePlace(int entryId, Duration playedTo) {
+    if (_machine.resumeAt == Duration.zero) {
       _reopenAt = null;
       return;
     }
+    if (_heldSeeks == _seeks) _machine.closedAt(entryId, playedTo);
+    final at = _machine.resumeAt;
     _reopenAt = at;
     _resuming = true;
     _showsPlace();
@@ -1018,7 +1015,7 @@ final class _RecoveryDriver {
     }
     // Now and not at the attempt: a seek of the user during the read of the
     // playlist moved it.
-    _takePlace();
+    _takePlace(entryId, _player._state.playback.position);
     _keep();
     final rc = await _player._calls.command(['playlist-play-index', '$index']);
     // Refused, no END_FILE comes to tell the attempt failed.
