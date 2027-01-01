@@ -52,3 +52,8 @@ kotlin {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
+
+dependencies {
+    // The browser of TestLibrary.
+    implementation("androidx.media:media:1.8.0")
+}
