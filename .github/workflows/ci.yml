@@ -1131,7 +1131,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 55
     env:
       CAR_DIR: /tmp/car
     steps:
@@ -1155,7 +1155,9 @@ jobs:
       # A notice that an app of the simulator quit would take every touch.
       - run: defaults write com.apple.CrashReporter DialogType none
       - name: The screen and the buttons of the car
-        timeout-minutes: 25
+        # Two rounds to open the car have to fit, or the script cannot say that
+        # it did not open: one took 12 minutes and a half.
+        timeout-minutes: 35
         run: bash scripts/ci/carplay.sh test_app/build/ios/iphonesimulator/Runner.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
