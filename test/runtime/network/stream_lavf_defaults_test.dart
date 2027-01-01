@@ -15,6 +15,7 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 
+import '../../_helpers/long_wav.dart';
 import '../../_helpers/range_http_server.dart';
 import '../../_helpers/setter_test_helpers.dart';
 
@@ -25,7 +26,9 @@ import '../../_helpers/setter_test_helpers.dart';
 /// `streamLavfOptions` add to them for that entry only. The opens that do
 /// not speak HTTP ignore them.
 void main() {
-  const defaults = 'reconnect=1,reconnect_delay_max=7,seg_max_retry=4';
+  const defaults =
+      'reconnect=1,reconnect_delay_max=7,seg_max_retry=4,'
+      'short_seek_size=131072';
   final dir = '${Directory.current.path}/test/fixtures';
   final oneSecond = '$dir/sine_stereo_1s.flac';
   final fiveSeconds = '$dir/sine_5s.flac';
@@ -95,6 +98,29 @@ void main() {
         );
       }, timeout: const Timeout(Duration(seconds: 30)));
     });
+
+    // FFmpeg reads on to the target when it is within the receive buffer of
+    // the socket: 400 kB on macOS and iOS, 1 MB and more on Android, seconds
+    // on a slow link. Linux and Windows have 128 kB and pass without it.
+    test('a seek 240 kB past the download asks the server for it', () async {
+      final server = await RangeHttpServer.start({
+        'long.wav': longWav(40),
+      }, bytesPerSecond: 200 * 1024);
+      addTearDown(server.close);
+      final player = await buildPlayer();
+      addTearDown(player.dispose);
+      await openAndWaitForLoad(player, server.url('long.wav'));
+      await waitUntil(() => server.bytesSent('/long.wav') > 600000);
+      final read = server.bytesSent('/long.wav');
+      // 96 kB a second.
+      await player.seek(Duration(milliseconds: (read + 240000) ~/ 96));
+      await waitUntil(
+        () => server.gets('/long.wav').any((r) => r.start > read),
+        reason: () => 'it read on from $read B:\n${server.describeTimeline()}',
+        // The 240 kB take 1.2 s.
+        timeout: const Duration(seconds: 3),
+      );
+    }, timeout: const Timeout(Duration(seconds: 30)));
 
     group('with the prefetch, a playlist of local and http entries', () {
       late RangeHttpServer server;

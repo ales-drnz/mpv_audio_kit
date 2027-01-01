@@ -40,6 +40,7 @@
 - The position and the duration of a track that ends no longer show 0 just before its `endFile` event.
 - `stop()` completes once the state has let go of the track, and no longer with its path and duration still there.
 - The first track a player opens has its duration, tracks and tags in the state when it is loaded, as the later ones do.
+- A seek a little past the download no longer waits for it on a slow connection, on Android, iOS and macOS.
 - A pause at the same point as the pause before, with a seek in between, no longer leaves the position where the seek went.
 - `AsoftclipTypes.hard`, the `listen` mode of `AdynamicequalizerEffect` and `HdcdEffect(processStereo: false)` are applied.
 - `BiquadEffect` is exact at low frequencies too.

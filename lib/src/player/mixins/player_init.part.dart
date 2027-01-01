@@ -269,6 +269,11 @@ const DemuxerSettings _kPhoneOrTvDemuxer = DemuxerSettings(
 ///   3, the same as in DASH (patch_ffmpeg_segment_skips.py). In `demuxer-lavf-o`
 ///   it would rebuild the demuxer of every entry that sets it, and drop
 ///   its prefetch.
+/// - `short_seek_size` is how far past the download a seek reads on instead
+///   of asking the server for the target (http.c, http_get_short_seek). By
+///   default FFmpeg takes the receive buffer of the socket, which is 1 MB or
+///   more on Android and 400 kB on macOS and iOS: at 200 kB/s a seek took
+///   1.3 s there in place of 0.1. 128 KiB is the buffer of Linux and Windows.
 /// `reconnect_streamed` is not among them: on a server without range
 /// support FFmpeg reconnects from the first byte, so a file cut short
 /// plays again from its start, and one sent with no length plays over and
@@ -279,4 +284,4 @@ const DemuxerSettings _kPhoneOrTvDemuxer = DemuxerSettings(
 /// as long as it takes and shows it in the state. FFmpeg does not try a
 /// name that does not resolve or a certificate it refuses again anyway.
 const String _kStreamLavfDefaults =
-    'reconnect=1,reconnect_delay_max=7,seg_max_retry=4';
+    'reconnect=1,reconnect_delay_max=7,seg_max_retry=4,short_seek_size=131072';
