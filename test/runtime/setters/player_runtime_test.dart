@@ -296,7 +296,9 @@ void main() {
         // path of this one: the load of the test above may end here.
         final restartCompleter = Completer<void>();
         final restartSub = player.stream.seekCompleted.listen((_) {
-          if (player.state.file.path != coverFixturePath) return;
+          // mpv writes the path with the separators of the host.
+          final name = File(player.state.file.path).uri.pathSegments.last;
+          if (name != 'sine_with_cover.flac') return;
           if (!restartCompleter.isCompleted) restartCompleter.complete();
         });
         try {
