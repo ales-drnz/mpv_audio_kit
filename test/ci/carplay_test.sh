@@ -13,7 +13,11 @@ source "$(dirname "$0")/harness.sh"
 
 bin="$scratch/bin"
 mkdir -p "$bin"
-printf '#!/usr/bin/env bash\necho "100 200"\n' > "$bin/osascript"
+cat > "$bin/osascript" <<'SH'
+#!/usr/bin/env bash
+[[ "$*" == *'click menu item "CarPlay"'* ]] && echo x >> "$CAR_DIR/opens"
+echo '100 200'
+SH
 printf '#!/usr/bin/env bash\n' > "$bin/open"
 printf '#!/usr/bin/env bash\necho /Xcode\n' > "$bin/xcode-select"
 cat > "$bin/xcrun" <<'SH'
@@ -30,6 +34,7 @@ cd "$CAR_DIR"
 get() { cat "$1" 2> /dev/null || echo "$2"; }
 open=$(get open 0) track=$(get track 1) playing=$(get playing 1)
 if [[ $1 == read ]]; then
+  [[ $FAULT == dark || ($FAULT == dim && $(grep -c . opens) == 1) ]] && { echo none; exit; }
   ((open)) || { echo 'blue | 1:20 | Messages | Calendar'; exit; }
   ((playing)) && [[ $FAULT != frozen ]] && echo $(($(get time 10) + 1)) > time
   text=('' 'green | 1:20 | Morning mix | Artist 1' 'red | 1:20 | Road trip | Artist 2')
@@ -67,6 +72,8 @@ done <<'CASES'
 a car that does all it should||CarPlay: all as it should be
 every other touch lost|lost|CarPlay: all as it should be
 a screen that never opens is the machine's|shut|::error::the simulator of CarPlay did not open
+a car that stays black is opened again|dim|CarPlay: all as it should be
+one that always does is the machine's|dark|::error::the simulator of CarPlay did not open
 a button that never reaches the app|deaf|::error title=CarPlay::next never reached the app, in three touches
 another command reaches the app|other|::error title=CarPlay::next reached the app as MediaSessionCommand.stop 
 the car keeps the track before|stale|::error title=CarPlay::next goes to the second track

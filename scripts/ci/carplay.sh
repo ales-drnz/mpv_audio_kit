@@ -112,11 +112,17 @@ expect() { # what, then the texts
 }
 
 open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
-car='menu item "CarPlay" of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
-cp_log() { cp "$CAR_DIR"/{commands,mpv}.txt "$out/" 2> /dev/null || true; }
-trap cp_log EXIT
-within 90 simulator "click $car" || { echo '::error::the simulator of CarPlay did not open'; exit 1; }
-within 90 eval 'see && icons' || { echo '::error::the simulator of CarPlay did not open'; exit 1; }
+shut() { echo '::error::the simulator of CarPlay did not open'; exit 1; }
+displays='menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
+# The screen of the car can stay black: it is closed, by the first item of
+# the menu, and opened again.
+for _ in 1 2 3; do
+  within 90 simulator "click menu item \"CarPlay\" of $displays" || shut
+  if within $((wait * 2)) eval 'see && icons'; then home=1; break; fi
+  simulator "click menu item 1 of $displays" || true
+  sleep 5
+done
+[[ -n "${home:-}" ]] || shut
 xcrun simctl launch "$udid" com.alesdrnz.mpvAudioKitTestApp
 # Another app in front, as the phone of a driver has.
 sleep 10
@@ -126,7 +132,7 @@ for _ in 1 2 3 4 5 6; do
   touch_car 366 100 # the icon of Now Playing
   if within $((wait / 3)) eval 'see && [[ -n "$screen" ]] && ! icons'; then opened=1; break; fi
 done
-[[ -n "${opened:-}" ]] || { echo '::error::the simulator of CarPlay did not open'; exit 1; }
+[[ -n "${opened:-}" ]] || shut
 
 expect 'the texts and the cover of the first track' green 'Morning mix' 'Artist 1' 'Car test'
 within "$wait" moved_from "$(at)" || red "the position stays at $(at)"
