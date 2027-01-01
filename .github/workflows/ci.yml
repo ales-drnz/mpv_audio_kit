@@ -141,7 +141,9 @@ jobs:
       - uses: ./.github/actions/flutter
         with:
           version: ${{ matrix.flutter }}
-          cache: true
+          # latest changes too often to be found again: its 1.7 GB pushed
+          # the caches of the other jobs out of the 10 GB.
+          cache: ${{ matrix.flutter != 'latest' }}
       - run: flutter pub get
       - run: flutter pub get
         working-directory: test_app
