@@ -13,6 +13,10 @@ cases_app.sh made. All the files of the suite go in but the ones
 test/suite/files.tsv keeps out, or only the ones given (paths under test/), in
 that order. A file whose @TestOn leaves a system out without a row there is
 refused: a test runs everywhere, or says why not.
+
+On macOS start the app with -NSAppSleepDisabled YES: the system slows the
+timers of an app in the background, and the null output of mpv, which keeps
+time with them, runs dry. The same key in the Info.plist changes nothing.
 """
 import re
 import shutil
