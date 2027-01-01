@@ -148,7 +148,14 @@ jobs:
         run: scripts/ci/suite_ios.sh "$APP/${{ matrix.bundle }}" 2>&1 | tee suite.log
       - name: The tests that skipped
         if: ${{ !cancelled() && !matrix.part }}
-        run: python3 scripts/ci/skips_report.py ${{ matrix.platform }} app suite.json
+        run: python3 scripts/ci/skips_report.py ${{ matrix.platform }} app-${{ matrix.platform }} suite.json
+      # The release gate reads it by its name.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && !matrix.part }}
+        with:
+          name: skips-app-${{ matrix.platform }}
+          path: skips-app-${{ matrix.platform }}.json
+          if-no-files-found: error
       - name: Native backtraces
         if: failure() && matrix.app
         run: scripts/ci/native_crash.sh collect "$APP/${{ matrix.app }}"
