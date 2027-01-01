@@ -43,7 +43,7 @@ jobs:
             os: windows-2025
             build: windows --debug
             app: build/windows/x64/runner/Debug/mpv_audio_kit_test_app.exe
-          - platform: android-x64
+          - platform: android-api34
             os: ubuntu-24.04
             build: apk --debug --target-platform android-x64
             host: 10.0.2.2
