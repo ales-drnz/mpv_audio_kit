@@ -424,7 +424,7 @@ car_cases() {
   car_listener disallow
   car_case stranger && car_case early-stranger || return 1
   car_listener allow
-  car_case early && car_case choose && car_case resume || return 1
+  car_case early && car_case follow && car_case choose && car_case resume || return 1
   # The client is gone, and the music goes on with no activity.
   a shell dumpsys activity services $app | grep -q 'isForeground=true' ||
     { echo "the service is not in the foreground"; return 1; }

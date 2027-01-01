@@ -96,7 +96,10 @@ object MpvMediaLibrary {
         data class Failed(val message: String?) : Play
     }
 
-    /** The lists of the app, or `null` for none, as at the start. */
+    /** The lists of the app, or `null` for none, as at the start. Who shows
+     *  the lists of the one before reads them again from [source], by the same
+     *  ids. The source that is there already changes nothing: for other items
+     *  call [notifyChildrenChanged]. */
     @OptIn(UnstableApi::class)
     fun setSource(source: Source?) {
         checkMain()
