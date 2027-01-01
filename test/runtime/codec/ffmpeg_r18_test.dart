@@ -14,6 +14,7 @@
 // httpproxy protocol come with a system FFmpeg.
 
 @TestOn('mac-os || linux || windows')
+@Tags(['alone'])
 library;
 
 import 'dart:async';

@@ -150,7 +150,7 @@ void main() {
       );
       expect(dry.elapsed, lessThan(const Duration(seconds: 6)));
       expect(player.state.playback.playWhenReady, isFalse, reason: describe());
-    });
+    }, tags: 'alone');
 
     // As the player is out of the box, on a server that tells the length and
     // takes no ranges.

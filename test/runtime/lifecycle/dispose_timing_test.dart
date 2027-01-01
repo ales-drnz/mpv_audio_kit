@@ -4,6 +4,7 @@
 // found in the LICENSE file.
 
 @TestOn('mac-os || linux || windows')
+@Tags(['alone'])
 library;
 
 import 'package:test/test.dart';

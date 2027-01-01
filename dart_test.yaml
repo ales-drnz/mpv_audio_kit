@@ -5,3 +5,9 @@ tags:
   # Reaches hosts on the public internet. Exclude with `-x network` when
   # the network is unavailable or flaky.
   network:
+  # Measures time, or asks for an audio output of the host: another file
+  # beside it can turn it red. A job that runs files side by side leaves it
+  # out (`-x alone`) and runs it on its own afterwards (`-t alone -j 1`).
+  # scripts/ci/timed_tests.py finds the tests that need it, and the ones
+  # that do not.
+  alone:

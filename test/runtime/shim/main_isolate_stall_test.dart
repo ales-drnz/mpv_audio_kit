@@ -4,6 +4,7 @@
 // found in the LICENSE file.
 
 @TestOn('mac-os || linux')
+@Tags(['alone'])
 @Timeout(Duration(minutes: 3))
 library;
 

@@ -129,6 +129,7 @@ void main() {
           );
         },
         timeout: const Timeout(Duration(seconds: 30)),
+        tags: 'alone',
       );
 
       test('a URL the resolver gives after mpv dropped the prefetch changes '

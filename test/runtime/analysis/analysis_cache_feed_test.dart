@@ -134,6 +134,7 @@ final class _Watch {
   LoudnessScan? loudness;
   late final StreamSubscription<WaveformData?> _wave;
   late final StreamSubscription<LoudnessScan?> _loud;
+  // Not timed: it dates the lines of a failure.
   final Stopwatch _clock = Stopwatch()..start();
   final List<String> _trace = [];
   String? _lastState;
@@ -162,12 +163,14 @@ final class _Watch {
       _lastState = state;
       if (state == 'failed' && _terminal(loudness)) return null;
       if (state == 'ready' && _terminal(loudness)) {
+        // Not timed: the grace is a least time, not a bound.
         readyAt ??= DateTime.now();
         // The stream delivers the final envelope on its next poll. One
         // that stays incomplete is returned as it is, for the caller's
         // coverage check to report.
         final w = wave;
         final grace =
+            // Not timed: the same grace.
             DateTime.now().difference(readyAt) > const Duration(seconds: 1);
         if (w != null && !w.decoding && (_complete(w) || grace)) {
           return _Analysis(w, loudness!);

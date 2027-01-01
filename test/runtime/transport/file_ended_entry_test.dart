@@ -98,6 +98,7 @@ void main() {
           const Duration(seconds: 5),
         );
         final seen = player.state.playback.position;
+        // Not timed: a slow stop widens the bound.
         final clock = Stopwatch()..start();
         await player.stop();
         final event = await ended;

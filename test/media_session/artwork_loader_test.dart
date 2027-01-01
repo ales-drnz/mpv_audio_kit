@@ -7,6 +7,9 @@
 // cancellation of the dart:io download against a loopback server that
 // never ends its response.
 
+@Tags(['alone'])
+library;
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';

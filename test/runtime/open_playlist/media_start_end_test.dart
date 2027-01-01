@@ -197,19 +197,27 @@ void main() {
       timeout: const Timeout(Duration(seconds: 30)),
     );
 
-    test('end moves the playlist on there', () async {
-      final started = DateTime.now();
-      await player.openAll([
-        Media(a, end: const Duration(seconds: 1)),
-        Media(b),
-      ], play: true);
-      await waitUntil(
-        () => player.state.playback.playlist.index == 1,
-        timeout: const Duration(seconds: 4),
-        reason: 'the first entry ends at 1 s, not at 5 s',
-      );
-      expect(DateTime.now().difference(started).inMilliseconds, lessThan(3000));
-    }, timeout: const Timeout(Duration(seconds: 30)));
+    test(
+      'end moves the playlist on there',
+      () async {
+        final started = DateTime.now();
+        await player.openAll([
+          Media(a, end: const Duration(seconds: 1)),
+          Media(b),
+        ], play: true);
+        await waitUntil(
+          () => player.state.playback.playlist.index == 1,
+          timeout: const Duration(seconds: 4),
+          reason: 'the first entry ends at 1 s, not at 5 s',
+        );
+        expect(
+          DateTime.now().difference(started).inMilliseconds,
+          lessThan(3000),
+        );
+      },
+      timeout: const Timeout(Duration(seconds: 30)),
+      tags: 'alone',
+    );
 
     test('start and end play the section between them', () async {
       final completed = player.stream.completed

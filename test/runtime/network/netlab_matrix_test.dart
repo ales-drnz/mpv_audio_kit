@@ -12,6 +12,7 @@
 // (tool/netlab/fixtures.sh).
 
 @TestOn('linux')
+@Tags(['alone'])
 // Two failed attempts take 14 s, the give-up and the loop longer.
 @Timeout(Duration(minutes: 3))
 library;
