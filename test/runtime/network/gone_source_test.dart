@@ -110,9 +110,13 @@ void main() {
         ], play: true);
       }
 
+      /// The end of the first track. A stop is the player that opens it
+      /// again, and the index can move before the end is told.
       Future<MpvFileEndedEvent> firstEnd({int seconds = 30}) async {
         await waitUntil(
-          () => player.state.playback.playlist.index == 1 && ended.isNotEmpty,
+          () =>
+              player.state.playback.playlist.index == 1 &&
+              ended.any((e) => e.reason != MpvEndFileReason.stop),
           timeout: Duration(seconds: seconds),
           reason: () => describe(),
         );
