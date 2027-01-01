@@ -39,30 +39,38 @@ Future<void> main(List<String> args) async {
   stdout.writeln('MAK_WEB_CASES=${cases.url}');
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   stdout.writeln('MAK_COI=http://127.0.0.1:${server.port}/');
-  await for (final request in server) {
-    final response = request.response
-      ..headers.set('Cross-Origin-Opener-Policy', 'same-origin')
-      ..headers.set('Cross-Origin-Embedder-Policy', 'require-corp')
-      ..headers.set('Cross-Origin-Resource-Policy', 'same-origin');
-    var path = Uri.decodeComponent(request.uri.path);
-    if (request.method == 'POST' && path == '/mak-result') {
-      final body = await utf8.decoder.bind(request).join();
-      stdout.writeln('MAK_RESULT ${body.replaceAll('\n', ' ')}');
-      await response.close();
-      continue;
-    }
-    if (path.endsWith('/')) path += 'index.html';
-    final file = File('$root$path');
-    if (path.contains('..') || !file.existsSync()) {
-      response.statusCode = 404;
-    } else {
-      final ext = path.substring(path.lastIndexOf('.') + 1);
-      response.headers.contentType = ContentType.parse(
-        _types[ext] ?? 'application/octet-stream',
-      );
-      response.headers.contentLength = file.lengthSync();
-      if (request.method != 'HEAD') await response.addStream(file.openRead());
-    }
-    await response.close();
+  serve(server, root);
+}
+
+/// Answers each request of [server] with the files of [root], on its own: a
+/// browser may leave one answer half read and ask for something else.
+void serve(HttpServer server, String root) => server.listen(
+  // A page that goes away breaks its answers.
+  (request) => _answer(request, root).catchError((Object _) {}),
+);
+
+Future<void> _answer(HttpRequest request, String root) async {
+  final response = request.response
+    ..headers.set('Cross-Origin-Opener-Policy', 'same-origin')
+    ..headers.set('Cross-Origin-Embedder-Policy', 'require-corp')
+    ..headers.set('Cross-Origin-Resource-Policy', 'same-origin');
+  var path = Uri.decodeComponent(request.uri.path);
+  if (request.method == 'POST' && path == '/mak-result') {
+    final body = await utf8.decoder.bind(request).join();
+    stdout.writeln('MAK_RESULT ${body.replaceAll('\n', ' ')}');
+    return response.close();
   }
+  if (path.endsWith('/')) path += 'index.html';
+  final file = File('$root$path');
+  if (path.contains('..') || !file.existsSync()) {
+    response.statusCode = 404;
+  } else {
+    final ext = path.substring(path.lastIndexOf('.') + 1);
+    response.headers.contentType = ContentType.parse(
+      _types[ext] ?? 'application/octet-stream',
+    );
+    response.headers.contentLength = file.lengthSync();
+    if (request.method != 'HEAD') await response.addStream(file.openRead());
+  }
+  await response.close();
 }
