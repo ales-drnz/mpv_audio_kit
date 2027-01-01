@@ -3,7 +3,7 @@
 # All rights reserved.
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 #
-# Makes the app of the cases (test_app/integration_test/_helpers/cases/app.dart)
+# Makes the app of the cases (test/_helpers/cases/app.dart)
 # of a fresh one of flutter create, for the platforms whose flutter runs no
 # tests: Tizen, webOS and OHOS. <play> is 5 s of 440 Hz, which the app plays
 # through the output of the system.
@@ -16,7 +16,7 @@ kit="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 rm -rf "$app/test"
 mkdir -p "$app/lib/cases" "$app/assets"
-cp "$kit"/test_app/integration_test/_helpers/cases/*.dart "$app/lib/cases/"
+cp "$kit"/test/_helpers/cases/*.dart "$app/lib/cases/"
 rm "$app"/lib/cases/{host_web,web_app}.dart
 cp -R "$kit/test_app/assets/fixtures" "$app/assets/"
 cp "$play" "$app/assets/fixtures/play.flac"

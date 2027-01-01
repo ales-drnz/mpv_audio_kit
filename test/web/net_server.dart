@@ -30,7 +30,7 @@
 //                       answers 404: a segment that never opens.
 //
 // Beside it, on a port of its own, the server of
-// test_app/integration_test/_helpers/cases/case_server.dart.
+// test/_helpers/cases/case_server.dart.
 //
 // Prints `MAK_WEB_CASES=<base URL>` of that one and `MAK_WEB_NET=<base URL>` of
 // this one once they listen, then serves until killed.
@@ -40,7 +40,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../../test_app/integration_test/_helpers/cases/case_server.dart';
+import '../_helpers/cases/case_server.dart';
 
 /// How long the bytes of a cut body stand before the connection breaks.
 const _cutDelay = Duration(seconds: 2);

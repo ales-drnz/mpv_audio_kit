@@ -118,7 +118,7 @@ pull requests, and by hand on any branch
 
 ### The cases of every platform
 
-`test_app/integration_test/_helpers/cases/` holds one list of short cases:
+`test/_helpers/cases/` holds one list of short cases:
 an output that opens, a seek, a join, the codecs, the effects, the network
 and so on. Each platform runs the same list: `cases_test.dart` in `test_app/`
 on the desktops, Android, iOS and tvOS, and an app of its own

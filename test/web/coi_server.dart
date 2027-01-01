@@ -7,7 +7,7 @@
 // a host of a cross-origin isolated app must, for dart2js_smoke.sh and
 // scripts/ci/cases_browser.sh. A POST to /mak-result is the page's outcome:
 // its body goes to stdout. Beside it, on a port of its own, the server of the
-// cases (test_app/integration_test/_helpers/cases/case_server.dart).
+// cases (test/_helpers/cases/case_server.dart).
 //
 //   dart run test/web/coi_server.dart <directory>
 //
@@ -18,7 +18,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import '../../test_app/integration_test/_helpers/cases/case_server.dart';
+import '../_helpers/cases/case_server.dart';
 
 const _types = {
   'html': 'text/html',

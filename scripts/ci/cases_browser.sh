@@ -5,7 +5,7 @@
 #
 # The cases of every platform in browsers, in the app that flutter build web
 # makes with dart2js: what Firefox and Safari get, and Chrome without --wasm.
-# The page is web_app.dart of test_app/integration_test/_helpers/cases, served
+# The page is web_app.dart of test/_helpers/cases, served
 # with COOP and COEP by test/web/coi_server.dart, to which it posts its lines.
 # Each browser is opened through its WebDriver (scripts/ci/open_browser.py),
 # and its lines go to build/cases/<browser>.log for case_report.py. The files
@@ -37,7 +37,7 @@ for f in libmpv.mjs libmpv.wasm mak_webaudio_processor.js; do
 done
 (cd "$root/test_app" && flutter pub get > /dev/null &&
   flutter build web --release --no-web-resources-cdn \
-    -t integration_test/_helpers/cases/web_app.dart)
+    -t ../test/_helpers/cases/web_app.dart)
 
 for browser in "$@"; do
   log="$logs/$browser.log"

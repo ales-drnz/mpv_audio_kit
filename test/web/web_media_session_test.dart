@@ -28,7 +28,7 @@ import 'package:mpv_audio_kit/src/media_session/artwork_download_web.dart';
 import 'package:mpv_audio_kit/src/media_session/media_session_channel.dart';
 import 'package:mpv_audio_kit/src/web/mpv_audio_kit_web.dart';
 
-import '../_helpers/parity_scenario.dart';
+import '../_helpers/cases/parity_scenario.dart';
 import 'web_module_helper.dart';
 
 const String _net = String.fromEnvironment('MAK_WEB_NET');

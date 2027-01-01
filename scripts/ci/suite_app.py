@@ -94,7 +94,7 @@ def main(app, platform, only):
     for old in lib, assets:
         shutil.rmtree(old, ignore_errors=True)
     # Where they are in the kit, for their relative imports.
-    for folder in *(f'test/{f}' for f in FOLDERS), 'test/suite', 'test/_helpers', 'test_app/integration_test/_helpers/cases':
+    for folder in *(f'test/{f}' for f in FOLDERS), 'test/suite', 'test/_helpers':
         for file in (ROOT / folder).rglob('*.dart'):
             copy(file, lib / file.relative_to(ROOT))
     for file in *(ROOT / 'test/fixtures').rglob('*'), ROOT / 'test/web/parity_trace.txt':
