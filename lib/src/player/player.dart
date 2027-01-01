@@ -38,6 +38,7 @@ import '../internals/event_loop/core_events.dart';
 import '../internals/library/mpv_audio_kit.dart';
 import '../internals/sources/network_exception.dart';
 import '../internals/sources/owned_source.dart';
+import '../internals/sources/server_probe.dart';
 import '../internals/sources/uri_resolver.dart';
 import '../internals/transport/end_file_reducer.dart';
 import '../internals/transport/entry_table.dart';

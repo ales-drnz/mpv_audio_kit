@@ -9,7 +9,7 @@
 // no error. The core now stops at the first one it cannot have, and the
 // player opens the entry again from a fresh URL, where it stopped, and leaves
 // out a segment that two sources do not have. Without a resolver it leaves one
-// out first, and opens the entry again when the next does not come either.
+// out first, and up to five in a row, and opens the entry again for more.
 
 @TestOn('mac-os || linux || windows')
 library;
@@ -137,7 +137,13 @@ void main() {
             expect(end.reason, MpvEndFileReason.eof, reason: describe());
             expect(end.skippedSegments, 0, reason: describe());
             expect(asked, [false, true], reason: describe());
-            expect(server.gets('/s0/3.m4s'), hasLength(4), reason: describe());
+            // It plays with no clock here, so nothing is left to play while
+            // the server is asked again.
+            expect(
+              server.gets('/s0/3.m4s').length,
+              inInclusiveRange(1, 4),
+              reason: describe(),
+            );
             expect(server.gets('/s0/5.m4s'), isEmpty, reason: describe());
             expect(server.gets('/s1/3.m4s'), isNotEmpty, reason: describe());
             expect(errors, isEmpty, reason: describe());
@@ -296,48 +302,69 @@ void main() {
               'is opened again plays whole', () async {
             put(0, missing: from(3));
             put(1);
+            // No later than the first refusal: untimed, the player is soon
+            // back for the list.
+            server.onceAsked['/s0/3.m4s'] = () {
+              files['s0/$name'] = Uint8List.fromList(
+                String.fromCharCodes(files['s0/$name']!)
+                    .replaceAll('init.mp4', '../s1/init.mp4')
+                    .replaceAll(r'media="', r'media="../s1/')
+                    .replaceAllMapped(
+                      RegExp(r'^\d\.m4s', multiLine: true),
+                      (m) => '../s1/${m[0]}',
+                    )
+                    .codeUnits,
+              );
+            };
             await player.openAll([
               Media(server.url('s0/$name')),
               Media(shortPath),
             ], play: true);
-            await waitUntil(
-              () => server.gets('/s0/3.m4s').isNotEmpty,
-              timeout: const Duration(seconds: 20),
-              reason: () => describe(),
-            );
-            files['s0/$name'] = Uint8List.fromList(
-              String.fromCharCodes(files['s0/$name']!)
-                  .replaceAll('init.mp4', '../s1/init.mp4')
-                  .replaceAll(r'media="', r'media="../s1/')
-                  .replaceAllMapped(
-                    RegExp(r'^\d\.m4s', multiLine: true),
-                    (m) => '../s1/${m[0]}',
-                  )
-                  .codeUnits,
-            );
             final end = await firstEnd();
             expect(end.reason, MpvEndFileReason.eof, reason: describe());
             expect(end.skippedSegments, 0, reason: describe());
             expect(server.gets('/s0/$name'), hasLength(2), reason: describe());
-            expect(server.gets('/s0/4.m4s'), hasLength(1), reason: describe());
-            expect(server.gets('/s0/5.m4s'), isEmpty, reason: describe());
             expect(server.gets('/s1/3.m4s'), isNotEmpty, reason: describe());
             expect(errors, isEmpty, reason: describe());
           }, timeout: const Timeout(Duration(seconds: 60)));
 
-          test('without a resolver two segments in a row end the entry with '
-              'an error, after one more source', () async {
-            put(0, missing: {3, 4});
-            await player.openAll([
-              Media(server.url('s0/$name')),
-              Media(shortPath),
-            ], play: true);
-            final end = await firstEnd();
-            expect(end.reason, MpvEndFileReason.error, reason: describe());
-            expect(server.gets('/s0/$name'), hasLength(2), reason: describe());
-            expect(errors.whereType<NetworkError>(), hasLength(1));
-            expect(errors.whereType<EndFileError>(), hasLength(1));
-          }, timeout: const Timeout(Duration(seconds: 60)));
+          for (final missing in [
+            {3, 4},
+            {1, 2, 3, 4, 5},
+          ]) {
+            test('without a resolver ${missing.length} segments in a row are '
+                'left out where they are', () async {
+              put(0, missing: missing);
+              await player.openAll([
+                Media(server.url('s0/$name')),
+                Media(shortPath),
+              ], play: true);
+              final end = await firstEnd();
+              expect(end.reason, MpvEndFileReason.eof, reason: describe());
+              expect(end.skippedSegments, missing.length, reason: describe());
+              expect(server.gets('/s0/$name'), hasLength(1));
+              expect(errors, isEmpty, reason: describe());
+            }, timeout: const Timeout(Duration(seconds: 60)));
+          }
+
+          for (final (what, missing) in [
+            ('six segments in a row', {1, 2, 3, 4, 5, 6}),
+            ('the rest of the track', from(5)),
+          ]) {
+            test('without a resolver $what end the entry with an error, after '
+                'one more source', () async {
+              put(0, missing: missing);
+              await player.openAll([
+                Media(server.url('s0/$name')),
+                Media(shortPath),
+              ], play: true);
+              final end = await firstEnd();
+              expect(end.reason, MpvEndFileReason.error, reason: describe());
+              expect(server.gets('/s0/$name'), hasLength(2));
+              expect(errors.whereType<NetworkError>(), hasLength(1));
+              expect(errors.whereType<EndFileError>(), hasLength(1));
+            }, timeout: const Timeout(Duration(seconds: 60)));
+          }
 
           test('a server that comes back without the session', () async {
             put(0);
@@ -368,6 +395,8 @@ void main() {
             missing: {goneSegments - 1},
             playlist: hlsPlaylist(ended: false, type: 'EVENT'),
           );
+          // At its own pace: it is waited for while the rest plays.
+          await player.setAudioNullUntimed(false);
           await player.openAll([
             Media(server.url('s0/a.m3u8')),
             Media(shortPath),

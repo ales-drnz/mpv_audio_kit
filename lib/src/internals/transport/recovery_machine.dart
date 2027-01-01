@@ -57,10 +57,14 @@ enum _Gone {
 
 /// What is known of a source at another address: see [RecoveryMachine.moved].
 enum _Move {
-  /// The app told it: the attempt at the old one comes first.
+  /// The app told it, and its server can be reached: an attempt at the old one
+  /// comes first. One that went out before may have met no network.
   told,
 
-  /// The old one failed since: the next attempt opens the entry there.
+  /// The attempt at the old one went out.
+  tried,
+
+  /// The old one failed: the next attempt opens the entry there.
   due,
 }
 
@@ -309,8 +313,6 @@ final class RecoveryMachine {
   /// stops again there goes on with the same budget.
   _Debt? _debt;
 
-  /// The entry that plays to its end without the rest of its track ([ended]).
-  int? _cut;
   int _tokens = 0;
   NetworkWait _published = NetworkWait.none;
 
@@ -337,6 +339,9 @@ final class RecoveryMachine {
     final e = _e;
     return e != null && e.entryId == entryId && e.renews;
   }
+
+  /// Whether entry [entryId] waits because its source is gone.
+  bool isGone(int entryId) => _e?.entryId == entryId && _e?.gone != null;
 
   /// Whether entry [entryId] opens again and has not opened yet. What the core
   /// still tells is of the file that closes.
@@ -379,7 +384,13 @@ final class RecoveryMachine {
       return const [];
     }
     if (skips) return const [];
-    final (e, effects) = _lose(entryId, RecoveryMode.read, resumeAt, paused);
+    final (e, effects) = _lose(
+      entryId,
+      RecoveryMode.read,
+      resumeAt,
+      paused,
+      another: _gotPast(resumeAt, Duration.zero),
+    );
     if (e.gone == _Gone.skipped) return [...effects, ..._nextRefused(e)];
     e.inFlight = e.confirming = false;
     return e.gone == _Gone.skip && !e.paused && !e.givenUp
@@ -392,7 +403,7 @@ final class RecoveryMachine {
   ///
   /// Up to [holes] segments are left out ([SkipSegment]), and the entry plays
   /// on with all it has read. When the next one does not come either, or there
-  /// is none ([ended]), the source is lost: the entry opens again at the first
+  /// is none ([unskippable]), the source is lost: the entry opens again at the first
   /// of them, which was not played. A source that stops there again, by the
   /// end of its cache ([cachedTo]), has the hole for good: it gets past one
   /// segment or fails. With a resolver a fresh URL may have them all, so the
@@ -516,9 +527,10 @@ final class RecoveryMachine {
       e.mode == RecoveryMode.open && at < e.resumeAt ? e.resumeAt : at;
 
   /// The source of entry [entryId], which waits for its server, is at
-  /// another address. Once an attempt at the old one fails after this, and the
-  /// cache has played out, the entry opens there from where it stopped: a
-  /// short cut goes on in place, with what the cache holds. Returns whether
+  /// another address, which can be reached. Once an attempt made at the old one
+  /// after this fails, and the cache has played out, the entry opens there from
+  /// where it stopped: after a cut that took both away it goes on in place,
+  /// with what the cache holds. Returns whether
   /// the entry takes it: not one that opens meanwhile, which asks on its own.
   bool moved(int entryId) {
     final e = _e;
@@ -529,13 +541,18 @@ final class RecoveryMachine {
     return true;
   }
 
-  /// The core refused [SkipSegment]: the source has no segments, and one
-  /// opened again would lack the same. The entry after it plays, with
-  /// [canSkip]; without it the entry waits.
+  /// The core refused [SkipSegment]. After others left out it is the last of
+  /// the track, whose rest is missing: the source is lost. With none the source
+  /// has no segments, and one opened again would lack the same: the entry after
+  /// it plays, with [canSkip]; without it the entry waits.
   List<RecoveryEffect> unskippable({bool canSkip = false}) {
     final e = _skipping;
     if (e == null) return const [];
     e.run--;
+    if (e.run > 0) {
+      e.ranOut = true;
+      return _isLost(e, canSkip: canSkip);
+    }
     return canSkip && !e.paused && e.refused > 0 ? _leave(e) : _isLost(e);
   }
 
@@ -543,47 +560,29 @@ final class RecoveryMachine {
   /// due.
   void skipsAlready() => _skipping?.run--;
 
-  /// The segment after the ones left out is refused too.
-  List<RecoveryEffect> skipRefused({bool canSkip = false}) {
-    final e = _skipping;
-    return e == null ? const [] : _nextRefused(e, canSkip: canSkip);
-  }
-
-  /// Entry [entryId] has nothing to read after the segments it left out, and
-  /// plays at [at] what it read before them. The last of a track can be
-  /// missing with the one before it, as the count of a list is often rounded
-  /// up; more are the rest of the track. It opens again for it, or, when it did
-  /// so already, fails where it ends ([takeCut]).
-  List<RecoveryEffect> ended(
-    int entryId, {
-    required Duration at,
-    bool paused = false,
+  /// A segment after the ones left out is refused too: the next one, or, with
+  /// the cache read on well past them to [cachedTo], another loss. The playback
+  /// is at [at].
+  List<RecoveryEffect> skipRefused({
+    Duration at = Duration.zero,
+    Duration cachedTo = Duration.zero,
+    bool canSkip = false,
   }) {
-    final (run, stop) = switch ((_e, _debt)) {
-      (final e?, _) when e.entryId == entryId => (e.run, e.farthest),
-      (_, final d?) when d.entryId == entryId => (d.run, d.farthest),
-      _ => (0, at),
-    };
-    if (run < 2) return const [];
-    final (e, effects) = _lose(entryId, RecoveryMode.held, at, paused);
-    if (e.refused > 0) {
-      _cut = entryId;
-      return [...effects, ReportFailure(e.cause, e.attempt), ...reset()];
+    final e = _skipping;
+    if (e == null) return const [];
+    if (!_gotPast(cachedTo, Duration.zero)) {
+      return _nextRefused(e, canSkip: canSkip);
     }
-    _stops(e);
-    e
-      ..mode = RecoveryMode.held
-      ..resumeAt = at
-      ..farthest = stop
-      ..renews = e.ranOut = true;
-    return [...effects, ..._isLost(e)];
-  }
-
-  /// Whether entry [entryId], which ended, lacks the rest of its track.
-  bool takeCut(int entryId) {
-    final cut = _cut == entryId;
-    _cut = null;
-    return cut;
+    e.inFlight = false;
+    return e.mode == RecoveryMode.read
+        ? readGone(e.entryId, resumeAt: cachedTo, paused: e.paused)
+        : gone(
+            e.entryId,
+            at: at,
+            cachedTo: cachedTo,
+            paused: e.paused,
+            canSkip: canSkip,
+          );
   }
 
   /// Whether the answer to [SkipSegment] is due.
@@ -1224,6 +1223,16 @@ final class RecoveryMachine {
     return _attempt(e);
   }
 
+  void _sends(_Episode e) {
+    e
+      ..attempt += 1
+      ..inFlight = true
+      ..grew = false
+      // Waited: it counts for this attempt only.
+      ..retryAfter = Duration.zero;
+    if (e.move == _Move.told) e.move = _Move.tried;
+  }
+
   List<RecoveryEffect> _attempt(_Episode e, {bool force = false}) {
     // No attempt of its own: it goes on with the source there is.
     if (e.gone == _Gone.skip) return _skipSegment(e);
@@ -1232,12 +1241,7 @@ final class RecoveryMachine {
     if (e.gone != null && e.mode == RecoveryMode.read) {
       return _publish(const []);
     }
-    e
-      ..attempt += 1
-      ..inFlight = true
-      ..grew = false
-      // Waited: it counts for this attempt only.
-      ..retryAfter = Duration.zero;
+    _sends(e);
     _leavesHold(e);
     final effects = _cancel(e);
     switch (e.mode) {
@@ -1326,7 +1330,11 @@ final class RecoveryMachine {
   }) {
     e.inFlight = false;
     e.confirming = false;
-    if (e.move == _Move.told) e.move = _Move.due;
+    // One that went out before the news says so only with an answer.
+    final answered = e.cause != NetworkCause.network;
+    if (e.move == _Move.tried || e.move == _Move.told && answered) {
+      e.move = _Move.due;
+    }
     if (_leavesAddress(e)) next = _attempt;
     final effects = <RecoveryEffect>[
       ..._cancel(e),
