@@ -61,6 +61,8 @@ Future<ServerSocket> startIcyServer(List<int> mp3Body) async {
   final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((socket) {
     var responded = false;
+    // The player that leaves resets it while there is sound to send.
+    socket.done.ignore();
     socket.listen(
       (_) {
         if (responded) return;
