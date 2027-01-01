@@ -27,6 +27,12 @@ jobs:
         run: |
           flutter pub get
           flutter build ios --simulator --debug -t lib/carplay_entry.dart --dart-define=CAR_DIR="$CAR_DIR"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: app
+          path: |
+            test_app/build/ios/iphonesimulator/Runner.app
+            /tmp/car/*.mp3
       - name: CarPlay
         run: scripts/ci/carplay/run.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
