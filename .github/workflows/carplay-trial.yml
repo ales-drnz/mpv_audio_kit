@@ -12,7 +12,7 @@ jobs:
       matrix:
         n: [1, 2, 3]
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       CAR_DIR: /tmp/car
     steps:
@@ -34,7 +34,7 @@ jobs:
         working-directory: test_app
         run: flutter build ios --simulator --debug -t lib/carplay_entry.dart --dart-define=CAR_DIR="$CAR_DIR"
       - name: The screen and the buttons of the car
-        timeout-minutes: 15
+        timeout-minutes: 25
         run: bash scripts/ci/carplay.sh test_app/build/ios/iphonesimulator/Runner.app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}

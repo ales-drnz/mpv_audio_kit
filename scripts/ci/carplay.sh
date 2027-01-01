@@ -12,8 +12,9 @@
 #
 # What is read is the picture of the car, by carplay_screen.swift, and the
 # commands the app says it got. A slow machine loses touches, so one that
-# nothing answers is made again, three times at most, and the first, which
-# opens the screen, six times: when it never opens, nothing of ours was
+# nothing answers is made again, three times at most. Its screen can also stay
+# black, or take no touch at all: until Now Playing is open it is closed and
+# opened again, three times. When that is not enough nothing of ours was
 # tried, and the last line says so for the release checks of libmpv-scripts.
 #
 # The pictures and the log of mpv are left in CAR_DIR/out. The two tracks are
@@ -79,13 +80,18 @@ icons() { [[ "$screen" == *Calendar* && "$screen" == *Messages* ]]; }
 
 # A point of the 800x480 of the car. Its window shows it at half the size, 27
 # points from the left and 60 from the top.
-touch_car() {
-  local x y
-  read -r x y < <(simulator 'tell (first window whose name contains "CarPlay")
+window=''
+find_window() {
+  window="$(simulator 'tell (first window whose name contains "CarPlay")
     perform action "AXRaise"
     set {x, y} to position
     return (x as text) & " " & y
-  end tell')
+  end tell')"
+}
+touch_car() {
+  local x y
+  within "$wait" find_window || return 1
+  read -r x y <<< "$window"
   "$CAR_DIR/screen" touch $((x + 27 + $1 / 2)) $((y + 60 + $2 / 2))
 }
 red() { echo "::error title=CarPlay::$*"; exit 1; }
@@ -94,7 +100,7 @@ press() { # the command the app must get, x, y
   local before try
   before="$(grep -c . "$CAR_DIR/commands.txt" || true)"
   for try in 1 2 3; do
-    touch_car "$2" "$3"
+    touch_car "$2" "$3" || continue
     if within $((wait / 2)) got "$before"; then
       [[ "$(tail -n +$((before + 1)) "$CAR_DIR/commands.txt")" == "MediaSessionCommand.$1" ]] ||
         red "$1 reached the app as $(tail -n +$((before + 1)) "$CAR_DIR/commands.txt" | tr '\n' ' ')"
@@ -114,23 +120,35 @@ expect() { # what, then the texts
 open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
 shut() { echo '::error::the simulator of CarPlay did not open'; exit 1; }
 displays='menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
-# The screen of the car can stay black: it is closed, by the first item of
-# the menu, and opened again.
-for _ in 1 2 3; do
-  within 90 simulator "click menu item \"CarPlay\" of $displays" || shut
-  if within $((wait * 2)) eval 'see && icons'; then home=1; break; fi
+home() { see && icons; }
+# The app plays, and another one is in front, as on the phone of a driver.
+started=''
+start_app() {
+  [[ -z "$started" ]] || return 0
+  started=1
+  xcrun simctl launch "$udid" com.alesdrnz.mpvAudioKitTestApp
+  sleep 10
+  xcrun simctl launch "$udid" com.apple.Preferences
+}
+now_playing() { see && [[ -n "$screen" && "$screen" != none ]] && ! icons; }
+open_now_playing() {
+  within 90 simulator "click menu item \"CarPlay\" of $displays" || return 1
+  within $((wait * 2)) home || return 1
+  start_app
+  local try
+  for try in 1 2 3; do
+    touch_car 366 100 || return 1 # the icon of Now Playing
+    within $((wait / 3)) now_playing && return
+    perl -e 'alarm 20; exec @ARGV' screencapture -x "$out/mac-$pictures.png" || true
+  done
+  return 1
+}
+for round in 1 2 3; do
+  if open_now_playing; then opened=1; break; fi
+  echo "round $round: no Now Playing, the screen of the car again"
+  # Its first item closes it.
   simulator "click menu item 1 of $displays" || true
   sleep 5
-done
-[[ -n "${home:-}" ]] || shut
-xcrun simctl launch "$udid" com.alesdrnz.mpvAudioKitTestApp
-# Another app in front, as the phone of a driver has.
-sleep 10
-xcrun simctl launch "$udid" com.apple.Preferences
-
-for _ in 1 2 3 4 5 6; do
-  touch_car 366 100 # the icon of Now Playing
-  if within $((wait / 3)) eval 'see && [[ -n "$screen" ]] && ! icons'; then opened=1; break; fi
 done
 [[ -n "${opened:-}" ]] || shut
 

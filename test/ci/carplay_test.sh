@@ -16,8 +16,10 @@ mkdir -p "$bin"
 cat > "$bin/osascript" <<'SH'
 #!/usr/bin/env bash
 [[ "$*" == *'click menu item "CarPlay"'* ]] && echo x >> "$CAR_DIR/opens"
+if [[ $FAULT == slow && "$*" == *AXRaise* && ! -e $CAR_DIR/there ]]; then touch "$CAR_DIR/there"; exit 1; fi
 echo '100 200'
 SH
+printf '#!/usr/bin/env bash\n' > "$bin/screencapture"
 printf '#!/usr/bin/env bash\n' > "$bin/open"
 printf '#!/usr/bin/env bash\necho /Xcode\n' > "$bin/xcode-select"
 cat > "$bin/xcrun" <<'SH'
@@ -44,6 +46,7 @@ if [[ $1 == read ]]; then
 fi
 echo x >> touches
 n=$(grep -c . touches)
+[[ $FAULT == numb && $(grep -c . opens) == 1 ]] && exit
 [[ $FAULT == shut || ($FAULT == lost && $((n % 2)) == 1) ]] && exit
 said() { echo "MediaSessionCommand.$1" >> commands.txt; }
 case $2 in
@@ -73,7 +76,9 @@ a car that does all it should||CarPlay: all as it should be
 every other touch lost|lost|CarPlay: all as it should be
 a screen that never opens is the machine's|shut|::error::the simulator of CarPlay did not open
 a car that stays black is opened again|dim|CarPlay: all as it should be
-one that always does is the machine's|dark|::error::the simulator of CarPlay did not open
+a car that takes no touch is opened again|numb|CarPlay: all as it should be
+a window that comes late is waited for|slow|CarPlay: all as it should be
+one that is always black is the machine's|dark|::error::the simulator of CarPlay did not open
 a button that never reaches the app|deaf|::error title=CarPlay::next never reached the app, in three touches
 another command reaches the app|other|::error title=CarPlay::next reached the app as MediaSessionCommand.stop 
 the car keeps the track before|stale|::error title=CarPlay::next goes to the second track
