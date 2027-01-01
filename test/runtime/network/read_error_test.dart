@@ -142,16 +142,21 @@ void main() {
           );
         }, timeout: const Timeout(Duration(seconds: 40)));
 
-        test('ends a file a server without ranges closed early, with no '
-            'wait', () async {
-          server.mode = ServeMode.noRanges;
-          server.dropAfterBytes = flac.length ~/ 2;
-          final clock = Stopwatch()..start();
-          await playToEnd([Media(server.url('a.flac'))]);
-          expect(player.state.network.readError, isTrue, reason: describe());
-          expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
-          expect(server.gets('/a.flac'), hasLength(1), reason: describe());
-        }, timeout: const Timeout(Duration(seconds: 40)));
+        test(
+          'ends a file a server without ranges closed early, with no '
+          'wait',
+          () async {
+            server.mode = ServeMode.noRanges;
+            server.dropAfterBytes = flac.length ~/ 2;
+            final clock = Stopwatch()..start();
+            await playToEnd([Media(server.url('a.flac'))]);
+            expect(player.state.network.readError, isTrue, reason: describe());
+            expect(clock.elapsed, lessThan(const Duration(seconds: 5)));
+            expect(server.gets('/a.flac'), hasLength(1), reason: describe());
+          },
+          timeout: const Timeout(Duration(seconds: 40)),
+          tags: 'alone',
+        );
 
         test('is not reported for a file read whole', () async {
           await playToEnd([Media(server.url('a.flac')), Media(shortPath)]);
@@ -311,41 +316,46 @@ void main() {
             (false, true),
             (false, false),
           ]) {
-            test('${back ? 'back' : 'past the cut'} '
-                '${cached ? 'with' : 'without'} the cache tries the read '
-                'again', () async {
-              final to = back
-                  ? const Duration(milliseconds: 500)
-                  : const Duration(seconds: 3);
-              if (!cached) {
-                await player.setCache(
-                  player.state.settings.cache.copyWith(mode: Cache.no),
+            test(
+              '${back ? 'back' : 'past the cut'} '
+              '${cached ? 'with' : 'without'} the cache tries the read '
+              'again',
+              () async {
+                final to = back
+                    ? const Duration(milliseconds: 500)
+                    : const Duration(seconds: 3);
+                if (!cached) {
+                  await player.setCache(
+                    player.state.settings.cache.copyWith(mode: Cache.no),
+                  );
+                }
+                final clock = Stopwatch()..start();
+                await parkAndSeek(
+                  Media(server.url('a.flac'), streamLavfOptions: noRetry),
+                  to,
                 );
-              }
-              final clock = Stopwatch()..start();
-              await parkAndSeek(
-                Media(server.url('a.flac'), streamLavfOptions: noRetry),
-                to,
-              );
-              final seekAt = clock.elapsed;
-              await player.play();
-              await expectParkedAgain();
-              // No wait of a retry or of the network timeout: the reads
-              // after the seek fail at once. Measured to the park, which
-              // the event isolate can report late on a loaded runner.
-              expect(
-                clock.elapsed - seekAt,
-                lessThan(const Duration(seconds: 5)),
-              );
-              // One request; two when the seek has already failed and
-              // play() finds the park and starts the track again.
-              expect(
-                server.refused,
-                inInclusiveRange(1, 2),
-                reason: describe(),
-              );
-              await expectReadToTheEnd(to);
-            }, timeout: const Timeout(Duration(seconds: 60)));
+                final seekAt = clock.elapsed;
+                await player.play();
+                await expectParkedAgain();
+                // No wait of a retry or of the network timeout: the reads
+                // after the seek fail at once. Measured to the park, which
+                // the event isolate can report late on a loaded runner.
+                expect(
+                  clock.elapsed - seekAt,
+                  lessThan(const Duration(seconds: 5)),
+                );
+                // One request; two when the seek has already failed and
+                // play() finds the park and starts the track again.
+                expect(
+                  server.refused,
+                  inInclusiveRange(1, 2),
+                  reason: describe(),
+                );
+                await expectReadToTheEnd(to);
+              },
+              timeout: const Timeout(Duration(seconds: 60)),
+              tags: 'alone',
+            );
           }
 
           // With the defaults the read tried again after the seek opens as

@@ -42,6 +42,7 @@ void main() {
       );
       expect(watch.elapsed, lessThan(const Duration(seconds: 2)));
     },
+    tags: 'alone',
   );
 
   test('a value wrong from the start fails at once', () async {

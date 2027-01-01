@@ -4,6 +4,7 @@
 // found in the LICENSE file.
 
 @TestOn('mac-os || linux || windows')
+@Tags(['alone'])
 library;
 
 // Regression tests for the dispose-during-bring-up lifecycle bugs.

@@ -69,10 +69,15 @@ void main() {
     'requests': 'GET /' * 40000,
   };
   for (final MapEntry(:key, :value) in long.entries) {
-    test('a line of 200 KB of $key takes no time', () {
-      final watch = Stopwatch()..start();
-      redactSecrets(value);
-      expect(watch.elapsedMilliseconds, lessThan(500));
-    }, timeout: const Timeout(Duration(seconds: 20)));
+    test(
+      'a line of 200 KB of $key takes no time',
+      () {
+        final watch = Stopwatch()..start();
+        redactSecrets(value);
+        expect(watch.elapsedMilliseconds, lessThan(500));
+      },
+      timeout: const Timeout(Duration(seconds: 20)),
+      tags: 'alone',
+    );
   }
 }

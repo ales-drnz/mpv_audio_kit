@@ -164,7 +164,7 @@ void main() {
         }
         expect(track.growth.samples, left.length);
         expect(asked(), [0]);
-      });
+      }, tags: 'alone');
 
       test('stream.loudnessScan has what analyze measured', () async {
         await open(ranges: true);

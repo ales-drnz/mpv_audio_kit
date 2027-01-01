@@ -13,6 +13,7 @@
 // fixtures.sh).
 
 @TestOn('linux')
+@Tags(['alone'])
 library;
 
 import 'dart:io';

@@ -12,6 +12,7 @@
 // here, with an output that waits 2 s for the reader of its FIFO.
 
 @TestOn('mac-os || linux')
+@Tags(['alone'])
 library;
 
 import 'dart:async';

@@ -50,22 +50,30 @@ void main() {
       tearDown(() => player.dispose());
 
       // r17 reported `loading` until the transition, 5 s later.
-      test('a prefetch that cannot open turns failed while the current '
-          'file plays', () async {
-        final sw = Stopwatch()..start();
-        final failedAt = player.stream.prefetchState
-            .firstWhere((s) => s == PrefetchState.failed)
-            .then((_) => (sw.elapsed, player.state.playback.playlist.index))
-            .timeout(const Duration(seconds: 10));
-        await player.openAll([Media(a), Media('$a.missing.flac')], play: true);
-        final (elapsed, index) = await failedAt;
-        expect(index, 0, reason: 'a still plays');
-        expect(
-          elapsed,
-          lessThan(const Duration(seconds: 2)),
-          reason: 'the failed open of b was reported only at the end of a',
-        );
-      }, timeout: const Timeout(Duration(seconds: 30)));
+      test(
+        'a prefetch that cannot open turns failed while the current '
+        'file plays',
+        () async {
+          final sw = Stopwatch()..start();
+          final failedAt = player.stream.prefetchState
+              .firstWhere((s) => s == PrefetchState.failed)
+              .then((_) => (sw.elapsed, player.state.playback.playlist.index))
+              .timeout(const Duration(seconds: 10));
+          await player.openAll([
+            Media(a),
+            Media('$a.missing.flac'),
+          ], play: true);
+          final (elapsed, index) = await failedAt;
+          expect(index, 0, reason: 'a still plays');
+          expect(
+            elapsed,
+            lessThan(const Duration(seconds: 2)),
+            reason: 'the failed open of b was reported only at the end of a',
+          );
+        },
+        timeout: const Timeout(Duration(seconds: 30)),
+        tags: 'alone',
+      );
 
       // r17 kept the prefetch, and `ready`, after a stop.
       test('a stop drops the prefetch and resets the state', () async {
