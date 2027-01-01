@@ -111,8 +111,9 @@ void main() {
         isNot(contains('ca_extra_file')),
       );
       before = requests;
-      expect(await loads(player), isFalse, reason: 'refused again');
-      expect(requests, before);
+      final again = await loads(player);
+      expect(requests, before, reason: 'no request past the handshake');
+      expect(again, isFalse, reason: 'refused again');
     }, timeout: const Timeout(Duration(seconds: 60)));
 
     test('a path the option list cannot hold throws ArgumentError', () async {

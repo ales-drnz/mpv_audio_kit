@@ -36,3 +36,5 @@
 *	runtime/shim/reap_off_main_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
 *	runtime/shim/register_hook_concurrent_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
 *	runtime/shim/transition_playing_shim_test.dart	out	it stands a C library built by the compiler of the host in front of libmpv
+windows-arm64	media_session/session_url_property_test.dart	out	POSIX paths: controller_test has the ones of Windows
+windows-x64	media_session/session_url_property_test.dart	out	POSIX paths: controller_test has the ones of Windows

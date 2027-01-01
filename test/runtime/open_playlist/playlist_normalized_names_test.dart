@@ -9,7 +9,7 @@
 // mpv's entry id, not by name. The path of the file (`state.file.path`,
 // mpv's `path`) is mpv's name for it, rewritten the same way.
 
-@TestOn('linux || mac-os')
+@TestOn('linux || mac-os || windows')
 library;
 
 import 'dart:async';
@@ -42,11 +42,16 @@ void main() {
 
         final name = await player.getRawProperty('playlist/0/filename');
         // The working directory joined and cleaned up; with a `..` mpv
-        // takes the realpath instead.
-        final plain = '$root/test/fixtures/sine_5s.flac';
+        // takes the realpath instead, except on Windows.
+        final slashes = '$root/test/fixtures/sine_5s.flac';
+        final plain = Platform.isWindows
+            ? slashes.replaceAll('/', r'\')
+            : slashes;
         expect(
           name,
-          uri.contains('..') ? File(plain).resolveSymbolicLinksSync() : plain,
+          uri.contains('..') && !Platform.isWindows
+              ? File(plain).resolveSymbolicLinksSync()
+              : plain,
           reason: 'mpv 0.42 stores the absolute, normalized path',
         );
         final items = player.state.playback.playlist.items;
