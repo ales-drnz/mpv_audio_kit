@@ -164,9 +164,10 @@ void main() {
           () => server.gets('/seg3.aac').isNotEmpty,
           reason: 'the fourth segment',
         );
-        // The server closes each connection as it comes, so FFmpeg spends
-        // its tries at once, and mpv says when it waits. Refused ones take
-        // Windows 2 s each: no fixed time was long enough there.
+        // The cut falls inside the segment: FFmpeg tries it again for 11 s,
+        // then mpv says that it waits. The server closes each connection as
+        // it comes. Refused ones take Windows 2 s each: no fixed time was
+        // long enough there.
         var waits = false;
         player.setLogLevel(LogLevel.debug);
         final log = player.stream.log.listen(

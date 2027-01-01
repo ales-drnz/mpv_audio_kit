@@ -103,6 +103,17 @@ void main() {
     },
   );
 
+  // A file of two chunks came at once: the pace began after the first one.
+  test('a slow server is slow from its first byte', () async {
+    await server.close();
+    server = await RangeHttpServer.start({
+      'a.bin': Uint8List(16680),
+    }, bytesPerSecond: 40000);
+    final clock = Stopwatch()..start();
+    expect(await get(), 16680);
+    expect(clock.elapsedMilliseconds, greaterThan(350));
+  });
+
   test('the times only go forward', () async {
     await get();
     await get(from: 10);
