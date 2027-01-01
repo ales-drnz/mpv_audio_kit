@@ -198,7 +198,7 @@ final class EventLogic {
             ended.reason == mpv.MpvEndFileReason.mpvEndFileReasonError) {
           return _endFile(ended);
         }
-        _send(_endFileEvent(ended, lastEntry: false));
+        _sendEndFile(ended, lastEntry: false);
       case MpvEventPlaybackRestart():
         return _playbackRestart();
       default:
@@ -234,7 +234,12 @@ final class EventLogic {
 
   Future<void> _endFile(MpvEventEndFile ended) async {
     final lastEntry = await _endOfContent.isLastEntry(ended.entryId);
+    _sendEndFile(ended, lastEntry: lastEntry);
+  }
+
+  void _sendEndFile(MpvEventEndFile ended, {required bool lastEntry}) {
     _send(_endFileEvent(ended, lastEntry: lastEntry));
+    _properties.forwardLost();
   }
 
   /// The END_FILE the transport decoded as [ended], with what mpv reported
