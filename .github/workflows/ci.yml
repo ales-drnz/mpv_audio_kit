@@ -1123,6 +1123,47 @@ jobs:
         working-directory: test_app/android
         run: ./gradlew :mpv_audio_kit:testDebugUnitTest
 
+  # What a driver sees in CarPlay, and the buttons of the car. Only in a run
+  # started by hand, the one a release needs: the simulator is slow, and five
+  # Macs serve every push.
+  carplay:
+    name: CarPlay
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.event_name == 'workflow_dispatch'
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      CAR_DIR: /tmp/car
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
+      - uses: ./.github/actions/flutter
+        with:
+          cache: false
+      - uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ needs.changes.outputs.libmpv_run }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: test_app/pubspec.yaml
+      - name: The last Xcode with CarPlay in its simulator
+        run: |
+          xcode="$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" | tee -a "$GITHUB_ENV"
+      - name: Build
+        working-directory: test_app
+        run: flutter build ios --simulator --debug -t lib/carplay_entry.dart --dart-define=CAR_DIR="$CAR_DIR"
+      # A notice that an app of the simulator quit would take every touch.
+      - run: defaults write com.apple.CrashReporter DialogType none
+      - name: The screen and the buttons of the car
+        timeout-minutes: 25
+        run: bash scripts/ci/carplay.sh test_app/build/ios/iphonesimulator/Runner.app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: carplay
+          path: /tmp/car/out
+          if-no-files-found: ignore
+
   # The app as users ship it: ahead of time compiled, tree shaken, and on
   # Android shrunk by R8, which can drop a class that only libmpv or the
   # engine looks for. Every other job runs a debug app. It plays through the
