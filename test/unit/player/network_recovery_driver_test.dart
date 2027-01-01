@@ -15,9 +15,12 @@ import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpv_audio_kit/mpv_audio_kit.dart';
 import 'package:mpv_audio_kit/src/internals/event_loop/core_events.dart';
+import 'package:mpv_audio_kit/src/internals/sources/server_probe.dart';
+import 'package:mpv_audio_kit/src/internals/sources/server_probe_io.dart';
 import 'package:mpv_audio_kit/src/internals/transport/recovery_machine.dart';
 
 import '../../_helpers/fake_mpv.dart';
+import '../../_helpers/wait_until.dart';
 
 /// The timers the driver started, in order; [fire] runs the last one that
 /// is still live.
@@ -1755,6 +1758,10 @@ void main() {
     // A second dispose in tearDown is a no-op.
   });
 
+  /// An app that can give a fresh URL: a source that is gone opens again
+  /// first.
+  Future<void> resolves() => player.setSourceResolver((r) => null);
+
   // Entry 7 of a playlist with entry 8 after it, held at 42 s.
   Future<void> heldWith({String cause = 'network'}) async {
     session.reads['seekable'] = (0, 'yes');
@@ -1792,6 +1799,36 @@ void main() {
       await settle();
       expect(player.state.network.wait.phase, NetworkWaitPhase.waiting);
       expect(timers.live, isNotEmpty);
+    });
+
+    test('the budget that ends during an open() whose loadfile fails: given '
+        'up, and paused as it says', () async {
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration.zero),
+      );
+      await heldWith();
+      session.commandReply = (a) => a.first == 'loadfile'
+          ? (MpvError.mpvErrorCommand, null)
+          : (MpvError.mpvErrorSuccess, null);
+      session.hold();
+      final opened = expectLater(
+        player.open(const Media('/tmp/next.wav'), play: true),
+        throwsA(anything),
+      );
+      await settle();
+      timers.fire();
+      await settle();
+      session.release();
+      await opened;
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.givenUp);
+      expect(player.state.playback.playWhenReady, isFalse);
+      expect(session.properties['pause'], 'yes');
+      // retry() plays again what the give-up paused.
+      await player.setNetworkRecovery(const NetworkRecovery());
+      await player.retry();
+      await settle();
+      expect(player.state.playback.playWhenReady, isTrue);
     });
 
     test('open() of an asset that is not there, the entry waiting to '
@@ -2189,6 +2226,7 @@ void main() {
     for (final cause in ['gone', 'blocked']) {
       test('$cause found by an attempt, with the hold as it was, opens again '
           'at once', () async {
+        await resolves();
         await heldWith();
         timers.fire();
         await settle();
@@ -2203,6 +2241,7 @@ void main() {
 
     test('in the cache, then lost to the network: the attempts go '
         'on', () async {
+      await resolves();
       await playsWithCache();
       session.emit(MpvEventPropertyString('demuxer-read-cause', 'gone'));
       session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
@@ -2248,6 +2287,13 @@ void main() {
       await settle();
     }
 
+    // So are all the others a source may lack in a row, and the one after.
+    Future<void> runsOut() async {
+      for (var n = 0; n < RecoveryMachine.holes; n++) {
+        await refusesTheNext();
+      }
+    }
+
     // A plain file: the core has no segment to leave out.
     void noSegments() =>
         session.writeRc = (name, _) => name == 'demuxer-read-skip'
@@ -2263,6 +2309,7 @@ void main() {
     ];
 
     test('opens again at once where it stopped, as a blocked one', () async {
+      await resolves();
       await gone();
       expect(opens(), [
         ['playlist-play-index', '0'],
@@ -2277,6 +2324,7 @@ void main() {
 
     test('while the cache plays nothing is asked, and a hold told by no '
         'change is found', () async {
+      await resolves();
       queue([7]);
       await playsWithCache();
       session.emit(MpvEventPropertyString('demuxer-read-cause', 'gone'));
@@ -2297,6 +2345,7 @@ void main() {
     for (final cause in ['network', 'server']) {
       test('learnt by an entry held for the $cause, the hold told by no '
           'change: it opens again at once', () async {
+        await resolves();
         await heldWith(cause: cause);
         timers.fire();
         await settle();
@@ -2314,6 +2363,7 @@ void main() {
 
     test('learnt while the cache plays, by a read tried again: nothing more '
         'is asked', () async {
+      await resolves();
       await playsWithCache();
       session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
       await settle();
@@ -2327,6 +2377,7 @@ void main() {
 
     test('stops there again: one segment is left out, and it plays on with '
         'no error', () async {
+      await resolves();
       await gone();
       await opensAndStops();
       expect(skips(), 1);
@@ -2341,8 +2392,13 @@ void main() {
     test(
       'the next one refused, told before its cause, is one refusal',
       () async {
+        await resolves();
         await gone();
         await opensAndStops();
+        for (var n = 1; n < RecoveryMachine.holes; n++) {
+          await refusesTheNext();
+        }
+        expect(errors, isEmpty);
         session.emit(MpvEventPropertyInt('network-held', 0));
         session.emit(MpvEventPropertyUnavailable('demuxer-read-cause'));
         await settle();
@@ -2360,6 +2416,7 @@ void main() {
     );
 
     test('a skip that no hold answers is a refusal', () async {
+      await resolves();
       await gone();
       await opensAndStops();
       timers.fire();
@@ -2379,14 +2436,15 @@ void main() {
       await gone(ids: [7, 8, 9]);
       for (var n = 1; n <= 3; n++) {
         await opensAndStops();
-        await refusesTheNext();
+        // The first one shows how much is missing there.
+        await (n == 1 ? runsOut() : refusesTheNext());
         expect(errors.whereType<NetworkError>(), hasLength(n));
         if (n == 3) break;
         expect(opens(), everyElement(['playlist-play-index', '0']));
         timers.fire();
         await settle();
       }
-      expect(skips(), 3);
+      expect(skips(), RecoveryMachine.holes + 2);
       expect(opens().last, ['playlist-play-index', '1']);
       expect(errors.whereType<EndFileError>(), isEmpty);
       ends.clear();
@@ -2426,6 +2484,180 @@ void main() {
       ]);
     });
 
+    test('without a resolver a segment missing alone is left out with no '
+        'open, and counts', () async {
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      expect(skips(), 1);
+      session.emit(MpvEventPropertyInt('network-held', 0));
+      session.emit(MpvEventPropertyDouble('time-pos', 48));
+      await settle();
+      expect(player.state.network.wait, NetworkWait.none);
+      expect(opens(), isEmpty);
+      expect(errors, isEmpty);
+      session.endFile(7, reason: 0, skippedSegments: 1);
+      await settle();
+      expect(ends.single.skippedSegments, 1);
+    });
+
+    test('without a resolver more than five refused in a row open it again '
+        'at the first, and count no more', () async {
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      await runsOut();
+      expect(skips(), RecoveryMachine.holes);
+      expect(opens(), [
+        ['playlist-play-index', '0'],
+      ]);
+      session.endFile(7, reason: 2, skippedSegments: RecoveryMachine.holes);
+      session.startFile(7);
+      await settle();
+      expect(session.commands.last, ['seek', '42.000000', 'absolute']);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyInt('network-held', 0));
+      session.emit(MpvEventPlaybackRestart(timePos: 42));
+      session.emit(MpvEventPropertyDouble('time-pos', 48));
+      await settle();
+      expect(player.state.network.wait, NetworkWait.none);
+      session.endFile(7, reason: 0);
+      await settle();
+      expect(ends.last.skippedSegments, 0);
+      expect(errors, isEmpty);
+    });
+
+    test('the rest of a track missing opens it again at the first '
+        'segment that is, once the core has no more to leave out', () async {
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      await refusesTheNext();
+      expect(opens(), isEmpty);
+      noSegments();
+      session.reads['demuxer-read-retry'] = (0, 'no');
+      await refusesTheNext();
+      expect(opens(), [
+        ['playlist-play-index', '0'],
+      ]);
+      expect(errors, isEmpty);
+      session.endFile(7, reason: 2, skippedSegments: 2);
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyInt('network-held', 0));
+      session.emit(MpvEventPlaybackRestart(timePos: 42));
+      session.emit(MpvEventPropertyDouble('time-pos', 48));
+      session.endFile(7, reason: _eof);
+      await settle();
+      expect(ends.last.skippedSegments, 0);
+    });
+
+    test('the start missing at each open counts once, and a hole left out '
+        'after it too', () async {
+      await resolves();
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      session.reads['demuxer-skipped-segments'] = (0, '1');
+      for (final skipped in [1, 1, 2]) {
+        session.emit(MpvEventPropertyInt('network-held', 0));
+        session.endFile(7, reason: 2, skippedSegments: skipped);
+        session.startFile(7);
+        session.emit(MpvEventFileLoaded());
+        await settle();
+        session.emit(MpvEventPlaybackRestart(timePos: 42));
+        session.emit(MpvEventPropertyDouble('time-pos', 48));
+        await settle();
+        expect(player.state.network.wait, NetworkWait.none);
+        if (skipped == 2) break;
+        session.emit(MpvEventPropertyInt('network-held', 1));
+        await settle();
+      }
+      session.endFile(7, reason: 0, skippedSegments: 1);
+      await settle();
+      expect(ends.last.skippedSegments, 2);
+    });
+
+    test('the start missing counts once when the new open ends before the '
+        'core told what it left out', () async {
+      await resolves();
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      await gone(ids: [7, 8]);
+      session.emit(MpvEventPropertyInt('network-held', 0));
+      session.endFile(7, reason: 2, skippedSegments: 1);
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.endFile(7, reason: 0, skippedSegments: 1);
+      await settle();
+      expect(ends.last.skippedSegments, 1);
+    });
+
+    test('an open that fails leaves out no segment of the track', () async {
+      final ends = <MpvFileEndedEvent>[];
+      final sub = player.stream.endFile.listen(ends.add);
+      addTearDown(sub.cancel);
+      queue([7]);
+      session.startFile(7);
+      session.endFile(
+        7,
+        reason: _error,
+        error: -13,
+        openCause: _causeNetwork,
+        skippedSegments: 1,
+      );
+      session.emit(MpvEventPropertyInt('idle-active', 1));
+      await settle();
+      timers.fire();
+      await settle();
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.endFile(7, reason: 0, skippedSegments: 1);
+      await settle();
+      expect(ends.last.skippedSegments, 1);
+    });
+
+    test('a hold told before its cause is not taken for the network', () async {
+      await resolves();
+      await gone(ids: [7, 8]);
+      session.emit(MpvEventPropertyInt('network-held', 0));
+      session.emit(MpvEventPropertyUnavailable('demuxer-read-cause'));
+      session.endFile(7, reason: 2);
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyInt('network-held', 1));
+      await settle();
+      expect(player.state.network.wait.cause, NetworkCause.blocked);
+      expect(errors, isEmpty);
+      expect(skips(), 0);
+      session.emit(MpvEventPropertyString('demuxer-read-cause', 'gone'));
+      await settle();
+      expect(skips(), 1);
+      expect(opens(), hasLength(1));
+      expect(errors, isEmpty);
+    });
+
+    test('the next one refused with no change told is found, once the core '
+        'has its answer', () async {
+      session.reads['demuxer-read-retry'] = (0, 'yes');
+      // The cause before the question.
+      session.reads['demuxer-read-cause'] = (0, 'gone');
+      await gone(ids: [7, 8]);
+      expect(skips(), 1);
+      expect(opens(), isEmpty);
+      session.reads['demuxer-read-retry'] = (0, 'no');
+      await waitUntil(() => opens().isNotEmpty);
+      expect(opens(), [
+        ['playlist-play-index', '0'],
+      ]);
+      expect(errors, isEmpty);
+    });
+
     test('a stop() while the player leaves it is no error', () async {
       noSegments();
       await gone(ids: [7, 8]);
@@ -2449,6 +2681,7 @@ void main() {
     });
 
     test('paused, it stays paused and opens at play()', () async {
+      await resolves();
       await player.pause();
       await gone();
       expect(opens(), isEmpty);
@@ -2509,6 +2742,7 @@ void main() {
 
     // Held at 42 s of 300, refused; the driver opens it again.
     Future<void> reopens() async {
+      await resolves();
       await heldWith(cause: 'gone');
       session.emit(MpvEventPropertyNode('playlist', _playlist([7, 8])));
       positions = [];
@@ -2745,8 +2979,12 @@ void main() {
     test('adds up the segments it left out', () async {
       final skipped = <int?>[];
       player.stream.endFile.listen((e) => skipped.add(e.skippedSegments));
+      // The new open has none missing at its start.
+      session.reads['demuxer-skipped-segments'] = (0, '0');
       await reopens();
       await opened();
+      session.emit(MpvEventPlaybackRestart(timePos: 42));
+      await settle();
       session.endFile(7, reason: _eof, skippedSegments: 1);
       // Another run of it starts from none.
       session.startFile(7);
@@ -2759,6 +2997,8 @@ void main() {
   group('a server at another address', () {
     final asked = <bool>[];
     late FutureOr<String?> Function() answer;
+    final probed = <(String, String)>[];
+    late bool Function() reachable;
 
     List<List<String>> opens() => [
       for (final c in session.commands)
@@ -2767,6 +3007,13 @@ void main() {
 
     setUp(() async {
       asked.clear();
+      probed.clear();
+      reachable = () => true;
+      serverProbe = (url, {proxy = ''}) async {
+        probed.add((url, proxy));
+        return reachable();
+      };
+      addTearDown(() => serverProbe = canReachServer);
       answer = () => 'https://new.host/7.flac?token=2';
       session.emit(MpvEventPropertyNode('playlist', _playlist([7, 8])));
       session.reads['stream-open-filename'] = (0, 'http://host/7.flac?token=1');
@@ -2794,12 +3041,20 @@ void main() {
       await settle();
     }
 
+    // The attempt in course fails, and the one after it, made since the answer.
+    Future<void> bothFail() async {
+      await fails();
+      expect(opens(), isEmpty, reason: 'one more at the old address');
+      await fails();
+    }
+
     test('opens again there where it stopped, with the answer it '
         'has', () async {
       await attempt();
       expect(asked, [false]);
       expect(opens(), isEmpty, reason: 'the old address first');
-      await fails();
+      await bothFail();
+      expect(probed, [('https://new.host/7.flac?token=2', '')]);
       expect(opens(), [
         ['playlist-play-index', '0'],
       ]);
@@ -2852,6 +3107,7 @@ void main() {
       test('a hold of the file that closes, told $moment, is none of the one '
           'that opens', () async {
         await attempt();
+        await fails();
         session.emit(MpvEventPropertyInt('network-held', 0));
         session.emit(MpvEventPropertyInt('demuxer-read-error', 1));
         if (settled) await settle();
@@ -2875,7 +3131,7 @@ void main() {
       await settle();
       final positions = <Duration>[];
       player.stream.position.listen(positions.add);
-      await fails();
+      await bothFail();
       expect(opens(), hasLength(1));
       session.endFile(7, reason: 2, position: 42.3);
       session.startFile(7);
@@ -2893,7 +3149,41 @@ void main() {
       slow.complete('http://new.host/7.flac');
       await settle();
       expect(opens(), isEmpty);
-      await fails();
+      await bothFail();
+      expect(opens(), hasLength(1));
+    });
+
+    test('one that cannot be reached is not gone to: with no network at all '
+        'the entry keeps what it read', () async {
+      reachable = () => false;
+      await player.setHttpProxy('http://proxy:3128');
+      late void Function() again;
+      final waits = <Duration>[];
+      await runZoned(
+        attempt,
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, d, f) {
+            if (d != const Duration(seconds: 5)) {
+              return parent.createTimer(zone, d, f);
+            }
+            waits.add(d);
+            again = f;
+            return parent.createTimer(zone, const Duration(days: 1), () {});
+          },
+        ),
+      );
+      for (var n = 0; n < 4; n++) {
+        await fails();
+      }
+      expect(opens(), isEmpty);
+      expect(waits, hasLength(1));
+      expect(probed.last.$2, 'http://proxy:3128');
+      // The network is back, and only the new address has the track.
+      reachable = () => true;
+      again();
+      await settle();
+      expect(asked, [false], reason: 'the app is not asked again for it');
+      await bothFail();
       expect(opens(), hasLength(1));
     });
 
@@ -2937,7 +3227,7 @@ void main() {
         await settle();
         slow.complete('http://new.host/7.flac');
         await settle();
-        for (var n = 0; n < 2 && timers.live.isNotEmpty; n++) {
+        for (var n = 0; n < 3 && timers.live.isNotEmpty; n++) {
           await fails();
         }
         expect(opens(), isEmpty);
@@ -2956,6 +3246,7 @@ void main() {
       expect(player.state.playback.playWhenReady, isFalse);
       await player.play();
       await settle();
+      await fails();
       expect(opens(), hasLength(1));
     });
 
@@ -2980,7 +3271,7 @@ void main() {
       answer = () => 'http://new.host/7.flac';
       asked.clear();
       await attempt();
-      await fails();
+      await bothFail();
       session.reads['stream-open-filename'] = (0, 'http://host/7.flac');
       session.startFile(7);
       session.emit(MpvEventHookFired(2, 'on_load'));

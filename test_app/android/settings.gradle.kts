@@ -24,3 +24,5 @@ plugins {
 }
 
 include(":app")
+// What browses the app as a car does (run_car of scripts/ci/android_emulator.sh).
+if (providers.gradleProperty("car").isPresent) include(":car")

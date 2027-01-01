@@ -27,15 +27,6 @@ class MainActivity : FlutterActivity() {
     private var callFocus: AudioFocusRequest? = null
     private val callListener = AudioManager.OnAudioFocusChangeListener { }
 
-    // Told once, when this activity is on the screen again.
-    private var onBack: (() -> Unit)? = null
-
-    override fun onPostResume() {
-        super.onPostResume()
-        onBack?.invoke()
-        onBack = null
-    }
-
     // The emulator jobs read these from logcat: on API 34 the activity was
     // once recreated under a running test, which then hung.
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -82,8 +73,10 @@ class MainActivity : FlutterActivity() {
                         SecondActivity.onShown = { result.success(null) }
                         SecondActivity.current!!.recreate()
                     }
+                    // Answers once it is gone: it lets go of its engine as
+                    // the last thing, after this activity is back.
                     "hide" -> {
-                        onBack = { result.success(null) }
+                        SecondActivity.onGone = { result.success(null) }
                         SecondActivity.current!!.finish()
                         SecondActivity.current = null
                         FlutterEngineCache.getInstance().remove(SecondActivity.ENGINE)

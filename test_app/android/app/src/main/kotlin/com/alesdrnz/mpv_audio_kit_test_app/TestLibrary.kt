@@ -2,20 +2,22 @@ package com.alesdrnz.mpv_audio_kit_test_app
 
 import android.content.ComponentName
 import android.content.Context
-import android.media.browse.MediaBrowser
-import android.media.session.MediaController
+import android.support.v4.media.MediaBrowserCompat
+import android.support.v4.media.session.MediaControllerCompat
 import com.alesdrnz.mpv_audio_kit.MpvMediaLibrary
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 
-/** A library of one item and the browser of the system that reads it, as a
- *  car does, for android_system_test. Dart plays what the browser chose. */
+/** A library of one item and the browser that reads it, as a car does, for
+ *  android_system_test. Dart plays what the browser chose. The compat one:
+ *  before Android 9 the service cannot tell who the system's own browser is
+ *  when it asks for a list, and Media3 gives it none. */
 class TestLibrary(private val context: Context, messenger: BinaryMessenger) :
     MethodChannel.MethodCallHandler, MpvMediaLibrary.Source {
 
     private val channel = MethodChannel(messenger, "mpv_audio_kit_test_app/library")
-    private var browser: MediaBrowser? = null
+    private var browser: MediaBrowserCompat? = null
 
     init {
         channel.setMethodCallHandler(this)
@@ -40,7 +42,7 @@ class TestLibrary(private val context: Context, messenger: BinaryMessenger) :
                 browse(result)
             }
             "choose" -> {
-                MediaController(context, browser!!.sessionToken)
+                MediaControllerCompat(context, browser!!.sessionToken)
                     .transportControls.playFromMediaId(call.arguments as String, null)
                 result.success(null)
             }
@@ -65,18 +67,18 @@ class TestLibrary(private val context: Context, messenger: BinaryMessenger) :
             context,
             "com.alesdrnz.mpv_audio_kit.media_session.MpvMediaSessionService",
         )
-        browser = MediaBrowser(
+        browser = MediaBrowserCompat(
             context,
             service,
-            object : MediaBrowser.ConnectionCallback() {
+            object : MediaBrowserCompat.ConnectionCallback() {
                 override fun onConnected() {
                     val own = browser!!
                     own.subscribe(
                         own.root,
-                        object : MediaBrowser.SubscriptionCallback() {
+                        object : MediaBrowserCompat.SubscriptionCallback() {
                             override fun onChildrenLoaded(
                                 parentId: String,
-                                children: MutableList<MediaBrowser.MediaItem>,
+                                children: MutableList<MediaBrowserCompat.MediaItem>,
                             ) = answer { success(children.map { it.mediaId }) }
 
                             override fun onError(parentId: String) =

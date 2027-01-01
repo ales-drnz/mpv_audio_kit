@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- In place of the one of src/debug. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application android:name=".CarApp" tools:replace="android:name">
+        <!-- As doc/car.md writes it. -->
+        <service
+            android:name="com.alesdrnz.mpv_audio_kit.media_session.MpvMediaSessionService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <receiver android:name=".CarSwitch" android:exported="true" />
+        <!-- Still not exported: a cover is read with a grant alone. -->
+        <provider
+            android:name=".TestFiles"
+            android:authorities="com.alesdrnz.mpv_audio_kit_test_app.files"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

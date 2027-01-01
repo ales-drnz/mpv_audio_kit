@@ -19,6 +19,13 @@ class SecondActivity : FlutterActivity() {
         onShown = null
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        if (!isFinishing) return
+        onGone?.invoke()
+        onGone = null
+    }
+
     companion object {
         const val ENGINE = "second"
 
@@ -26,5 +33,8 @@ class SecondActivity : FlutterActivity() {
 
         /** Told once, when an activity of this class is on the screen. */
         var onShown: (() -> Unit)? = null
+
+        /** Told once, when the last one is destroyed, not made again. */
+        var onGone: (() -> Unit)? = null
     }
 }

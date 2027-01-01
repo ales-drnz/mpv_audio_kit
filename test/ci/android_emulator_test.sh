@@ -32,6 +32,8 @@ case "\$*" in
   'shell getprop ro.build.version.sdk') echo 34 ;;
   'shell cat /proc/sys/kernel/random/boot_id') echo boot ;;
   'shell id -un') echo shell ;;
+  'shell am instrument'*) echo "INSTRUMENTATION_CODE: \${CAR:--1}" ;;
+  'shell dumpsys activity services'*) echo isForeground=true ;;
   'logcat -b main'*) exec "$real_sleep" 20 ;;
 esac
 SH
@@ -128,6 +130,10 @@ expect_eq 'the cases leave their file' 1 "$(grep -c '"result": "pass"' "$report"
 expect_eq 'and the job is green' 0 "$exit"
 CASE=skip emulator
 expect_eq 'a case that skipped, which nobody expected, is red' 1 "$exit"
+
+expect_eq 'the car passes' pass "$(line car_entry.dart)"
+CAR=0 emulator
+expect_eq 'a case of the car that failed is red' 'fail 1' "$(line car_entry.dart) $exit"
 
 emulator "$t=vm-timeout,pass"
 expect_eq 'flutter gave up on the app: tried again' pass "$(line $t)"

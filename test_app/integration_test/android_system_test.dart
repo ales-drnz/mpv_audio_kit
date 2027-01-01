@@ -58,8 +58,13 @@ void main() {
       if (!player.state.playback.completed) {
         await player.stream.completed.firstWhere((c) => c).timeout(_long);
       }
-      expect(player.state.playback.duration.inMilliseconds, closeTo(2000, 50));
-      expect([for (final e in ends) e.reason], [MpvEndFileReason.eof]);
+      // The last entry parks on its end: nothing ended until it is replaced.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      final playback = player.state.playback;
+      expect(playback.completed, isTrue);
+      expect(playback.duration.inMilliseconds, closeTo(2000, 50));
+      expect(playback.position.inMilliseconds, closeTo(2000, 50));
+      expect(ends, isEmpty);
 
       await expectLater(
         player.open(const Media('$_files/refused')),

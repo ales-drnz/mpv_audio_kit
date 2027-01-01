@@ -257,6 +257,9 @@ final class RangeHttpServer {
   /// empty body; the GETs after it are served.
   final Map<String, int> statusOnce = {};
 
+  /// Called when the next GET of each path here comes, before its answer.
+  final Map<String, void Function()> onceAsked = {};
+
   /// The next GET of each path here has its connection closed after that
   /// many body bytes; the GETs after it are served in full.
   final Map<String, int> cutOnce = {};
@@ -511,6 +514,7 @@ final class RangeHttpServer {
     final gate = hold;
     if (gate != null) await gate;
 
+    onceAsked.remove(path)?.call();
     final file = _files[path.startsWith('/') ? path.substring(1) : path];
     if (file == null) {
       req.status = 404;

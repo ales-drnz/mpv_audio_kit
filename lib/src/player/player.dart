@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/services.dart' show RootIsolateToken;
@@ -37,6 +38,7 @@ import '../internals/event_loop/core_events.dart';
 import '../internals/library/mpv_audio_kit.dart';
 import '../internals/sources/network_exception.dart';
 import '../internals/sources/owned_source.dart';
+import '../internals/sources/server_probe.dart';
 import '../internals/sources/uri_resolver.dart';
 import '../internals/transport/end_file_reducer.dart';
 import '../internals/transport/entry_table.dart';
@@ -99,6 +101,8 @@ import 'player_configuration.dart';
 import 'player_state.dart';
 import 'player_stream.dart';
 import 'playlist_nav_gate.dart';
+import 'state/file_state.dart';
+import 'state/playback_state.dart';
 import 'state/player_settings.dart';
 
 part 'effects_chain.part.dart';

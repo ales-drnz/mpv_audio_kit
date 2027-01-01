@@ -72,9 +72,6 @@ abstract class _PlayerBase {
   /// The recovery of an entry from a network error.
   late final _RecoveryDriver _recovery = _RecoveryDriver(this);
 
-  /// The stops that wait for mpv to unload the file.
-  late final _Unload _unload = _Unload(this);
-
   PlayerState _state = const PlayerState();
 
   /// Reused `commit` callback for every registry dispatch: tearing off (or

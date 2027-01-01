@@ -63,7 +63,7 @@ void main() {
       ..add(h3)
       ..remove(h2);
     // add() and remove() land once the init future completes.
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     old.endForTesting();
 
     final restarted = OrphanHandleTracker.forTesting(env);
@@ -74,7 +74,7 @@ void main() {
     // The reported slots are cleared: the next restart finds none of them,
     // only what this VM added.
     restarted.add(h2);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     restarted.endForTesting();
     expect(bringUp(OrphanHandleTracker.forTesting(env)), [h2.address]);
   });
@@ -86,14 +86,14 @@ void main() {
     final first = OrphanHandleTracker.forTesting(env);
     bringUp(first);
     first.add(h1);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     final second = OrphanHandleTracker.forTesting(env);
     expect(bringUp(second), isEmpty, reason: 'the core of h1 is live');
     expect(second.restarted, isFalse);
     // The second VM tracks nothing of its own: the buffer stays the first's.
     second.add(h2);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
 
     first.endForTesting();
     final restarted = OrphanHandleTracker.forTesting(env);
@@ -111,7 +111,7 @@ void main() {
     old
       ..add(h1)
       ..add(h2);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     old.endForTesting();
 
     OrphanHandleTracker.forTesting(env).forget(h1);
@@ -165,7 +165,7 @@ void main() {
     final old = OrphanHandleTracker.forTesting(env);
     expect(bringUp(old), [h1.address]);
     old.add(h2);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     old.endForTesting();
     // Once this version published its buffer, the old one is not read.
     legacy.asTypedList(512)
@@ -190,7 +190,7 @@ void main() {
       expect(bringUp(tracker), isEmpty, reason: bad);
       expect(tracker.restarted, isFalse, reason: bad);
       tracker.add(h1);
-      await Future<void>.delayed(Duration.zero);
+      await pumpEventQueue();
       tracker.endForTesting();
       expect(bringUp(OrphanHandleTracker.forTesting(env)), [
         h1.address,
@@ -204,7 +204,7 @@ void main() {
     expect(bringUp(tracker), isEmpty);
     expect(() => tracker.add(h1), returnsNormally);
     expect(() => tracker.remove(h1), returnsNormally);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     expect(env.values, isEmpty);
   });
 
@@ -234,7 +234,7 @@ void main() {
     tracker
       ..add(h1)
       ..add(h2);
-    await Future<void>.delayed(Duration.zero);
+    await pumpEventQueue();
     final address = int.parse(env.values[_name]!.split(':').last);
     const cookie = 0x4D414B5F4D5056AB;
     expect(Pointer<Int64>.fromAddress(address).asTypedList(4), [

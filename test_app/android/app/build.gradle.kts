@@ -32,6 +32,15 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // The app with lists for a car (run_car of scripts/ci/android_emulator.sh).
+    // The other tests want it without: a library changes the life of the session.
+    if (project.hasProperty("car")) {
+        sourceSets.getByName("debug") {
+            manifest.srcFile("src/car/AndroidManifest.xml")
+            java.srcDir("src/car/kotlin")
+        }
+    }
 }
 
 flutter {
@@ -42,4 +51,9 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // The browser of TestLibrary.
+    implementation("androidx.media:media:1.8.0")
 }

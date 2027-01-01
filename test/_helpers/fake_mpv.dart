@@ -125,9 +125,13 @@ base class FakeMpv implements MpvRequests {
     );
   }
 
+  /// What the reply of a read of this name waits for, null for nothing.
+  Future<void>? Function(String name)? beforeRead;
+
   @override
-  Future<(int, Object?)> getProperty(String name, int format) {
+  Future<(int, Object?)> getProperty(String name, int format) async {
     requests.add('get $name');
+    if (beforeRead?.call(name) case final wait?) await wait;
     return _reply(reads[name] ?? (MpvError.mpvErrorPropertyUnavailable, null));
   }
 

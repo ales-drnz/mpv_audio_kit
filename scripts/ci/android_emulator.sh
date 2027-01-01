@@ -8,8 +8,9 @@
 # F276, F278), aaudio and opensles beside it (android_outputs_test), the
 # players of an exiting isolate or engine (F170), the media session through
 # Media3 (media_session_test), the media keys of a remote
-# (android_remote_keys_test) and its service through a call
-# (android_focus_foreground_test, F172). <api> names the logs: 36-tv for
+# (android_remote_keys_test), its service through a call
+# (android_focus_foreground_test, F172) and the lists of the app in a car
+# (run_car). <api> names the logs: 36-tv for
 # the Android TV image, 34-wear for the Wear OS one. libmpv-scripts' check
 # of the kit runs this script, and android_boot.sh, from the kit it checks
 # out.
@@ -339,7 +340,7 @@ exit_of() { # log, exit
 # The size of the capture of logcat: a try during which it did not grow
 # had a device whose log stalled, and flutter test, which reads logcat to
 # find the app, could not attach whatever the code.
-capture_size() { stat -c %s "emu-logs/logcat-$api.txt" 2> /dev/null || echo 0; }
+capture_size() { cat "emu-logs/logcat-$api.txt" 2> /dev/null | wc -c | tr -d ' '; }
 # Boots the emulator again, for a log that stalled or the second pass.
 reboot_device() { # why
   echo "::warning::$1 on API $api: booting the emulator again"
@@ -392,9 +393,69 @@ run android_owner_exit_test.dart
 run android_engine_exit_test.dart
 run media_session_test.dart
 run android_focus_foreground_test.dart
+# What doc/car.md promises, asked by an app of its own as a car asks it: the
+# test app with lists (test_app/android/app/src/car, lib/car_entry.dart) is
+# dead before each case, and the client (test_app/android/car) finds its
+# service. flutter test cannot: its app has an activity, and goes at the end.
+car=car_entry.dart
+car_client=com.alesdrnz.mpv_audio_kit_test_car
+car_case() { # case
+  local said
+  a shell am force-stop $app
+  [ -z "$(a shell pidof $app | tr -d '\r')" ] || { echo "$app still runs"; return 1; }
+  said=$(timeout 120 adb shell am instrument -r -w -e case "$1" $car_client/.Car)
+  echo "$said"
+  grep -q 'INSTRUMENTATION_CODE: -1' <<< "$said"
+}
+# Lets the client read the notifications, or not any more: who may is
+# trusted by the kit as a car is, and only the real one has a car's name.
+# An uninstall alone leaves the client trusted for a while (API 34).
+car_listener() { # allow | disallow
+  local listener=$car_client/$car_client.Listener
+  if [ "$api_level" -ge 27 ]; then
+    a shell cmd notification "$1_listener" $listener
+  elif [ "$1" = allow ]; then
+    a shell settings put secure enabled_notification_listeners $listener
+  else
+    a shell settings delete secure enabled_notification_listeners
+  fi
+}
+car_cases() {
+  car_listener disallow
+  car_case stranger && car_case early-stranger || return 1
+  car_listener allow
+  car_case early && car_case follow && car_case choose && car_case resume || return 1
+  # The client is gone, and the music goes on with no activity.
+  a shell dumpsys activity services $app | grep -q 'isForeground=true' ||
+    { echo "the service is not in the foreground"; return 1; }
+  ! a shell dumpsys activity activities | grep "Hist .*$app/"
+}
+run_car() {
+  local log="emu-logs/car-$api$tag.log" result=pass apk
+  echo "== $car on API $api"
+  flutter build apk --debug --target-platform android-x64 --android-project-arg=car=true \
+    -t lib/$car > "$log" 2>&1 || result=fail
+  for apk in build/app/outputs/flutter-apk/app-debug.apk build/car/outputs/apk/debug/car-debug.apk; do
+    [ $result = pass ] || break
+    { prepare $car && timeout 120 "${flutter_adb:-adb}" install -r "$apk"; } >> "$log" 2>&1 || result=infra
+  done
+  grep -q 'INSTALL_' "$log" && result=fail
+  if [ $result = pass ] && ! car_cases >> "$log" 2>&1; then
+    result=fail
+    { lost || ! link_ok; } && result=infra
+    a shell dumpsys media_session > "emu-logs/car-session-$api$tag.txt" 2>&1
+  fi
+  cat "$log"
+  a uninstall $car_client > /dev/null 2>&1
+  a uninstall $app > /dev/null 2>&1
+  outcome $car $result
+}
 # A content provider, a media browser and an activity made again: the oldest
 # Android and one of today.
-if [ "$api" = 24 ] || [ "$api" = 34 ]; then run android_system_test.dart; fi
+if [ "$api" = 24 ] || [ "$api" = 34 ]; then
+  run android_system_test.dart
+  run_car
+fi
 # The cases of every platform, their file for the release gate below.
 run cases_test.dart
 # The player through the bundled libmpv: a file opens, plays and seeks, each
@@ -662,6 +723,7 @@ if [ ${#infra_files[@]} -gt 0 ]; then
         "$f278") run_f278 repass ;;
         android_remote_keys_test.dart:*) run_keys "${item#*:}" ;;
         "$calls") run_calls ;;
+        "$car") run_car ;;
         *) run "$item" ;;
       esac
     done

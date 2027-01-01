@@ -24,6 +24,7 @@ import androidx.media3.session.MediaLibraryService.LibraryParams
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionCommands
 import androidx.media3.session.SessionError
 import androidx.media3.session.SessionResult
 import androidx.media3.session.SessionToken
@@ -154,6 +155,9 @@ internal object MediaSessionManager {
     /** What the app lets others browse, when it does ([MpvMediaLibrary]). */
     val library = MediaLibraryBridge().apply { onError = { player?.republish() } }
 
+    /** The lists the browsers show: they read them again from a new source. */
+    private val shownLists = mutableSetOf<String>()
+
     private val start = LibraryStart<MediaItem>()
 
     /** What was chosen in the library and does not play yet: the session
@@ -216,25 +220,7 @@ internal object MediaSessionManager {
             session: MediaSession,
             controller: MediaSession.ControllerInfo,
         ): MediaSession.ConnectionResult {
-            val browses = library.source != null && mayBrowse(session, controller)
-            val sessionCommands = if (browses) {
-                // Voice comes as a play. There is no list of results.
-                MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-                    .remove(SessionCommand.COMMAND_CODE_LIBRARY_SEARCH)
-                    .remove(SessionCommand.COMMAND_CODE_LIBRARY_GET_SEARCH_RESULT)
-            } else {
-                MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
-            }
-                .add(SessionCommand(MediaSessionMappers.LIKE_ACTION, Bundle.EMPTY))
-                .build()
-            val playerCommands = if (browses || library.source == null) {
-                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS
-            } else {
-                MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
-                    .remove(Player.COMMAND_SET_MEDIA_ITEM)
-                    .build()
-            }
-            if (browses) library.source?.onClient(controller.packageName)
+            val (sessionCommands, playerCommands) = admit(session, controller)
             // The builder of media3 1.11 with no defaults, given those the
             // deprecated AcceptedResultBuilder(session) set: every controller
             // keeps the player's default commands, trusted or not.
@@ -290,8 +276,12 @@ internal object MediaSessionManager {
             browser: MediaSession.ControllerInfo,
             parentId: String,
             params: LibraryParams?,
-        ): ListenableFuture<LibraryResult<Void>> =
-            Futures.immediateFuture(LibraryResult.ofVoid())
+        ): ListenableFuture<LibraryResult<Void>> {
+            // Media3 knows who shows a list, not which lists are shown.
+            shownLists.removeAll { session.getSubscribedControllers(it).isEmpty() }
+            shownLists.add(parentId)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
 
         // Only an id or some words come: what they are is the app's to say,
         // when the player is told to play them ([startChosen]).
@@ -316,6 +306,22 @@ internal object MediaSessionManager {
             } else {
                 Futures.immediateFailedFuture(UnsupportedOperationException())
             }
+    }
+
+    /** The commands of [controller], as it connects or as the lists come and
+     *  go. The app hears of it if it may read them. */
+    private fun admit(
+        session: MediaSession,
+        controller: MediaSession.ControllerInfo,
+    ): Pair<SessionCommands, Player.Commands> {
+        val source = library.source
+        val trusted = mayBrowse(session, controller)
+        val (sessionCommands, playerCommands) =
+            MediaLibraryBridge.commandsOf(trusted, lists = source != null)
+        if (trusted) source?.onClient(controller.packageName)
+        return sessionCommands.buildUpon()
+            .add(SessionCommand(MediaSessionMappers.LIKE_ACTION, Bundle.EMPTY))
+            .build() to playerCommands
     }
 
     /** The system, who holds its permission for media or reads the
@@ -456,6 +462,23 @@ internal object MediaSessionManager {
     private fun trackOf(m: MetadataSnapshot): Any = Pair(m.title, m.durationMs)
 
     // ── The library ─────────────────────────────────────────────────────
+
+    /** The lists of the app come, change or go. The clients of a session that
+     *  is on already connected with what there was then, and the browsers
+     *  still show it. */
+    fun setSource(source: MpvMediaLibrary.Source?) {
+        if (source === library.source) return
+        library.source = source
+        if (source == null) start.clear()
+        session?.let { on ->
+            on.connectedControllers.forEach {
+                val (sessionCommands, playerCommands) = admit(on, it)
+                on.setAvailableCommands(it, sessionCommands, playerCommands)
+            }
+        }
+        player?.republish()
+        shownLists.toList().forEach(::notifyChildrenChanged)
+    }
 
     /** A controller set [item] on the player. */
     fun choose(item: MediaItem) = start.choose(library.known(item))
