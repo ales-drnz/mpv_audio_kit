@@ -41,6 +41,9 @@ final class _Sim {
   /// An attempt the core has not answered.
   bool _asked = false;
 
+  /// That attempt leaves out a segment.
+  bool _skips = false;
+
   /// The reading stopped because the source is gone.
   bool _gone = false;
 
@@ -61,14 +64,20 @@ final class _Sim {
           attempts++;
           expect(core, isNot(_Core.opening), reason: 'nothing to read');
           _asked = core != _Core.playing;
+          _skips = false;
         case SkipSegment():
-          expect(core, _Core.held, reason: 'left out where it is held');
-          _asked = true;
+          expect(
+            core,
+            anyOf(_Core.read, _Core.held),
+            reason: 'left out where the reading stopped',
+          );
+          _asked = _skips = true;
         case TryOpen():
           attempts++;
           expect(core == _Core.opening && _asked, isFalse, reason: 'one open');
           core = _Core.opening;
           _asked = true;
+          _skips = false;
         case GiveUp():
           _paused = true;
         case SkipEntry():
@@ -180,6 +189,12 @@ final class _Sim {
   }
 
   void _coreStep() {
+    if (_asked && _skips && _one(6)) {
+      _asked = false;
+      return _one(2)
+          ? _run('no skip', m.unskippable(canSkip: _one(3)))
+          : _run('skip refused', m.skipRefused(canSkip: _one(3)));
+    }
     switch (core) {
       case _Core.playing when !_paused:
         if (!_one(3)) return _plays(_pick([0.1, 1, 5]));

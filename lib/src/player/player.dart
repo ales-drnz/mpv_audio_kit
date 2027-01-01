@@ -3,6 +3,7 @@
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/services.dart' show RootIsolateToken;
