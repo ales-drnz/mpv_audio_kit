@@ -1,0 +1,155 @@
+name: Car trial
+
+# run_car of scripts/ci/android_emulator.sh alone, on a branch of its own.
+on:
+  push:
+    branches: [wip/0.11.1-autotest-trial]
+
+concurrency:
+  group: car-trial
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  LIBMPV_RUN: '53000572127'
+
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/flutter
+        with:
+          cache: true
+      - run: bash test/ci/android_emulator_test.sh
+      - run: for t in workflows test_files; do bash test/ci/${t}_test.sh || exit 1; done
+      - run: |
+          flutter pub get && (cd test_app && flutter pub get)
+          (cd test_app && dart analyze lib) && dart format --set-exit-if-changed test_app/lib
+  car:
+    name: Car API ${{ matrix.api }} ${{ matrix.kit }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [24, 34]
+        kit: [green, red, plain]
+    defaults:
+      run:
+        shell: bash
+    env:
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 20
+      - name: KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            test_app/android/*.gradle*
+            test_app/android/app/*.gradle*
+            test_app/android/gradle/wrapper/gradle-wrapper.properties
+            android/*.gradle*
+            .github/flutter-version
+      - uses: ./.github/actions/flutter
+        with:
+          cache: true
+      - uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ env.LIBMPV_RUN }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: test_app/pubspec.yaml
+      - name: The kit before the fix, or with a republish alone
+        if: matrix.kit != 'green'
+        run: |
+          git checkout -q 8d8d0e2a -- android/src/main
+          [ ${{ matrix.kit }} = red ] || {
+            sed -i 's/MediaSessionManager.library.source = source/&\n        MediaSessionManager.republishForTrial()/' android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/MpvMediaLibrary.kt
+            sed -i 's/^    fun choose(item: MediaItem) = .*/&\n    fun republishForTrial() { player?.republish() }/' android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/media_session/MediaSessionManager.kt
+          }
+          git diff HEAD --stat
+      - name: Build the test app once, as devices.yml does
+        working-directory: test_app
+        run: flutter pub get && flutter build apk --debug
+      - name: The script, with the car and the file after it alone
+        run: |
+          s=scripts/ci/android_emulator.sh
+          {
+            sed '/^run android_audiotrack_test.dart/,$d' $s
+            sed -n '/^# What doc\/car.md promises/,/^# A content provider/p' $s
+            [ ${{ matrix.kit }} = green ] && echo 'for n in 1 2 3; do tag=-$n; run android_system_test.dart; done; tag=; run media_session_test.dart'
+            [ ${{ matrix.kit }} = green ] && runs='1 2 3' || runs='1 2'
+            echo "for n in $runs; do"'  t0=$SECONDS; tag=-$n; run_car; echo "run_car took $((SECONDS - t0)) s"; done; tag='
+            echo 'cat "$summary"; [ $fails = 0 ] && [ $infras = 0 ]'
+          } > scripts/ci/car_trial.sh
+          # Before the fix every case is asked, not only up to the first red.
+          [ ${{ matrix.kit }} = green ] || sed -i 's/car_case stranger && car_case early-stranger || return 1/car_case stranger; car_case early-stranger; :/' scripts/ci/car_trial.sh
+          bash -n scripts/ci/car_trial.sh
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash ../scripts/ci/car_trial.sh ${{ matrix.api }}
+          working-directory: test_app
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: car-${{ matrix.api }}-${{ matrix.kit }}
+          path: test_app/emu-logs
+          if-no-files-found: ignore
+  jvm:
+    name: JVM ${{ matrix.kit }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kit: [green, red]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            test_app/android/*.gradle*
+            test_app/android/app/*.gradle*
+            test_app/android/gradle/wrapper/gradle-wrapper.properties
+            android/*.gradle*
+            .github/flutter-version
+      - uses: ./.github/actions/flutter
+        with:
+          cache: true
+      - uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ env.LIBMPV_RUN }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: test_app/pubspec.yaml
+      - name: The decision as it was
+        if: matrix.kit == 'red'
+        run: |
+          f=android/src/main/kotlin/com/alesdrnz/mpv_audio_kit/media_session/MediaLibraryBridge.kt
+          sed -i 's/val player = if (trusted) {/val player = if (trusted || !lists) {/' $f
+          ! git diff --quiet
+      - run: cd test_app && flutter pub get && flutter build apk --debug
+      - run: cd test_app/android && for i in 1 2 3; do ./gradlew :mpv_audio_kit:testDebugUnitTest --rerun || exit 1; done
+      - if: always()
+        run: grep -ho '<testsuite [^>]*' build/mpv_audio_kit/test-results/testDebugUnitTest/*.xml test_app/build/mpv_audio_kit/test-results/testDebugUnitTest/*.xml 2>/dev/null | sed -E 's/timestamp.*//'
