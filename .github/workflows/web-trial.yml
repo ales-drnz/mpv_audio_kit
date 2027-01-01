@@ -36,7 +36,12 @@ jobs:
         env:
           RUN_DIR: ${{ steps.run.outputs.dir }}
           LIBMPV_SCRIPTS_RUN: '53000572127'
-        run: scripts/ci/web_module.sh
+        run: |
+          scripts/ci/web_module.sh
+          python3 .github/patch_glue.py test/web/module/libmpv.mjs
+          # As the kit asks of an app. Chrome and Firefox know it.
+          sed -i "s/'require-corp'/'credentialless'/" test/web/coi_server.dart
+          grep -n credentialless test/web/coi_server.dart
       - if: steps.module.outputs.ready == 'true'
         uses: ./.github/actions/flutter
         with:
