@@ -55,17 +55,10 @@ xcrun simctl io "$udid" enumerate | grep -A8 "Screen ID" | grep -E "ID|Name|Type
 shot 1-start 15
 xcrun simctl launch "$udid" com.apple.Preferences > /dev/null
 shot 2-background 5
-touch_car 366 100; shot 3-touch 4
-# The same point by System Events, which the runner lets in.
-point=$(osascript -e 'tell application "System Events" to tell process "Simulator"
-    set w to first window whose name contains "CarPlay"
-    set {x, y} to position of w
-    return ((x + 27 + 183) as integer as text) & ", " & ((y + 60 + 50) as integer as text)
-  end tell'); echo "click at $point"
-menu "click at {$point}"; shot 4-click 4
-# The focus is on Messages, as with the knob of a car: one to the right.
-menu 'perform action "AXRaise" of (first window whose name contains "CarPlay")'
-menu 'key code 124'; shot 5-right 2
-menu 'key code 36'; shot 6-return 4
-osascript -e 'tell application "System Events" to tell process "Simulator" to return entire contents of (first window whose name contains "CarPlay")' 2>&1 | head -c 4000
+touch_car 366 100; shot 3-now-playing 6
+touch_car 665 266; shot 4-next 8
+touch_car 449 266; shot 5-pause 6
+touch_car 449 266; shot 6-play 6
+touch_car 231 266; shot 7-previous 8
+echo "--- all the app said"; cat "$CAR_DIR/log.txt"
 cp "$CAR_DIR/log.txt" "$out/log.txt"
