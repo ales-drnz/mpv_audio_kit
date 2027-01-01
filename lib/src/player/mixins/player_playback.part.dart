@@ -279,7 +279,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// [stop] for a command of the media session (see [_pause]).
   Future<void> _stop({bool keepPlaylist = false}) {
     final done = _stopNow(keepPlaylist: keepPlaylist);
-    final unloaded = done.then((_) => _unload.wait());
+    final unloaded = done.then((_) => _transport.unload.wait());
     if (!keepPlaylist) return unloaded;
     final settled = done.then<void>((_) {}, onError: (Object _) {});
     _keptStopping = settled;
