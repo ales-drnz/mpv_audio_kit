@@ -248,8 +248,12 @@ void main() {
       final stopped = player.state.playback.position;
       positions.clear();
       away = true;
+      // The index can move before the end is told, and the stop is the player
+      // that opens the entry again.
       await waitUntil(
-        () => player.state.playback.playlist.index == 1,
+        () =>
+            player.state.playback.playlist.index == 1 &&
+            ended.any((e) => e.reason != MpvEndFileReason.stop),
         timeout: const Duration(seconds: 30),
         reason: () => '${describe()}\n${moved.describe()}',
       );
