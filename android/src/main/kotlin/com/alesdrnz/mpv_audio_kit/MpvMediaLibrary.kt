@@ -21,7 +21,7 @@ import com.alesdrnz.mpv_audio_kit.media_session.MediaSessionManager
  * the source's own work. Everything here is called on the main thread.
  *
  * The app also declares, on the package's service, that it can be browsed:
- * see the guide of the media session.
+ * see the guide of Android Auto and CarPlay.
  */
 object MpvMediaLibrary {
 

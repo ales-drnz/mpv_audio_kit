@@ -179,60 +179,9 @@ await player.setMediaSession(session.copyWith(
 
 `desktopEntry` is for Linux only. It is the name of your `.desktop` file without the extension, and the desktop uses it to find your icon.
 
-## Android Auto
+## In the car
 
-A car shows lists to choose from, and it asks for them before your app is open. The lists are yours: give them to the package in Kotlin, and it shows them through the same session that plays.
-
-```kotlin
-class MyApp : Application() {
-    override fun onCreate() {
-        super.onCreate()
-        MpvMediaLibrary.setSource(MyLibrary(this))
-    }
-}
-
-class MyLibrary(private val context: Context) : MpvMediaLibrary.Source {
-    override fun children(
-        parentId: String,
-        limit: Int,
-        answer: (MpvMediaLibrary.Children) -> Unit,
-    ) {
-        // MpvMediaLibrary.ROOT is the first list, the tabs of the car.
-    }
-
-    override fun play(
-        request: MpvMediaLibrary.Request,
-        answer: (MpvMediaLibrary.Play) -> Unit,
-    ) {
-        // Tell Dart to open it and play.
-    }
-}
-```
-
-The car can start your app with no activity, so the source starts a Flutter engine itself when there is none, and asks Dart over a channel of yours. `play` also gets what the user said, as a `Request.Search`. Until the music starts, the session shows the chosen item as loading. When a list changes, call `MpvMediaLibrary.notifyChildrenChanged` with its id.
-
-A car reads covers only from your app, at a `content://` or `android.resource://` address. `onClient` tells you which app is about to read, so that a provider that is not exported can grant it the covers.
-
-Then say in your `AndroidManifest.xml` that the service can be browsed, and that the app is for a car:
-
-```xml
-<application android:name=".MyApp">
-    <meta-data
-        android:name="com.google.android.gms.car.application"
-        android:resource="@xml/automotive_app_desc" />
-    <service
-        android:name="com.alesdrnz.mpv_audio_kit.media_session.MpvMediaSessionService"
-        android:exported="true"
-        android:foregroundServiceType="mediaPlayback">
-        <intent-filter>
-            <action android:name="androidx.media3.session.MediaLibraryService" />
-            <action android:name="android.media.browse.MediaBrowserService" />
-        </intent-filter>
-    </service>
-</application>
-```
-
-`res/xml/automotive_app_desc.xml` holds `<automotiveApp><uses name="media" /></automotiveApp>`. Only the system, a car and your own app can read the lists. Without a source nothing changes for your app.
+A car shows the session too, with the title, the cover and the buttons. On Android it can also show the lists of your app. The [Android Auto and CarPlay](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Android%20Auto%20and%20CarPlay-topic.html) guide has both.
 
 ## Turning it off
 

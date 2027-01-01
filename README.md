@@ -173,7 +173,7 @@ See [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest
 await player.setMediaSession(const MediaSession());
 ```
 
-On Android this also keeps the app playing in the background, and on HarmonyOS too once the app declares the permission. Tizen and webOS have no media session. See [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html).
+On Android this also keeps the app playing in the background, and on HarmonyOS too once the app declares the permission. Tizen and webOS have no media session. See [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html), and [Android Auto and CarPlay](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Android%20Auto%20and%20CarPlay-topic.html) for the car.
 
 ### <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/title_wifi.svg" width="28" align="absmiddle" alt=""></picture> Network drops
 
@@ -250,6 +250,7 @@ The guides:
 - [Hooks and raw access](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Hooks%20and%20raw%20access-topic.html): the source resolver, mpv hooks and raw properties
 - [Visualizer and analysis](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Visualizer%20and%20analysis-topic.html): spectrum, PCM, waveform, loudness, silences and exact samples
 - [Media session](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Media%20session-topic.html): lock screen, notification and system controls
+- [Android Auto and CarPlay](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Android%20Auto%20and%20CarPlay-topic.html): what plays on the car's screen, and your lists in Android Auto
 - [Platforms](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Platforms-topic.html): the output, the media session and the features of each platform
 - [Web](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Web-topic.html): serving the page, autoplay and the browser's limits
 - [Android TV](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Android%20TV-topic.html), [Wear OS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Wear%20OS-topic.html), [Tizen](https://pub.dev/documentation/mpv_audio_kit/latest/topics/Tizen-topic.html), [webOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/webOS-topic.html) and [HarmonyOS](https://pub.dev/documentation/mpv_audio_kit/latest/topics/HarmonyOS-topic.html): what each one needs on top

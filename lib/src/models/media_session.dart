@@ -49,6 +49,7 @@ import '../types/sealed/media_session_artwork.dart';
 /// ```
 ///
 /// {@category Media session}
+/// {@category Android Auto and CarPlay}
 final class MediaSession {
   // ── Metadata override (null = derive from mpv) ─────────────────────
 
