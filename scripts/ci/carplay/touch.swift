@@ -2,6 +2,7 @@
 import CoreGraphics
 import Foundation
 let a = CommandLine.arguments.dropFirst().compactMap(Double.init)
+print("may post events: \(CGPreflightPostEventAccess())")
 func post(_ type: CGEventType, _ x: Double, _ y: Double) {
   CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)?.post(tap: .cghidEventTap)
   usleep(40_000)
@@ -15,3 +16,4 @@ if a.count == 4 {
   usleep(60_000)
   post(.leftMouseUp, a[0], a[1])
 }
+print("pointer at \(CGEvent(source: nil)?.location ?? .zero)")
