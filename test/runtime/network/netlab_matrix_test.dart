@@ -342,7 +342,8 @@ void main() {
         );
       });
 
-      test('HTTP 404 after the cut: the next entry, with no wait', () async {
+      test('HTTP 404 after the cut: opened once more, an error, the next '
+          'entry', () async {
         final lab = await start(
           fault: (a) => a
             ..dropAfterBytes = (flac.length * 0.4).round()
@@ -350,10 +351,21 @@ void main() {
         );
         await openBoth(lab);
         await lab.until(() => lab.index == 1, 'the next entry');
+        // The server is there: nothing waits for the network, and the entry
+        // that fails says so.
         expect(lab.netErrors, isEmpty, reason: lab.describe());
         expect(
           lab.waits.where((w) => w.phase == NetworkWaitPhase.waiting),
-          isEmpty,
+          everyElement(
+            isA<NetworkWait>()
+                .having((w) => w.cause, 'cause', NetworkCause.blocked)
+                .having((w) => w.nextRetryAt, 'nextRetryAt', isNull),
+          ),
+          reason: lab.describe(),
+        );
+        expect(
+          lab.errors.whereType<EndFileError>(),
+          hasLength(1),
           reason: lab.describe(),
         );
       });

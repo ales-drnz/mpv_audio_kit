@@ -18,6 +18,7 @@ web lib/src/backend/web_backend.dart
 web lib/src/effects/impulse_response_web.dart
 web lib/src/internals/common/debug_log_web.dart
 web lib/src/internals/sources/network_exception_web.dart
+web lib/src/internals/sources/server_probe_web.dart
 web lib/src/internals/sources/uri_resolver_web.dart
 web lib/src/media_session/artwork_download_web.dart
 web lib/src/models/media_blob_web.dart
