@@ -21,7 +21,7 @@ test/web/
 ├── web_compile_test.dart    compiles with every web compiler, DDC included
 ├── web_isolation_test.dart  a page without isolation fails the player at once
 ├── web_recovery_test.dart   the network recovery, on servers that go down
-├── web_gone_test.dart       sources that stop in the middle of a track
+├── web_cases_test.dart      the cases of every platform (CONTRIBUTING.md)
 └── web_*_test.dart          the suites, under dart2wasm only
 ```
 
@@ -55,7 +55,7 @@ test/web/with_net_server.sh --platform chrome --wasm \
 MAK_CHROME="$CHROME_EXECUTABLE" CHROME_EXECUTABLE="$PWD/test/web/chrome_autoplay.sh" \
   test/web/with_net_server.sh --platform chrome --wasm \
   --cross-origin-isolation --dart-define=MAK_WEB_AUTOPLAY=true \
-  test/web/web_audio_test.dart
+  test/web/web_audio_test.dart test/web/web_cases_test.dart
 
 # 3. The package through DDC.
 flutter test --platform chrome test/web/web_compile_test.dart \
@@ -63,6 +63,10 @@ flutter test --platform chrome test/web/web_compile_test.dart \
 
 # 4. An app built with dart2js, the module of test/web/module copied to web/, played to its end.
 test/web/dart2js_smoke.sh test/web/module
+
+# 5. The cases of every platform in such an app, through the WebDriver of
+# each browser (GECKOWEBDRIVER names the folder of geckodriver).
+scripts/ci/cases_browser.sh test/web/module firefox
 ```
 
 - libmpv runs on threads, which need a cross-origin isolated page.
@@ -75,8 +79,8 @@ test/web/dart2js_smoke.sh test/web/module
 - The network cases need the server of `with_net_server.sh`, whose URL
   reaches them as `MAK_WEB_NET`. They skip without it.
 - `web_audio_test` has a group for each of the first two runs and skips
-  the other one. The second run plays sound in real time: on a desktop,
-  send it to a null output (`PULSE_SINK`).
+  the other one, as `web_cases_test` skips the first. The second run plays
+  sound in real time: on a desktop, send it to a null output (`PULSE_SINK`).
 
 ## On CI
 

@@ -4,16 +4,21 @@
 // found in the LICENSE file.
 //
 // Serves a directory on loopback with COOP and COEP on every response, as
-// a host of a cross-origin isolated app must, for dart2js_smoke.sh. A POST
-// to /mak-result is the page's outcome: its body goes to stdout.
+// a host of a cross-origin isolated app must, for dart2js_smoke.sh and
+// scripts/ci/cases_browser.sh. A POST to /mak-result is the page's outcome:
+// its body goes to stdout. Beside it, on a port of its own, the server of the
+// cases (test_app/integration_test/_helpers/cases/case_server.dart).
 //
 //   dart run test/web/coi_server.dart <directory>
 //
-// Prints `MAK_COI=<base URL>` once it listens, then `MAK_RESULT <body>` for
+// Prints `MAK_WEB_CASES=<base URL>` of that one and `MAK_COI=<base URL>` of
+// this one once they listen, then `MAK_RESULT <body>` for
 // each outcome, and serves until killed.
 
 import 'dart:convert';
 import 'dart:io';
+
+import '../../test_app/integration_test/_helpers/cases/case_server.dart';
 
 const _types = {
   'html': 'text/html',
@@ -27,6 +32,11 @@ const _types = {
 
 Future<void> main(List<String> args) async {
   final root = Directory(args.single).absolute.path;
+  final fragments = File.fromUri(
+    Platform.script.resolve('../fixtures/fragments_8s.mp4'),
+  );
+  final cases = await CaseServer.start(fragments.readAsBytesSync());
+  stdout.writeln('MAK_WEB_CASES=${cases.url}');
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   stdout.writeln('MAK_COI=http://127.0.0.1:${server.port}/');
   await for (final request in server) {

@@ -772,11 +772,94 @@ jobs:
         run: |
           test/web/dart2js_smoke.sh test/web/module 2>&1 |
             tee build/web-test-logs/dart2js.txt
+      - name: The tests that skipped
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
+        run: python3 scripts/ci/skips_report.py web-chrome web wasm.json autoplay.json ddc.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
+        with:
+          name: skips-web
+          path: skips-web.json
+          if-no-files-found: error
+      # The cases of every platform in the app that dart2js makes, in Chrome
+      # and in Firefox, which flutter test does not know.
+      - name: The cases in Chrome and Firefox
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
+        timeout-minutes: 25
+        run: scripts/ci/cases_browser.sh test/web/module chrome firefox
+      - name: The file of the cases (Chrome)
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
+        run: python3 scripts/ci/case_report.py web-chrome build/cases/chrome.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
+        with:
+          name: cases-web-chrome
+          path: cases-web-chrome.json
+          if-no-files-found: error
+      - name: The file of the cases (Firefox)
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
+        run: python3 scripts/ci/case_report.py web-firefox build/cases/firefox.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.module.outputs.ready == 'true' }}
+        with:
+          name: cases-web-firefox
+          path: cases-web-firefox.json
+          if-no-files-found: error
       - if: failure() && steps.module.outputs.ready == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web-test-logs
-          path: build/web-test-logs/
+          path: |
+            build/web-test-logs/
+            build/cases/
+          if-no-files-found: ignore
+
+  # The cases in Safari, in the app that dart2js makes: a trial, which shows
+  # its results and holds nothing until GitHub has shown it green.
+  test-safari:
+    name: Test (Safari)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash scripts/ci/without_docs.sh
+      - id: run
+        uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ needs.changes.outputs.libmpv_run }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: pubspec.yaml
+      - name: Web module
+        env:
+          RUN_DIR: ${{ steps.run.outputs.dir }}
+          LIBMPV_SCRIPTS_RUN: ${{ needs.changes.outputs.libmpv_run }}
+        run: scripts/ci/web_module.sh
+      - uses: ./.github/actions/flutter
+        with:
+          cache: false
+      # Safari refuses a driver until this.
+      - name: The cases in Safari
+        timeout-minutes: 25
+        run: |
+          sudo safaridriver --enable
+          scripts/ci/cases_browser.sh test/web/module safari
+      - name: The file of the cases
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/case_report.py web-safari build/cases/safari.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: cases-web-safari
+          path: cases-web-safari.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: safari-logs
+          path: build/cases/
           if-no-files-found: ignore
 
   # test_app's integration tests on the emulators and the simulator: devices.yml.

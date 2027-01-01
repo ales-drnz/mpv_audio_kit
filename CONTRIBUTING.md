@@ -100,18 +100,48 @@ pull requests, and by hand on any branch
   coverage of lib against its floor (`scripts/ci/coverage.sh`).
 - **Test (macOS)** and **Test (Windows)**: the test files whose result can
   depend on the host (`scripts/ci/platform_tests.sh`).
+- **Test (Linux arm64)** and **Test (Windows arm64)**: the same files and
+  the cases of every platform, the second as a trial.
 - **Test (Flutter floor)**: the whole suite on the oldest Flutter the
   package declares, then the build hook on the oldest version of each
   dependency (`flutter pub downgrade`).
 - **Test (Web)**: the browser tests of `test/web/`, in Chrome, on the web
-  module of the pinned libmpv.
+  module of the pinned libmpv, and the cases of every platform in Chrome and
+  Firefox. **Test (Safari)** has them in Safari, as a trial.
 - **Build**: `test_app/` built for Android, Linux, Windows, macOS and iOS
   (the last two with Swift Package Manager and with CocoaPods), with the
-  integration tests that run on a runner: the media session on Linux and
-  Windows, the smoke and codec ones on Linux.
+  integration tests that run on a runner: the media session, the smoke and
+  codec ones and the cases of every platform, on Linux, Windows and macOS.
 - **Release app**: `test_app/lib/release_entry.dart` built in release mode
   for the same five, and played on Linux, Windows, macOS and the Android
   emulator (`scripts/ci/release_app.sh`).
+
+### The cases of every platform
+
+`test_app/integration_test/_helpers/cases/` holds one list of short cases:
+an output that opens, a seek, a join, the codecs, the effects, the network
+and so on. Each platform runs the same list: `cases_test.dart` in `test_app/`
+on the desktops, Android, iOS and tvOS, and an app of its own
+(`scripts/ci/cases_app.sh`, `scripts/ci/cases_browser.sh`) on Tizen, webOS,
+OHOS and in the browsers. A case judges samples, positions and events, never
+how long the host took.
+
+```bash
+(cd test_app && flutter test integration_test/cases_test.dart -d macos \
+  --dart-define=MAK_PLATFORM=macos-arm64)
+```
+
+Each platform leaves `cases-<platform>.json` (`scripts/ci/case_report.py`),
+which a libmpv release reads. Two files say what is expected:
+
+- `test/case_platforms.tsv`: the platforms. The results of a `trial` are
+  shown and hold no release.
+- `test/expected_skips.tsv`: the cases and the tests a platform skips, and
+  why. A skip that is not there fails its job, and so does a row whose test
+  ran. A reason that starts with `sometimes:` is for a test the host decides.
+
+A new test file must run somewhere: `test/ci/test_files_test.sh` says when
+it does not.
 
 The tests and the builds are skipped when a complete run already passed on
 the same content with the same libraries. The content is every file but the
