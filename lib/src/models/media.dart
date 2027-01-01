@@ -105,7 +105,10 @@ final class Media {
   ///   answer four more times, then the entry waits. One the server does not
   ///   have is requested three more times whatever the value, then the entry
   ///   opens again ([Player.setNetworkRecovery]); with the recovery
-  ///   off this value counts for it too, and it is then skipped.
+  ///   off this value counts for it too, and it is then skipped;
+  /// - `short_seek_size=131072`: a seek up to 128 KiB past the download
+  ///   waits for it, and one further on is a new request. FFmpeg's own
+  ///   limit is up to megabytes on a phone, seconds on a slow link.
   ///
   /// A key set here wins over them, and over what [httpChunkSize] adds.
   /// The recovery of the player opens again a live stream (a radio) cut by
