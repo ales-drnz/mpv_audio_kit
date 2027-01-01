@@ -19,6 +19,7 @@
 - A track that waited for the network while the phone slept is tried for another 30 seconds on waking, instead of being given up at once.
 - A track that opens again where it stopped no longer shows its start in between.
 - A track opened for the first time gets all its attempts from a busy server after an outage.
+- A server that answers with a `Retry-After` while a track plays is never asked again sooner.
 - `skippedSegments` counts the segments missing since the track started, also when the player opened it again.
 - An HLS or DASH track whose server refuses more than five segments in a row opens again where it stopped, instead of losing all the rest.
 - With a source resolver, an HLS or DASH track no longer loses a segment without asking for a fresh URL first.

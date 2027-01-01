@@ -388,6 +388,12 @@ final class _RecoveryDriver {
   void onRetryAfter(Object? value) {
     final seconds = (value as num?)?.toDouble() ?? 0;
     _retryAfter = seconds > 0 ? secondsToDuration(seconds) : Duration.zero;
+    // It can come after the flags it explains.
+    final id = _current;
+    if (id == null || !(_held || _readError) || _retryAfter == Duration.zero) {
+      return;
+    }
+    _run(_machine.asksToWait(id, _retryAfter));
   }
 
   /// Entry [entryId] ended. Returns whether the recovery takes it: it

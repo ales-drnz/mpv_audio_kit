@@ -1310,6 +1310,24 @@ void main() {
     expect(timers.live, [const Duration(seconds: 9)]);
   });
 
+  for (final flag in ['network-held', 'demuxer-read-error']) {
+    test('a Retry-After told after $flag delays the attempt too', () async {
+      session.startFile(7);
+      session.emit(MpvEventFileLoaded());
+      session.emit(MpvEventPropertyDouble('time-pos', 42));
+      session.emit(MpvEventPropertyInt(flag, 1));
+      session.emit(MpvEventPropertyString('demuxer-read-cause', 'server'));
+      await settle();
+      expect(timers.live, [const Duration(seconds: 1)]);
+      session.emit(MpvEventPropertyDouble('demuxer-retry-after', 9));
+      await settle();
+      // What is left of the 9 s, on the clock of the machine.
+      expect(timers.live.single.inMilliseconds, inInclusiveRange(8500, 9000));
+      expect(player.state.network.wait.attempt, 0);
+      expect(errors, isEmpty);
+    });
+  }
+
   test('the Retry-After of an open the server refused delays the attempt, '
       'and not the one of an open after it', () async {
     session.reads['playlist'] = (0, _playlist([5, 6]));

@@ -894,6 +894,18 @@ final class RecoveryMachine {
     return _publish(_arm(e, _now()));
   }
 
+  /// The server that entry [entryId] waits for asked for a wait of
+  /// [retryAfter], told after the failure it came with. An attempt that is out
+  /// already is none of it.
+  List<RecoveryEffect> asksToWait(int entryId, Duration retryAfter) {
+    final e = _e;
+    if (e == null || e.entryId != entryId || e.attemptAt == null) {
+      return const [];
+    }
+    _waitsAtLeast(e, retryAfter);
+    return rebudget();
+  }
+
   /// The timer [token] fired.
   List<RecoveryEffect> timer(int token) {
     final e = _e;

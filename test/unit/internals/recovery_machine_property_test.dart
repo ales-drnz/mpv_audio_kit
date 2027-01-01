@@ -175,6 +175,8 @@ final class _Sim {
         _run('wake', m.wake());
       case 6 when m.entryId != null:
         m.moved(id);
+      case 10 when _one(2):
+        _run('asks to wait', m.asksToWait(id, _s(_random.nextInt(60))));
       case 7 || 8 || 9:
         if (_timer case (final at, final token)) {
           if (at.isAfter(_now)) _now = at;
