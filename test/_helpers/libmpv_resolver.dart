@@ -2,6 +2,7 @@
 // All rights reserved.
 // Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
+import 'dart:ffi';
 import 'dart:io';
 
 /// The environment of the run: a variable of the process, or in an app on a
@@ -24,21 +25,28 @@ String? testEnvironment(String name) {
 /// asset under `build/native_assets/<os>/`, named as the hook names it. On
 /// macOS the flutter tester installs the framework's binary as a bare
 /// dylib, while an app build keeps the framework: both are looked for.
-/// An app that runs the suite (test/suite/) has it among its own frameworks.
+/// An app that runs the suite (test/suite/) has it among its own libraries.
 /// Returns `null` when it is not there.
 String? resolveLibmpv() {
   final dir = '${Directory.current.path}/build/native_assets';
   final app = File(Platform.resolvedExecutable).parent.path;
   const framework = 'Frameworks/libmpv_audio_kit.framework/libmpv_audio_kit';
   final candidates = switch (Platform.operatingSystem) {
-    'linux' => ['$dir/linux/libmpv_audio_kit.so'],
+    'linux' => [
+      '$dir/linux/libmpv_audio_kit.so',
+      '$app/lib/libmpv_audio_kit.so',
+    ],
     'macos' => [
       '$dir/macos/libmpv_audio_kit',
       '$dir/macos/libmpv_audio_kit.framework/libmpv_audio_kit',
       '$app/../$framework',
     ],
     'ios' => ['$app/$framework'],
-    'windows' => ['$dir\\windows\\mpv_audio_kit.dll'],
+    'windows' => [
+      '$dir\\windows\\mpv_audio_kit.dll',
+      '$app\\mpv_audio_kit.dll',
+    ],
+    'android' => [?_loaded],
     _ => const <String>[],
   };
   for (final path in candidates) {
@@ -46,6 +54,17 @@ String? resolveLibmpv() {
   }
   return null;
 }
+
+/// The file the system loads libmpv from, in a folder whose name only it knows.
+final String? _loaded = () {
+  const name = 'libmpv_audio_kit.so';
+  DynamicLibrary.open(name);
+  return File('/proc/self/maps')
+      .readAsLinesSync()
+      .where((line) => line.endsWith('/$name'))
+      .map((line) => line.substring(line.indexOf('/')))
+      .firstOrNull;
+}();
 
 List<int>? _libmpvBytes;
 

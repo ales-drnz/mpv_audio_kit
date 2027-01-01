@@ -1,0 +1,95 @@
+name: Suite in an app
+
+# The test files of the suite inside one app for each platform
+# (scripts/ci/suite_app.py), on a branch of its own while it is a trial.
+on:
+  push:
+    branches: [wip/0.11.1-suite-trial]
+
+concurrency:
+  group: suite-app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CI: 'true'
+  # The Build of libmpv-scripts the pin of this branch names.
+  LIBMPV_RUN: '53000572127'
+
+jobs:
+  suite:
+    name: Suite ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            os: ubuntu-24.04
+            build: linux --debug
+            app: build/linux/x64/debug/bundle/mpv_audio_kit_test_app
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP: ${{ github.workspace }}/suite_app
+      GRADLE_OPTS: -Dorg.gradle.internal.repository.max.retries=6 -Dorg.gradle.internal.repository.initial.backoff=2000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/flutter
+        with:
+          cache: ${{ runner.os == 'Linux' }}
+      - name: Linux packages
+        if: matrix.platform == 'linux-x64'
+        run: >-
+          scripts/ci/apt_install.sh ninja-build libgtk-3-dev
+          xvfb dbus dbus-session-bus-common libglib2.0-bin libasound2t64
+          pulseaudio pulseaudio-utils
+      - name: The app
+        run: python3 scripts/ci/suite_app.py "$APP" ${{ matrix.platform }}
+      - uses: ./.github/actions/libmpv-from-run
+        with:
+          run-id: ${{ env.LIBMPV_RUN }}
+          token: ${{ secrets.LIBMPV_SCRIPTS_TOKEN }}
+          pubspecs: suite_app/pubspec.yaml
+      - name: Build
+        working-directory: suite_app
+        run: >-
+          flutter build ${{ matrix.build }} -t lib/suite/main.dart
+          --dart-define=MAK_SUITE=${{ matrix.host || '127.0.0.1' }}:41999
+          --dart-define=MAK_CI=true --dart-define=MAK_LIBMPV_RELEASE=$MAK_LIBMPV_RELEASE
+      - name: Keep native crashes
+        run: scripts/ci/native_crash.sh setup
+      # As in Test (Linux) of ci.yml.
+      - name: PulseAudio null sink
+        if: matrix.platform == 'linux-x64'
+        run: |
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=ci_null norewinds=1
+          pactl set-default-sink ci_null
+      - name: The suite
+        if: matrix.app
+        timeout-minutes: 50
+        run: |
+          ulimit -c unlimited || true
+          run=("$APP/${{ matrix.app }}")
+          [[ "$RUNNER_OS" == Linux ]] && run=(xvfb-run -a dbus-run-session -- "${run[@]}")
+          python3 scripts/ci/suite_run.py suite.json -- "${run[@]}" 2>&1 | tee suite.log
+      - name: The tests that skipped
+        if: ${{ !cancelled() }}
+        run: python3 scripts/ci/skips_report.py ${{ matrix.platform }} app suite.json
+      - name: Native backtraces
+        if: failure() && matrix.app
+        run: scripts/ci/native_crash.sh collect "$APP/${{ matrix.app }}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: suite-${{ matrix.platform }}
+          path: |
+            suite.json
+            suite.log
+            emu-logs
+          if-no-files-found: ignore

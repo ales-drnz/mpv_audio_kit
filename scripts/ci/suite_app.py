@@ -9,7 +9,8 @@ one the app has.
   suite_app.py <app dir> <platform of case_platforms.tsv> [test file...]
 
 The app is a copy of test_app when <app dir> is not there, or else the one
-cases_app.sh made. All the files of the suite go in but the ones
+cases_app.sh made. Build it with --dart-define=MAK_SUITE=<host>:<port>, where
+suite_run.py listens. All the files of the suite go in but the ones
 test/suite/files.tsv keeps out, or only the ones given (paths under test/), in
 that order. A file whose @TestOn leaves a system out without a row there is
 refused: a test runs everywhere, or says why not.
@@ -89,6 +90,13 @@ def main(app, platform, only):
         for file in listed.stdout.splitlines():
             copy(ROOT / file, app / Path(file).relative_to('test_app'))
         pubspec.write_text(replaced(r'path: \.\./\n', f'path: {ROOT}\n', pubspec.read_text(encoding='utf-8')), encoding='utf-8')
+
+        # libmpv as a file, which some tests read: Android loads it from the
+        # APK otherwise.
+        gradle = app / 'android/app/build.gradle.kts'
+        if gradle.exists():
+            gradle.write_text(gradle.read_text(encoding='utf-8').replace(
+                '\nandroid {\n', '\nandroid {\n    packaging { jniLibs { useLegacyPackaging = true } }\n', 1), encoding='utf-8')
 
     lib, assets = app / 'lib/suite', app / 'assets/suite'
     for old in lib, assets:

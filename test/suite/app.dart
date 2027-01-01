@@ -6,6 +6,7 @@
 // The suite inside an app (scripts/ci/suite_app.py): it gives the test files
 // what they find under `flutter test`, and runs them.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,16 +25,27 @@ final class _Binding extends LiveTestWidgetsFlutterBinding {
   bool get overrideHttpClient => false;
 }
 
-/// Runs [files] and leaves. The events of the runner go to the standard
-/// output, a line each. MAK_SUITE_AFTER is the last test the process before
-/// this one started.
+/// Runs [files] and leaves. The events of the runner go to the host and port
+/// of the define MAK_SUITE, where scripts/ci/suite_run.py says which test the
+/// process before this one started last.
 Future<void> suiteApp(List<SuiteFile> files) async {
+  final to = Uri.parse('tcp://${const String.fromEnvironment('MAK_SUITE')}');
+  final host = await Socket.connect(to.host, to.port);
+  host.setOption(SocketOption.tcpNoDelay, true);
+  final said = StreamIterator(
+    host
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter()),
+  );
+  await said.moveNext();
   _Binding();
   await _unpack();
   await runSuite([for (final file in files) _inApp(file)], (event) {
-    stdout.writeln(jsonEncode(event));
-    return stdout.flush();
-  }, after: int.parse(Platform.environment['MAK_SUITE_AFTER'] ?? '0'));
+    host.writeln(jsonEncode(event));
+    return host.flush();
+  }, after: int.parse(said.current));
+  await host.close();
   exit(0);
 }
 
