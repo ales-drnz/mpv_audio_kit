@@ -176,9 +176,10 @@ void skipMissing(String reason) {
   markTestSkipped(reason);
 }
 
-/// The real audio outputs of the desktop hosts, for a test that needs a
+/// The real audio outputs of the hosts, for a test that needs a
 /// device: the null output ignores `audio-buffer` and has no volume.
-const realAudioOutputs = 'pipewire,pulse,alsa,coreaudio,wasapi';
+const realAudioOutputs =
+    'pipewire,pulse,alsa,coreaudio,wasapi,audiotrack,audiounit';
 
 /// The output mpv opens on this host for [realAudioOutputs]: `'null'` (or
 /// `null`) when none of them has a device and mpv fell back to null. Plays

@@ -20,7 +20,14 @@ import '../../_helpers/setter_test_helpers.dart';
 void main() {
   runtimeSuite(() {
     test('Dart default seeds match the real libmpv defaults', () async {
-      final r = DefaultPropertyReactives();
+      // The seeds of this host, before mpv reports: a phone has its own.
+      final fresh = Player();
+      addTearDown(fresh.dispose);
+      final seeds = fresh.state.settings;
+      final r = DefaultPropertyReactives(
+        demuxer: seeds.demuxer,
+        audioMediaRole: seeds.audioMediaRole,
+      );
       final player = await buildPlayer();
       addTearDown(player.dispose);
 

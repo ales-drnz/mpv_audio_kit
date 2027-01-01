@@ -64,6 +64,8 @@ void main() {
       }, timeout: const Timeout(Duration(seconds: 15)));
 
       test('off at init elsewhere', () async {
+        debugHostIsAndroidOverride = false;
+        addTearDown(() => debugHostIsAndroidOverride = null);
         final player = await buildPlayer();
         addTearDown(player.dispose);
         expect(await player.getRawProperty('audio-set-media-role'), 'no');

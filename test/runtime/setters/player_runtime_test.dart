@@ -132,12 +132,13 @@ void main() {
         // (e.g. on init, when mpv reads its config) would be invisible.
         //
         // We listen with skipWhile so the first emission (the test above's
-        // default-150 MiB or the seed) is filtered out, and observe only
+        // default of this host or the seed) is filtered out, and observe only
         // mpv's response to the new value we set.
+        final before = player.state.settings.demuxer.maxBytes;
         final completer = Completer<int>();
         final sub = player.stream.demuxer
             .map((d) => d.maxBytes)
-            .where((v) => v != 150 * 1024 * 1024)
+            .where((v) => v != before)
             .listen((v) {
               if (!completer.isCompleted) {
                 completer.complete(v);
