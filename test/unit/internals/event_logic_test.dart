@@ -807,6 +807,65 @@ void main() {
     expect(reader.reads, ['audio-params']);
   });
 
+  group('the unload of a file mpv tells before its END_FILE', () {
+    late Map<String, Object?> core;
+    late List<String> out;
+    late EventLogic logic;
+
+    setUp(() async {
+      core = {'time-pos': 9.0, 'duration': 10.0};
+      out = [];
+      logic = EventLogic(_Reader(core), (e) => out.add(_describe(e)))
+        ..observe('time-pos', MpvFormat.mpvFormatDouble)
+        ..observe('duration', MpvFormat.mpvFormatDouble);
+      await logic.dispatch(MpvEventStartFile(2));
+      await logic.property('duration', MpvFormat.mpvFormatDouble, 10.0);
+      await logic.dispatch(MpvEventPlaybackRestart());
+      await logic.property('time-pos', MpvFormat.mpvFormatDouble, 9.0);
+      out.clear();
+    });
+
+    Future<void> unloads() async {
+      for (final name in ['time-pos', 'duration']) {
+        await logic.property(
+          name,
+          MpvFormat.mpvFormatNone,
+          kPropertyUnavailable,
+        );
+      }
+    }
+
+    test('takes the position and the duration after it', () async {
+      core.clear();
+      await unloads();
+      expect(out, isEmpty);
+      await logic.dispatch(
+        MpvEventEndFile(2, MpvEndFileReason.mpvEndFileReasonStop, 0),
+      );
+      expect(out, ['end 2 2 last=false', 'time-pos=none', 'duration=none']);
+    });
+
+    test('when the restart read the position as it went, too', () async {
+      core.clear();
+      await logic.dispatch(MpvEventPlaybackRestart());
+      out.clear();
+      await unloads();
+      expect(out, isEmpty);
+    });
+
+    test('and never, when they are back', () async {
+      core.clear();
+      await unloads();
+      core.addAll({'time-pos': 9.5, 'duration': 10.0});
+      await logic.property('time-pos', MpvFormat.mpvFormatDouble, 9.5);
+      await logic.property('duration', MpvFormat.mpvFormatDouble, 10.0);
+      await logic.dispatch(
+        MpvEventEndFile(2, MpvEndFileReason.mpvEndFileReasonStop, 0),
+      );
+      expect(out, ['time-pos=9.5', 'end 2 2 last=false']);
+    });
+  });
+
   test('a property unavailable between two files waits for the re-reads of '
       'the next one', () async {
     final reader = _Reader({'audio-params': null});
