@@ -710,8 +710,8 @@ jobs:
         uses: ./.github/actions/flutter
         with:
           cache: true
-      # A compile error in a browser test leaves flutter test waiting on
-      # the page instead of failing: the analyzer reports it first.
+      # The analyzer reports most compile errors first. The ones it does not
+      # see end the steps below (test/web/flutter_test.sh).
       - name: Analyze
         if: steps.module.outputs.ready == 'true'
         run: |
@@ -759,7 +759,7 @@ jobs:
         if: steps.module.outputs.ready == 'true'
         timeout-minutes: 10
         run: |
-          flutter test --platform chrome test/web/web_compile_test.dart \
+          test/web/flutter_test.sh --platform chrome test/web/web_compile_test.dart \
             test/web/web_isolation_test.dart --file-reporter json:ddc.json 2>&1 |
             tee build/web-test-logs/ddc.txt
       # The production path, which the steps above do not take: flutter

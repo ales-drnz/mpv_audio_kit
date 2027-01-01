@@ -3,7 +3,7 @@
 # All rights reserved.
 # Use of this source code is governed by BSD 3-Clause license that can be found in the LICENSE file.
 
-# Runs `flutter test` with the network server of the browser tests
+# Runs flutter_test.sh with the network server of the browser tests
 # (net_server.dart) beside it, its URLs passed as MAK_WEB_NET and MAK_WEB_CASES:
 #
 #   test/web/with_net_server.sh --platform chrome --wasm test/web
@@ -22,4 +22,4 @@ for _ in $(seq 100); do
 done
 [[ -n "$url" ]] || { echo "net_server.dart did not start" >&2; exit 1; }
 cases="$(sed -n 's/^MAK_WEB_CASES=//p' "$log")"
-flutter test --dart-define=MAK_WEB_NET="$url" --dart-define=MAK_WEB_CASES="$cases" "$@"
+"$here/flutter_test.sh" --dart-define=MAK_WEB_NET="$url" --dart-define=MAK_WEB_CASES="$cases" "$@"
