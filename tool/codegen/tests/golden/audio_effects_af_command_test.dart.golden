@@ -61,11 +61,14 @@ void main() {
   final fixturePath =
       '${Directory.current.path}/test/fixtures/sine_5s.flac';
 
-  late Player player;
+  // Most of the time goes waiting for playback to move on: each player
+  // takes a share of the filters.
+  const count = 4;
+  late List<Player> players;
 
   runtimeSuite(fixturePath: fixturePath, () {
-  setUpAll(() async {
-    player = Player(
+  Future<Player> playing() async {
+    final player = Player(
       configuration: const PlayerConfiguration(
         logLevel: LogLevel.error,
       ),
@@ -77,10 +80,17 @@ void main() {
     await player.open(Media(fixturePath), play: true);
     await player.stream.seekCompleted.first
         .timeout(const Duration(seconds: 10));
+    return player;
+  }
+
+  setUpAll(() async {
+    players = [for (var i = 0; i < count; i++) await playing()];
   });
 
   tearDownAll(() async {
-    await player.dispose();
+    for (final player in players) {
+      await player.dispose();
+    }
   });
 
   test(
@@ -155,6 +165,10 @@ void main() {
         ),
       ];
 
+      Future<void> check(
+        Player player,
+        Iterable<AfCommandCase> cases,
+      ) async {
       // mpv refuses an af-command until a rebuilt filter graph has
       // seen its first frame, which comes after the audio already
       // buffered past it: wait until playback has moved 0.6 s on
@@ -227,6 +241,14 @@ void main() {
 
       // Leave a clean chain behind for whatever runs next.
       await player.setAudioEffects(const []);
+      }
+
+      await Future.wait([
+        for (var i = 0; i < count; i++)
+          check(players[i], [
+            for (var k = i; k < cases.length; k += count) cases[k],
+          ]),
+      ]);
     },
     timeout: const Timeout(Duration(minutes: 4)),
   );
