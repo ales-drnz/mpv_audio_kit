@@ -109,6 +109,11 @@ const Set<String> kWrittenProps = {
   'volume-max',
 };
 
+/// What mpv unloads with the file, at times just before it says that the
+/// entry ended. The player would show the position 0 of an entry that plays:
+/// the loss of them waits for the END_FILE.
+const Set<String> _kUnloadedProps = {'time-pos', 'duration'};
+
 /// How long a held [_kGroupedProps] change waits for the rest of its group.
 const int _kGroupWindowMs = 33;
 
@@ -124,6 +129,10 @@ class _PropertyCache {
   final lastValues = <String, dynamic>{};
   final lastTimestamps = <String, int>{};
   final unavailable = <String>{};
+
+  /// The [_kUnloadedProps] mpv lost of the entry that plays, told after its
+  /// END_FILE.
+  final lost = <String>{};
 
   /// Whether the file mpv plays is past its PLAYBACK_RESTART, the last of
   /// the points that read the [unavailable] properties again, until the
@@ -269,6 +278,7 @@ final class _PropertyForwarder {
     bool always = false,
   }) {
     cache.unavailable.remove(name);
+    cache.lost.remove(name);
     final lastValues = cache.lastValues;
 
     if (format == mpv.MpvFormat.mpvFormatDouble &&
@@ -335,6 +345,11 @@ final class _PropertyForwarder {
   void _forwardUnavailable(String name) {
     cache.lastTimestamps.remove(name);
     cache.trailing.remove(name);
+    if (cache.restarted && _kUnloadedProps.contains(name)) {
+      cache.lost.add(name);
+      cache.unavailable.add(name);
+      return;
+    }
     if (cache.lastValues.containsKey(name)) {
       cache.lastValues.remove(name);
       cache.unavailable.add(name);
@@ -342,6 +357,13 @@ final class _PropertyForwarder {
       return;
     }
     _sendProperty(name, MpvEventPropertyUnavailable(name));
+  }
+
+  /// Tells what mpv lost of the entry that has ended now.
+  void forwardLost() {
+    cache.lost
+      ..forEach(_forwardUnavailable)
+      ..clear();
   }
 
   /// Sends a property change, or holds it in the group when [name] is one of
