@@ -24,7 +24,7 @@ void main() {
         final player = await buildPlayer();
         addTearDown(player.dispose);
         const times = 50;
-        var durations = 0, paths = 0, ends = 0;
+        var durations = 0, paths = 0, ends = 0, others = 0;
         // The order of the two is a race: once may pass.
         for (var i = 0; i < times; i++) {
           await player.open(Media(fixturePath), play: false);
@@ -35,6 +35,7 @@ void main() {
           if (player.state.playback.duration > Duration.zero) durations++;
           if (player.state.file.path.isNotEmpty) paths++;
           if (!ended) ends++;
+          if (player.state.file != const FileState()) others++;
           await waitUntil(
             () =>
                 player.state.playback.duration == Duration.zero &&
@@ -43,12 +44,13 @@ void main() {
           await sub.cancel();
         }
         expect(
-          (durations, paths),
-          (0, 0),
+          (durations, paths, others),
+          (0, 0, 0),
           reason:
               'of $times stops, the old duration was there after $durations, '
-              'the old path after $paths, and the end of the file was still '
-              'to come after $ends',
+              'the old path after $paths, something of the old file after '
+              '$others, and the end of the file was still to come after '
+              '$ends',
         );
       }, timeout: const Timeout(Duration(seconds: 60)));
     }

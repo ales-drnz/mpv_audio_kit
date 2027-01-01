@@ -187,8 +187,10 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   /// without its source, as after a skip (see [PcmSource]).
   ///
   /// Completes once the state shows it: after [PlayerStream.endFile],
-  /// `state.file.path` is empty and `state.playback.duration` is zero. Not
-  /// when an [open] called meanwhile has the state already.
+  /// `state.file` and the position and duration are those of a player with
+  /// no file. It completes before that when an [open] called meanwhile has
+  /// the state already, while a hook or the source resolver holds the core
+  /// (see [Player.registerHook]), and after half a second.
   ///
   /// The media session shows the stop where the platform has a stopped
   /// state: MPRIS reports `Stopped` on Linux.

@@ -506,6 +506,26 @@ void main() {
       expect(told, ['endFile', 'stop']);
     });
 
+    for (final (name, value) in [
+      ('filename', MpvEventPropertyString('filename', 'a.flac')),
+      ('file-size', MpvEventPropertyInt('file-size', 9)),
+      ('percent-pos', MpvEventPropertyDouble('percent-pos', 50)),
+    ]) {
+      test('after the loss of $name, the last to go', () async {
+        plays();
+        session.emit(value);
+        await stops();
+        session.endFile(1, reason: 2);
+        session.emit(MpvEventPropertyUnavailable('path'));
+        session.emit(MpvEventPropertyUnavailable('duration'));
+        await pumpEventQueue();
+        expect(told, ['endFile']);
+        session.emit(MpvEventPropertyUnavailable(name));
+        await pumpEventQueue();
+        expect(told, ['endFile', 'stop']);
+      });
+    }
+
     test('when the player is disposed', () async {
       plays();
       await stops();
@@ -521,12 +541,10 @@ void main() {
       expect(told, ['stop']);
     });
 
-    test('with a warning when mpv never unloads the file', () async {
+    test('also when mpv never unloads the file', () async {
       plays();
       await player.stop();
-      await pumpEventQueue();
-      expect(log.single.level, LogLevel.warn);
-      expect(log.single.text, contains('stop()'));
+      expect(log, isEmpty);
     });
 
     test('and next() does not wait for it', () async {
