@@ -21,6 +21,7 @@
 - A track opened for the first time gets all its attempts from a busy server after an outage.
 - `skippedSegments` counts the segments missing since the track started, also when the player opened it again.
 - An HLS or DASH track no longer loses a segment, or all the rest, without asking for a fresh source first.
+- The player pauses when the wait for the network is given up while an `open()` that then fails is running.
 - A track that opens again goes on from where it stopped, with no instant played twice.
 - A track that opened again no longer shows as waiting while it plays, nor jumps back a little every few seconds.
 - A track that opens again keeps its A-B loop, its chapters and the audio tracks you added.

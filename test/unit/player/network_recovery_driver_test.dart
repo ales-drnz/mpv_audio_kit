@@ -1794,6 +1794,36 @@ void main() {
       expect(timers.live, isNotEmpty);
     });
 
+    test('the budget that ends during an open() whose loadfile fails: given '
+        'up, and paused as it says', () async {
+      await player.setNetworkRecovery(
+        const NetworkRecovery(giveUpAfter: Duration.zero),
+      );
+      await heldWith();
+      session.commandReply = (a) => a.first == 'loadfile'
+          ? (MpvError.mpvErrorCommand, null)
+          : (MpvError.mpvErrorSuccess, null);
+      session.hold();
+      final opened = expectLater(
+        player.open(const Media('/tmp/next.wav'), play: true),
+        throwsA(anything),
+      );
+      await settle();
+      timers.fire();
+      await settle();
+      session.release();
+      await opened;
+      await settle();
+      expect(player.state.network.wait.phase, NetworkWaitPhase.givenUp);
+      expect(player.state.playback.playWhenReady, isFalse);
+      expect(session.properties['pause'], 'yes');
+      // retry() plays again what the give-up paused.
+      await player.setNetworkRecovery(const NetworkRecovery());
+      await player.retry();
+      await settle();
+      expect(player.state.playback.playWhenReady, isTrue);
+    });
+
     test('open() of an asset that is not there, the entry waiting to '
         'open', () async {
       session.reads['playlist'] = (0, _playlist([5, 6]));

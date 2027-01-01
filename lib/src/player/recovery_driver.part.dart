@@ -755,17 +755,27 @@ final class _RecoveryDriver {
           );
         case SkipEntry(:final entryId):
           unawaited(_skip(entryId));
-        // The open that runs owns the intent, and its content the pause.
-        case GiveUp() when _player._transport.loadsInFlight > 0:
-          break;
         case GiveUp():
-          _pausedByGiveUp = _player._state.playback.playWhenReady;
-          _player._transport.claimIntent(false);
-          unawaited(_player._calls.prop('pause', 'yes'));
+          _pausedByGiveUp = false;
+          _pausesGivenUp();
         case PublishWait(:final wait):
           _publish(wait);
       }
     }
+  }
+
+  /// A load ended. One that failed left the entry it was to replace.
+  void onLoadEnd() => _pausesGivenUp();
+
+  // Pauses the player that plays an entry given up. Not while a load runs: it
+  // owns the intent, and its content the pause.
+  void _pausesGivenUp() {
+    if (_machine.wait.phase != NetworkWaitPhase.givenUp) return;
+    if (_player._transport.loadsInFlight > 0) return;
+    if (!_player._state.playback.playWhenReady) return;
+    _pausedByGiveUp = true;
+    _player._transport.claimIntent(false);
+    unawaited(_player._calls.prop('pause', 'yes'));
   }
 
   /// Carries out [effect] for the episode [epoch].
