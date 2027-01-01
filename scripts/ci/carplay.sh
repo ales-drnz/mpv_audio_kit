@@ -13,8 +13,8 @@
 # What is read is the picture of the car, by carplay_screen.swift, and the
 # commands the app says it got. A slow machine loses touches, so one that
 # nothing answers is made again, three times at most. Its screen can also stay
-# black, or take no touch at all: until Now Playing is open the phone starts
-# again, twice at most. When that is not enough nothing of ours was
+# black for minutes, until it is closed and opened again, or take no touch at
+# all, until the phone starts again. When that is not enough nothing of ours was
 # tried, and the last line says so for the release checks of libmpv-scripts.
 #
 # The pictures and the log of mpv are left in CAR_DIR/out. The two tracks are
@@ -47,12 +47,14 @@ simulator() {
   osascript -e 'tell application "Simulator" to activate' \
     -e "tell application \"System Events\" to tell process \"Simulator\" to $1"
 }
-# Every second until the command is true, for $1 seconds.
+# Every second until the command is true, for $1 seconds and three times at
+# least: one picture can take 20 of them.
 within() {
-  local end=$((SECONDS + $1))
+  local end=$((SECONDS + $1)) tries=0
   shift
   until "$@"; do
-    ((SECONDS < end)) || return 1
+    tries=$((tries + 1))
+    ((SECONDS < end || tries < 3)) || return 1
     sleep 1
   done
 }
@@ -118,13 +120,25 @@ expect() { # what, then the texts
 
 home() { see && icons; }
 now_playing() { see && [[ -n "$screen" && "$screen" != none ]] && ! icons; }
+external() { # menu item
+  within 90 simulator "click menu item $1 of menu 1 of menu item \"External Displays\" of menu 1 of menu bar item \"I/O\" of menu bar 1"
+}
+open_home() {
+  local try
+  for try in 1 2 3 4; do
+    external '"CarPlay"' && within $((wait * 2)) home && return
+    echo "the screen of the car stays black, $try; load $(uptime | sed 's/.*averages*: //')"
+    external 1 || true # the first item closes it
+    sleep 5
+  done
+  return 1
+}
 open_now_playing() {
-  local try car='menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
+  local try
   xcrun simctl bootstatus "$udid" -b > /dev/null
   xcrun simctl install "$udid" "$app" || return 1
   open -a "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid"
-  within 90 simulator "click menu item \"CarPlay\" of menu 1 of $car" || return 1
-  within $((wait * 2)) home || return 1
+  open_home || return 1
   # The app plays, and another one is in front, as on the phone of a driver.
   xcrun simctl launch "$udid" com.alesdrnz.mpvAudioKitTestApp || return 1
   sleep 10
@@ -137,7 +151,7 @@ open_now_playing() {
   return 1
 }
 opened=''
-for round in 1 2 3; do
+for round in 1 2; do
   if open_now_playing; then opened=1; break; fi
   echo "round $round: no Now Playing"
   osascript -e 'tell application "Simulator" to quit' || true

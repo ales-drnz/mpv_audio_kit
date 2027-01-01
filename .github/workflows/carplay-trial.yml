@@ -33,6 +33,7 @@ jobs:
       - name: Build
         working-directory: test_app
         run: flutter build ios --simulator --debug -t lib/carplay_entry.dart --dart-define=CAR_DIR="$CAR_DIR"
+      - run: defaults write com.apple.CrashReporter DialogType none
       - name: The screen and the buttons of the car
         timeout-minutes: 25
         run: bash scripts/ci/carplay.sh test_app/build/ios/iphonesimulator/Runner.app

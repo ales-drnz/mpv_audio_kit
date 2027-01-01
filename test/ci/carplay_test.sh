@@ -35,6 +35,7 @@ cd "$CAR_DIR"
 get() { cat "$1" 2> /dev/null || echo "$2"; }
 open=$(get open 0) track=$(get track 1) playing=$(get playing 1)
 if [[ $1 == read ]]; then
+  [[ $FAULT == stuck && $track == 2 && ! -e stuck ]] && { touch stuck; /bin/sleep 4; exit; }
   [[ $FAULT == dark || ($FAULT == dim && $(grep -c . opens) == 1) ]] && { echo none; exit; }
   ((open)) || { echo 'blue | 1:20 | Messages | Calendar'; exit; }
   ((playing)) && [[ $FAULT != frozen ]] && echo $(($(get time 10) + 1)) > time
@@ -77,6 +78,7 @@ a screen that never opens is the machine's|shut|::error::the simulator of CarPla
 a car that stays black is opened again|dim|CarPlay: all as it should be
 a car that takes no touch is opened again|numb|CarPlay: all as it should be
 a window that comes late is waited for|slow|CarPlay: all as it should be
+a picture that takes all the time is one look|stuck|CarPlay: all as it should be
 one that is always black is the machine's|dark|::error::the simulator of CarPlay did not open
 a button that never reaches the app|deaf|::error title=CarPlay::next never reached the app, in three touches
 another command reaches the app|other|::error title=CarPlay::next reached the app as MediaSessionCommand.stop 
