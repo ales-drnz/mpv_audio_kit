@@ -144,6 +144,9 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       ? (MpvEndFileReason.error.value, MpvError.mpvErrorLoadingFailed)
       : (ended.reason, ended.error);
 
+  static Duration? _seconds(double? value) =>
+      value == null ? null : secondsToDuration(value);
+
   /// MPV_EVENT_END_FILE: the entry ended, finished, stopped or failed.
   void _onEndFile(MpvEventEndFile ended) {
     final (reason, error) = _endOf(ended);
@@ -157,7 +160,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
       :openError,
       :openRetryAfter,
     ) = ended;
-    final at = position == null ? null : secondsToDuration(position);
+    final at = _seconds(position);
     final skippedSegments = _recovery.skippedSegments(ended.skippedSegments);
     final media = _entries.onEndFile(entryId);
     _analysis.onEndFile(entryId);
@@ -189,7 +192,7 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
         error: error,
         media: media,
         position: at,
-        duration: duration == null ? null : secondsToDuration(duration),
+        duration: _seconds(duration),
         readError: readError,
         skippedSegments: skippedSegments,
       ),
