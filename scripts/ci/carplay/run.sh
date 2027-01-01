@@ -22,7 +22,14 @@ menu 'return name of every menu item of menu 1 of menu bar item "I/O" of menu ba
 menu 'click menu item "CarPlay" of menu 1 of menu item "External Displays" of menu 1 of menu bar item "I/O" of menu bar 1'
 sleep 12
 xcrun simctl install "$udid" "$APP"
-xcrun simctl launch "$udid" "$bundle"
+# The sound of the simulator does not always start: the app again until it does.
+moves() { local a b; a=$(tail -1 "$CAR_DIR/at.txt" | cut -d' ' -f3); sleep 6; b=$(tail -1 "$CAR_DIR/at.txt" | cut -d' ' -f3); echo "position $a then $b"; [[ "$a" != "$b" ]]; }
+system_profiler SPAudioDataType | grep -v "^$"
+for start in 1 2 3 4; do
+  xcrun simctl launch --terminate-running-process "$udid" "$bundle"; sleep 12
+  moves && { echo "sound at start $start"; break; }
+  cp "$CAR_DIR/mpv.txt" "$out/mpv-silent-$start.txt"
+done
 # macOS has no timeout(1).
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
 shot() {
@@ -69,7 +76,7 @@ press() { # name, x, y
   answered "$before" 30 && echo "$1: $(tail -n +$((before + 1)) "$CAR_DIR/log.txt" | tr '\n' ';')" || echo "$1: NO ANSWER"
   shot "$1" 6
 }
-for try in $(seq 12); do
+for try in $(seq 6); do
   before=$(said)
   touch_car 366 100; sleep 8
   ((try == 1)) && shot 3-now-playing 2
@@ -81,4 +88,4 @@ press 5-pause 449 266
 press 6-play 449 266
 press 7-previous 231 266
 echo "--- all the app said"; cat "$CAR_DIR/log.txt"
-cp "$CAR_DIR/log.txt" "$out/log.txt"
+cp "$CAR_DIR"/{log,at,mpv}.txt "$out/"
