@@ -72,16 +72,16 @@ Stop at the first one.
   comes after a long hole is better than nothing. The end is there because
   each one is a request, and a session that is lost has none of them.
 * **Fail: the player.** A source opened again that cannot go on either has
-  failed. Three of them, or one when no resolver can give
-  another URL, end the entry with an `EndFileError`, the last one too: what
-  it lacks will not come. What follows is what follows any entry that ended, the
-  repeat included. The core is idle after the last one, where mpv refuses a
-  seek: the player opens it again there, paused, as a track that ended would
-  go back. A guard keeps a server that lost everything from running
-  through the queue: after an entry that failed, the next one to fail with
-  nothing heard waits within the budget of any other wait, and opens again after
-  15, 30 and then every 60 s, as each open can start a new conversion on the
-  server.
+  failed. Three of them, or one when no resolver can give another URL, end the
+  entry with an `EndFileError`, the last one too: what it lacks will not come.
+  What follows is what follows any entry that ended, the repeat included. The
+  last one of the playlist stops where its reading did, as at the end of any
+  last one: turning `network-hold` off for that moment gives mpv's own end. To
+  stop the core instead left no file to play again or to seek in. A guard
+  keeps a server that lost everything from running through the queue: after an
+  entry that failed, the next one to fail with nothing heard waits within the
+  budget of any other wait, and opens again after 15, 30 and then every 60 s,
+  as each open can start a new conversion on the server.
 * **One retry for each open.** The first question to the source resolver
   about an entry its server refused has `isRetry` true, and no second one
   follows if that URL fails. A resolver that remembers its URL would

@@ -174,7 +174,7 @@ mixin _NetworkModule on _PlayerBase, _PlaybackModule {
   /// stays where it goes on. When that does not help, after
   /// three attempts, or one for a plain file or without a resolver, this
   /// entry ends with an [EndFileError] and the next one plays. The last one
-  /// ends the playback, and [play] or a [seek] opens it again. The segments a live
+  /// stops there, as at its end, with the same error. The segments a live
   /// stream no longer has are left out as they come.
   ///
   /// Not network errors: a file that is not there (HTTP 404), or is not

@@ -386,13 +386,12 @@ void main() {
                 Media(shortPath),
                 Media(server.url('s0/$name')),
               ], play: true);
-              bool failed() =>
-                  ended.any((e) => e.reason == MpvEndFileReason.error);
+              bool failed() => errors.any((e) => e is EndFileError);
               await waitUntil(
                 () =>
                     failed() &&
                     (loop == Loop.off
-                        ? !player.state.playback.playWhenReady
+                        ? player.state.playback.completed
                         : ended
                                   .where((e) => e.media?.uri == shortPath)
                                   .length >=
@@ -402,6 +401,8 @@ void main() {
               );
               if (loop == Loop.off) {
                 expect(player.state.network.wait, NetworkWait.none);
+                expect(player.state.playback.playWhenReady, isFalse);
+                expect(errors.whereType<EndFileError>(), hasLength(1));
               }
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
@@ -422,8 +423,8 @@ void main() {
               await player.seek(const Duration(milliseconds: 4200));
               await waitUntil(
                 () =>
-                    ended.any((e) => e.reason == MpvEndFileReason.error) &&
-                    !player.state.playback.playWhenReady,
+                    errors.any((e) => e is EndFileError) &&
+                    player.state.playback.completed,
                 timeout: const Duration(seconds: 20),
                 reason: () => describe(),
               );
@@ -453,7 +454,7 @@ void main() {
               ),
               ('seekToPercent()', () => player.seekToPercent(25)),
             ]) {
-              test('opens again in pause with $what', () async {
+              test('goes back in pause with $what', () async {
                 await seek();
                 await isAt(1900, 2200);
                 expect(player.state.playback.playlist.index, 1);
@@ -475,6 +476,20 @@ void main() {
               await Future<void>.delayed(const Duration(milliseconds: 300));
               await isAt(1900, 2200);
               expect(player.state.playback.playing, isFalse);
+            });
+
+            test('gives way to an open() with a seek() beside it', () async {
+              await Future.wait([
+                player.open(Media(shortPath), play: false),
+                player.seek(const Duration(seconds: 1)),
+              ]);
+              await waitUntil(
+                () =>
+                    player.state.file.path == shortPath &&
+                    player.state.playback.duration > Duration.zero,
+                reason: () => describe(),
+              );
+              expect(player.state.playback.playWhenReady, isFalse);
             });
 
             test('leaves previous() silent', () async {

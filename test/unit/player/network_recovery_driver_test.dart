@@ -2501,24 +2501,41 @@ void main() {
       (Loop.playlist, '0'),
       (Loop.file, '1'),
     ]) {
-      test('the last entry, with ${loop.name}, '
-          '${next == null ? 'ends with an error' : 'goes round'}', () async {
-        noSegments();
-        await player.setLoop(loop);
-        await gone(ids: [6, 7]);
-        await opensAndStops();
-        expect(
-          session.commands.last,
-          next == null
-              ? ['stop', 'keep-playlist']
-              : ['playlist-play-index', next],
-        );
-        session.endFile(7, reason: 2);
-        await settle();
-        expect(errors, [isA<NetworkError>(), isA<EndFileError>()]);
-        expect(player.state.network.wait, NetworkWait.none);
-        expect(timers.live, isEmpty);
-      });
+      test(
+        'the last entry, with ${loop.name}, '
+        '${next == null ? 'stops at its end with an error' : 'goes round'}',
+        () async {
+          noSegments();
+          await player.setLoop(loop);
+          await gone(ids: [6, 7]);
+          await opensAndStops();
+          if (next == null) {
+            // The core ends it itself, and holds again from there.
+            expect(session.properties['network-hold'], 'no');
+            expect(errors, [isA<NetworkError>()]);
+            session.emit(
+              MpvEventEndOfContent(
+                eof: true,
+                parked: true,
+                lastEntry: true,
+                timePos: 48,
+                readError: true,
+              ),
+            );
+            await settle();
+            expect(session.properties['network-hold'], 'yes');
+            expect(player.state.playback.completed, isTrue);
+            expect(player.state.playback.playWhenReady, isFalse);
+          } else {
+            expect(session.commands.last, ['playlist-play-index', next]);
+            session.endFile(7, reason: 2);
+          }
+          await settle();
+          expect(errors, [isA<NetworkError>(), isA<EndFileError>()]);
+          expect(player.state.network.wait, NetworkWait.none);
+          expect(timers.live, isEmpty);
+        },
+      );
     }
 
     test('a plain file refused again ends with an error at once', () async {
