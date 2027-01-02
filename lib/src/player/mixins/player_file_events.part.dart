@@ -140,7 +140,10 @@ mixin _FileEventsModule on _PlayerBase, _AnalysisModule, _PropertiesModule {
   /// it was stopped of one that the recovery left as failed while the core
   /// held it.
   (int, int) _endOf(MpvEventEndFile ended) =>
-      _recovery.takeFailed(ended.entryId)
+      _recovery.takeFailed(
+        ended.entryId,
+        eof: ended.reason == MpvEndFileReason.eof.value,
+      )
       ? (MpvEndFileReason.error.value, MpvError.mpvErrorLoadingFailed)
       : (ended.reason, ended.error);
 

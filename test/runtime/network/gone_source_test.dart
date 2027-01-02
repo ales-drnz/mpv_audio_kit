@@ -407,6 +407,59 @@ void main() {
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
 
+          test('the last entry in an A-B loop past its end still waits for '
+              'the network', () async {
+            put(0, missing: from(5));
+            await player.setAudioNullUntimed(false);
+            await player.setAbLoopA(const Duration(seconds: 4));
+            await player.setAbLoopB(const Duration(seconds: 7));
+            await player.openAll([Media(server.url('s0/$name'))], play: true);
+            var loops = 0;
+            var last = Duration.zero;
+            player.stream.position.listen((p) {
+              if (p < last - const Duration(milliseconds: 300)) loops++;
+              last = p;
+            });
+            await waitUntil(
+              () => player.state.playback.duration > Duration.zero,
+              reason: () => describe(),
+            );
+            await player.seek(const Duration(milliseconds: 4200));
+            await waitUntil(
+              () => loops > 0 && errors.any((e) => e is NetworkError),
+              timeout: const Duration(seconds: 20),
+              reason: () => describe(),
+            );
+            await Future<void>.delayed(const Duration(seconds: 1));
+            expect(await player.getRawProperty('network-hold'), 'yes');
+          }, timeout: const Timeout(Duration(seconds: 60)));
+
+          test('the last entry tells its error when one is added at its '
+              'end', () async {
+            put(0, missing: from(5));
+            await player.setAudioNullUntimed(false);
+            await player.openAll([Media(server.url('s0/$name'))], play: true);
+            await waitUntil(
+              () => player.state.playback.duration > Duration.zero,
+              reason: () => describe(),
+            );
+            await player.seek(const Duration(milliseconds: 4200));
+            await waitUntil(
+              () => errors.any((e) => e is NetworkError),
+              timeout: const Duration(seconds: 20),
+              reason: () => describe(),
+            );
+            await player.pause();
+            await Future<void>.delayed(const Duration(milliseconds: 800));
+            await player.add(Media(shortPath));
+            await player.play();
+            await waitUntil(
+              () => player.state.playback.playlist.index == 1,
+              reason: () => describe(),
+            );
+            expect(errors.whereType<EndFileError>(), hasLength(1));
+          }, timeout: const Timeout(Duration(seconds: 60)));
+
           group('the last entry, once it ended,', () {
             setUp(() async {
               put(0, missing: from(5));
@@ -571,6 +624,35 @@ void main() {
         },
         timeout: const Timeout(Duration(seconds: 60)),
       );
+
+      test('the last entry, a file its server lost, plays with play() once it '
+          'is back', () async {
+        final flac = File(flacPath).readAsBytesSync();
+        files['s0/a.flac'] = flac;
+        server.dropAfterBytes = flac.length ~/ 2;
+        server.statusAfterDrop = 404;
+        await player.setAudioNullUntimed(false);
+        await player.openAll([Media(server.url('s0/a.flac'))], play: true);
+        await waitUntil(
+          () =>
+              errors.any((e) => e is EndFileError) &&
+              !player.state.playback.playWhenReady,
+          timeout: const Duration(seconds: 20),
+          reason: () => describe(),
+        );
+        server
+          ..dropAfterBytes = null
+          ..statusAfterDrop = null
+          ..comeBack();
+        await player.play();
+        await waitUntil(
+          () =>
+              player.state.playback.position >
+              const Duration(milliseconds: 300),
+          reason: () => describe(),
+        );
+        expect(player.state.playback.playing, isTrue);
+      }, timeout: const Timeout(Duration(seconds: 60)));
 
       for (final (status, fresh) in [
         (404, true),

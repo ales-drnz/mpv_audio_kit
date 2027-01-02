@@ -113,6 +113,9 @@ final class _RecoveryDriver {
   /// a jump goes on from there as ever.
   int? _ending;
 
+  // A position before this one is of a loop, and not on the way to that end.
+  Duration _endingFrom = Duration.zero;
+
   /// The entry [_skip] leaves while the core holds it, which waits for
   /// nothing more: its end is a failure
   /// ([takeFailed]), where the core only tells that it was stopped.
@@ -465,6 +468,11 @@ final class _RecoveryDriver {
       return active;
     }
     if (waiting && (failed || _opening != entryId)) _run(_machine.reset());
+    // Opened again the server had nothing of it, and nothing plays after it:
+    // the next play() asks once more.
+    if (waiting && failed && _enabled && _isLast(entryId)) {
+      _player._kept.keep(entryId);
+    }
     return false;
   }
 
@@ -473,6 +481,14 @@ final class _RecoveryDriver {
   bool _canSkip(int entryId) {
     final at = _playlist.indexOf(entryId);
     return !_skipped && at >= 0 && _after(at, _playlist.length) != null;
+  }
+
+  // Whether nothing plays after entry [entryId].
+  bool _isLast(int entryId) {
+    final at = _playlist.indexOf(entryId);
+    return at >= 0 &&
+        _player._state.playback.loop == Loop.off &&
+        _after(at, _playlist.length) == null;
   }
 
   /// Whether an entry whose source is gone may fail: what it lacks will not
@@ -492,8 +508,13 @@ final class _RecoveryDriver {
   }
 
   /// Whether entry [entryId], which just ended, is the one [_skip] left
-  /// while the core held it.
-  bool takeFailed(int entryId) {
+  /// while the core held it. One that was the last may have got another after
+  /// it since: it ends as played ([eof]).
+  bool takeFailed(int entryId, {required bool eof}) {
+    if (eof && _ending == entryId) {
+      _holdsAgain();
+      return true;
+    }
     if (_failed != entryId) return false;
     _failed = null;
     return true;
@@ -616,6 +637,9 @@ final class _RecoveryDriver {
   /// `time-pos`: the playback past where the entry stopped ends the wait.
   void onPosition(Duration position) {
     if (position > Duration.zero) _skipped = false;
+    // A loop inside the file left the end before the core stopped there. Not
+    // told by a restart: that of the entry opened again can come late.
+    if (position < _endingFrom) _holdsAgain();
     final id = _current;
     if (id == null || !_machine.follows(id)) return;
     final held = _machine.mode == RecoveryMode.held;
@@ -688,6 +712,7 @@ final class _RecoveryDriver {
   void _holdsAgain() {
     if (_ending == null) return;
     _ending = null;
+    _endingFrom = Duration.zero;
     if (_enabled) unawaited(_player._calls.propRc('network-hold', 'yes'));
   }
 
@@ -1153,6 +1178,8 @@ final class _RecoveryDriver {
       if (!held) return false;
       _failed = null;
       _ending = entryId;
+      _endingFrom =
+          _player._state.playback.position - const Duration(milliseconds: 100);
       final rc = await _player._calls.propRc('network-hold', 'no');
       if (rc < 0) _ending = null;
       return rc >= 0;
