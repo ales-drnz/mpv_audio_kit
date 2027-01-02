@@ -1,7 +1,7 @@
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/banner.svg" width="100%" alt="mpv_audio_kit. Audio engine for Flutter, built on mpv and FFmpeg."></picture>
 
 <p>
-<a href="https://pub.dev/packages/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_pub.svg" width="94" alt="pub 0.11.0"></picture></a>
+<a href="https://pub.dev/packages/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_pub.svg" width="90" alt="pub 0.11.1"></picture></a>
 <a href="https://github.com/ales-drnz/libmpv-scripts"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_engine.svg" width="118" alt="libmpv 0.42.0"></picture></a>
 <a href="https://pub.dev/packages/mpv_audio_kit/license"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_license.svg" width="120" alt="BSD-3-Clause"></picture></a>
 <a href="https://github.com/ales-drnz/mpv_audio_kit"><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/badge_stars.svg" width="64" alt="Star"></picture></a>
@@ -80,7 +80,7 @@ Two apps are built on it: MPV Studio for professional work, and Flumael for list
 
 ```yaml
 dependencies:
-  mpv_audio_kit: ^0.11.0
+  mpv_audio_kit: ^0.11.1
 ```
 
 Needs Flutter 3.41 or later, and 3.47.4 to build for iOS. The first build downloads libmpv and checks its SHA-256.
@@ -88,10 +88,10 @@ Needs Flutter 3.41 or later, and 3.47.4 to build for iOS. The first build downlo
 | Platform&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Minimum&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Architectures | libmpv |
 | :--- | :--- | :--- | :--- |
 | <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_android.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Android<br><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_androidtv.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Android&nbsp;TV<br><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_wearos.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Wear&nbsp;OS | 7.0 (SDK 24) | `arm64-v8a` `armeabi-v7a` `x86_64` | 6.4 to 6.9 MB per ABI |
-| <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_apple.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;iOS, tvOS | 15.0 | `arm64`<br>Simulator: `arm64` `x86_64` | 6.7 MB |
+| <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_apple.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;iOS, tvOS | 15.0 | `arm64`<br>Simulator: `arm64` `x86_64` | 6.8 MB |
 | <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_apple.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;macOS | 12.0 | `arm64` `x86_64` | 14.0 MB universal |
 | <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_windows.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Windows | 10 | `arm64` `x86_64` | 6.7 to 7.0 MB |
-| <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_linux.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Linux | glibc 2.31 | `aarch64` `x86_64` | 7.6 to 8.0 MB |
+| <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_linux.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Linux | glibc 2.31 | `aarch64` `x86_64` | 7.6 to 8.1 MB |
 | <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_web.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Web | <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_chrome.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Chrome&nbsp;92<br><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_firefox.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Firefox&nbsp;114<br><picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_safari.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Safari&nbsp;15.2 | `wasm32` | 4.3 MB, 2.0 MB zipped |
 | <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_tizen.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;Tizen | 6.0 | `armv7l`<br>Emulator: `x86_64` | 5.6 MB |
 | <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/os_webos.svg" width="20" align="absmiddle" alt=""></picture>&nbsp;webOS | 26 | `armv7l` | 5.5 MB |

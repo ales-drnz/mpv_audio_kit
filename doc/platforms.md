@@ -4,7 +4,7 @@ The same Dart code runs on every platform, but each system wants its own setup. 
 
 The package needs Flutter 3.41 or later, and Flutter 3.47.4 or later for iOS.
 
-<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/minimums.svg" width="100%" alt="The minimum version, the architectures and the size of libmpv in MB: Android 6.9, iOS 6.7, tvOS 6.7, macOS 14.0 with both architectures, Windows 7.0, Linux 8.0, HarmonyOS 7.4, Tizen 5.6, webOS 5.5, web 4.3. Android starts at 7.0, iOS and tvOS at 15.0, macOS at 12.0."></picture>
+<picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/minimums.svg" width="100%" alt="The minimum version, the architectures and the size of libmpv in MB: Android 6.9, iOS 6.8, tvOS 6.8, macOS 14.0 with both architectures, Windows 7.0, Linux 8.1, HarmonyOS 7.4, Tizen 5.6, webOS 5.5, web 4.3. Android starts at 7.0, iOS and tvOS at 15.0, macOS at 12.0."></picture>
 
 The sound comes from libmpv, a native library. You do not install it: the first build for each platform downloads the right file and checks it, so that build needs a network connection. There is no version for 32-bit x86 Android emulators, and a build for one stops with an error.
 

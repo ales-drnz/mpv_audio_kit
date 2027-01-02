@@ -1,4 +1,4 @@
-## [0.11.1] - 31-12-2026
+## [0.11.1] - 02-01-2027
 
 **Added**
 - `openTrack()` reads the exact samples of a live stream, from what the player still keeps of it, instead of throwing `notReopenable`.
