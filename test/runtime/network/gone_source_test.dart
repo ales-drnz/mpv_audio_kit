@@ -220,6 +220,25 @@ void main() {
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
 
+          test('a seek back into a missing beginning plays the rest', () async {
+            for (var s = 0; s < 6; s++) {
+              put(s, missing: {0, 1});
+            }
+            await player.setAudioNullUntimed(false);
+            await play(name);
+            await waitUntil(
+              () =>
+                  server.gets('/s1/${goneSegments - 1}.m4s').isNotEmpty &&
+                  player.state.playback.position > const Duration(seconds: 2),
+              timeout: const Duration(seconds: 20),
+              reason: () => describe(),
+            );
+            await player.seek(const Duration(milliseconds: 1500));
+            final end = await firstEnd();
+            expect(end.reason, MpvEndFileReason.eof, reason: describe());
+            expect(errors, isEmpty, reason: describe());
+          }, timeout: const Timeout(Duration(seconds: 60)));
+
           test('without a resolver a segment missing alone is passed over in '
               'place, and the rest is kept', () async {
             const hole = 5;

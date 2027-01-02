@@ -505,7 +505,11 @@ final class RecoveryMachine {
     }
     final stops = e.gone == null;
     if (stops) {
-      if (e.mode != RecoveryMode.open && (e.inFlight || e.confirming)) {
+      // After a refusal it is a seek of the user that was in course: it got
+      // to another segment that is missing, and failed at nothing.
+      final tried =
+          e.cause != NetworkCause.blocked && e.mode != RecoveryMode.open;
+      if (tried && (e.inFlight || e.confirming)) {
         effects.add(ReportFailure(NetworkCause.blocked, e.attempt));
       }
       e

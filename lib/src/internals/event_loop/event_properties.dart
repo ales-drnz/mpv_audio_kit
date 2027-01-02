@@ -447,12 +447,16 @@ final class _PropertyForwarder {
 
   /// Forwards where the cache ends now, ahead of the stop of the reading it is
   /// the place of. The last value told can be as old as the throttle window:
-  /// two places where the reading stopped would pass for one.
+  /// two places where the reading stopped would pass for one. After a seek out
+  /// of the cache it can be that of before, where nothing is read yet.
   Future<void> forwardCacheEnd() async {
     const name = 'demuxer-cache-time';
     if (!cache.formats.containsKey(name)) return;
     final end = await _reader.float(name);
-    if (end == null) return;
+    if (end == null) {
+      _forwardUnavailable(name);
+      return;
+    }
     cache.trailing.remove(name);
     cache.lastTimestamps.remove(name);
     _forwardValue(name, mpv.MpvFormat.mpvFormatDouble, end);

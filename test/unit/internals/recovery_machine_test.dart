@@ -1048,6 +1048,14 @@ void main() {
       expect(r.m.entryId, 7);
     });
 
+    test('a seek of the user to another hole is no failed attempt', () {
+      final r = _Rig();
+      expect(r.run(r.m.gone(7, at: at20)), [SkipSegment.effect]);
+      expect(r.run(r.m.seek(_s * 60)), isEmpty);
+      expect(r.run(r.m.released(7)), isEmpty);
+      expect(r.run(r.m.gone(7, at: _s * 60)), [SkipSegment.effect]);
+    });
+
     test('a seek of the user is another place: a fresh source again', () {
       final r = refusedAgain();
       r.run(r.m.seek(_s * 60));

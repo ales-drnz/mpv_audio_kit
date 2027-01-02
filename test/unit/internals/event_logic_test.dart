@@ -897,6 +897,24 @@ void main() {
       await logic.property(stop, format, value);
       expect(out, [contains('7.0'), contains(stop)]);
     });
+
+    test('$stop comes after the cache of before a seek is told gone', () async {
+      final core = <String, Object?>{'demuxer-cache-time': 6.0};
+      final out = <String>[];
+      final logic = EventLogic(_Reader(core), (e) => out.add(_describe(e)))
+        ..observe('demuxer-cache-time', MpvFormat.mpvFormatDouble)
+        ..observe(stop, format);
+      await logic.property(
+        'demuxer-cache-time',
+        MpvFormat.mpvFormatDouble,
+        6.0,
+      );
+      // Nothing was read yet where the seek went.
+      core.remove('demuxer-cache-time');
+      out.clear();
+      await logic.property(stop, format, value);
+      expect(out, ['demuxer-cache-time=none', contains(stop)]);
+    });
   }
 
   test('what the pump read back of the last file is told gone once the core is '
