@@ -45,11 +45,11 @@ Waiting helps when the network is down, but not when the server answers and says
 | The file is missing (404) or is not audio when the track opens | Plays the next track at once |
 | The server no longer has the track while it plays | Opens it again where it stopped, then ends it with an error if that fails, and plays the next track if there is one |
 
-If there is no next track, or the server refuses that one too, the player waits as it does without a network. A track that stays refused is then tried less often, at most once a minute.
+After a refusal, if there is no next track, or the server refuses that one too, the player waits as it does without a network. A track that stays refused is then tried less often, at most once a minute.
 
 <picture><img src="https://raw.githubusercontent.com/ales-drnz/mpv_audio_kit/main/imgs/figures/refused.svg" width="100%" alt="network waits on the entry. blocked and server, such as a 403, a 408 or a 5xx, get 3 attempts, 1, 3 and 7 s after the first open, and then the next entry plays. A 404, any other 4xx or a file that is not audio gives way to the next entry at once."></picture>
 
-The last row is about servers that convert a track while they send it. After a long pause many of them throw the converted track away, and then answer 404 to the rest of it. The player asks for the track again and goes on from the same second. If a few pieces of an HLS or DASH stream are missing, the player leaves them out and plays the rest. With more than five in a row it asks for the track again first. With a source resolver it asks for a fresh URL first, which may have them.
+The last row is about servers that convert a track while they send it. After a long pause many of them throw the converted track away, and then answer 404 to the rest of it. The player asks for the track again and goes on from the same second. If a few pieces of an HLS or DASH stream are missing, the player leaves them out and plays the rest. With more than five in a row it asks for the track again first. With a source resolver it asks for a fresh URL first, which may have them. If the last track ends this way, `play()` starts it again, and `seek()` opens it paused at the place you ask for.
 
 A 401 or 403 often means that the token in the URL has expired. You can give the player a fresh URL each time a track opens, with a source resolver. A track that stopped in the middle gets one too, so it does not start over.
 

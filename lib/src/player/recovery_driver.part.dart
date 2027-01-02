@@ -107,6 +107,11 @@ final class _RecoveryDriver {
   /// The entry [_skip] asked the core to leave, until its START_FILE.
   int? _leaving;
 
+  /// The last entry, which ended as its source is gone, and how far it got of
+  /// what length, until a file starts: the core is idle on it, and a seek
+  /// opens it again ([seekSpent]).
+  ({int id, Duration at, Duration length})? _spent;
+
   /// The entry [_skip] leaves while the core holds it, which waits for
   /// nothing more: its end is a failure
   /// ([takeFailed]), where the core only tells that it was stopped.
@@ -201,6 +206,7 @@ final class _RecoveryDriver {
     final own = _opening == entryId;
     _opening = null;
     _leaving = null;
+    _spent = null;
     _failed = null;
     // The point an own open goes on from: the core keeps a seek sent while
     // the file opens for the start of its playback (patch
@@ -628,7 +634,9 @@ final class _RecoveryDriver {
 
   /// Where a relative seek counts from: the position, or where the entry
   /// goes on once it opened, when it waits to open and has none.
-  Duration get seekOrigin => _machine.mode == RecoveryMode.open
+  Duration get seekOrigin => _spentNow?.at ?? _originNow;
+
+  Duration get _originNow => _machine.mode == RecoveryMode.open
       ? _machine.resumeAt
       : _loading && !active
       ? _openingSeek ?? Duration.zero
@@ -695,6 +703,35 @@ final class _RecoveryDriver {
     final idle = holdsOpen;
     _run(_machine.seek(to));
     return idle;
+  }
+
+  // The last entry, ended for its server, unless the user moved on since.
+  ({int id, Duration at, Duration length})? get _spentNow =>
+      _spent?.id == _player._kept.stopped ? _spent : null;
+
+  /// The length of the last entry, which ended as its source is gone.
+  Duration? get spentLength => _spentNow?.length;
+
+  /// A seek of the user to [to] after the last entry ended as its source is
+  /// gone: it opens again there, in pause, as a track that ended goes back.
+  /// Returns whether it does; not when nothing of the kind ended.
+  Future<bool> seekSpent(Duration to) async {
+    final id = _spentNow?.id;
+    if (id == null) return false;
+    if (await _player._readString('idle-active') != 'yes') return false;
+    final node = await _player._readPlaylist();
+    final index = node?.indexWhere((e) => e is Map && e['id'] == id) ?? -1;
+    // A play() or a load since has the core, or a seek before this one, whose
+    // open [onSeek] then sends here.
+    bool late() => _spentNow?.id != id || _opening != null || _player._disposed;
+    if (index < 0 || late()) return false;
+    if (_paused) await _player._calls.prop('pause', 'yes');
+    if (late()) return false;
+    _opening = id;
+    _reopenAt = to;
+    final rc = await _player._calls.command(['playlist-play-index', '$index']);
+    if (rc < 0 && _opening == id) _opening = _reopenAt = null;
+    return rc >= 0;
   }
 
   /// The core answered the seek to [to] that [onSeek] left to it. While the
@@ -1123,12 +1160,24 @@ final class _RecoveryDriver {
         : _after(index, node!.length);
     if (next == null && !held) return false;
     _leaving = entryId;
+    // The next play() starts it again, as after one that failed to open.
+    if (next == null) {
+      final PlaybackState(:position, :duration) = _player._state.playback;
+      _spent = (id: entryId, at: position, length: duration);
+      _player._kept.keep(entryId);
+    }
     final rc = await _player._calls.command(
       next == null
           ? const ['stop', 'keep-playlist']
           : ['playlist-play-index', '$next'],
     );
-    if (rc < 0 && _leaving == entryId) _leaving = null;
+    if (rc < 0 && _leaving == entryId) {
+      _leaving = null;
+      if (next == null) {
+        _spent = null;
+        _player._kept.drop();
+      }
+    }
     return rc >= 0;
   }
 

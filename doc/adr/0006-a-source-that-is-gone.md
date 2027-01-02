@@ -75,7 +75,9 @@ Stop at the first one.
   failed. Three of them, or one when no resolver can give
   another URL, end the entry with an `EndFileError`, the last one too: what
   it lacks will not come. What follows is what follows any entry that ended, the
-  repeat included. A guard keeps a server that lost everything from running
+  repeat included. The core is idle after the last one, where mpv refuses a
+  seek: the player opens it again there, paused, as a track that ended would
+  go back. A guard keeps a server that lost everything from running
   through the queue: after an entry that failed, the next one to fail with
   nothing heard waits within the budget of any other wait, and opens again after
   15, 30 and then every 60 s, as each open can start a new conversion on the

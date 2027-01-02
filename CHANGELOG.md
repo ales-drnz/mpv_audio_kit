@@ -33,6 +33,7 @@
 - Two DASH tracks open at the same time no longer crash the app.
 - A seek close to the end of a FLAC without a seek table no longer ends the track.
 - A seek back in a DASH track that was downloaded to its end no longer ends it.
+- Closing the player during a seek in a live DASH stream no longer hangs.
 - A seek while paused to the last instants of a track no longer ends it before you resume.
 - A seek in an HLS track with AAC goes where you asked, not to the start of the segment.
 - A web page sent in place of a part of an HLS or DASH track no longer ends the track.
@@ -46,6 +47,8 @@
 - A pause at the same point as the pause before, with a seek in between, no longer leaves the position where the seek went.
 - `AsoftclipTypes.hard`, the `listen` mode of `AdynamicequalizerEffect` and `HdcdEffect(processStereo: false)` are applied.
 - `BiquadEffect` is exact at low frequencies too.
+- `AfftdnEffect.withBandNoiseLevels` is applied.
+- The typed delays of an `AdelayEffect` read `2s` as two seconds, and the typed points of a `CompandEffect` can be separated by `|`.
 - On Android, a car shows the cover of the playing track.
 
 ## [0.11.0] - 31-12-2026

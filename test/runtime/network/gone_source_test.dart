@@ -406,6 +406,86 @@ void main() {
             }, timeout: const Timeout(Duration(seconds: 60)));
           }
 
+          group('the last entry, once it ended,', () {
+            setUp(() async {
+              put(0, missing: from(5));
+              await player.setAudioNullUntimed(false);
+              await player.openAll(
+                [Media(shortPath), Media(server.url('s0/$name'))],
+                index: 1,
+                play: true,
+              );
+              await waitUntil(
+                () => player.state.playback.duration > Duration.zero,
+                reason: () => describe(),
+              );
+              await player.seek(const Duration(milliseconds: 4200));
+              await waitUntil(
+                () =>
+                    ended.any((e) => e.reason == MpvEndFileReason.error) &&
+                    !player.state.playback.playWhenReady,
+                timeout: const Duration(seconds: 20),
+                reason: () => describe(),
+              );
+              put(0);
+            });
+
+            Future<void> isAt(int from, int to) => waitUntil(
+              () =>
+                  player.state.playback.position.inMilliseconds >= from &&
+                  player.state.playback.position.inMilliseconds < to,
+              reason: () => describe(),
+            );
+
+            test('starts again with play()', () async {
+              await player.play();
+              await isAt(200, 3000);
+              expect(player.state.playback.playlist.index, 1);
+              expect(player.state.playback.playing, isTrue);
+              expect(player.state.playback.playWhenReady, isTrue);
+            });
+
+            for (final (what, seek) in [
+              ('seek()', () => player.seek(const Duration(seconds: 2))),
+              (
+                'a relative seek()',
+                () => player.seek(const Duration(seconds: -3), relative: true),
+              ),
+              ('seekToPercent()', () => player.seekToPercent(25)),
+            ]) {
+              test('opens again in pause with $what', () async {
+                await seek();
+                await isAt(1900, 2200);
+                expect(player.state.playback.playlist.index, 1);
+                expect(player.state.playback.playWhenReady, isFalse);
+                await Future<void>.delayed(const Duration(milliseconds: 300));
+                expect(player.state.playback.playing, isFalse);
+                await isAt(1900, 2200);
+                await player.play();
+                await isAt(2300, 4000);
+                expect(player.state.playback.playing, isTrue);
+              });
+            }
+
+            test('goes to the last of three seeks in a row', () async {
+              await Future.wait([
+                for (final s in [1, 4, 2]) player.seek(Duration(seconds: s)),
+              ]);
+              await isAt(1900, 2200);
+              await Future<void>.delayed(const Duration(milliseconds: 300));
+              await isAt(1900, 2200);
+              expect(player.state.playback.playing, isFalse);
+            });
+
+            test('leaves previous() silent', () async {
+              await player.previous();
+              await Future<void>.delayed(const Duration(milliseconds: 500));
+              expect(player.state.playback.playlist.index, 0);
+              expect(player.state.playback.playing, isFalse);
+              expect(player.state.playback.playWhenReady, isFalse);
+            });
+          });
+
           test('a seek into a missing segment goes on at once', () async {
             put(0, missing: {5});
             await player.setAudioNullUntimed(false);

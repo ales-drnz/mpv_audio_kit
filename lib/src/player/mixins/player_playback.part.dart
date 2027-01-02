@@ -355,7 +355,9 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
   ///
   /// A seek while a file opens is made as its playback starts, so the
   /// playback starts there. One while an entry waits for the network to
-  /// open it (see [NetworkRecovery]) opens it at once from there.
+  /// open it (see [NetworkRecovery]) opens it at once from there, and one
+  /// after the last entry ended because its server no longer has it opens it
+  /// again from there, paused.
   ///
   /// Throws [MpvCommandException] if mpv rejects the seek: most commonly when
   /// nothing is loaded.
@@ -376,6 +378,7 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     final target = relative
         ? _recovery.seekOrigin + position
         : secondsToDuration(secs);
+    if (await _recovery.seekSpent(target)) return;
     if (_recovery.onSeek(target)) return;
     try {
       await _calls.commandChecked([
@@ -406,13 +409,12 @@ mixin _PlaybackModule on _PlayerBase, _PropertiesModule {
     final mode = relative ? 'relative-percent' : 'absolute-percent';
     // An entry that waits for the network reads again from the target, as
     // for [seek]. With no length known mpv refuses the seek.
-    final duration = _state.playback.duration;
+    final duration = _recovery.spentLength ?? _state.playback.duration;
     if (duration > Duration.zero) {
       final offset = duration * (percent / 100);
-      final recovered = _recovery.onSeek(
-        relative ? _recovery.seekOrigin + offset : offset,
-      );
-      if (recovered) return;
+      final target = relative ? _recovery.seekOrigin + offset : offset;
+      if (await _recovery.seekSpent(target)) return;
+      if (_recovery.onSeek(target)) return;
     }
     await _calls.commandChecked([
       'seek',
