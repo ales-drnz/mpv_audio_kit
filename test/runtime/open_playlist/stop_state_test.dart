@@ -91,6 +91,30 @@ void main() {
         expect(player.state.file, const FileState());
       });
 
+      test('with an A-B loop set before the file', () async {
+        await player.setAbLoopA(const Duration(seconds: 1));
+        await player.setAbLoopB(const Duration(seconds: 2));
+        await player.open(Media(fixturePath), play: false);
+        await waitUntil(() => player.state.playback.duration > Duration.zero);
+        expect((await stopTime()).inMilliseconds, lessThan(400));
+        expect(player.state.file, const FileState());
+        expect(player.state.playback.abLoopA, const Duration(seconds: 1));
+      });
+
+      // Its output starts as it ends: the pump reads the parameters mpv told
+      // the loss of already.
+      test('after files of 50 ms', () async {
+        final blip = '${Directory.current.path}/test/fixtures/sine_50ms.wav';
+        final slow = <int>[];
+        for (var i = 0; i < 40; i++) {
+          await player.openAll([Media(blip), Media(blip)], play: true);
+          await Future<void>.delayed(Duration(milliseconds: i * 10));
+          final took = (await stopTime()).inMilliseconds;
+          if (took >= 400) slow.add(took);
+        }
+        expect(slow, isEmpty);
+      }, timeout: const Timeout(Duration(seconds: 90)));
+
       test('while the source resolver runs', () async {
         final asked = Completer<void>(), answer = Completer<String?>();
         addTearDown(answer.complete);

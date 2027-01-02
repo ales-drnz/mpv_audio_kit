@@ -545,6 +545,7 @@ final class _PropertyForwarder {
     final format = cache.formats[name] ?? mpv.MpvFormat.mpvFormatDouble;
     final value = await _readAs(name, format);
     dispatch(name, format, value ?? kPropertyUnavailable);
+    if (value != null) cache.readBack.add(name);
   }
 
   /// Reads `core-idle` and forwards it even when it equals the last value

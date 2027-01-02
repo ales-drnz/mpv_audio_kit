@@ -71,6 +71,8 @@ final class _Unload {
               completed: playback.completed,
               loop: playback.loop,
               shuffle: playback.shuffle,
+              abLoopA: playback.abLoopA,
+              abLoopB: playback.abLoopB,
               abLoopCount: playback.abLoopCount,
               remainingAbLoops: playback.remainingAbLoops,
               audioPts: playback.audioPts,
