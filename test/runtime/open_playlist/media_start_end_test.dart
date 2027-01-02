@@ -88,13 +88,17 @@ void main() {
 
     test('Loop.file starts the file again from its beginning', () async {
       await player.setLoop(Loop.file);
+      // Half a second of the file is left: a slow machine looks after the loop.
+      final first = player.stream.position
+          .firstWhere((p) => p > Duration.zero)
+          .timeout(const Duration(seconds: 10));
       await restartAfter(
         () => player.open(
           Media(a, start: const Duration(milliseconds: 4500)),
           play: true,
         ),
       );
-      expectNear(4500);
+      expect((await first).inMilliseconds, closeTo(4500, 150));
       await waitUntil(
         () => player.state.playback.position.inMilliseconds < 1000,
         timeout: const Duration(seconds: 4),

@@ -371,7 +371,11 @@ void main() {
         await player.setNetworkRecovery(NetworkRecovery.off);
         await completed;
         expect(player.state.network.wait, NetworkWait.none);
-        expect(indexes.last, 1, reason: describe());
+        // The index and the end come on two streams.
+        await waitUntil(
+          () => indexes.isNotEmpty && indexes.last == 1,
+          reason: () => describe(),
+        );
         final first = ended.firstWhere(
           (e) => e.media?.uri == server.url('a.flac'),
         );

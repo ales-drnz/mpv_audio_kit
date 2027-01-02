@@ -152,7 +152,10 @@ void main() {
       gets = 0;
       p.setIdle(true);
       final last = PollLoop.restAfter.inMilliseconds ~/ 10;
-      await waitUntil(() => gets >= last, reason: 'it stopped at $gets reads');
+      await waitUntil(
+        () => gets >= last,
+        reason: () => 'it stopped at $gets reads of $last',
+      );
       gets = 0;
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(gets, 0, reason: 'idle, it read $gets times');

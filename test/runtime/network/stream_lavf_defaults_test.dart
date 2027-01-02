@@ -127,8 +127,7 @@ void main() {
       late Player player;
       late List<PrefetchState> states;
       // Each change of the index or of the prefetch states, with the
-      // position then, for the reason of a failure (macOS once ended at
-      // [idle, ready], CI run 42034639014, and did not again in 30 runs).
+      // position then, for the reason of a failure.
       late List<String> trace;
 
       setUp(() async {
@@ -188,15 +187,22 @@ void main() {
         }
       }
 
+      // The index can change while the position is still that of the first
+      // entry, which ends playPair() before mpv opens the second one.
+      Future<void> usedAhead() => waitUntil(
+        () => states.contains(PrefetchState.used),
+        reason: () => trace.join('\n'),
+      );
+
       test('opens the http entry after a local file ahead', () async {
         await playPair(Media(oneSecond), Media(server.url('five.flac')));
+        await usedAhead();
         expect(server.gets('/five.flac'), hasLength(1));
-        expect(states, contains(PrefetchState.used), reason: trace.join('\n'));
       }, timeout: const Timeout(Duration(seconds: 30)));
 
       test('opens a local file after an http entry ahead', () async {
         await playPair(Media(server.url('one.flac')), Media(fiveSeconds));
-        expect(states, contains(PrefetchState.used), reason: trace.join('\n'));
+        await usedAhead();
       }, timeout: const Timeout(Duration(seconds: 30)));
     });
 
